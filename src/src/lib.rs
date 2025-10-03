@@ -6,3 +6,4 @@ pub mod mlecheck;
 pub mod random_foldable_code;
 pub mod transcript;
 pub mod merkle_tree;
+pub mod basefold;
