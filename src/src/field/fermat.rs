@@ -52,6 +52,53 @@ impl Field for FermatPrimeField {
     fn to_bytes(&self) -> Vec<u8> {
         self.0.to_le_bytes().to_vec()
     }
+
+    // Tonelli-Shanks algorithm for p = 257
+    fn sqrt(&self) -> Option<Self> {
+        if self.is_zero() { return Some(*self); }
+        
+        // p-1 = 256 = 2^8, so Q = 1, S = 8
+        const P: u16 = 257;
+        const Q: u16 = 1; // (P-1) / 2^S where S=8
+        const S: u16 = 8; // P-1 = Q * 2^S
+        
+        let legendre = self.power(((P - 1) / 2) as u32);
+        if legendre.0 != 1 { 
+            return None; 
+        } 
+        
+        // Find a quadratic non-residue z
+        let mut z = 3u16; // 3 is a quadratic non-residue mod 257
+        while Self(z).power(((P - 1) / 2) as u32).0 == 1 {
+            z += 1;
+        }
+        
+        let z_field = Self(z);
+        let mut c = z_field.power(Q as u32);
+        let mut x = self.power(((Q + 1) / 2) as u32);
+        let mut t = self.power(Q as u32);
+        let mut m = S;
+        
+        while t != Self::ONE {
+            let mut i = 1u16;
+            let mut t2i = t * t;
+            while t2i != Self::ONE {
+                i += 1;
+                t2i = t2i * t2i;
+                debug_assert!(i < m);
+            }
+            let mut b = c;
+            for _ in 0..(m - i - 1) {
+                b = b * b;
+            }
+            x = x * b;
+            let b2 = b * b;
+            t = t * b2;
+            c = b2;
+            m = i;
+        }
+        Some(x)
+    }
 }
 
 impl Add for FermatPrimeField {
@@ -187,6 +234,7 @@ pub fn barrett_mod_257_u32(x: u32) -> u16 {
 mod tests {
     use super::*;
     use crate::field_unit_tests;
+    use rand::{rngs::StdRng, SeedableRng};
 
     field_unit_tests!(
         mod fermat_prime_field_unit,
@@ -194,6 +242,15 @@ mod tests {
         raw = |x: &crate::field::FermatPrimeField| x.0 as u64,
         n_bytes = 2
     );
+
+    #[test]
+    fn test_mod_sqrt() {
+        let mut rng = StdRng::seed_from_u64(0);
+        let a = FermatPrimeField::random(&mut rng);
+        let a_squared = a * a;
+        let sqrt = a_squared.sqrt().unwrap();
+        assert_eq!(sqrt * sqrt, a_squared);
+    }
 
     #[test]
     fn test_pseudo_mersenne_mod_257_u16() {
