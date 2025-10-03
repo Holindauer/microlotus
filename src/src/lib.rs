@@ -10,3 +10,4 @@ pub mod basefold;
 pub mod tensor_algebra;
 pub mod pcs;
 pub mod zerocheck;
+pub mod interleaved_zerocheck_fri;
