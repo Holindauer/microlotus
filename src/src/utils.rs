@@ -1,4 +1,4 @@
-use crate::field::field::Field;
+use crate::{field::field::Field, random_foldable_code::RandomFoldableCode};
 use rand::Rng;
 use rayon::prelude::*;
 
@@ -19,6 +19,19 @@ pub fn random_mle<F: Field>(r: &mut impl Rng, n_vars: usize) -> Vec<F> {
     (0..(1 << n_vars)).map(|_| F::random(r)).collect()
 }
 
+pub fn serialize_field_elements<F: Field>(field_elements: &[F]) -> Vec<Vec<u8>> {
+    field_elements.iter().map(|x| x.to_bytes()).collect()
+}
+
+#[inline(always)]
+pub fn interpolate2<F: Field>(points: &[(F, F)], x: F) -> F {
+    profile!("interpolate2");
+    
+    let (a0, a1) = points[0];
+    let (b0, b1) = points[1];
+    assert!(a0 != b0);
+    a1 + (x - a0) * (b1 - a1) * (b0 - a0).invert()
+}
 
 pub fn inner_product<F: Field>(a: &[F], b: &[F]) -> F {
     if cfg!(feature = "parallel") {
@@ -188,4 +201,76 @@ fn fold_mle_high_to_low_par<F: Field>(mle: &mut Vec<F>, challenge: F) {
     
     // deallocate the upper half
     mle.truncate(n_half);
+}
+
+
+pub fn fold_codeword_high_to_low<F: Field>(
+    values: &mut Vec<F>,
+    challenge: F,
+    encoding_scheme: &RandomFoldableCode<F>,
+    round: usize,
+) {
+    if cfg!(feature = "parallel") {
+        fold_codeword_high_to_low_par(values, challenge, encoding_scheme, round);
+    } else {
+        fold_codeword_high_to_low_seq(values, challenge, encoding_scheme, round);
+    }
+}
+
+fn fold_codeword_high_to_low_seq<F: Field>(
+    values: &mut Vec<F>,
+    challenge: F,
+    encoding_scheme: &RandomFoldableCode<F>,
+    round: usize,
+) {
+    profile!("FRI::fold_codeword_high_to_low_seq");
+
+    let stage_idx = encoding_scheme.log_rate + (encoding_scheme.max_log_h - 1 - round);
+    let level = encoding_scheme.get_level(stage_idx);
+    let half = values.len() / 2;
+
+    let (low_half, high_half) = values.split_at_mut(half);
+
+    for i in 0..half {
+        let low_i = low_half[i];
+        let high_i = high_half[i];
+        low_half[i] = interpolate2(
+            &[(level[i], low_i), (-level[i], high_i)],
+            challenge,
+        );
+    }
+    
+    // Deallocate the upper half
+    values.truncate(half);
+}
+
+/// Multi-threaded version of fold_codeword_high_to_low_seq
+fn fold_codeword_high_to_low_par<F: Field>(
+    values: &mut Vec<F>,
+    challenge: F,
+    encoding_scheme: &RandomFoldableCode<F>,
+    round: usize,
+) {
+    profile!("FRI::fold_codeword_high_to_low_par");
+
+    let stage_idx = encoding_scheme.log_rate + (encoding_scheme.max_log_h - 1 - round);
+    let level = encoding_scheme.get_level(stage_idx);
+    let half = values.len() / 2;
+    
+    // Split the vector into two mutable halves
+    let (low_half, high_half) = values.split_at_mut(half);
+    
+    // Write directly into the lower half using parallel iteration
+    low_half.par_iter_mut().enumerate().for_each(|(i, low_val)| {
+        profile!("hot loop");
+        
+        let high_i = high_half[i];
+        *low_val = interpolate2(
+            &[(level[i], *low_val), (-level[i], high_i)],
+            challenge,
+        );
+    });
+    
+    // Deallocate the upper half
+    values.truncate(half);
 }
