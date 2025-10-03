@@ -1,4 +1,5 @@
 pub mod field;
+pub mod fri;
 pub mod utils;
 pub mod sumcheck;
 pub mod mlecheck;
