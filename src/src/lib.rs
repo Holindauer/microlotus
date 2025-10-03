@@ -9,3 +9,4 @@ pub mod merkle_tree;
 pub mod basefold;
 pub mod tensor_algebra;
 pub mod pcs;
+pub mod zerocheck;
