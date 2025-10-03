@@ -33,6 +33,19 @@ pub fn interpolate2<F: Field>(points: &[(F, F)], x: F) -> F {
     a1 + (x - a0) * (b1 - a1) * (b0 - a0).invert()
 }
 
+/// evaluates the eq at a point succinctly
+#[inline(always)]
+pub fn eq_r_eval<F: Field>(x: &[F], r: &[F]) -> F {
+    debug_assert_eq!(x.len(), r.len());
+    let mut acc = F::ONE;
+    for (xi, ri) in x.iter().zip(r) {
+        // (1 - r) + (2r - 1) * x
+        let two_r_minus_one = *ri + *ri - F::ONE;
+        acc *= (F::ONE - *ri) + two_r_minus_one * *xi;
+    }
+    acc
+}
+
 pub fn inner_product<F: Field>(a: &[F], b: &[F]) -> F {
     if cfg!(feature = "parallel") {
         inner_product_par(a, b)
