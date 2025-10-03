@@ -287,3 +287,96 @@ fn fold_codeword_high_to_low_par<F: Field>(
     // Deallocate the upper half
     values.truncate(half);
 }
+
+pub fn quadratic_formula<F: Field>(a: F, b: F, c: F) -> (F, F) {
+    let two = F::ONE + F::ONE;
+    let four = two + two;
+    let discriminant = b * b - four * a * c;
+    let sqrt_discriminant = discriminant.sqrt().unwrap();
+    (
+        (-b + sqrt_discriminant) * (two * a).invert(),  
+        (-b - sqrt_discriminant) * (two * a).invert()
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::field::baby_bear::BabyBearField;
+    use rand::rngs::StdRng;
+    use rand::SeedableRng;
+
+    #[test]
+    fn test_inner_product_parallel_consistent() {
+        let mut rng = StdRng::seed_from_u64(0);
+
+        let a = random_mle::<BabyBearField>(&mut rng, 8);
+        let b = random_mle::<BabyBearField>(&mut rng, 8);
+        
+        let sequential_result = inner_product(&a, &b);
+        let parallel_result = inner_product_par(&a, &b);
+        
+        assert_eq!(sequential_result, parallel_result);
+    }
+
+    #[test]
+    fn test_fold_mle_low_to_high_inplace_par_consistent() {
+        let mut rng = StdRng::seed_from_u64(0);
+        
+        let mle = random_mle::<BabyBearField>(&mut rng, 8);
+        
+        let challenge = BabyBearField::random(&mut rng);
+        
+        let mut original_mle = mle.clone();
+        fold_mle_low_to_high_seq(&mut original_mle, challenge);
+        
+        let mut parallel_mle = mle.clone();
+        fold_mle_low_to_high_inplace_par(&mut parallel_mle, challenge);
+        
+        assert_eq!(original_mle, parallel_mle);
+    }
+
+    #[test]
+    fn test_fold_mle_high_to_low_par_consistent() {
+        let mut rng = StdRng::seed_from_u64(0);
+        
+        let mle = random_mle::<BabyBearField>(&mut rng, 8);
+        let challenge = BabyBearField::random(&mut rng);
+        
+        let mut original_mle = mle.clone();
+        fold_mle_high_to_low(&mut original_mle, challenge);
+
+        let mut parallel_mle = mle.clone();
+        fold_mle_high_to_low_par(&mut parallel_mle, challenge);
+
+        assert_eq!(original_mle, parallel_mle);
+    }
+
+    #[test]
+    fn test_tensor_expand_par_consistent() {
+        let mut rng = StdRng::seed_from_u64(0);
+        let challenges: Vec<BabyBearField> = (0..8).map(|_| BabyBearField::random(&mut rng)).collect();
+        
+        let original_result = tensor_expand_seq(&challenges);
+        let parallel_result = tensor_expand_par(&challenges);
+        
+        assert_eq!(original_result, parallel_result);
+    }
+
+    #[test]
+    fn test_quadratic_formula() {
+        let mut rng = StdRng::seed_from_u64(0);
+
+        // (x - m)(x - n) = x^2 - (m + n)x + mn
+        let m = BabyBearField::random(&mut rng);
+        let n = BabyBearField::random(&mut rng);
+        let a = BabyBearField::ONE;
+        let b = -(m + n);
+        let c = m * n;
+
+        let (root_1, root_2) = quadratic_formula(a, b, c);
+
+        assert_eq!(root_1, m);
+        assert_eq!(root_2, n);  
+    }
+}
