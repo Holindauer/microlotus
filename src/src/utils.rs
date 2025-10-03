@@ -1,0 +1,191 @@
+use crate::field::field::Field;
+use rand::Rng;
+use rayon::prelude::*;
+
+pub type Error = Box<dyn std::error::Error>;
+
+/// Macro to conditionally compile call stack instrumentation 
+/// depending on if the "profile" feature is enabled.
+#[macro_export]
+macro_rules! profile {
+    ($name:expr) => {
+        #[cfg(feature = "profile")]
+        let _span = tracing::debug_span!($name).entered();
+    };
+}
+
+#[inline(always)]
+pub fn random_mle<F: Field>(r: &mut impl Rng, n_vars: usize) -> Vec<F> {
+    (0..(1 << n_vars)).map(|_| F::random(r)).collect()
+}
+
+
+pub fn inner_product<F: Field>(a: &[F], b: &[F]) -> F {
+    if cfg!(feature = "parallel") {
+        inner_product_par(a, b)
+    } else {
+        inner_product_seq(a, b)
+    }
+}
+
+// Sequential inner product
+#[inline(always)]
+fn inner_product_seq<F: Field>(a: &[F], b: &[F]) -> F {
+    profile!("inner_product");
+
+    assert_eq!(a.len(), b.len());
+    (0..a.len()).fold(F::ZERO, |acc, i| acc + a[i] * b[i])
+}
+
+/// Multi threaded inner product
+#[inline(always)]
+fn inner_product_par<F: Field>(a: &[F], b: &[F]) -> F {
+    profile!("inner_product_parallel");
+    
+    assert_eq!(a.len(), b.len());
+    a.par_iter()
+        .zip(b.par_iter())
+        .map(|(&ai, &bi)| {
+            profile!("hot loop");
+            ai * bi
+        })
+        .reduce(|| F::ZERO, |acc, x| acc + x)
+}
+
+
+pub fn tensor_expand<F: Field>(challenges: &[F]) -> Vec<F> {
+    if cfg!(feature = "parallel") {
+        tensor_expand_par(challenges)
+    } else {
+        tensor_expand_seq(challenges)
+    }
+}
+
+
+#[inline(always)]
+fn tensor_expand_seq<F: Field>(challenges: &[F]) -> Vec<F> {
+    profile!("tensor_expand");
+    
+    let mut eq_r = vec![F::ONE; 1 << challenges.len()];
+    for i in 0..challenges.len() {
+        for h in 0..(1 << i) {
+            let temp = eq_r[h] * challenges[i];
+            eq_r[1 << i | h] = temp;
+            eq_r[h] -= temp;
+        }
+    }
+    eq_r
+}
+
+/// Multi-threaded tensor expansion
+/// Allocates a new vector of size 2^n_challenges 
+#[inline(always)]
+fn tensor_expand_par<F: Field + Send + Sync>(challenges: &[F]) -> Vec<F> {
+    profile!("tensor_expand_par");
+    
+    let mut eq_r = vec![F::ONE; 1 << challenges.len()];
+    
+    for i in 0..challenges.len() {
+        let chunk_size = 1 << i;
+        let (low_half, high_half) = eq_r.split_at_mut(chunk_size);
+        
+        low_half.par_iter_mut().zip(high_half.par_iter_mut()).for_each(|(low, high)| {
+            profile!("hot loop");
+
+            let temp = *low * challenges[i];
+            *high = temp;
+            *low -= temp;
+        });
+    }
+    
+    eq_r
+}
+
+
+
+pub fn fold_mle_low_to_high<F: Field>(mle: &mut Vec<F>, challenge: F) {
+    if cfg!(feature = "parallel") {
+        fold_mle_low_to_high_inplace_par(mle, challenge);
+    } else {
+        fold_mle_low_to_high_seq(mle, challenge)
+    }
+}
+
+// Folds a challenge into the low variables of an mle
+#[inline(always)]
+fn fold_mle_low_to_high_seq<F: Field>(mle: &mut Vec<F>, challenge: F) {
+    profile!("fold_mle_low_to_high_seq");
+    
+    let n_half = mle.len() >> 1;
+
+    *mle = (0..n_half).map(|i| {
+        let low_i = mle[i << 1];
+        let high_i = mle[(i << 1) | 1];
+        low_i + challenge * (high_i - low_i)
+    }).collect()
+}
+
+/// Multi threaded in place mle folding, low to high
+/// Hot loop happens at coefficient granularity. 
+/// Low to high requires an n/2 length memory allocation to avoid dirty reads in the hot loop.
+#[inline(always)]
+fn fold_mle_low_to_high_inplace_par<F: Field>(mle: &mut Vec<F>, challenge: F) {
+    profile!("fold_mle_low_to_high_inplace_par");
+
+    let n_half = mle.len() >> 1;
+
+    let folded_coeffs: Vec<F> = (0..n_half).into_par_iter().map(|i| {
+        profile!("hot loop");
+
+        let low_i = mle[i << 1];
+        let high_i = mle[(i << 1) | 1];
+        low_i + challenge * (high_i - low_i)
+    }).collect(); // allocation
+    
+    *mle = folded_coeffs;
+}
+
+pub fn fold_mle_high_to_low<F: Field>(mle: &mut Vec<F>, challenge: F) {
+    if cfg!(feature = "parallel") {
+        fold_mle_high_to_low_par(mle, challenge);
+    } else {
+        fold_mle_high_to_low_seq(mle, challenge);
+    }
+}
+
+// Folds a challenge into the high variables of an mle
+#[inline(always)]
+fn fold_mle_high_to_low_seq<F: Field>(mle: &mut Vec<F>, challenge: F) {
+    profile!("fold_mle_high_to_low");
+    
+    let n_half = mle.len() >> 1;
+    let (low_half, high_half) = mle.split_at_mut(n_half);
+
+    for i in 0..n_half {
+        low_half[i] = low_half[i] + challenge * (high_half[i] - low_half[i]);
+    }
+    
+    // deallocate the upper half
+    mle.truncate(n_half);
+}
+
+/// Multi threaded in place mle folding, high to low
+/// Hot loop happens at coefficient granularity.
+/// High to low does not require additions memory allocations and can write directly 
+/// into the lower half of the vector, then deallocate the upper half when done.
+#[inline(always)]
+fn fold_mle_high_to_low_par<F: Field>(mle: &mut Vec<F>, challenge: F) {
+    profile!("fold_mle_high_to_low_par");
+    
+    let n_half = mle.len() >> 1;
+    let (low_half, high_half) = mle.split_at_mut(n_half);
+    
+    // write directly into the lower half
+    low_half.par_iter_mut().enumerate().for_each(|(i, low_val)| {
+        profile!("hot loop");
+        *low_val = *low_val + challenge * (high_half[i] - *low_val);
+    });
+    
+    // deallocate the upper half
+    mle.truncate(n_half);
+}
