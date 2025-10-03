@@ -234,6 +234,7 @@ pub fn barrett_mod_257_u32(x: u32) -> u16 {
 mod tests {
     use super::*;
     use crate::field_unit_tests;
+    use rand::{rngs::StdRng, SeedableRng};
 
     field_unit_tests!(
         mod fermat_prime_field_unit,
@@ -241,6 +242,15 @@ mod tests {
         raw = |x: &crate::field::FermatPrimeField| x.0 as u64,
         n_bytes = 2
     );
+
+    #[test]
+    fn test_mod_sqrt() {
+        let mut rng = StdRng::seed_from_u64(0);
+        let a = FermatPrimeField::random(&mut rng);
+        let a_squared = a * a;
+        let sqrt = a_squared.sqrt().unwrap();
+        assert_eq!(sqrt * sqrt, a_squared);
+    }
 
     #[test]
     fn test_pseudo_mersenne_mod_257_u16() {
