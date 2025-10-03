@@ -56,6 +56,59 @@ impl Field for BabyBearField {
     fn to_bytes(&self) -> Vec<u8> {
         self.0.to_le_bytes().to_vec()
     }
+
+    // Tonelli–Shanks with p-1 = Q * 2^S (Q=15, S=27)
+    fn sqrt(&self) -> Option<Self> {
+
+        fn legendre(a: BabyBearField) -> u64 {
+            // 1 if residue, P-1 if non-residue, 0 if a ≡ 0
+            if a.is_zero() { return 0; }
+            let exp = (P - 1) / 2;
+            a.power(exp as u32).0
+        }
+            
+        // Baby Bear field constants
+        const P: u64 = (1 << 31) - (1 << 27) + 1;
+        const Q: u64 = 15; // (P-1) / 2^S where S=27
+        const S: u64 = 27; // P-1 = Q * 2^S
+    
+        if self.is_zero() { return Some(BabyBearField::ZERO); }
+        if legendre(*self) == P - 1 { return None; } // no root
+        
+        // Find a quadratic non-residue z. 11 works; verify and fall back if needed.
+        let mut z: u64 = 11;
+        if legendre(BabyBearField(z)) != P - 1 {
+            z = 2;
+            while legendre(BabyBearField(z)) != P - 1 { z += 1; }
+        }
+        
+        let z_field = BabyBearField(z);
+            
+        let mut c = z_field.power(Q as u32);
+        let mut x = self.power(((Q + 1) / 2) as u32);       
+        let mut t = self.power(Q as u32);     
+        let mut m = S;
+        
+        while t != BabyBearField::ONE {
+            let mut i: u64 = 1;
+            let mut t2i = t * t;
+            while t2i != BabyBearField::ONE {
+                i += 1;
+                t2i = t2i * t2i;
+                debug_assert!(i < m);
+            }
+            let mut b = c;
+            for _ in 0..(m - i - 1) {
+                b = b * b;
+            }
+            x = x * b;
+            let b2 = b * b;
+            t = t * b2;
+            c = b2;
+            m = i;
+        }
+        Some(x)
+    }
 }
 
 impl Add for BabyBearField {
@@ -125,6 +178,7 @@ impl ExtensionField<BabyBearField> for BabyBearField {
 mod tests {
     use super::*;
     use crate::field_unit_tests;
+    use rand::{rngs::StdRng, SeedableRng};
 
     field_unit_tests!(
         mod baby_bear_field_unit,
@@ -132,4 +186,13 @@ mod tests {
         raw = |x: &crate::field::BabyBearField| x.0,
         n_bytes = 8
     );
+
+    #[test]
+    fn test_mod_sqrt() {
+        let mut rng = StdRng::seed_from_u64(0);
+        let a = BabyBearField::random(&mut rng);
+        let a_squared = a * a;
+        let sqrt = a_squared.sqrt().unwrap();
+        assert_eq!(sqrt * sqrt, a_squared);
+    }
 }

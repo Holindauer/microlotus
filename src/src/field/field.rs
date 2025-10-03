@@ -60,4 +60,6 @@ pub trait Field:
 
         result
     }
+
+    fn sqrt(&self) -> Option<Self>;
 }
