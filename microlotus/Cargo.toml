@@ -23,3 +23,27 @@ path = "examples/pcs.rs"
 [[example]]
 name = "basefold"
 path = "examples/basefold.rs"
+
+[[example]]
+name = "zerocheck_basefold"
+path = "examples/zerocheck_basefold.rs"
+
+[[example]]
+name = "zerocheck_ring_switch_pcs"
+path = "examples/zerocheck_ring_switch_pcs.rs"
+
+[[example]]
+name = "interleaved_zerocheck_fri"
+path = "examples/interleaved_zerocheck_fri.rs"
+
+[[example]]
+name = "interleaved_sumcheck_fri_linear"
+path = "examples/interleaved_sumcheck_fri_linear.rs"
+
+[[example]]
+name = "interleaved_zerocheck_fri_multilinear"
+path = "examples/interleaved_zerocheck_fri_multilinear.rs"
+
+[[example]]
+name = "interleaved_zerocheck_fri_quadratic"
+path = "examples/interleaved_zerocheck_fri_quadratic.rs"
