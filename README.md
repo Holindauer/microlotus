@@ -2,6 +2,19 @@
 
 
 # Build
+
+### Rust flags and Environment Variables
+
+
+
+- For rayon multithreading, compile with *--features parallel* 
+
+- For perfetto instrumentation, compile with *--features profile* 
+
+- For both, *--featues "profile,parallel"*
+
+- Compiling with *RUSTFLAGS="-C target-cpu=native"* will result in architecture specific optimizations
+
 ### Tests
 
     cargo test                       # single threaded
@@ -24,3 +37,8 @@ Release build with perfetto call stack instrumentation
 
     # profile multi threaded
     RUSTFLAGS="-C target-cpu=native" cargo run --example pcs --release --featues "profile,parallel" 
+
+To run all examples under shared parameters,
+
+    cd examples
+    ./run_examples.sh
