@@ -1,15 +1,12 @@
 # Microlotus
 
-
 # Build
 
 ### Rust flags and Environment Variables
 
-
-
 - For rayon multithreading, compile with *--features parallel* 
 
-- For perfetto instrumentation, compile with *--features profile* 
+- For perfetto instrumentation, compile with *--features profile* . Note that profiling incurrs overhead for large workloads. This flag should be used for performance inspection, rather than benchmarking.
 
 - For both, *--featues "profile,parallel"*
 
