@@ -16,3 +16,4 @@ pub mod interleaved_zerocheck_fri_multilinear;  // multilinear packing on commit
 pub mod interleaved_sumcheck_fri_linear;        // linear packing on commitment
 pub mod speedy_spartan;
 pub mod shout;
+pub mod circuit;
