@@ -162,17 +162,19 @@ fn plonkish_satisfiability_check<F: Field>(
     let m = A.len();  
     let n = z.len();
 
-    // Row-wise mat-vec and constraint check
     for i in 0..m {
         let mut az = F::ZERO;
         let mut bz = F::ZERO;
         let mut cz = F::ZERO;
+        
         for j in 0..n {
             az += A[i][j] * z[j];
             bz += B[i][j] * z[j];
             cz += C[i][j] * z[j];
         }
-        let out = q_l[i]*az + q_r[i]*bz + q_o[i]*cz + q_m[i]*az*bz + q_c[i];
+
+        let out = q_l[i] * az + q_r[i] * bz + q_o[i] * cz + q_m[i] * az * bz + q_c[i];
+
         if out != F::ZERO { 
             return false; 
         }
@@ -232,11 +234,9 @@ pub fn example_circuit<F: Field>() -> Circuit<F> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rand::{rngs::StdRng, SeedableRng};
-    use crate::{field::{fermat::FermatPrimeField, fermat_tower::FermatTower, field::Field}};
+    use crate::{field::{fermat::FermatPrimeField, fermat_tower::FermatTower}};
     
     type F = FermatTower<FermatPrimeField>;
-    
 
     #[test]
     fn test_circuit() {
