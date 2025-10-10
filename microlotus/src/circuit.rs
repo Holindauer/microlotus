@@ -54,9 +54,6 @@ pub struct Circuit<F: Field> {
     pub q_r: Vec<F>,
     pub q_o: Vec<F>,
     pub q_c: Vec<F>,
-    pub addr_A: Vec<F>,
-    pub addr_B: Vec<F>,
-    pub addr_C: Vec<F>,
     pub gates: Vec<Gate<F>>,
 }
 
@@ -82,13 +79,8 @@ impl<F: Field> Circuit<F> {
         let mut q_m = vec![F::ZERO; m];
         let mut q_c = vec![F::ZERO; m];
 
-        let mut addr_A = vec![F::ZERO; m];
-        let mut addr_B = vec![F::ZERO; m];
-        let mut addr_C = vec![F::ZERO; m];
-
         // Build z by evaluating gates in order,
         // and fill (A,B,C) one-hots + q_* per row.
-        let mut address_i = F::ZERO;
         for (i, g) in gates.clone().iter().enumerate() {
             match g.op {
                 Op::Const => {
@@ -99,17 +91,6 @@ impl<F: Field> Circuit<F> {
 
                     C[i][i] = F::ONE;   // output lives in C
                     z.push(val);
-
-                    // The A,B matrices are canceled in the wiring by q_l and q_r
-                    // So we just arbitrarily set them to i in this case. But this
-                    // may need to be adjusted at some point for more explicit handling
-                    // of io than the current constant gate approach.
-                    addr_A[i] = address_i;
-                    addr_B[i] = address_i;
-                    addr_C[i] = address_i;
-                    
-                    // Increment address to the next round
-                    address_i += F::ONE;
                 }
 
                 Op::Add => {
@@ -129,15 +110,6 @@ impl<F: Field> Circuit<F> {
                     B[i][r] = F::ONE;
                     C[i][i] = F::ONE;
                     z.push(z[l] + z[r]);
-
-                    // addr_A(i) and addr_B(i) will already have been filled at this point
-                    // since the circuitry for those wires has already been filled in
-                    addr_A[i] = addr_A[l];
-                    addr_B[i] = addr_B[r];
-
-                    // The C address access the output of this gate, and is set to the current iteration idx
-                    addr_C[i] = address_i;
-                    address_i += F::ONE;
                 }
 
                 Op::Mul => {
@@ -160,20 +132,11 @@ impl<F: Field> Circuit<F> {
                     // compute output value
                     let out = z[l] * z[r];
                     z.push(out);
-
-                    // addr_A(i) and addr_B(i) will already have been filled at this point
-                    // since the circuitry for those wires has already been filled in
-                    addr_A[i] = addr_A[l];
-                    addr_B[i] = addr_B[r];
-
-                    // The C address access the output of this gate, and is set to the current iteration idx
-                    addr_C[i] = address_i;
-                    address_i += F::ONE;
                 }
             }
         }
 
-        Self { z, A, B, C, q_m, q_l, q_r, q_o, q_c, addr_A, addr_B, addr_C, gates }
+        Self { z, A, B, C, q_m, q_l, q_r, q_o, q_c, gates }
     }
 }
 
