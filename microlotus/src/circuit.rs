@@ -1,10 +1,10 @@
 use crate::field::field::Field;
 use rand::{rngs::StdRng, SeedableRng};
 
-#[derive(Debug, PartialEq)]
+#[derive(Debug, PartialEq, Clone)]
 pub enum Op { Add, Mul, Const }
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct Gate<F: Field> {
     pub op: Op,
     pub left_address: Option<usize>,
@@ -41,7 +41,7 @@ impl<F: Field> Gate<F> {
     }
 }
 
-// QAP circuit 
+// QAP circuit for speedy spartan
 #[derive(Debug)]
 #[allow(non_snake_case)]
 pub struct Circuit<F: Field> {
@@ -54,6 +54,10 @@ pub struct Circuit<F: Field> {
     pub q_r: Vec<F>,
     pub q_o: Vec<F>,
     pub q_c: Vec<F>,
+    pub addr_A: Vec<F>,
+    pub addr_B: Vec<F>,
+    pub addr_C: Vec<F>,
+    pub gates: Vec<Gate<F>>,
 }
 
 /// Circuit builder for quadratic arithmetic programs
@@ -78,9 +82,14 @@ impl<F: Field> Circuit<F> {
         let mut q_m = vec![F::ZERO; m];
         let mut q_c = vec![F::ZERO; m];
 
+        let mut addr_A = vec![F::ZERO; m];
+        let mut addr_B = vec![F::ZERO; m];
+        let mut addr_C = vec![F::ZERO; m];
+
         // Build z by evaluating gates in order,
         // and fill (A,B,C) one-hots + q_* per row.
-        for (i, g) in gates.iter().enumerate() {
+        let mut address_i = F::ZERO;
+        for (i, g) in gates.clone().iter().enumerate() {
             match g.op {
                 Op::Const => {
                     let val = g.value.expect("const gate must have a value");
@@ -90,6 +99,17 @@ impl<F: Field> Circuit<F> {
 
                     C[i][i] = F::ONE;   // output lives in C
                     z.push(val);
+
+                    // The A,B matrices are canceled in the wiring by q_l and q_r
+                    // So we just arbitrarily set them to i in this case. But this
+                    // may need to be adjusted at some point for more explicit handling
+                    // of io than the current constant gate approach.
+                    addr_A[i] = address_i;
+                    addr_B[i] = address_i;
+                    addr_C[i] = address_i;
+                    
+                    // Increment address to the next round
+                    address_i += F::ONE;
                 }
 
                 Op::Add => {
@@ -109,6 +129,15 @@ impl<F: Field> Circuit<F> {
                     B[i][r] = F::ONE;
                     C[i][i] = F::ONE;
                     z.push(z[l] + z[r]);
+
+                    // addr_A(i) and addr_B(i) will already have been filled at this point
+                    // since the circuitry for those wires has already been filled in
+                    addr_A[i] = addr_A[l];
+                    addr_B[i] = addr_B[r];
+
+                    // The C address access the output of this gate, and is set to the current iteration idx
+                    addr_C[i] = address_i;
+                    address_i += F::ONE;
                 }
 
                 Op::Mul => {
@@ -131,11 +160,20 @@ impl<F: Field> Circuit<F> {
                     // compute output value
                     let out = z[l] * z[r];
                     z.push(out);
+
+                    // addr_A(i) and addr_B(i) will already have been filled at this point
+                    // since the circuitry for those wires has already been filled in
+                    addr_A[i] = addr_A[l];
+                    addr_B[i] = addr_B[r];
+
+                    // The C address access the output of this gate, and is set to the current iteration idx
+                    addr_C[i] = address_i;
+                    address_i += F::ONE;
                 }
             }
         }
 
-        Self { z, A, B, C, q_m, q_l, q_r, q_o, q_c }
+        Self { z, A, B, C, q_m, q_l, q_r, q_o, q_c, addr_A, addr_B, addr_C, gates }
     }
 }
 
@@ -240,6 +278,7 @@ mod tests {
 
     #[test]
     fn test_circuit() {
+        // plonkish satisfiability check is done internally
         let _circuit = example_circuit::<F>();
     }
 }
