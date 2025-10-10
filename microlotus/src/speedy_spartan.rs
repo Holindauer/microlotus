@@ -1,103 +1,119 @@
-use crate::field::field::Field;
-use crate::circuit::Circuit;
-
-fn unit_vector<F: Field>(i: usize, length: usize) -> Vec<F> {
-    let mut vec = vec![F::ZERO; length];
-    vec[i] = F::ONE;
-    vec
-}
 
 
-/// nxm matrices A, B, C have rows that are one-hot vectors
-/// z is the witness vector
-/// q_m, q_l, q_r, q_m, q_c are m length vectors
-/// 
-/// 
-/// The plonkish satisfiability check is:
-/// 
-/// 0 = q_l ◦ Az + q_r ◦ Bz + q_o ◦ Cz + q_m ◦ Az ◦ Bz + q_c
-/// 
-fn plonkish_satisfiability_check<F: Field>(
-    A: Vec<Vec<F>>,
-    B: Vec<Vec<F>>,
-    C: Vec<Vec<F>>,
-    z: Vec<F>,
-    q_m: Vec<F>,
-    q_l: Vec<F>,
-    q_r: Vec<F>,
-    q_o: Vec<F>,
-    q_c: Vec<F>,
-) -> bool {
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use rand::{rngs::StdRng, SeedableRng};
+    use crate::{
+        field::{fermat::FermatPrimeField, fermat_tower::FermatTower, field::Field},
+        circuit::{Circuit, Gate, Op, example_circuit},
+        fri::{FRI, FRIProver},
+        random_foldable_code::RandomFoldableCode,
+        merkle_tree::MerkleTreeKeccak,
+        transcript::ProverTranscript,
+        utils::{tensor_expand, inner_product},
+        mlecheck::MleCheckProver,
+        sumcheck::{SumcheckProver, FoldDirection, check_round_msg_consistency_quadratic},
+    };
 
-    let n = A.len();
-    let m = A[0].len();
+    type F= FermatTower<FermatPrimeField>;
 
-    let mut Az = vec![F::ZERO; n];
-    let mut Bz = vec![F::ZERO; n];
-    let mut Cz = vec![F::ZERO; n];
+    const LOG_INV_RATE: usize = 1;
+    const NUM_FRI_QUERIES: usize = 1;
 
-    for i in 0..n {
-        for j in 0..m {
-            Az[i] += A[i][j] * z[j];
-            Bz[i] += B[i][j] * z[j];
-            Cz[i] += C[i][j] * z[j];
-        }
-    }
+    #[test]
+    fn test_speedy_spartan() {
+        let mut rng = StdRng::seed_from_u64(0u64);
 
+        let circuit = example_circuit::<F>();
 
-    for i in 0..m {
-        for j in 0..n {
-        }
-    }
-    true
-}
+        // z is the multilinear extension of the witness and IO lookup table
+        let z = circuit.z.clone();
 
-// #[cfg(test)]
-// mod tests {
-//     use std::iter::repeat_with;
+        let m = circuit.A.len(); // num constraints
+        let n = circuit.z.len(); // num witness elms + io
 
-//     use rand::{rngs::StdRng, SeedableRng};
-//     use crate::{
-//         field::{fermat::FermatPrimeField, fermat_tower::FermatTower, field::Field},
-//         circuit::{Circuit, Gate, Op},
-//     };
-
-//     use super::*;
-
-//     type F= FermatTower<FermatPrimeField>;
-
-
-//     #[test]
-//     fn test_plonkish_satisfiability_check() {
-//         let mut rng = StdRng::seed_from_u64(0);
-
-//         let m = 16;
-//         let n = 16;
-
-//         // manual circuit eval
-//         let x = F::random(&mut rng);
-//         let y = F::random(&mut rng);
-//         let w1 = x * y;
-//         let w2 = w1 + x;
-//         let w3 = w2 + y;
-//         let w4 = w3 * w3;
-//         let w5 = w4 * w4;
-//         let out = w5 * w5;
+        let s = m.ilog2() as usize;
+        let s_prime = n.ilog2() as usize;
+        assert_eq!(z.len(), 1 << s_prime);
         
+        // 0) Make sure both axes are powers of two
+        assert_eq!(m, 1 << s, "m must be power of two");
+        assert_eq!(n, 1 << s_prime, "n must be power of two");
+        
+        // z_A, z_B, z_C are mle of Az, Bz, Cz
+        let mut z_A = vec![];
+        let mut z_B = vec![];
+        let mut z_C = vec![];
+        for i in 0..m {
+            z_A.push((0..n).fold(F::ZERO, |acc, j| acc + circuit.A[i][j] * z[j]));
+            z_B.push((0..n).fold(F::ZERO, |acc, j| acc + circuit.B[i][j] * z[j]));
+            z_C.push((0..n).fold(F::ZERO, |acc, j| acc + circuit.C[i][j] * z[j]));
+        }
 
-//         let gates = vec![
-//             Gate::<F>::new(Op::Mul, 0, 1), // w1 = x*y, addr 2   
-//             Gate::<F>::new(Op::Add, 2, 0), // w2 = w1+x, addr 3
-//             Gate::<F>::new(Op::Add, 3, 1), // w3 = w2+y, addr 4
-//             Gate::<F>::new(Op::Mul, 4, 4), // w4 = w3*w3, addr 5
-//             Gate::<F>::new(Op::Mul, 5, 5), // w5 = w4*w4, addr 6
-//             Gate::<F>::new(Op::Mul, 6, 6), // w6 = w5*w5, addr 7
-//         ];
+        // f(x) =  q_l(x) ◦ z_A(x) + q_r(x) ◦ z_B(x) + q_o(x) ◦ z_C(x) + q_m(x) ◦ z_A(x) ◦ z_B(x) + q_c(x)
+        let mut f = vec![];
+        for x in 0..(1 << s) {
+            let f_x = circuit.q_l[x] * z_A[x] +
+                circuit.q_r[x] * z_B[x] +
+                circuit.q_o[x] * z_C[x] +
+                circuit.q_m[x] * z_A[x] * z_B[x] +
+                circuit.q_c[x];
+            f.push(f_x);
+        }
 
-//         let circuit = Circuit::new(gates, x, y);
+        // the prover commits to the witness w, say there is no public io, all private
+        let mut transcript = ProverTranscript::<F>::new(0u64);
+        let encoding_scheme: RandomFoldableCode<F> = 
+            RandomFoldableCode::new(s_prime, LOG_INV_RATE, &mut rng);
+        let mut fri: FRI<F, MerkleTreeKeccak> = FRI::new(s_prime, LOG_INV_RATE, &encoding_scheme);
 
-//         assert_eq!(out, *circuit.lookup_table.last().unwrap());
+        fri.commit(&z, &mut transcript).unwrap();
+
+        // verifier samples tau \in F^s
+        let tau = (0..s).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
+        let eq_tau = tensor_expand(&tau);
+        
+        // sanity check
+        let one_tau = eq_tau.iter().copied().fold(F::ZERO, |a,b| a + b);
+        assert_eq!(one_tau, F::ONE);
+
+        // sanity check that f(tau) = 0
+        let f_tau = inner_product(&f, &eq_tau);
+        assert_eq!(f_tau, F::ZERO);
 
 
-//     }
-// }
+
+        // run sumcheck on f eq_tau with claim = 0, folding challenges r
+        let mut sumcheck = MleCheckProver::new(f.clone(), eq_tau.clone(), F::ZERO, FoldDirection::LowToHigh);
+        let mut claim = sumcheck.claim;
+        let r = (0..s).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
+        for round in 0..s {
+            let g = sumcheck.execute().unwrap();
+            let chall = r[round];       // <-- natural order
+            let next_claim = check_round_msg_consistency_quadratic(&g, claim, r[round]);
+            sumcheck.fold(r[round]).unwrap();
+            claim = next_claim;
+        }
+
+        // final sumcheck check
+        let final_msg = sumcheck.finalize().unwrap();
+        let final_claim = final_msg[0] * final_msg[1];
+        assert_eq!(final_claim, claim, "final product check failed");
+
+        // verifier checks sumcheck claim against oracle query of f(tau) here from fri... (performative for test)
+        
+        let eq_r = tensor_expand(&r);
+        let eq_tau_of_r = inner_product(&eq_tau, &eq_r);
+        let f_of_r = inner_product(&f, &eq_r);
+
+        // The final_msg supposedly contains the evaluations of f(r) and eq(tau, r)
+        // check that this matches the actual evaluation of f(tau)
+        assert_eq!(f_of_r, final_msg[0]);
+        assert_eq!(eq_tau_of_r, final_msg[1]);
+
+        // And check the zerocheck assertion that f(tau) * eq(tau, r) = c = 0
+        assert_eq!(final_claim, f_of_r * eq_tau_of_r);
+        assert_eq!(final_claim, F::ZERO);
+    }
+}

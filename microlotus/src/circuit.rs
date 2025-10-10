@@ -1,5 +1,5 @@
 use crate::field::field::Field;
-use std::marker::PhantomData;
+use rand::{rngs::StdRng, SeedableRng};
 
 #[derive(Debug, PartialEq)]
 pub enum Op { Add, Mul, Const }
@@ -39,22 +39,11 @@ impl<F: Field> Gate<F> {
             value: Some(value) 
         }
     }
-
-    // pub fn const(value: F) -> Self {
-    //     Self { op: Op::Const, left_address: 0, right_address: 0, _phantom: PhantomData }
-    // }
-
-    // pub fn eval(&self, values: &[F]) -> F {
-    //     match self.op {
-    //         Op::Add => values[self.left_address] + values[self.right_address],
-    //         Op::Mul => values[self.left_address] * values[self.right_address],
-    //         Op::Const => values[self.left_address],
-    //     }
-    // }
 }
 
 // QAP circuit 
 #[derive(Debug)]
+#[allow(non_snake_case)]
 pub struct Circuit<F: Field> {
     pub z: Vec<F>,
     pub A: Vec<Vec<F>>,
@@ -69,50 +58,7 @@ pub struct Circuit<F: Field> {
 
 /// Circuit builder for quadratic arithmetic programs
 impl<F: Field> Circuit<F> {
-    // pub fn new(gates: Vec<Gate<F>>, m: usize, n: usize) {
-    //     //-> Self {
-
-    //     // One-hot wiring matrices A,B,C: m rows × n cols
-    //     let mut A = vec![vec![F::ZERO; n]; m];
-    //     let mut B = vec![vec![F::ZERO; n]; m];
-    //     let mut C = vec![vec![F::ZERO; n]; m];
-        
-    //     // Selector columns
-    //     let mut q_l = vec![F::ZERO; m];
-    //     let mut q_r = vec![F::ZERO; m];
-    //     let mut q_o = vec![F::ZERO; m];
-    //     let mut q_m = vec![F::ZERO; m];
-    //     let mut q_c = vec![F::ZERO; m];
-
-    //     for (i, g) in gates.iter().enumerate() {
-
-    //         if g.op == Op::Add {
-
-    //         }
-    //         // match g.op {
-    //         //     Op::Add => {
-    //         //     }
-    //         //     Op::Mul => {
-    //         //     }
-    //         //     Op::Const => {
-    //         //     }
-    //         // }
-    //     }
-
-    //     // let mut lookup_table = vec![];    // addresses 0,1
-    //     // let mut left_addresses = vec![];
-    //     // let mut right_addresses = vec![];
-
-    //     // for g in &gates {
-    //     //     let out = g.eval(&lookup_table);
-    //     //     lookup_table.push(out);            
-    //     //     left_addresses.push(g.left_address);
-    //     //     right_addresses.push(g.right_address);
-    //     // }
-
-    //     // Self { lookup_table, left_addresses, right_addresses, gates }
-    // }
-
+    #[allow(non_snake_case)]
     pub fn new(gates: Vec<Gate<F>>) -> Self {
         let m = gates.len();
         let n = m; // one output per gate
@@ -138,14 +84,11 @@ impl<F: Field> Circuit<F> {
             match g.op {
                 Op::Const => {
                     let val = g.value.expect("const gate must have a value");
-
-                    // enforce: z[i] - val = 0  → q_l=1, q_c=-val, a_i = i
-                    q_l[i] = F::ONE;
+                    // enforce: z_c - val = 0  by weights q_o=1, q_c=-val, c_i = i
+                    q_o[i] = F::ONE;
                     q_c[i] = -val;
 
-                    // one hot encode index i to sepcify that the 
-                    // ith value of z is the constant value
-                    A[i][i] = F::ONE;
+                    C[i][i] = F::ONE;   // output lives in C
                     z.push(val);
                 }
 
@@ -154,7 +97,7 @@ impl<F: Field> Circuit<F> {
                     let r = g.right_address.expect("Add gate missing right_address");
                     assert!(l < z.len() && r < z.len()); // must be prior outputs
 
-                    // enforce: z[l] + z[r] - z[i] = 0
+                    // enforce: z[l] + z[r] - z[i] = 0 by weights q_l=1, q_r=1, q_o=-1
                     q_l[i] = F::ONE;
                     q_r[i] = F::ONE;
                     q_o[i] = -F::ONE;
@@ -174,7 +117,7 @@ impl<F: Field> Circuit<F> {
                     assert!(l < z.len() && r < z.len(),
                         "Mul gate inputs must reference prior outputs");
 
-                    // enforce: z[l]*z[r] - z[i] = 0
+                    // enforce: z[l]*z[r] - z[i] = 0 by weights q_m=1, q_o=-1
                     q_m[i] = F::ONE;
                     q_o[i] = -F::ONE;
 
@@ -196,63 +139,107 @@ impl<F: Field> Circuit<F> {
     }
 }
 
+/// n x m matrices A, B, C have rows that are one-hot vectors
+/// z is the witness vector
+/// q_m, q_l, q_r, q_m, q_c are m length vectors
+/// 
+/// 
+/// The plonkish satisfiability check is:
+/// 
+/// 0 = q_l ◦ Az + q_r ◦ Bz + q_o ◦ Cz + q_m ◦ Az ◦ Bz + q_c
+#[allow(non_snake_case)]
+fn plonkish_satisfiability_check<F: Field>(
+    A: &Vec<Vec<F>>,
+    B: &Vec<Vec<F>>,
+    C: &Vec<Vec<F>>,
+    z: &Vec<F>,
+    q_m: &Vec<F>,
+    q_l: &Vec<F>,
+    q_r: &Vec<F>,
+    q_o: &Vec<F>,
+    q_c: &Vec<F>,
+) -> bool {
+    let m = A.len();  
+    let n = z.len();
+
+    // Row-wise mat-vec and constraint check
+    for i in 0..m {
+        let mut az = F::ZERO;
+        let mut bz = F::ZERO;
+        let mut cz = F::ZERO;
+        for j in 0..n {
+            az += A[i][j] * z[j];
+            bz += B[i][j] * z[j];
+            cz += C[i][j] * z[j];
+        }
+        let out = q_l[i]*az + q_r[i]*bz + q_o[i]*cz + q_m[i]*az*bz + q_c[i];
+        if out != F::ZERO { 
+            return false; 
+        }
+    }
+
+    true
+}
+
+#[allow(non_snake_case)]
+pub fn example_circuit<F: Field>() -> Circuit<F> {
+    let mut rng = StdRng::seed_from_u64(0);
+
+    let x = F::random(&mut rng); // addr 1
+    let y = F::random(&mut rng); // addr 2
+
+    // manual circuit eval
+    let g1 = x;
+    let g2 = y;
+    let g3 = g1 * g2;
+    let g4 = g3 + x;
+    let g5 = g4 + y;
+    let g6 = g5 * g5;
+    let g7 = g6 + g6;
+    let g8 = g7 * g7;
+
+    let gates = vec![
+        Gate::<F>::constant(x), // g1 = x
+        Gate::<F>::constant(y), // g2 = y
+        Gate::<F>::mul(0, 1),   // g3 = g1 * g2
+        Gate::<F>::add(2, 0),   // g4 = g3 + x
+        Gate::<F>::add(3, 1),   // g5 = g4 + y
+        Gate::<F>::mul(4, 4),   // g6 = g5 * g5
+        Gate::<F>::add(5, 5),   // g7 = g6 + g6
+        Gate::<F>::mul(6, 6),   // g8 = g7 * g7
+    ];
+
+    let circuit = Circuit::new(gates);
+
+    // check final value in z vector is the correct circuit output
+    assert!(circuit.z.last().unwrap() == &g8);
+
+    assert!(plonkish_satisfiability_check(
+        &circuit.A, 
+        &circuit.B, 
+        &circuit.C, 
+        &circuit.z, 
+        &circuit.q_m, 
+        &circuit.q_l, 
+        &circuit.q_r, 
+        &circuit.q_o, 
+        &circuit.q_c
+    ));
+
+    circuit
+}
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use rand::{rngs::StdRng, SeedableRng};
+    use crate::{field::{fermat::FermatPrimeField, fermat_tower::FermatTower, field::Field}};
+    
+    type F = FermatTower<FermatPrimeField>;
+    
 
-
-    #[cfg(test)]
-    mod tests {
-        use super::*;
-        use rand::{rngs::StdRng, SeedableRng};
-        use crate::{field::{fermat::FermatPrimeField, fermat_tower::FermatTower, field::Field}};
-    
-        type F = FermatTower<FermatPrimeField>;
-    
-        fn example_circuit() {
-        //  -> (Circuit<F>, F, F) {
-            let mut rng = StdRng::seed_from_u64(0);
-    
-            let x = F::random(&mut rng); // addr 1
-            let y = F::random(&mut rng); // addr 2
-    
-            // manual circuit eval
-            let g1 = x;
-            let g2 = y;
-            let g3 = g1 * g2;
-            let g4 = g3 + x;
-            let g5 = g4 + y;
-            let g6 = g5 * g5;
-            let g7 = g6 + g6;
-            let g8 = g7 * g7;
-        
-    
-            let gates = vec![
-                Gate::<F>::constant(x), // g1 = x
-                Gate::<F>::constant(y), // g2 = y
-                Gate::<F>::mul(0, 1),   // g3 = g1 * g2
-                Gate::<F>::add(2, 0),   // g4 = g3 + x
-                Gate::<F>::add(3, 1),   // g5 = g4 + y
-                Gate::<F>::mul(4, 4),   // g6 = g5 * g5
-                Gate::<F>::add(5, 5),   // g7 = g6 + g6
-                Gate::<F>::mul(6, 6),   // g8 = g7 * g7
-            ];
-
-    
-            let circuit = Circuit::new(gates);
-
-            // check final value in z vector is the correct circuit output
-            assert!(circuit.z.last().unwrap() == &g8);
-        }
-    
-        #[test]
-        fn test_circuit() {
-            example_circuit();
-            // internal asserts will fail if the circuit itself is not correct
-            // let (_circuit, _x, _y) = example_circuit();
-        }
-    
-        
+    #[test]
+    fn test_circuit() {
+        let _circuit = example_circuit::<F>();
     }
 }
