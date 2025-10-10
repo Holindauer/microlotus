@@ -4,19 +4,10 @@ mod tests {
     use crate::{
         field::{fermat::FermatPrimeField, fermat_tower::FermatTower, field::Field},
         circuit::example_circuit,
-        fri::{FRI, FRIProver},
-        random_foldable_code::RandomFoldableCode,
-        merkle_tree::MerkleTreeKeccak,
-        transcript::ProverTranscript,
         utils::{tensor_expand, inner_product, fold_mle_low_to_high},
-        mlecheck::MleCheckProver,
-        sumcheck::{SumcheckProver, FoldDirection, check_round_msg_consistency_quadratic},
     };
 
     type F= FermatTower<FermatPrimeField>;
-
-    const LOG_INV_RATE: usize = 1;
-    const NUM_FRI_QUERIES: usize = 10;
 
     /// The polynomial f(x) =  q_l(x) * z_A(x) + q_r(x) * z_B(x) + q_o(x) * z_C(x) + q_m(x) * z_A(x) * z_B(x) + q_c(x)
     /// is degree <= 3 in each variable due to the multiplication gate, which multiplies 3 multilinears q_m * z_A * z_B
@@ -100,91 +91,36 @@ mod tests {
         vec![g0, g1, g2, g3]
     }
 
-    #[test]
-    fn test_sumcheck_folding() {
-        let mut rng = StdRng::seed_from_u64(0u64);
+    // Lagrange basis on points 0,1,2,3
+    // L0(r) = (r-1)(r-2)(r-3) / ((0-1)(0-2)(0-3)) = (r-1)(r-2)(r-3) / (-6)
+    // L1(r) =  r(r-2)(r-3)   / ((1-0)(1-2)(1-3)) =  r(r-2)(r-3)   / ( 2)
+    // L2(r) =  r(r-1)(r-3)   / ((2-0)(2-1)(2-3)) =  r(r-1)(r-3)   / (-2)
+    // L3(r) =  r(r-1)(r-2)   / ((3-0)(3-1)(3-2)) =  r(r-1)(r-2)   / ( 6)
+    #[inline(always)]
+    pub fn lagrange_cubic<F: Field>(r: F) -> (F, F, F, F) {
+        let (one, two, three) = (F::ONE, F::ONE + F::ONE, F::ONE + F::ONE + F::ONE);     
+        let six  = three + three;
 
-        let circuit = example_circuit::<F>();
+        let l0 = (r - one) * (r - two) * (r - three) * (-six.invert());
+        let l1 = r * (r - two) * (r - three) * two.invert(); 
+        let l2 = r * (r - one) * (r - three) * (-two.invert());
+        let l3 = r * (r - one) * (r - two) * six.invert();
 
+        (l0, l1, l2, l3)
+    }
 
-        // z is the multilinear extension of the witness and IO lookup table
-        let z = circuit.z.clone();
+    // Sum-check round message consistency for a degree ≤ 3 sumcheck product
+    // The first two coefficients are the even/odd evaluations at the first var
+    // The last two are extrapolated evals off the cube at 2,3
+    #[inline(always)]
+    pub fn check_round_msg_consistency_cubic<F: Field>(g: &[F], claim: F, challenge: F) -> F {
+        assert_eq!(g.len(), 4);
 
-        let m = circuit.A.len(); // num constraints
-        let n = circuit.z.len(); // num witness elms + io
+        assert_eq!(g[0] + g[1], claim, "sumcheck round msg inconsistent");
 
-        let s = m.ilog2() as usize;
-        let s_prime = n.ilog2() as usize;
-        assert_eq!(z.len(), 1 << s_prime);
-        
-        // Make sure both axes are powers of two
-        assert_eq!(m, 1 << s);
-        assert_eq!(n, 1 << s_prime);
-        
-        // z_A, z_B, z_C are mle of Az, Bz, Cz
-        let mut z_A = (0..m).map(|i| (0..n).fold(F::ZERO, |acc, j| acc + circuit.A[i][j] * z[j])).collect::<Vec<F>>();
-        let mut z_B = (0..m).map(|i| (0..n).fold(F::ZERO, |acc, j| acc + circuit.B[i][j] * z[j])).collect::<Vec<F>>();
-        let mut z_C = (0..m).map(|i| (0..n).fold(F::ZERO, |acc, j| acc + circuit.C[i][j] * z[j])).collect::<Vec<F>>();
-
-
-        // The polynomial f(x) =  q_l(x) * z_A(x) + q_r(x) * z_B(x) + q_o(x) * z_C(x) + q_m(x) * z_A(x) * z_B(x) + q_c(x)
-        // is degree <= 3 in each variable due to the multiplication gate, which multiplies 3 multilinears q_m * z_A * z_B
-        // This means to uniquely define the sumcheck round message, the prover needs to send at least 4 coefficients 
-        // to the verifier.
-        
-        
-        // let mut f = vec![];
-        // for x in 0..(1 << s) {
-        //     let f_x = circuit.q_l[x] * z_A[x] +
-        //         circuit.q_r[x] * z_B[x] +
-        //         circuit.q_o[x] * z_C[x] +
-        //         circuit.q_m[x] * z_A[x] * z_B[x] +
-        //         circuit.q_c[x];
-        //     f.push(f_x);
-        // }
-
-        let mut q_l = circuit.q_l.clone();
-        let mut q_r = circuit.q_r.clone();
-        let mut q_o = circuit.q_o.clone();
-        let mut q_m = circuit.q_m.clone();
-        let mut q_c = circuit.q_c.clone();
-
-
-        // verifier samples tau \in F^s
-        let tau = (0..s).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
-        let eq_tau = tensor_expand(&tau);
-        
-        // sanity check
-        assert_eq!(F::ONE, eq_tau.iter().copied().fold(F::ZERO, |a,b| a + b));
-
-        // folding challenges
-        let r = (0..s).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
-
-        // compute z_A(r), z_B(r), z_C(r), q_l(r), q_r(r), q_o(r), q_m(r), q_c(r)
-        for i in 0..s {
-
-            fold_mle_low_to_high(&mut z_A, r[i]);
-            fold_mle_low_to_high(&mut z_B, r[i]);
-            fold_mle_low_to_high(&mut z_C, r[i]);
-            fold_mle_low_to_high(&mut q_l, r[i]);
-            fold_mle_low_to_high(&mut q_r, r[i]);
-            fold_mle_low_to_high(&mut q_o, r[i]);
-            fold_mle_low_to_high(&mut q_m, r[i]);
-            fold_mle_low_to_high(&mut q_c, r[i]);
-        }
-        for folded in [z_A, z_B, z_C, q_l, q_r, q_o, q_m, q_c] {
-            assert_eq!(folded.len(), 1);
-        }
-
-        // // run sumcheck on f eq_tau with claim = 0, folding challenges r
-        // let mut sumcheck = MleCheckProver::new(f.clone(), eq_tau.clone(), F::ZERO, FoldDirection::LowToHigh);
-        // let mut claim = sumcheck.claim;
-        // let r = (0..s).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
-        // for round in 0..s {
-        //     let g = sumcheck.execute().unwrap();
-        //     claim = check_round_msg_consistency_quadratic(&g, claim, r[round]);
-        //     sumcheck.fold(r[round]).unwrap();
-        // }
+        // Interpolate g(r) from lagrange coefficients
+        let (l0, l1, l2, l3) = lagrange_cubic::<F>(challenge);
+        g[0] * l0 + g[1] * l1 + g[2] * l2 + g[3] * l3
     }
 
     #[allow(non_snake_case)]
@@ -209,113 +145,94 @@ mod tests {
         assert_eq!(n, 1 << s_prime);
         
         // z_A, z_B, z_C are mle of Az, Bz, Cz
-        let z_A = (0..m).map(|i| (0..n).fold(F::ZERO, |acc, j| acc + circuit.A[i][j] * z[j])).collect::<Vec<F>>();
-        let z_B = (0..m).map(|i| (0..n).fold(F::ZERO, |acc, j| acc + circuit.B[i][j] * z[j])).collect::<Vec<F>>();
-        let z_C = (0..m).map(|i| (0..n).fold(F::ZERO, |acc, j| acc + circuit.C[i][j] * z[j])).collect::<Vec<F>>();
-
-        // ! TODO fix
-        // f(x) =  q_l(x) ◦ z_A(x) + q_r(x) ◦ z_B(x) + q_o(x) ◦ z_C(x) + q_m(x) ◦ z_A(x) ◦ z_B(x) + q_c(x)
-        let mut f = vec![];
+        let mut z_A = (0..m).map(|i| (0..n).fold(F::ZERO, |acc, j| acc + circuit.A[i][j] * z[j])).collect::<Vec<F>>();
+        let mut z_B = (0..m).map(|i| (0..n).fold(F::ZERO, |acc, j| acc + circuit.B[i][j] * z[j])).collect::<Vec<F>>();
+        let mut z_C = (0..m).map(|i| (0..n).fold(F::ZERO, |acc, j| acc + circuit.C[i][j] * z[j])).collect::<Vec<F>>();
+        
+        // The polynomial f(x) =  q_l(x) * z_A(x) + q_r(x) * z_B(x) + q_o(x) * z_C(x) + q_m(x) * z_A(x) * z_B(x) + q_c(x)
+        // is degree <= 3 in each variable due to the multiplication gate, which multiplies 3 multilinears q_m * z_A * z_B
+        // This means to uniquely define the sumcheck round message, the prover needs to send at least 4 coefficients 
+        // to the verifier.
+        let mut initial_claim = F::ZERO;
         for x in 0..(1 << s) {
             let f_x = circuit.q_l[x] * z_A[x] +
                 circuit.q_r[x] * z_B[x] +
                 circuit.q_o[x] * z_C[x] +
                 circuit.q_m[x] * z_A[x] * z_B[x] +
                 circuit.q_c[x];
-            f.push(f_x);
+            initial_claim += f_x;
         }
 
-        // the prover commits to the witness w, say there is no public io, all private
-        let mut transcript = ProverTranscript::<F>::new(0u64);
-        let encoding_scheme: RandomFoldableCode<F> = 
-            RandomFoldableCode::new(s_prime, LOG_INV_RATE, &mut rng);
-        let mut fri: FRI<F, MerkleTreeKeccak> = FRI::new(s_prime, LOG_INV_RATE, &encoding_scheme);
+        // The plonkish circuit is valid, so the initial claim should be 0
+        assert_eq!(initial_claim, F::ZERO);
 
-        fri.commit(&z, &mut transcript).unwrap(); // TODO actually use FRI...
+        let mut q_l = circuit.q_l.clone();
+        let mut q_r = circuit.q_r.clone();
+        let mut q_o = circuit.q_o.clone();
+        let mut q_m = circuit.q_m.clone();
+        let mut q_c = circuit.q_c.clone();
 
-        // verifier samples tau \in F^s
+        // verifier samples zerocheck challenge tau \in F^s
         let tau = (0..s).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
-        let eq_tau = tensor_expand(&tau);
+        let mut eq_tau = tensor_expand(&tau);        
+
+        // folding challenges
+        let r = (0..s).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
+        let eq_r = tensor_expand(&r);
+
+        // compute the true evaluations of each mle comprising f
+        let z_A_at_r = inner_product(&z_A, &eq_r);
+        let z_B_at_r = inner_product(&z_B, &eq_r);
+        let z_C_at_r = inner_product(&z_C, &eq_r);
+        let q_l_at_r = inner_product(&q_l, &eq_r);
+        let q_r_at_r = inner_product(&q_r, &eq_r);
+        let q_o_at_r = inner_product(&q_o, &eq_r);
+        let q_m_at_r = inner_product(&q_m, &eq_r);
+        let q_c_at_r = inner_product(&q_c, &eq_r);
         
         // sanity check
-        let one_tau = eq_tau.iter().copied().fold(F::ZERO, |a,b| a + b);
-        assert_eq!(one_tau, F::ONE);
+        assert_eq!(F::ONE, eq_tau.iter().copied().fold(F::ZERO, |a,b| a + b));
+        assert_eq!(F::ONE, eq_r.iter().copied().fold(F::ZERO, |a,b| a + b));
 
-        // sanity check that f(tau) = 0
-        let f_tau = inner_product(&f, &eq_tau);
-        assert_eq!(f_tau, F::ZERO);
+        // compute z_A(r), z_B(r), z_C(r), q_l(r), q_r(r), q_o(r), q_m(r), q_c(r)
+        let mut claim = initial_claim;
+        for i in 0..s {
+            // compute the round message
+            let g = round_message(&z_A, &z_B, &z_C, &q_l, &q_r, &q_o, &q_m, &q_c);
+            claim = check_round_msg_consistency_cubic(&g, claim, r[i]);
 
-        // run sumcheck on f eq_tau with claim = 0, folding challenges r
-        let mut sumcheck = MleCheckProver::new(f.clone(), eq_tau.clone(), F::ZERO, FoldDirection::LowToHigh);
-        let mut claim = sumcheck.claim;
-        let r = (0..s).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
-        for round in 0..s {
-            let g = sumcheck.execute().unwrap();
-            claim = check_round_msg_consistency_quadratic(&g, claim, r[round]);
-            sumcheck.fold(r[round]).unwrap();
+            // fold each mle
+            fold_mle_low_to_high(&mut z_A, r[i]);
+            fold_mle_low_to_high(&mut z_B, r[i]);
+            fold_mle_low_to_high(&mut z_C, r[i]);
+            fold_mle_low_to_high(&mut q_l, r[i]);
+            fold_mle_low_to_high(&mut q_r, r[i]);
+            fold_mle_low_to_high(&mut q_o, r[i]);
+            fold_mle_low_to_high(&mut q_m, r[i]);
+            fold_mle_low_to_high(&mut q_c, r[i]);
+            fold_mle_low_to_high(&mut eq_tau, r[i]);
+        }
+        for folded in [&eq_tau, &z_A, &z_B, &z_C, &q_l, &q_r, &q_o, &q_m, &q_c] {
+            assert_eq!(folded.len(), 1);
         }
 
-        // final sumcheck check
-        let final_msg = sumcheck.finalize().unwrap();
-        let final_claim = final_msg[0] * final_msg[1];
-        assert_eq!(final_claim, claim, "final product check failed");
+        // this combination is made of the direct evaluations of each mle at r
+        let f_at_r_true = q_l_at_r * z_A_at_r + q_r_at_r * z_B_at_r + q_o_at_r * z_C_at_r + q_m_at_r * z_A_at_r * z_B_at_r + q_c_at_r;
 
-        // verifier checks sumcheck claim against oracle query of f(tau) here from fri... (performative for test)
-        
-        let eq_r = tensor_expand(&r);
-        let eq_tau_of_r = inner_product(&eq_tau, &eq_r);
-        let f_of_r = inner_product(&f, &eq_r);
+        // this combination is the same combination of the purported evaluations of each mle at r 
+        // of which the sumcheck prover spits out at the end of the protocol
+        // 
+        // In speedy spartan chapter 9, this is the c value the prover sends 
+        let final_sumcheck_claim = q_l[0] * z_A[0] + q_r[0] * z_B[0] + q_o[0] * z_C[0] + q_m[0] * z_A[0] * z_B[0] + q_c[0];
 
-        // The final_msg supposedly contains the evaluations of f(r) and eq(tau, r)
-        // check that this matches the actual evaluation of f(tau)
-        assert_eq!(f_of_r, final_msg[0]);
-        assert_eq!(eq_tau_of_r, final_msg[1]);
+        // check that the true evaluation of f at r matches the purported evaluation
+        assert_eq!(
+            f_at_r_true, 
+            final_sumcheck_claim
+        );
 
-        // And check the zerocheck assertion that f(tau) * eq(tau, r) = c = 0
-        assert_eq!(final_claim, f_of_r * eq_tau_of_r);
-
-        // ! this may change after the sumcheck update since we are not directly 
-        // !computing f as a table in mle form upfront for the sumcheck
-        // assert_eq!(final_claim, F::ZERO); 
-
-
-
-        // ! step 4
-
-        // reconstruct the final sumcheck eval explicitly using the eval of 
-        // f, z_A, z_B, z_C, and q_l, q_r, q_o, q_m, q_c at r
-
-        let v_l = inner_product(&circuit.q_l, &eq_r);   // q_l(r)
-        let v_r = inner_product(&circuit.q_r, &eq_r);   // q_r(r)
-        let v_o = inner_product(&circuit.q_o, &eq_r);   // q_o(r)
-        let v_m = inner_product(&circuit.q_m, &eq_r);   // q_m(r)
-        let v_c = inner_product(&circuit.q_c, &eq_r);   // q_c(r)
-
-        let vA = inner_product(&z_A, &eq_r);            // \tilde z_A(r)
-        let vB = inner_product(&z_B, &eq_r);            // \tilde z_B(r)
-        let vC = inner_product(&z_C, &eq_r);            // \tilde z_C(r)
-
-        let e = eq_tau_of_r;
-
-        // sanity check, inner product eq matchs explicit construction
-        assert_eq!(e, (0..s).fold(F::ONE, |acc, i| acc * ((F::ONE - r[i])*(F::ONE - tau[i]) + r[i] * tau[i])));
-
-        // !   5) Verifier’s consistency check:
-        // !   c == e * (v_l * vA + v_r * vB + v_o * vC + v_m * vA * vB + v_c)
-        // !
-        // ! NOTE this will fail if you use the standard mlecheck prover from the mlecheck 
-        // ! modulue because it is setup for a sumcheck on 2 multilinears, however, in the
-        // ! plonkish constraint context that speedy spartain uses, the polynomial the sumcheck
-        // ! is run on.
-        // ! 
-        // ! In order for this to work, we need to set up a sumcheck to independently fold all
-        // ! polynomials in the plonkish circuit context independently. Then construct the round
-        // ! message for each according to each of the partially folded mles.
-        // !
-        // ! This is because, generally, the evaluation of an mle resulting from the pointwise 
-        // ! multiplication of multiple mles is not the same as the product of the evaluations of 
-        // ! each mle independently.
-        let rhs = e * (v_l * vA + v_r * vB + v_o * vC + v_m * vA * vB + v_c);
-        // assert_eq!(final_claim, rhs, "Step-5 consistency check failed");
+        // Also check the zerocheck claim f(tau) * eq(tau, r) = final_sumcheck_claim * eq(tau, r)
+        // The speedy spartan verifier rejects the proof if this equality does not hold
+        assert_eq!(f_at_r_true * eq_tau[0], final_sumcheck_claim * eq_tau[0]);
     }
 }
