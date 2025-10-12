@@ -1,6 +1,7 @@
 use crate::field::Field;
 use crate::speedy_spartan::{round_message, check_round_msg_consistency_cubic};
 use crate::utils::fold_mle_low_to_high;
+use crate::sumcheck::{check_round_msg_consistency_quadratic};
 
 // flattens an m x n matrix into a vector of length m*n
 #[allow(non_snake_case)]
@@ -25,6 +26,90 @@ mod tests {
 
     type F = FermatTower<FermatPrimeField>;
 
+    // invoked for first k variables in shout
+    #[allow(non_snake_case)]
+    fn round_message_k_variables<F: Field>(eq_r: &[F], addr_M: &[F], z: &[F]) -> [F; 3] {
+        let n = z.len();
+        let m = addr_M.len() / n;
+        debug_assert!(n.is_power_of_two() && m * n == addr_M.len());
+
+        let n_half = n >> 1;
+        let (mut g0, mut g1, mut g2) = (F::ZERO, F::ZERO, F::ZERO);
+        let two = F::ONE + F::ONE;
+        for j in 0..m {
+
+            let e = eq_r[j];  // The eq_r j vars fixed over initial rounds
+
+            let row = &addr_M[j * n .. (j + 1) * n];
+
+            for i in 0..n_half {
+                let k_lo = 2*i;
+                let k_hi = k_lo + 1;
+
+                let a0 = row[k_lo];
+                let a1 = row[k_hi];
+                let da = a1 - a0;
+
+                let z0 = z[k_lo];
+                let z1 = z[k_hi];
+                let dz = z1 - z0;
+
+                // g(0), g(1)
+                g0 += e * a0 * z0;
+                g1 += e * a1 * z1;
+
+                // g(2) = e * (a0 + 2*da) * (z0 + 2*dz)
+                g2 += e * (a0 + two * da) * (z0 + two * dz);
+            }
+        }
+
+        [g0, g1, g2]
+    }
+
+    // invoked for the remaining j variables in shout
+    #[allow(non_snake_case)]
+    fn round_message_j_variables<F: Field>(eq_r: &[F], addr_M: &[F], z: &[F]) -> [F; 3] {
+        let n = z.len();
+        let m = addr_M.len() / n;
+        debug_assert!(m.is_power_of_two() && m * n == addr_M.len());
+
+        let m_half = m >> 1;
+
+        let mut g0 = F::ZERO;
+        let mut g1 = F::ZERO;
+        let mut g2 = F::ZERO;
+        let two = F::ONE + F::ONE;
+
+        for i in 0..m_half {
+            let j_lo = 2*i;
+            let j_hi = j_lo + 1;
+
+            let e0 = eq_r[j_lo];
+            let e1 = eq_r[j_hi];
+            let de = e1 - e0;
+
+            let row0 = &addr_M[j_lo * n .. (j_lo + 1) * n];
+            let row1 = &addr_M[j_hi * n .. (j_hi + 1) * n];
+
+            for k in 0..n {
+                let a0 = row0[k];
+                let a1 = row1[k];
+                let da = a1 - a0;
+
+                let zk = z[k]; // constant in this round
+
+                // g(0), g(1)
+                g0 += e0 * a0 * zk;
+                g1 += e1 * a1 * zk;
+
+                // g(2) = (e0 + 2*de) * (a0 + 2*da) * zk
+                g2 += (e0 + two * de) * (a0 + two * da) * zk;
+            }
+        }
+
+        [g0, g1, g2]
+    }
+
     #[allow(non_snake_case)]
     #[test]
     fn test_speedy_spartan_shout() {
@@ -39,7 +124,6 @@ mod tests {
         // - addr_A, addr_B, addr_C vectors representing the mle of the 
         //   A, B, C matrices (flattened)
         let circuit = example_circuit::<F>();
-
 
         let A = circuit.A;
         let B = circuit.B;
@@ -56,7 +140,9 @@ mod tests {
         let addr_C = flatten_matrix(&C);
 
         let m = A.len();             // num constraints
+        let n = A[0].len();  // num witness elms + io
         let s = m.ilog2() as usize;
+        let s_prime = n.ilog2() as usize;
 
         // ! Online phase:
 
@@ -176,13 +262,65 @@ mod tests {
         assert_eq!(vB, rhsB);
         assert_eq!(vC, rhsC);
 
+        let mut lookup_table_fold = lookup_table.clone();
+        let mut addr_A_fold = addr_A.clone();
+        let mut eq_r_fold = eq_r.clone();
+        let r_address: Vec<F> = (0..s_prime).map(|_| F::random(&mut rng)).collect();
+        let r_cycle: Vec<F> = (0..s_prime).map(|_| F::random(&mut rng)).collect();
 
-        // // actual sumcheck
-        // for j in 0..m {
-        //     for k in 0..n {
+        // first log(K) rounds
+        let mut claim_A = vA;
+        for i in 0..s_prime {
+            println!("round {}", i);
+            let g = round_message_k_variables(&eq_r_fold, &addr_A_fold, &lookup_table_fold);
+            claim_A = check_round_msg_consistency_quadratic(&g, claim_A, r_address[i]);
 
-        //     }
-        // }
+            fold_mle_low_to_high(&mut lookup_table_fold, r_address[i]);
+            fold_mle_low_to_high(&mut addr_A_fold, r_address[i]);
+        }
+
+        // after the first log(K) rounds, the lookup table should be folded completely
+        // the addr_A polynomial should be half the vars and should match the eq
+        assert_eq!(lookup_table_fold.len(), 1);
+        assert_eq!(addr_A_fold.len(), 1 << s_prime);
+        assert_eq!(eq_r.len(), addr_A_fold.len());
+
+        println!("size of lookup_table_fold: {}", lookup_table_fold.len());
+        println!("size of addr_A_fold: {}", addr_A_fold.len());
+
+        for i in 0..s {
+            println!("round {}", i);
+
+            let g = round_message_j_variables(&eq_r_fold, &addr_A_fold, &lookup_table_fold);
+            claim_A = check_round_msg_consistency_quadratic(&g, claim_A, r_cycle[i]);
+
+            fold_mle_low_to_high(&mut eq_r_fold, r_cycle[i]);
+            fold_mle_low_to_high(&mut addr_A_fold, r_cycle[i]);
+        }
+
+        // everything has been folded completely
+        assert_eq!(eq_r_fold.len(), 1);          // eq_r(r_cycle)
+        assert_eq!(addr_A_fold.len(), 1);       // addr_A(r_address, r_cycle)
+        assert_eq!(lookup_table_fold.len(), 1); // lookup_table(r_address)
+
+
+        let eq_r_cycle = tensor_expand(&r_cycle);
+        let eq_r_address = tensor_expand(&r_address);
+
+        let mut r_cycle_concat_r_address = r_address.clone();
+        r_cycle_concat_r_address.extend(&r_cycle);
+
+        let eq_r_concat_r_cycle_r_address = tensor_expand(&r_cycle_concat_r_address);
+
+        let eq_r_at_r_cycle  = inner_product(&eq_r, &eq_r_cycle); //eq_r_fold[0];
+        let addr_A_at_r_address_r_cycle = inner_product(&addr_A, &eq_r_concat_r_cycle_r_address);
+        let lookup_table_at_r_address = inner_product(&lookup_table, &eq_r_address);
+
+        let true_final_claim = eq_r_at_r_cycle * addr_A_at_r_address_r_cycle * lookup_table_at_r_address;
+
+        let final_claim = eq_r_fold[0] * addr_A_fold[0] * lookup_table_fold[0];
+        assert_eq!(claim_A, final_claim);
+        assert_eq!(final_claim, true_final_claim);
     }
 
 
