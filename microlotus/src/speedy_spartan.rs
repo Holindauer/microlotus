@@ -1,5 +1,123 @@
+use crate::field::Field;
+
+/// The polynomial f(x) =  q_l(x) * z_A(x) + q_r(x) * z_B(x) + q_o(x) * z_C(x) + q_m(x) * z_A(x) * z_B(x) + q_c(x)
+/// is degree <= 3 in each variable due to the multiplication gate, which multiplies 3 multilinears q_m * z_A * z_B
+/// This means to uniquely define the sumcheck round message, the prover needs to send at least 4 coefficients 
+/// to the verifier.
+/// 
+/// The univariate round message g, cannot be the pointwise product of mle coefficients, because the combination
+/// is only linear in terms of each multiplicative term. To avoid cross product shenanigans, we need to multiply
+/// intenral to the round message computation at each pair, then create the linear combination of terms.
+///
+/// The round message polynomial is returned as a vector univariate lagrange coefficients
+/// 
+/// currently set up for low to high folding
+#[allow(non_snake_case)]
+pub fn round_message<F: Field>(z_A: &[F], z_B: &[F], z_C: &[F], q_l: &[F], q_r: &[F], q_o: &[F], q_m: &[F], q_c: &[F]) -> Vec<F> {
+    let n_half = z_A.len() >> 1;
+
+    let (mut g0, mut g1, mut g2, mut g3) = (F::ZERO, F::ZERO, F::ZERO, F::ZERO);
+    let (two, three) = (F::ONE + F::ONE, F::ONE + F::ONE + F::ONE);
+    for i in 0..n_half {
+
+        let (lo_idx, hi_idx) = (2*i, 2*i + 1);
+
+        // get lagrange coefficientss of each mle at hypercube vertices 2i and 2i+1 (hi/lo pairs)
+        let (z_A_lo, z_A_hi) = (z_A[lo_idx], z_A[hi_idx]);
+        let (z_B_lo, z_B_hi) = (z_B[lo_idx], z_B[hi_idx]);
+        let (z_C_lo, z_C_hi) = (z_C[lo_idx], z_C[hi_idx]);
+        let (q_l_lo, q_l_hi) = (q_l[lo_idx], q_l[hi_idx]);
+        let (q_r_lo, q_r_hi) = (q_r[lo_idx], q_r[hi_idx]);
+        let (q_o_lo, q_o_hi) = (q_o[lo_idx], q_o[hi_idx]);
+        let (q_m_lo, q_m_hi) = (q_m[lo_idx], q_m[hi_idx]);
+        let (q_c_lo, q_c_hi) = (q_c[lo_idx], q_c[hi_idx]);
+
+        // Form the multiplicative terms of f independently, then combine linearly
+        //
+        // f(x) =  q_l(x) * z_A(x) + q_r(x) * z_B(x) + q_o(x) * z_C(x) + q_m(x) * z_A(x) * z_B(x) + q_c(x)
+        //
+        // computing evaluations at 0,1 is straightforward because the mle is in fixed canonical basis
+        //
+        // to compute the evaluations at 2,3, which are off the cube, we must interpolate each mle at 
+        // the challenge value, then combine the product of each to form the full evaluation
+
+        // g_left(x) = \sum_{x \in \{0, 1\}} q_l(z, x) * z_A(z, x)            
+        let g_left_at_0 = q_l_lo * z_A_lo;
+        let g_left_at_1 = q_l_hi * z_A_hi;
+        let g_left_at_2 = (q_l_lo + two * (q_l_hi - q_l_lo)) * (z_A_lo + two * (z_A_hi - z_A_lo)); // degree <= 2 
+        let g_left_at_3 = (q_l_lo + three * (q_l_hi - q_l_lo)) * (z_A_lo + three * (z_A_hi - z_A_lo));
+
+        // g_right(x) = \sum_{x \in \{0, 1\}} q_r(z, x) * z_B(z, x)
+        let g_right_at_0 = q_r_lo * z_B_lo;
+        let g_right_at_1 = q_r_hi * z_B_hi;
+        let g_right_at_2 = (q_r_lo + two * (q_r_hi - q_r_lo)) * (z_B_lo + two * (z_B_hi - z_B_lo)); // degree <= 2 
+        let g_right_at_3 = (q_r_lo + three * (q_r_hi - q_r_lo)) * (z_B_lo + three * (z_B_hi - z_B_lo));
+
+        // g_out(x) = \sum_{x \in \{0, 1\}} q_o(z, x) * z_C(z, x)
+        let g_out_at_0 = q_o_lo * z_C_lo;
+        let g_out_at_1 = q_o_hi * z_C_hi;
+        let g_out_at_2 = (q_o_lo + two * (q_o_hi - q_o_lo)) * (z_C_lo + two * (z_C_hi - z_C_lo)); // degree <= 2 
+        let g_out_at_3 = (q_o_lo + three * (q_o_hi - q_o_lo)) * (z_C_lo + three * (z_C_hi - z_C_lo));
+            
+        // g_mult(x) = \sum_{x \in \{0, 1\}} q_m(z, x) * z_A(z, x) * z_B(z, x)
+        let g_mult_at_0 = q_m_lo * z_A_lo * z_B_lo;
+        let g_mult_at_1 = q_m_hi * z_A_hi * z_B_hi;
+        let g_mult_at_2 = (q_m_lo + two * (q_m_hi - q_m_lo)) * (z_A_lo + two * (z_A_hi - z_A_lo)) * (z_B_lo + two * (z_B_hi - z_B_lo)); // degree <= 3
+        let g_mult_at_3 = (q_m_lo + three * (q_m_hi - q_m_lo)) * (z_A_lo + three * (z_A_hi - z_A_lo)) * (z_B_lo + three * (z_B_hi - z_B_lo));
+
+        // g_const(x) = \sum_{x \in \{0, 1\}} q_c(z, x)
+        let g_const_at_0 = q_c_lo; 
+        let g_const_at_1 = q_c_hi;
+        let g_const_at_2 = q_c_lo + two * (q_c_hi - q_c_lo); // degree <= 1
+        let g_const_at_3 = q_c_lo + three * (q_c_hi - q_c_lo); 
+
+        // The overall g(x) is the linear combination g_left(x) + g_right(x) + g_out(x) + g_mult(x) + g_const(x)
+        // once we have constructed the mutliplicative terms, then we can combine them linearly
+        g0 += g_left_at_0 + g_right_at_0 + g_out_at_0 + g_mult_at_0 + g_const_at_0;
+        g1 += g_left_at_1 + g_right_at_1 + g_out_at_1 + g_mult_at_1 + g_const_at_1;
+        g2 += g_left_at_2 + g_right_at_2 + g_out_at_2 + g_mult_at_2 + g_const_at_2;
+        g3 += g_left_at_3 + g_right_at_3 + g_out_at_3 + g_mult_at_3 + g_const_at_3;
+    }
+
+    vec![g0, g1, g2, g3]
+}
+
+// Lagrange basis on points 0,1,2,3
+// L0(r) = (r-1)(r-2)(r-3) / ((0-1)(0-2)(0-3)) = (r-1)(r-2)(r-3) / (-6)
+// L1(r) =  r(r-2)(r-3)   / ((1-0)(1-2)(1-3)) =  r(r-2)(r-3)   / ( 2)
+// L2(r) =  r(r-1)(r-3)   / ((2-0)(2-1)(2-3)) =  r(r-1)(r-3)   / (-2)
+// L3(r) =  r(r-1)(r-2)   / ((3-0)(3-1)(3-2)) =  r(r-1)(r-2)   / ( 6)
+#[inline(always)]
+pub fn lagrange_cubic<F: Field>(r: F) -> (F, F, F, F) {
+    let (one, two, three) = (F::ONE, F::ONE + F::ONE, F::ONE + F::ONE + F::ONE);     
+    let six  = three + three;
+
+    let l0 = (r - one) * (r - two) * (r - three) * (-six.invert());
+    let l1 = r * (r - two) * (r - three) * two.invert(); 
+    let l2 = r * (r - one) * (r - three) * (-two.invert());
+    let l3 = r * (r - one) * (r - two) * six.invert();
+
+    (l0, l1, l2, l3)
+}
+
+// Sum-check round message consistency for a degree ≤ 3 sumcheck product
+// The first two coefficients are the even/odd evaluations at the first var
+// The last two are extrapolated evals off the cube at 2,3
+#[inline(always)]
+pub fn check_round_msg_consistency_cubic<F: Field>(g: &[F], claim: F, challenge: F) -> F {
+    assert_eq!(g.len(), 4);
+
+    assert_eq!(g[0] + g[1], claim, "sumcheck round msg inconsistent");
+
+    // Interpolate g(r) from lagrange coefficients
+    let (l0, l1, l2, l3) = lagrange_cubic::<F>(challenge);
+    g[0] * l0 + g[1] * l1 + g[2] * l2 + g[3] * l3
+}
+
+
 #[cfg(test)]
 mod tests {
+    use super::*;
     use rand::{rngs::StdRng, SeedableRng};
     use crate::{
         field::{fermat::FermatPrimeField, fermat_tower::FermatTower, field::Field},
@@ -8,120 +126,6 @@ mod tests {
     };
 
     type F= FermatTower<FermatPrimeField>;
-
-    /// The polynomial f(x) =  q_l(x) * z_A(x) + q_r(x) * z_B(x) + q_o(x) * z_C(x) + q_m(x) * z_A(x) * z_B(x) + q_c(x)
-    /// is degree <= 3 in each variable due to the multiplication gate, which multiplies 3 multilinears q_m * z_A * z_B
-    /// This means to uniquely define the sumcheck round message, the prover needs to send at least 4 coefficients 
-    /// to the verifier.
-    /// 
-    /// The univariate round message g, cannot be the pointwise product of mle coefficients, because the combination
-    /// is only linear in terms of each multiplicative term. To avoid cross product shenanigans, we need to multiply
-    /// intenral to the round message computation at each pair, then create the linear combination of terms.
-    ///
-    /// The round message polynomial is returned as a vector univariate lagrange coefficients
-    /// 
-    /// currently set up for low to high folding
-    #[allow(non_snake_case)]
-    fn round_message(z_A: &[F], z_B: &[F], z_C: &[F], q_l: &[F], q_r: &[F], q_o: &[F], q_m: &[F], q_c: &[F]) -> Vec<F> {
-        let n_half = z_A.len() >> 1;
-
-        let (mut g0, mut g1, mut g2, mut g3) = (F::ZERO, F::ZERO, F::ZERO, F::ZERO);
-        let (two, three) = (F::ONE + F::ONE, F::ONE + F::ONE + F::ONE);
-        for i in 0..n_half {
-
-            let (lo_idx, hi_idx) = (2*i, 2*i + 1);
-
-            // get lagrange coefficientss of each mle at hypercube vertices 2i and 2i+1 (hi/lo pairs)
-            let (z_A_lo, z_A_hi) = (z_A[lo_idx], z_A[hi_idx]);
-            let (z_B_lo, z_B_hi) = (z_B[lo_idx], z_B[hi_idx]);
-            let (z_C_lo, z_C_hi) = (z_C[lo_idx], z_C[hi_idx]);
-            let (q_l_lo, q_l_hi) = (q_l[lo_idx], q_l[hi_idx]);
-            let (q_r_lo, q_r_hi) = (q_r[lo_idx], q_r[hi_idx]);
-            let (q_o_lo, q_o_hi) = (q_o[lo_idx], q_o[hi_idx]);
-            let (q_m_lo, q_m_hi) = (q_m[lo_idx], q_m[hi_idx]);
-            let (q_c_lo, q_c_hi) = (q_c[lo_idx], q_c[hi_idx]);
-
-            // Form the multiplicative terms of f independently, then combine linearly
-            //
-            // f(x) =  q_l(x) * z_A(x) + q_r(x) * z_B(x) + q_o(x) * z_C(x) + q_m(x) * z_A(x) * z_B(x) + q_c(x)
-            //
-            // computing evaluations at 0,1 is straightforward because the mle is in fixed canonical basis
-            //
-            // to compute the evaluations at 2,3, which are off the cube, we must interpolate each mle at 
-            // the challenge value, then combine the product of each to form the full evaluation
-
-            // g_left(x) = \sum_{x \in \{0, 1\}} q_l(z, x) * z_A(z, x)            
-            let g_left_at_0 = q_l_lo * z_A_lo;
-            let g_left_at_1 = q_l_hi * z_A_hi;
-            let g_left_at_2 = (q_l_lo + two * (q_l_hi - q_l_lo)) * (z_A_lo + two * (z_A_hi - z_A_lo)); // degree <= 2 
-            let g_left_at_3 = (q_l_lo + three * (q_l_hi - q_l_lo)) * (z_A_lo + three * (z_A_hi - z_A_lo));
-
-            // g_right(x) = \sum_{x \in \{0, 1\}} q_r(z, x) * z_B(z, x)
-            let g_right_at_0 = q_r_lo * z_B_lo;
-            let g_right_at_1 = q_r_hi * z_B_hi;
-            let g_right_at_2 = (q_r_lo + two * (q_r_hi - q_r_lo)) * (z_B_lo + two * (z_B_hi - z_B_lo)); // degree <= 2 
-            let g_right_at_3 = (q_r_lo + three * (q_r_hi - q_r_lo)) * (z_B_lo + three * (z_B_hi - z_B_lo));
-
-            // g_out(x) = \sum_{x \in \{0, 1\}} q_o(z, x) * z_C(z, x)
-            let g_out_at_0 = q_o_lo * z_C_lo;
-            let g_out_at_1 = q_o_hi * z_C_hi;
-            let g_out_at_2 = (q_o_lo + two * (q_o_hi - q_o_lo)) * (z_C_lo + two * (z_C_hi - z_C_lo)); // degree <= 2 
-            let g_out_at_3 = (q_o_lo + three * (q_o_hi - q_o_lo)) * (z_C_lo + three * (z_C_hi - z_C_lo));
-            
-            // g_mult(x) = \sum_{x \in \{0, 1\}} q_m(z, x) * z_A(z, x) * z_B(z, x)
-            let g_mult_at_0 = q_m_lo * z_A_lo * z_B_lo;
-            let g_mult_at_1 = q_m_hi * z_A_hi * z_B_hi;
-            let g_mult_at_2 = (q_m_lo + two * (q_m_hi - q_m_lo)) * (z_A_lo + two * (z_A_hi - z_A_lo)) * (z_B_lo + two * (z_B_hi - z_B_lo)); // degree <= 3
-            let g_mult_at_3 = (q_m_lo + three * (q_m_hi - q_m_lo)) * (z_A_lo + three * (z_A_hi - z_A_lo)) * (z_B_lo + three * (z_B_hi - z_B_lo));
-
-            // g_const(x) = \sum_{x \in \{0, 1\}} q_c(z, x)
-            let g_const_at_0 = q_c_lo; 
-            let g_const_at_1 = q_c_hi;
-            let g_const_at_2 = q_c_lo + two * (q_c_hi - q_c_lo); // degree <= 1
-            let g_const_at_3 = q_c_lo + three * (q_c_hi - q_c_lo); 
-
-            // The overall g(x) is the linear combination g_left(x) + g_right(x) + g_out(x) + g_mult(x) + g_const(x)
-            // once we have constructed the mutliplicative terms, then we can combine them linearly
-            g0 += g_left_at_0 + g_right_at_0 + g_out_at_0 + g_mult_at_0 + g_const_at_0;
-            g1 += g_left_at_1 + g_right_at_1 + g_out_at_1 + g_mult_at_1 + g_const_at_1;
-            g2 += g_left_at_2 + g_right_at_2 + g_out_at_2 + g_mult_at_2 + g_const_at_2;
-            g3 += g_left_at_3 + g_right_at_3 + g_out_at_3 + g_mult_at_3 + g_const_at_3;
-        }
-
-        vec![g0, g1, g2, g3]
-    }
-
-    // Lagrange basis on points 0,1,2,3
-    // L0(r) = (r-1)(r-2)(r-3) / ((0-1)(0-2)(0-3)) = (r-1)(r-2)(r-3) / (-6)
-    // L1(r) =  r(r-2)(r-3)   / ((1-0)(1-2)(1-3)) =  r(r-2)(r-3)   / ( 2)
-    // L2(r) =  r(r-1)(r-3)   / ((2-0)(2-1)(2-3)) =  r(r-1)(r-3)   / (-2)
-    // L3(r) =  r(r-1)(r-2)   / ((3-0)(3-1)(3-2)) =  r(r-1)(r-2)   / ( 6)
-    #[inline(always)]
-    pub fn lagrange_cubic<F: Field>(r: F) -> (F, F, F, F) {
-        let (one, two, three) = (F::ONE, F::ONE + F::ONE, F::ONE + F::ONE + F::ONE);     
-        let six  = three + three;
-
-        let l0 = (r - one) * (r - two) * (r - three) * (-six.invert());
-        let l1 = r * (r - two) * (r - three) * two.invert(); 
-        let l2 = r * (r - one) * (r - three) * (-two.invert());
-        let l3 = r * (r - one) * (r - two) * six.invert();
-
-        (l0, l1, l2, l3)
-    }
-
-    // Sum-check round message consistency for a degree ≤ 3 sumcheck product
-    // The first two coefficients are the even/odd evaluations at the first var
-    // The last two are extrapolated evals off the cube at 2,3
-    #[inline(always)]
-    pub fn check_round_msg_consistency_cubic<F: Field>(g: &[F], claim: F, challenge: F) -> F {
-        assert_eq!(g.len(), 4);
-
-        assert_eq!(g[0] + g[1], claim, "sumcheck round msg inconsistent");
-
-        // Interpolate g(r) from lagrange coefficients
-        let (l0, l1, l2, l3) = lagrange_cubic::<F>(challenge);
-        g[0] * l0 + g[1] * l1 + g[2] * l2 + g[3] * l3
-    }
 
     #[allow(non_snake_case)]
     #[test]
