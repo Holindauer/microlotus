@@ -1,7 +1,7 @@
 use crate::{
     field::Field,
     circuit::Circuit,
-    sumcheck::check_round_msg_consistency_cubic,
+    sumcheck::{check_round_msg_consistency_cubic, check_round_msg_consistency_quartic},
     transcript::{ProverTranscript, VerifierTranscript},
     fri::{FRI, FRIProver},
     utils::{flatten_matrix, Error, tensor_expand, fold_mle_low_to_high, inner_product},
@@ -79,11 +79,15 @@ where
     /// 
     /// currently set up for low to high folding
     #[allow(non_snake_case)]
-    pub fn zerocheck_round_message(z_A: &[F], z_B: &[F], z_C: &[F], q_l: &[F], q_r: &[F], q_o: &[F], q_m: &[F], q_c: &[F]) -> Vec<F> {
+    pub fn zerocheck_round_message(
+        z_A: &[F], z_B: &[F], z_C: &[F],
+        q_l: &[F], q_r: &[F], q_o: &[F], q_m: &[F], q_c: &[F],
+        eq_tau: &[F]
+    ) -> Vec<F> {
         let n_half = z_A.len() >> 1;
 
-        let (mut g0, mut g1, mut g2, mut g3) = (F::ZERO, F::ZERO, F::ZERO, F::ZERO);
-        let (two, three) = (F::ONE + F::ONE, F::ONE + F::ONE + F::ONE);
+        let (mut g0, mut g1, mut g2, mut g3, mut g4) = (F::ZERO, F::ZERO, F::ZERO, F::ZERO, F::ZERO);
+        let (two, three, four) = (F::ONE + F::ONE, F::ONE + F::ONE + F::ONE, F::ONE + F::ONE + F::ONE + F::ONE);
         for i in 0..n_half {
 
             let (lo_idx, hi_idx) = (2*i, 2*i + 1);
@@ -97,6 +101,7 @@ where
             let (q_o_lo, q_o_hi) = (q_o[lo_idx], q_o[hi_idx]);
             let (q_m_lo, q_m_hi) = (q_m[lo_idx], q_m[hi_idx]);
             let (q_c_lo, q_c_hi) = (q_c[lo_idx], q_c[hi_idx]);
+            let (eq_tau_lo, eq_tau_hi) = (eq_tau[lo_idx], eq_tau[hi_idx]);
 
             // Form the multiplicative terms of f independently, then combine linearly
             //
@@ -112,40 +117,53 @@ where
             let g_left_at_1 = q_l_hi * z_A_hi;
             let g_left_at_2 = (q_l_lo + two * (q_l_hi - q_l_lo)) * (z_A_lo + two * (z_A_hi - z_A_lo)); // degree <= 2 
             let g_left_at_3 = (q_l_lo + three * (q_l_hi - q_l_lo)) * (z_A_lo + three * (z_A_hi - z_A_lo));
+            let g_left_at_4 = (q_l_lo + four * (q_l_hi - q_l_lo)) * (z_A_lo + four * (z_A_hi - z_A_lo));
 
             // g_right(x) = \sum_{x \in \{0, 1\}} q_r(z, x) * z_B(z, x)
             let g_right_at_0 = q_r_lo * z_B_lo;
             let g_right_at_1 = q_r_hi * z_B_hi;
             let g_right_at_2 = (q_r_lo + two * (q_r_hi - q_r_lo)) * (z_B_lo + two * (z_B_hi - z_B_lo)); // degree <= 2 
             let g_right_at_3 = (q_r_lo + three * (q_r_hi - q_r_lo)) * (z_B_lo + three * (z_B_hi - z_B_lo));
+            let g_right_at_4 = (q_r_lo + four * (q_r_hi - q_r_lo)) * (z_B_lo + four * (z_B_hi - z_B_lo));
 
             // g_out(x) = \sum_{x \in \{0, 1\}} q_o(z, x) * z_C(z, x)
             let g_out_at_0 = q_o_lo * z_C_lo;
             let g_out_at_1 = q_o_hi * z_C_hi;
             let g_out_at_2 = (q_o_lo + two * (q_o_hi - q_o_lo)) * (z_C_lo + two * (z_C_hi - z_C_lo)); // degree <= 2 
             let g_out_at_3 = (q_o_lo + three * (q_o_hi - q_o_lo)) * (z_C_lo + three * (z_C_hi - z_C_lo));
-                
+            let g_out_at_4 = (q_o_lo + four * (q_o_hi - q_o_lo)) * (z_C_lo + four * (z_C_hi - z_C_lo));
+
             // g_mult(x) = \sum_{x \in \{0, 1\}} q_m(z, x) * z_A(z, x) * z_B(z, x)
             let g_mult_at_0 = q_m_lo * z_A_lo * z_B_lo;
             let g_mult_at_1 = q_m_hi * z_A_hi * z_B_hi;
             let g_mult_at_2 = (q_m_lo + two * (q_m_hi - q_m_lo)) * (z_A_lo + two * (z_A_hi - z_A_lo)) * (z_B_lo + two * (z_B_hi - z_B_lo)); // degree <= 3
             let g_mult_at_3 = (q_m_lo + three * (q_m_hi - q_m_lo)) * (z_A_lo + three * (z_A_hi - z_A_lo)) * (z_B_lo + three * (z_B_hi - z_B_lo));
+            let g_mult_at_4 = (q_m_lo + four * (q_m_hi - q_m_lo)) * (z_A_lo + four * (z_A_hi - z_A_lo)) * (z_B_lo + four * (z_B_hi - z_B_lo));
 
             // g_const(x) = \sum_{x \in \{0, 1\}} q_c(z, x)
             let g_const_at_0 = q_c_lo; 
             let g_const_at_1 = q_c_hi;
             let g_const_at_2 = q_c_lo + two * (q_c_hi - q_c_lo); // degree <= 1
             let g_const_at_3 = q_c_lo + three * (q_c_hi - q_c_lo); 
+            let g_const_at_4 = q_c_lo + four * (q_c_hi - q_c_lo);
+
+            // g_eq_tau(x) = \sum_{x \in \{0, 1\}} eq_tau(z, x)
+            let g_eq_tau_at_0 = eq_tau_lo;
+            let g_eq_tau_at_1 = eq_tau_hi;
+            let g_eq_tau_at_2 = eq_tau_lo + two * (eq_tau_hi - eq_tau_lo); // degree <= 1
+            let g_eq_tau_at_3 = eq_tau_lo + three * (eq_tau_hi - eq_tau_lo);
+            let g_eq_tau_at_4 = eq_tau_lo + four * (eq_tau_hi - eq_tau_lo);
 
             // The overall g(x) is the linear combination g_left(x) + g_right(x) + g_out(x) + g_mult(x) + g_const(x)
             // once we have constructed the mutliplicative terms, then we can combine them linearly
-            g0 += g_left_at_0 + g_right_at_0 + g_out_at_0 + g_mult_at_0 + g_const_at_0;
-            g1 += g_left_at_1 + g_right_at_1 + g_out_at_1 + g_mult_at_1 + g_const_at_1;
-            g2 += g_left_at_2 + g_right_at_2 + g_out_at_2 + g_mult_at_2 + g_const_at_2;
-            g3 += g_left_at_3 + g_right_at_3 + g_out_at_3 + g_mult_at_3 + g_const_at_3;
+            g0 += g_eq_tau_at_0 * (g_left_at_0 + g_right_at_0 + g_out_at_0 + g_mult_at_0 + g_const_at_0);
+            g1 += g_eq_tau_at_1 * (g_left_at_1 + g_right_at_1 + g_out_at_1 + g_mult_at_1 + g_const_at_1);
+            g2 += g_eq_tau_at_2 * (g_left_at_2 + g_right_at_2 + g_out_at_2 + g_mult_at_2 + g_const_at_2);
+            g3 += g_eq_tau_at_3 * (g_left_at_3 + g_right_at_3 + g_out_at_3 + g_mult_at_3 + g_const_at_3);
+            g4 += g_eq_tau_at_4 * (g_left_at_4 + g_right_at_4 + g_out_at_4 + g_mult_at_4 + g_const_at_4);
         }
 
-        vec![g0, g1, g2, g3]
+        vec![g0, g1, g2, g3, g4]
     }
 
     pub fn prove_non_interactive(&mut self, transcript: &mut ProverTranscript<F>) -> Result<(), Error> {
@@ -177,20 +195,6 @@ where
         let mut zB = (0..m).map(|i| (0..n).fold(F::ZERO, |acc, j| acc + self.circuit.B[i][j] * self.witness[j])).collect::<Vec<F>>();
         let mut zC = (0..m).map(|i| (0..n).fold(F::ZERO, |acc, j| acc + self.circuit.C[i][j] * self.witness[j])).collect::<Vec<F>>();
 
-        // compute initial zerocheck claim
-        let mut claim = F::ZERO;
-        for x in 0..(1 << s) { 
-            claim += eq_tau[x] * (
-                self.circuit.q_l[x] * zA[x] +
-                self.circuit.q_r[x] * zB[x] +
-                self.circuit.q_o[x] * zC[x] +
-                self.circuit.q_m[x] * zA[x] * zB[x] + // Should the prover supply
-                self.circuit.q_c[x]
-            );
-        }
-
-        // write initial claim to transcript
-        transcript.write_field_elm(claim);
 
         let (mut zA_fold, mut zB_fold, mut zC_fold) = (zA.clone(), zB.clone(), zC.clone()); // TODO eliminate clones if possible
         let (mut q_l_fold, mut q_r_fold, mut q_o_fold, mut q_m_fold, mut q_c_fold) = (
@@ -202,13 +206,18 @@ where
         );
         let mut eq_tau_fold = eq_tau.clone();
 
+        // The prover attempts to convince the verifier that the circuit is valid,
+        // This means that the sumcheck claim is 0
+        let mut claim = F::ZERO;
+
         // sumcheck on eq_tau(x) * f(x) = c
         let mut r = Vec::with_capacity(s);
         for i in 0..s {
             // compute the round message and write to transcript
             let g = SpeedySpartanProver::<F, MT>::zerocheck_round_message(
                 &zA_fold, &zB_fold, &zC_fold, 
-                &q_l_fold, &q_r_fold, &q_o_fold, &q_m_fold, &q_c_fold
+                &q_l_fold, &q_r_fold, &q_o_fold, &q_m_fold, &q_c_fold,
+                &eq_tau_fold
             );
             transcript.write_field_vec(&g);
             
@@ -216,7 +225,7 @@ where
             r.push(transcript.sample_field_vector(1)[0]);
 
             // check round message consistency and set the expected claim for the next round
-            claim = check_round_msg_consistency_cubic(&g, claim, r[i]);
+            claim = check_round_msg_consistency_quartic(&g, claim, r[i]);
 
             // fold each mle
             fold_mle_low_to_high(&mut zA_fold, r[i]);
@@ -277,9 +286,6 @@ pub fn verify_non_interactive<F: Field>(
     let tau = transcript.sample_field_vector(s);
     let eq_tau = tensor_expand(&tau);
 
-    // read initial sumcheck claim from transcript
-    let mut claim = transcript.read_field_elm();
-
     // retrive round msgs and challenges from transcript for initial sumcheck
     let mut round_msgs = Vec::with_capacity(s);
     let mut r = Vec::with_capacity(s);
@@ -301,13 +307,11 @@ pub fn verify_non_interactive<F: Field>(
     let vc = inner_product(&eq_r, &circuit.q_c);
     let e = inner_product(&eq_r, &eq_tau);
 
-    // verify the sumcheck
+    // verify the zerocheck
+    let mut c = F::ZERO;
     for i in 0..s {
-        let g = round_msgs[i].clone();
-        claim = check_round_msg_consistency_cubic(&g, claim, r[i]);
+        c = check_round_msg_consistency_quartic(&round_msgs[i], c, r[i]);
     }
-
-    let c = e * claim;
 
     assert_eq!(c, e * (vl * vA + vr * vB + vo * vC + vm * vA * vB + vc));
 
@@ -441,8 +445,12 @@ mod tests {
         // compute z_A(r), z_B(r), z_C(r), q_l(r), q_r(r), q_o(r), q_m(r), q_c(r)
         for i in 0..s {
             // compute the round message
-            let g = SpeedySpartanProver::<F, MT>::zerocheck_round_message(&zA_fold, &zB_fold, &zC_fold, &q_l_fold, &q_r_fold, &q_o_fold, &q_m_fold, &q_c_fold);
-            claim = check_round_msg_consistency_cubic(&g, claim, r[i]);
+            let g = SpeedySpartanProver::<F, MT>::zerocheck_round_message(
+                &zA_fold, &zB_fold, &zC_fold, 
+                &q_l_fold, &q_r_fold, &q_o_fold, &q_m_fold, &q_c_fold,
+                &eq_tau_fold
+            );
+            claim = check_round_msg_consistency_quartic(&g, claim, r[i]);
 
             // fold each mle
             fold_mle_low_to_high(&mut zA_fold, r[i]);
@@ -594,23 +602,6 @@ mod tests {
         let mut z_A = (0..m).map(|i| (0..n).fold(F::ZERO, |acc, j| acc + circuit.A[i][j] * z[j])).collect::<Vec<F>>();
         let mut z_B = (0..m).map(|i| (0..n).fold(F::ZERO, |acc, j| acc + circuit.B[i][j] * z[j])).collect::<Vec<F>>();
         let mut z_C = (0..m).map(|i| (0..n).fold(F::ZERO, |acc, j| acc + circuit.C[i][j] * z[j])).collect::<Vec<F>>();
-        
-        // The polynomial f(x) =  q_l(x) * z_A(x) + q_r(x) * z_B(x) + q_o(x) * z_C(x) + q_m(x) * z_A(x) * z_B(x) + q_c(x)
-        // is degree <= 3 in each variable due to the multiplication gate, which multiplies 3 multilinears q_m * z_A * z_B
-        // This means to uniquely define the sumcheck round message, the prover needs to send at least 4 coefficients 
-        // to the verifier.
-        let mut initial_claim = F::ZERO;
-        for x in 0..(1 << s) {
-            let f_x = circuit.q_l[x] * z_A[x] +
-                circuit.q_r[x] * z_B[x] +
-                circuit.q_o[x] * z_C[x] +
-                circuit.q_m[x] * z_A[x] * z_B[x] +
-                circuit.q_c[x];
-            initial_claim += f_x;
-        }
-
-        // The plonkish circuit is valid, so the initial claim should be 0
-        assert_eq!(initial_claim, F::ZERO);
 
         let mut q_l = circuit.q_l.clone();
         let mut q_r = circuit.q_r.clone();
@@ -620,7 +611,25 @@ mod tests {
 
         // verifier samples zerocheck challenge tau \in F^s
         let tau = (0..s).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
-        let mut eq_tau = tensor_expand(&tau);        
+        let mut eq_tau = tensor_expand(&tau);     
+
+        // The polynomial f(x) =  q_l(x) * z_A(x) + q_r(x) * z_B(x) + q_o(x) * z_C(x) + q_m(x) * z_A(x) * z_B(x) + q_c(x)
+        // is degree <= 3 in each variable due to the multiplication gate, which multiplies 3 multilinears q_m * z_A * z_B
+        // This means to uniquely define the sumcheck round message, the prover needs to send at least 4 coefficients 
+        // to the verifier.
+        let mut initial_claim = F::ZERO;
+        for x in 0..(1 << s) {
+            initial_claim += eq_tau[x] * (
+                q_l[x] * z_A[x] +
+                q_r[x] * z_B[x] +
+                q_o[x] * z_C[x] +
+                q_m[x] * z_A[x] * z_B[x] +
+                q_c[x]
+            );
+        }
+
+        // The plonkish circuit is valid, so the initial claim should be 0
+        assert_eq!(initial_claim, F::ZERO);   
 
         // folding challenges
         let r = (0..s).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
@@ -644,8 +653,12 @@ mod tests {
         let mut claim = initial_claim;
         for i in 0..s {
             // compute the round message
-            let g = SpeedySpartanProver::<F, MT>::zerocheck_round_message(&z_A, &z_B, &z_C, &q_l, &q_r, &q_o, &q_m, &q_c);
-            claim = check_round_msg_consistency_cubic(&g, claim, r[i]);
+            let g = SpeedySpartanProver::<F, MT>::zerocheck_round_message(
+                &z_A, &z_B, &z_C, 
+                &q_l, &q_r, &q_o, &q_m, &q_c,
+                &eq_tau
+            );
+            claim = check_round_msg_consistency_quartic(&g, claim, r[i]);
 
             // fold each mle
             fold_mle_low_to_high(&mut z_A, r[i]);
