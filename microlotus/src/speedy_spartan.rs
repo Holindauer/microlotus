@@ -55,7 +55,6 @@ where
 
         // makes commitment internally
         let basefold_witness = Basefold::new_with_unknown_eval_claim(witness.len().ilog2() as usize, inv_log_rate, &witness, random_foldable_code_witness, transcript, num_fri_queries);
-
         let basefold_A = Basefold::new_with_unknown_eval_claim(addr_A.len().ilog2() as usize, inv_log_rate, &addr_A, random_foldable_code_address, transcript, num_fri_queries);
         let basefold_B = Basefold::new_with_unknown_eval_claim(addr_B.len().ilog2() as usize, inv_log_rate, &addr_B, random_foldable_code_address, transcript, num_fri_queries);
         let basefold_C = Basefold::new_with_unknown_eval_claim(addr_C.len().ilog2() as usize, inv_log_rate, &addr_C, random_foldable_code_address, transcript, num_fri_queries);
@@ -453,7 +452,7 @@ pub fn verify_non_interactive<F: Field>(
     let eq_at_r = eq_r_eval(&r_address, &rev_basefold_challenges);
 
     // ! fix
-    // check_fri_sumcheck_consistency(final_fri_oracle_witness, final_sumcheck_claim_witness, eq_at_r);
+    check_fri_sumcheck_consistency(final_fri_oracle_witness, final_sumcheck_claim_witness, eq_at_r);
 
 
 
