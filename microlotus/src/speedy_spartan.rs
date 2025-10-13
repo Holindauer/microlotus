@@ -1,12 +1,13 @@
 use crate::{
     field::Field,
     circuit::Circuit,
-    sumcheck::{check_round_msg_consistency_cubic, check_round_msg_consistency_quartic},
+    sumcheck::{check_round_msg_consistency_quadratic, check_round_msg_consistency_quartic},
     transcript::{ProverTranscript, VerifierTranscript},
     fri::{FRI, FRIProver},
     utils::{flatten_matrix, Error, tensor_expand, fold_mle_low_to_high, inner_product},
-    merkle_tree::{MerkleTree, MerkleTreeKeccak, KeccakDigest},
+    merkle_tree::{MerkleTree, KeccakDigest},
     random_foldable_code::RandomFoldableCode,
+    shout::{round_message_k_variables, round_message_j_variables},
 };
 
 
@@ -166,6 +167,7 @@ where
         vec![g0, g1, g2, g3, g4]
     }
 
+    #[allow(non_snake_case)]
     pub fn prove_non_interactive(&mut self, transcript: &mut ProverTranscript<F>) -> Result<(), Error> {
 
         let m = self.circuit.A.len();     // num constraints
@@ -190,13 +192,11 @@ where
         //
         // reducing to eval claim f(r) * eq(r, \tau) = c 
 
-        // zA, zB, zC are mle of Az, Bz, Cz
-        let mut zA = (0..m).map(|i| (0..n).fold(F::ZERO, |acc, j| acc + self.circuit.A[i][j] * self.witness[j])).collect::<Vec<F>>();
-        let mut zB = (0..m).map(|i| (0..n).fold(F::ZERO, |acc, j| acc + self.circuit.B[i][j] * self.witness[j])).collect::<Vec<F>>();
-        let mut zC = (0..m).map(|i| (0..n).fold(F::ZERO, |acc, j| acc + self.circuit.C[i][j] * self.witness[j])).collect::<Vec<F>>();
+        // zA, zB, zC are mle representation of the matrix vector products Az, Bz, Cz
+        let mut zA_fold = (0..m).map(|i| (0..n).fold(F::ZERO, |acc, j| acc + self.circuit.A[i][j] * self.witness[j])).collect::<Vec<F>>();
+        let mut zB_fold = (0..m).map(|i| (0..n).fold(F::ZERO, |acc, j| acc + self.circuit.B[i][j] * self.witness[j])).collect::<Vec<F>>();
+        let mut zC_fold = (0..m).map(|i| (0..n).fold(F::ZERO, |acc, j| acc + self.circuit.C[i][j] * self.witness[j])).collect::<Vec<F>>();
 
-
-        let (mut zA_fold, mut zB_fold, mut zC_fold) = (zA.clone(), zB.clone(), zC.clone()); // TODO eliminate clones if possible
         let (mut q_l_fold, mut q_r_fold, mut q_o_fold, mut q_m_fold, mut q_c_fold) = (
             self.circuit.q_l.clone(), 
             self.circuit.q_r.clone(), 
@@ -239,35 +239,75 @@ where
             fold_mle_low_to_high(&mut eq_tau_fold, r[i]);
         }
 
-        // c is the final sumcheck claim, f(r) * eq(r, \tau)
-        let c = eq_tau_fold[0] * (
-            q_l_fold[0] * zA_fold[0] + 
-            q_r_fold[0] * zB_fold[0] + 
-            q_o_fold[0] * zC_fold[0] + 
-            q_m_fold[0] * zA_fold[0] * zB_fold[0] +  // TODO does this need to be computed on the prover side?
-            q_c_fold[0]
-        );
-
-
-        // prover sends vA <- ~zA(r), vB <- ~zB(r), vC <- ~zC(r)
-        let eq_r = tensor_expand(&r);
-        let vA = inner_product(&eq_r, &zA);
-        let vB = inner_product(&eq_r, &zB); // TODO these should be equivalent to the zC_fold, zB_fold, zC_fold after the sumcheck, once the protocol is setup, replace these innner produces with writes of just those values as an initial optmization. For now this stands as a sanity check
-        let vC = inner_product(&eq_r, &zC);
-
-        assert_eq!(vA, zA_fold[0]);
-        assert_eq!(vB, zB_fold[0]);
-        assert_eq!(vC, zC_fold[0]);
-
         // write vA, vB, vC to transcript
-        transcript.write_field_elm(vA);
-        transcript.write_field_elm(vB);
-        transcript.write_field_elm(vC);
+        transcript.write_field_elm(zA_fold[0]); // vA <- ~zA(r)
+        transcript.write_field_elm(zB_fold[0]); // vB <- ~zB(r)
+        transcript.write_field_elm(zC_fold[0]); // vC <- ~zC(r)
+
+        // Next, engage in SHOUT protocol for read checking
+        let mut lookup_table_fold = self.witness.clone();
+        let mut addr_A_fold = self.addr_A.clone();
+        let mut addr_B_fold = self.addr_B.clone();
+        let mut addr_C_fold = self.addr_C.clone();
+        let mut eq_r_fold = tensor_expand(&r);
+
+        let mut r_address = Vec::with_capacity(s_prime);
+        let mut r_cycle = Vec::with_capacity(s_prime);
+
+        // first log(K) rounds
+        let mut claim_A = zA_fold[0];
+        let mut claim_B = zB_fold[0];
+        let mut claim_C = zC_fold[0];
+        for i in 0..s_prime {
+            // write round msgs to transcript
+            let g_A = round_message_k_variables(&eq_r_fold, &addr_A_fold, &lookup_table_fold);
+            let g_B = round_message_k_variables(&eq_r_fold, &addr_B_fold, &lookup_table_fold);
+            let g_C = round_message_k_variables(&eq_r_fold, &addr_C_fold, &lookup_table_fold);
+            transcript.write_field_vec(&g_A);
+            transcript.write_field_vec(&g_B);
+            transcript.write_field_vec(&g_C);
+
+            // sample challenge
+            r_address.push(transcript.sample_field_vector(1)[0]);
+
+            // check round msg consistency
+            claim_A = check_round_msg_consistency_quadratic(&g_A, claim_A, r_address[i]);
+            claim_B = check_round_msg_consistency_quadratic(&g_B, claim_B, r_address[i]);
+            claim_C = check_round_msg_consistency_quadratic(&g_C, claim_C, r_address[i]);
+
+            fold_mle_low_to_high(&mut lookup_table_fold, r_address[i]);
+            fold_mle_low_to_high(&mut addr_A_fold, r_address[i]);
+            fold_mle_low_to_high(&mut addr_B_fold, r_address[i]);
+            fold_mle_low_to_high(&mut addr_C_fold, r_address[i]);
+        }
+        for i in 0..s {
+            // write round msgs to transcript
+            let g_A = round_message_j_variables(&eq_r_fold, &addr_A_fold, &lookup_table_fold);
+            let g_B = round_message_j_variables(&eq_r_fold, &addr_B_fold, &lookup_table_fold);
+            let g_C = round_message_j_variables(&eq_r_fold, &addr_C_fold, &lookup_table_fold);
+            transcript.write_field_vec(&g_A);
+            transcript.write_field_vec(&g_B);
+            transcript.write_field_vec(&g_C);
+
+            // sample challenge
+            r_cycle.push(transcript.sample_field_vector(1)[0]);
+
+            // check round msg consistency
+            claim_A = check_round_msg_consistency_quadratic(&g_A, claim_A, r_cycle[i]);
+            claim_B = check_round_msg_consistency_quadratic(&g_B, claim_B, r_cycle[i]);
+            claim_C = check_round_msg_consistency_quadratic(&g_C, claim_C, r_cycle[i]);
+
+            fold_mle_low_to_high(&mut eq_r_fold, r_cycle[i]);
+            fold_mle_low_to_high(&mut addr_A_fold, r_cycle[i]);
+            fold_mle_low_to_high(&mut addr_B_fold, r_cycle[i]);
+            fold_mle_low_to_high(&mut addr_C_fold, r_cycle[i]);
+        }
 
         Ok(())
     }
 }
 
+#[allow(non_snake_case)]
 pub fn verify_non_interactive<F: Field>(
     circuit: &Circuit<F>,
     transcript: &mut VerifierTranscript<F>
@@ -315,6 +355,70 @@ pub fn verify_non_interactive<F: Field>(
 
     assert_eq!(c, e * (vl * vA + vr * vB + vo * vC + vm * vA * vB + vc));
 
+    let mut round_msgs_A_k = Vec::with_capacity(s_prime);
+    let mut round_msgs_B_k = Vec::with_capacity(s_prime);
+    let mut round_msgs_C_k = Vec::with_capacity(s_prime);
+    let mut round_msgs_A_j = Vec::with_capacity(s);
+    let mut round_msgs_B_j = Vec::with_capacity(s);
+    let mut round_msgs_C_j = Vec::with_capacity(s);
+    let mut r_address = Vec::with_capacity(s_prime);
+    let mut r_cycle = Vec::with_capacity(s_prime);
+
+    // inital log(K) rounds
+    for _ in 0..s_prime {
+        round_msgs_A_k.push(transcript.read_field_vec());
+        round_msgs_B_k.push(transcript.read_field_vec());
+        round_msgs_C_k.push(transcript.read_field_vec());
+        r_address.push(transcript.sample_field_vector(1)[0]);
+    }
+    // next log(T) rounds
+    for _ in 0..s {
+        round_msgs_A_j.push(transcript.read_field_vec());
+        round_msgs_B_j.push(transcript.read_field_vec());
+        round_msgs_C_j.push(transcript.read_field_vec());
+        r_cycle.push(transcript.sample_field_vector(1)[0]);
+    }
+    
+    // Next verify the SHOUT proof 
+    let mut claim_A = vA;
+    let mut claim_B = vB;
+    let mut claim_C = vC;
+    for i in 0..s_prime { // inital log(K) rounds
+        claim_A = check_round_msg_consistency_quadratic(&round_msgs_A_k[i], claim_A, r_address[i]);
+        claim_B = check_round_msg_consistency_quadratic(&round_msgs_B_k[i], claim_B, r_address[i]);
+        claim_C = check_round_msg_consistency_quadratic(&round_msgs_C_k[i], claim_C, r_address[i]);
+    }
+    for i in 0..s { // next log(T) rounds
+        claim_A = check_round_msg_consistency_quadratic(&round_msgs_A_j[i], claim_A, r_cycle[i]);
+        claim_B = check_round_msg_consistency_quadratic(&round_msgs_B_j[i], claim_B, r_cycle[i]);
+        claim_C = check_round_msg_consistency_quadratic(&round_msgs_C_j[i], claim_C, r_cycle[i]);
+    }
+
+    // concatentate r_cycle and r_address to get full shout challenges
+    let mut r_cycle_address = r_address.clone();
+    r_cycle_address.extend(&r_cycle);
+
+    let eq_r_cycle = tensor_expand(&r_cycle);
+    let eq_r_address = tensor_expand(&r_address);
+    let eq_r_cycle_address = tensor_expand(&r_cycle_address);
+    let eq_r_at_r_cycle  = inner_product(&eq_r, &eq_r_cycle); //eq_r_fold[0];
+
+    let addr_A = flatten_matrix(&circuit.A);
+    let addr_B = flatten_matrix(&circuit.B);
+    let addr_C = flatten_matrix(&circuit.C);
+
+    // TODO replace these with openings
+    let addr_A_at_r_address_r_cycle = inner_product(&addr_A, &eq_r_cycle_address);
+    let addr_B_at_r_address_r_cycle = inner_product(&addr_B, &eq_r_cycle_address);
+    let addr_C_at_r_address_r_cycle = inner_product(&addr_C, &eq_r_cycle_address);
+
+    // TODO replace this with an opening
+    let lookup_table_at_r_address = inner_product(&circuit.z, &eq_r_address);
+
+    assert_eq!(claim_A, eq_r_at_r_cycle * addr_A_at_r_address_r_cycle * lookup_table_at_r_address);
+    assert_eq!(claim_B, eq_r_at_r_cycle * addr_B_at_r_address_r_cycle * lookup_table_at_r_address);
+    assert_eq!(claim_C, eq_r_at_r_cycle * addr_C_at_r_address_r_cycle * lookup_table_at_r_address);
+
     Ok(())
 }
 
@@ -328,6 +432,7 @@ mod tests {
         utils::{tensor_expand, inner_product, fold_mle_low_to_high, flatten_matrix},
         shout::{round_message_k_variables, round_message_j_variables},
         sumcheck::check_round_msg_consistency_quadratic,
+        merkle_tree::MerkleTreeKeccak,
     };
 
     type F = FermatTower<FermatPrimeField>;
