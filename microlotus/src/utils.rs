@@ -23,6 +23,11 @@ pub fn serialize_field_elements<F: Field>(field_elements: &[F]) -> Vec<Vec<u8>> 
     field_elements.iter().map(|x| x.to_bytes()).collect()
 }
 
+// flattens an m x n matrix into a vector of length m*n
+pub fn flatten_matrix<F: Field>(matrix: &Vec<Vec<F>>) -> Vec<F> {
+    matrix.iter().flatten().cloned().collect()
+}
+
 #[inline(always)]
 pub fn interpolate2<F: Field>(points: &[(F, F)], x: F) -> F {
     profile!("interpolate2");
