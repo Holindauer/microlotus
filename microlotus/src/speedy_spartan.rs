@@ -43,7 +43,8 @@ where
     pub fn new(
         circuit: Circuit<F>, 
         inv_log_rate: usize,
-        random_foldable_code: &'a RandomFoldableCode<F>,
+        random_foldable_code_witness: &'a RandomFoldableCode<F>,
+        random_foldable_code_address: &'a RandomFoldableCode<F>,
         transcript: &mut ProverTranscript<F>,
         num_fri_queries: usize,
     ) -> Self {
@@ -53,10 +54,11 @@ where
         let addr_C = flatten_matrix(&circuit.C);
 
         // makes commitment internally
-        let basefold_witness = Basefold::new_with_unknown_eval_claim(witness.len().ilog2() as usize, inv_log_rate, &witness, random_foldable_code, transcript, num_fri_queries);
-        let basefold_A = Basefold::new_with_unknown_eval_claim(addr_A.len().ilog2() as usize, inv_log_rate, &addr_A, random_foldable_code, transcript, num_fri_queries);
-        let basefold_B = Basefold::new_with_unknown_eval_claim(addr_B.len().ilog2() as usize, inv_log_rate, &addr_B, random_foldable_code, transcript, num_fri_queries);
-        let basefold_C = Basefold::new_with_unknown_eval_claim(addr_C.len().ilog2() as usize, inv_log_rate, &addr_C, random_foldable_code, transcript, num_fri_queries);
+        let basefold_witness = Basefold::new_with_unknown_eval_claim(witness.len().ilog2() as usize, inv_log_rate, &witness, random_foldable_code_witness, transcript, num_fri_queries);
+
+        let basefold_A = Basefold::new_with_unknown_eval_claim(addr_A.len().ilog2() as usize, inv_log_rate, &addr_A, random_foldable_code_address, transcript, num_fri_queries);
+        let basefold_B = Basefold::new_with_unknown_eval_claim(addr_B.len().ilog2() as usize, inv_log_rate, &addr_B, random_foldable_code_address, transcript, num_fri_queries);
+        let basefold_C = Basefold::new_with_unknown_eval_claim(addr_C.len().ilog2() as usize, inv_log_rate, &addr_C, random_foldable_code_address, transcript, num_fri_queries);
 
         Self { circuit, basefold_witness, basefold_A, basefold_B, basefold_C, witness, addr_A, addr_B, addr_C }
     }
@@ -328,7 +330,8 @@ pub fn verify_non_interactive<F: Field>(
     circuit: &Circuit<F>,
     transcript: &mut VerifierTranscript<F>,
     num_fri_queries: usize,
-    encoding_scheme: &RandomFoldableCode<F>,
+    encoding_scheme_witness: &RandomFoldableCode<F>,
+    encoding_scheme_address: &RandomFoldableCode<F>,
 ) -> Result<(), Error> {
     let m = circuit.A.len();     // num constraints
     let n = circuit.A[0].len();  // num witness elms + io
@@ -438,7 +441,8 @@ pub fn verify_non_interactive<F: Field>(
         lookup_table_at_r_address, 
         circuit.z.len().ilog2() as usize, 
         num_fri_queries, 
-        encoding_scheme, 
+        encoding_scheme_witness, 
+        // encoding_scheme_address,
         transcript, 
         witness_commit
     );
@@ -458,7 +462,7 @@ pub fn verify_non_interactive<F: Field>(
         addr_A_at_r_address_r_cycle, 
         addr_A.len().ilog2() as usize, 
         num_fri_queries, 
-        encoding_scheme, 
+        encoding_scheme_address, 
         transcript, 
         addr_A_commit
     );
@@ -476,7 +480,7 @@ pub fn verify_non_interactive<F: Field>(
         addr_B_at_r_address_r_cycle, 
         addr_B.len().ilog2() as usize, 
         num_fri_queries, 
-        encoding_scheme, 
+        encoding_scheme_address, 
         transcript, 
         addr_B_commit
     );
@@ -493,7 +497,7 @@ pub fn verify_non_interactive<F: Field>(
         addr_C_at_r_address_r_cycle, 
         addr_C.len().ilog2() as usize, 
         num_fri_queries, 
-        encoding_scheme, 
+        encoding_scheme_address, 
         transcript, 
         addr_C_commit
     );
@@ -541,12 +545,15 @@ mod tests {
 
         let fri_log_size = (circuit.A.len().ilog2() as usize) * 2; // Do we need 2 rfc instances here for both w and addr_M ?
 
-        let encoding_scheme = RandomFoldableCode::new(fri_log_size, INV_LOG_RATE, &mut rng);
+        let encoding_scheme_address = RandomFoldableCode::new(fri_log_size, INV_LOG_RATE, &mut rng);
+        let encoding_scheme_witness = RandomFoldableCode::new(fri_log_size / 2, INV_LOG_RATE, &mut rng);
+
 
         let mut prover = SpeedySpartanProver::<F, MerkleTreeKeccak>::new(
             circuit.clone(),
             INV_LOG_RATE, 
-            &encoding_scheme,
+            &encoding_scheme_witness,
+            &encoding_scheme_address,
             &mut prover_transcript,
             NUM_FRI_QUERIES
         );
@@ -554,7 +561,13 @@ mod tests {
         prover.prove_non_interactive(&mut prover_transcript).unwrap();
 
         let mut verifier_transcript = prover_transcript.to_verifier();
-        verify_non_interactive(&circuit, &mut verifier_transcript, NUM_FRI_QUERIES, &encoding_scheme).unwrap();
+        verify_non_interactive
+        (&circuit,
+            &mut verifier_transcript, 
+            NUM_FRI_QUERIES, 
+            &encoding_scheme_witness,
+            &encoding_scheme_address,
+        ).unwrap();
     }
 
     #[allow(non_snake_case)]
