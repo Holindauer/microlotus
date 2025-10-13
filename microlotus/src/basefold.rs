@@ -62,7 +62,7 @@ impl<'a, F: Field, MT: MerkleTree> Basefold<'a, F, MT> {
     pub fn new_with_unknown_eval_claim(
         log_n: usize,
         inv_log_rate: usize,
-        mle: Vec<F>,
+        mle: &Vec<F>,
         encoding_scheme: &'a RandomFoldableCode<F>,
         transcript: &mut ProverTranscript<F>,
         num_fri_queries: usize,
@@ -158,6 +158,49 @@ pub fn verify_basefold_non_interactive_proof<F: Field>(
 ) -> (F, F, Vec<F>) {
     // read initial fri commitment from transcript
     let initial_fri_commit = KeccakDigest(transcript.read_bytes().try_into().unwrap());
+
+    // read round commits/msgs/challenges from transcript
+    let (mut basefold_challenges, mut round_msgs, mut fri_commits) = (vec![], vec![], vec![initial_fri_commit]);
+    for _ in 0..log_n {
+        round_msgs.push(transcript.read_field_vec());
+        basefold_challenges.push(transcript.sample_field_vector(1)[0]);
+        fri_commits.push(KeccakDigest(transcript.read_bytes().try_into().unwrap()));
+    }
+
+    // read final sumcheck claim and fri oracle from transcript
+    let sumcheck_final_claim = transcript.read_field_elm();
+    let fri_final_oracle = transcript.read_field_elm();
+
+    verify_fri_queries(transcript, &fri_commits, &basefold_challenges, num_fri_queries, log_n, &encoding_scheme);
+
+    // verify basefold main loop from each round msg and challenge read
+    let mut claim = eval_claim;
+    for (round_msg, &challenge) in round_msgs.iter().zip(basefold_challenges.iter()) {
+        let next_claim = check_round_msg_consistency_quadratic(round_msg, claim, challenge);
+        claim = next_claim;
+    }
+
+    assert_eq!(claim, sumcheck_final_claim, "final sumcheck claim inconsistent");
+
+    (fri_final_oracle, sumcheck_final_claim, basefold_challenges)
+}
+
+
+/// Sometimes we may want to commit up front to a multlilienar, then verify the 
+/// evaluation claim once it is avaialble, this function is the same as 
+/// verify_basefold_non_interactive_proof except that it is passed the commitment
+/// rather than reading it from the transcript.
+pub fn verify_basefold_non_interactive_proof_commitments_already_read<F: Field>(
+    eval_claim: F,
+    log_n: usize,
+    num_fri_queries: usize,
+    encoding_scheme: &RandomFoldableCode<F>,
+    transcript: &mut VerifierTranscript<F>,
+    keccak_digest: KeccakDigest,
+) -> (F, F, Vec<F>) {
+    // read initial fri commitment from transcript
+    // let initial_fri_commit = KeccakDigest(transcript.read_bytes().try_into().unwrap());
+    let initial_fri_commit = keccak_digest;
 
     // read round commits/msgs/challenges from transcript
     let (mut basefold_challenges, mut round_msgs, mut fri_commits) = (vec![], vec![], vec![initial_fri_commit]);
@@ -331,7 +374,7 @@ mod tests {
         let mut basefold_prover = Basefold::<'_, F, MT>::new_with_unknown_eval_claim(
             log_n,
             inv_log_rate,
-            mle.clone(),
+            &mle,
             &encoding_scheme,
             &mut transcript,
             NUM_FRI_QUERIES,
@@ -345,12 +388,15 @@ mod tests {
 
         let mut verifier_transcript = transcript.to_verifier();
 
-        let (fri_final_oracle, sumcheck_final_claim, basefold_challenges) = verify_basefold_non_interactive_proof(
+        let keccak_digest = KeccakDigest(verifier_transcript.read_bytes().try_into().unwrap());
+
+        let (fri_final_oracle, sumcheck_final_claim, basefold_challenges) = verify_basefold_non_interactive_proof_commitments_already_read(
             eval_claim,
             log_n,
             NUM_FRI_QUERIES,
             &encoding_scheme,
             &mut verifier_transcript,
+            keccak_digest,
         );
 
         // fri folds high to low atm so we need to reverse the challenges
@@ -385,7 +431,7 @@ mod tests {
         let mut basefold_prover = Basefold::<'_, F, MT>::new_with_unknown_eval_claim(
             log_n,
             inv_log_rate,
-            mle.clone(),
+            &mle,
             &encoding_scheme,
             &mut transcript,
             NUM_FRI_QUERIES,
@@ -398,16 +444,21 @@ mod tests {
 
         let mut verifier_transcript = transcript.to_verifier();
 
+        // read the fri commitment from the transcript first
+        let keccak_digest = KeccakDigest(verifier_transcript.read_bytes().try_into().unwrap());
+
+        // then verify
         let (
             fri_final_oracle, 
             sumcheck_final_claim, 
             basefold_challenges
-        ) = verify_basefold_non_interactive_proof(
+        ) = verify_basefold_non_interactive_proof_commitments_already_read(
             eval_claim,
             log_n,
             NUM_FRI_QUERIES,
             &encoding_scheme,
             &mut verifier_transcript,
+            keccak_digest,
         );
 
         // fri folds high to low atm so we need to reverse the challenges
