@@ -1,10 +1,10 @@
 use crate::field::field::Field;
 use rand::{rngs::StdRng, SeedableRng};
 
-#[derive(Debug, PartialEq, Clone)]
+#[derive(Debug, PartialEq, Clone, Copy)]
 pub enum Op { Add, Mul, Const }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Copy)]
 pub struct Gate<F: Field> {
     pub op: Op,
     pub left_address: Option<usize>,
@@ -42,7 +42,7 @@ impl<F: Field> Gate<F> {
 }
 
 // QAP circuit for speedy spartan
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 #[allow(non_snake_case)]
 pub struct Circuit<F: Field> {
     pub z: Vec<F>,
@@ -58,6 +58,8 @@ pub struct Circuit<F: Field> {
 }
 
 /// Circuit builder for quadratic arithmetic programs
+/// 
+/// TODO handle public io better
 impl<F: Field> Circuit<F> {
     #[allow(non_snake_case)]
     pub fn new(gates: Vec<Gate<F>>) -> Self {
