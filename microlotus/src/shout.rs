@@ -1,8 +1,10 @@
-use crate::field::Field;
+use crate::{field::Field, profile};
 
 // invoked for first k variables in shout
 #[allow(non_snake_case)]
 pub fn round_message_k_variables<F: Field>(eq_r: &[F], addr_M: &[F], z: &[F]) -> [F; 3] {
+    profile!("shout::round_message_k_variables");
+
     let n = z.len();
     let m = addr_M.len() / n;
     debug_assert!(n.is_power_of_two() && m * n == addr_M.len());
@@ -36,6 +38,8 @@ pub fn round_message_k_variables<F: Field>(eq_r: &[F], addr_M: &[F], z: &[F]) ->
 // invoked for the remaining j variables in shout
 #[allow(non_snake_case)]
 pub fn round_message_j_variables<F: Field>(eq_r: &[F], addr_M: &[F], z: &[F]) -> [F; 3] {
+    profile!("shout::round_message_j_variables");
+
     let n = z.len();
     let m = addr_M.len() / n;
     debug_assert!(m.is_power_of_two() && m * n == addr_M.len());

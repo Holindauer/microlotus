@@ -25,6 +25,7 @@ pub fn serialize_field_elements<F: Field>(field_elements: &[F]) -> Vec<Vec<u8>> 
 
 // flattens an m x n matrix into a vector of length m*n
 pub fn flatten_matrix<F: Field>(matrix: &Vec<Vec<F>>) -> Vec<F> {
+    profile!("flatten_matrix");
     matrix.iter().flatten().cloned().collect()
 }
 
