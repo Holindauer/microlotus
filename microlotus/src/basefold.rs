@@ -78,8 +78,11 @@ impl<'a, F: Field, MT: MerkleTree> Basefold<'a, F, MT> {
 
     // Method to set the eval claim and initialize sumcheck after the fact
     pub fn set_eval_claim(&mut self, eval_claim: F, mle: Vec<F>, transparent_mle: Vec<F>) {
+        profile!("Basefold::set_eval_claim");
+
         assert!(self.eval_claim.is_none(), "eval claim already set");
         assert!(self.sumcheck.is_none(), "sumcheck already initialized");
+        
         self.eval_claim = Some(eval_claim);
         self.sumcheck = Some(MleCheckProver::new(mle, transparent_mle, eval_claim, FoldDirection::HighToLow));
     }

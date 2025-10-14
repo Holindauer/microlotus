@@ -7,7 +7,8 @@ use crate::{
     merkle_tree::{MerkleTree, KeccakDigest},
     random_foldable_code::RandomFoldableCode,
     shout::{round_message_k_variables, round_message_j_variables},
-    basefold::{check_fri_sumcheck_consistency, Basefold, BasefoldProver, verify_basefold_non_interactive_proof_commitments_already_read}
+    basefold::{check_fri_sumcheck_consistency, Basefold, BasefoldProver, verify_basefold_non_interactive_proof_commitments_already_read},
+    profile,
 };
 
 #[allow(non_snake_case)]
@@ -47,6 +48,7 @@ where
         transcript: &mut ProverTranscript<F>,
         num_fri_queries: usize,
     ) -> Self {
+        profile!("SpeedySpartanProver::new");
         // TODO, w may need update for explicit io handling
         let witness = circuit.z.clone(); 
 
@@ -89,6 +91,8 @@ where
         q_l: &[F], q_r: &[F], q_o: &[F], q_m: &[F], q_c: &[F],
         eq_tau: &[F]
     ) -> Vec<F> {
+        profile!("SpeedySpartanProver::zerocheck_round_message");
+
         let n_half = z_A.len() >> 1;
 
         let (mut g0, mut g1, mut g2, mut g3, mut g4) = (F::ZERO, F::ZERO, F::ZERO, F::ZERO, F::ZERO);
@@ -171,6 +175,8 @@ where
     // Commitment to the witness and address polynomials happens in the new() method
     #[allow(non_snake_case)]
     pub fn prove_non_interactive(mut self, transcript: &mut ProverTranscript<F>) -> Result<(), Error> {
+        profile!("SpeedySpartanProver::prove_non_interactive");
+
         let m = self.circuit.A.len();     // num constraints
         let n = self.circuit.A[0].len();  // num witness elms + io
         let s = m.ilog2() as usize;
@@ -316,6 +322,8 @@ pub fn verify_non_interactive<F: Field>(
     encoding_scheme_witness: &RandomFoldableCode<F>,
     encoding_scheme_address: &RandomFoldableCode<F>,
 ) -> Result<(), Error> {
+    profile!("speedy_spartan::verify_non_interactive");
+
     let (m, n) = (circuit.A.len(), circuit.A[0].len());  // num constraints, num witness elms + io
     let (s, s_prime) = (m.ilog2() as usize, n.ilog2() as usize);
 
@@ -441,6 +449,8 @@ pub fn verify_basefold_proof_with_prior_commitment<F: Field>(
     transcript: &mut VerifierTranscript<F>,
     commitment: KeccakDigest,
 ) {
+    profile!("speedy_spartan::verify_basefold_proof_with_prior_commitment");
+
     let (final_fri_oracle_witness, final_sumcheck_claim_witness, basefold_challenges_witness) = 
         verify_basefold_non_interactive_proof_commitments_already_read(
             eval_claim, 
