@@ -10,7 +10,6 @@ use crate::{
     basefold::{check_fri_sumcheck_consistency, Basefold, BasefoldProver, verify_basefold_non_interactive_proof_commitments_already_read}
 };
 
-
 #[allow(non_snake_case)]
 pub struct SpeedySpartanProver<'a, F, MT> 
 where   
@@ -407,55 +406,28 @@ pub fn verify_non_interactive<F: Field>(
     let eq_r_at_r_cycle  = inner_product(&eq_r, &eq_r_cycle);
 
     // Comptue the evaluations of the addr_A, addr_B, addr_C polynomials at the shout challenges
-    let z_at_r_basefold_eval_claim = transcript.read_field_elm();
-    let addr_A_at_r_basefold_eval_claim = transcript.read_field_elm();
-    let addr_B_at_r_basefold_eval_claim = transcript.read_field_elm();
-    let addr_C_at_r_basefold_eval_claim = transcript.read_field_elm();
+    let z_at_claim = transcript.read_field_elm();
+    let addr_A_at_claim = transcript.read_field_elm();
+    let addr_B_at_claim = transcript.read_field_elm();
+    let addr_C_at_claim = transcript.read_field_elm();
 
     verify_basefold_proof_with_prior_commitment(
-        z_at_r_basefold_eval_claim, 
-        &r_address, 
-        s_prime, 
-        num_fri_queries, 
-        encoding_scheme_witness, 
-        transcript, 
-        witness_commitment
+        z_at_claim, &r_address, s_prime, num_fri_queries, encoding_scheme_witness, transcript, witness_commitment
     );
-    
     verify_basefold_proof_with_prior_commitment(
-        addr_A_at_r_basefold_eval_claim, 
-        &r_cycle_address, 
-        s + s_prime, 
-        num_fri_queries, 
-        encoding_scheme_address, 
-        transcript, 
-        addr_A_commitment
+        addr_A_at_claim, &r_cycle_address, s + s_prime, num_fri_queries, encoding_scheme_address, transcript, addr_A_commitment
     );
-
     verify_basefold_proof_with_prior_commitment(
-        addr_B_at_r_basefold_eval_claim, 
-        &r_cycle_address, 
-        s + s_prime, 
-        num_fri_queries, 
-        encoding_scheme_address, 
-        transcript, 
-        addr_B_commitment
+        addr_B_at_claim, &r_cycle_address, s + s_prime, num_fri_queries, encoding_scheme_address, transcript, addr_B_commitment
     );
-
     verify_basefold_proof_with_prior_commitment(
-        addr_C_at_r_basefold_eval_claim, 
-        &r_cycle_address, 
-        s + s_prime, 
-        num_fri_queries, 
-        encoding_scheme_address, 
-        transcript, 
-        addr_C_commitment
+        addr_C_at_claim, &r_cycle_address, s + s_prime, num_fri_queries, encoding_scheme_address, transcript, addr_C_commitment
     );
 
     // Now that the eval claims have been validated, perform the final SHOUT check
-    assert_eq!(claim_A, eq_r_at_r_cycle * addr_A_at_r_basefold_eval_claim * z_at_r_basefold_eval_claim);
-    assert_eq!(claim_B, eq_r_at_r_cycle * addr_B_at_r_basefold_eval_claim * z_at_r_basefold_eval_claim);
-    assert_eq!(claim_C, eq_r_at_r_cycle * addr_C_at_r_basefold_eval_claim * z_at_r_basefold_eval_claim);
+    assert_eq!(claim_A, eq_r_at_r_cycle * addr_A_at_claim * z_at_claim);
+    assert_eq!(claim_B, eq_r_at_r_cycle * addr_B_at_claim * z_at_claim);
+    assert_eq!(claim_C, eq_r_at_r_cycle * addr_C_at_claim * z_at_claim);
 
     Ok(())
 }
@@ -519,7 +491,7 @@ mod tests {
         let encoding_scheme_witness = RandomFoldableCode::new(fri_log_size / 2, INV_LOG_RATE, &mut rng);
 
 
-        let mut prover = SpeedySpartanProver::<F, MerkleTreeKeccak>::new(
+        let prover = SpeedySpartanProver::<F, MerkleTreeKeccak>::new(
             circuit.clone(),
             INV_LOG_RATE, 
             &encoding_scheme_witness,
@@ -545,7 +517,7 @@ mod tests {
     fn test_speedy_spartan_algebra() {
         let mut rng = StdRng::seed_from_u64(0u64);
 
-        // ! pre-processing phase produces: 
+        // pre-processing phase produces: 
         // - A,B,C matrices where each row is a one hot vector that
         //   indexes an element from the witness vector 
         // - q_l, q_r, q_o, q_m, q_c polynomials which determine the 
@@ -555,39 +527,24 @@ mod tests {
         //   A, B, C matrices (flattened)
         let circuit = example_circuit::<F>();
 
-        let A = circuit.A;
-        let B = circuit.B;
-        let C = circuit.C;
+        let (A, B, C) = (circuit.A, circuit.B, circuit.C);
+        let (q_l, q_r, q_o, q_m, q_c) = (circuit.q_l, circuit.q_r, circuit.q_o, circuit.q_m, circuit.q_c);
 
-        let q_l = circuit.q_l;
-        let q_r = circuit.q_r;
-        let q_o = circuit.q_o;
-        let q_m = circuit.q_m;
-        let q_c = circuit.q_c;
+        let (addr_A, addr_B, addr_C) = (flatten_matrix(&A), flatten_matrix(&B), flatten_matrix(&C));
 
-        let addr_A = flatten_matrix(&A);
-        let addr_B = flatten_matrix(&B);
-        let addr_C = flatten_matrix(&C);
+        let (m, n) = (A.len(), A[0].len()); // num constraints, num witness elms + io
+        let (s, s_prime) = (m.ilog2() as usize, n.ilog2() as usize);
 
-        let m = A.len();             // num constraints
-        let n = A[0].len();  // num witness elms + io
-        let s = m.ilog2() as usize;
-        let s_prime = n.ilog2() as usize;
+        // Online phase:
 
-        // ! Online phase:
-
-        // ! Step 1:
         // The prover purports a witness (lookup table) that satisfies the circuit
         let lookup_table = circuit.z;
         let n = lookup_table.len();  // num witness elms + io
-        // TODO commit to the witness here
 
-        // ! Step 2:
         // The verifier samples \tau, and sends to the prover
         let tau = (0..s).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
         let eq_tau = tensor_expand(&tau);        
 
-        // ! Step 3:
         // The prover and verifier engage in a zerocheck protocol on f(x) to ensure that 
         // the circuit is satisfied at every row, ie the wiring for the provers witness 
         // correctly produces zero across all rows
@@ -607,7 +564,7 @@ mod tests {
         let r = (0..s).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
         let eq_r = tensor_expand(&r);
 
-        // compute zerocheck claim
+        // compute zerocheck claim, should be zero for a valid circuit
         let mut claim = F::ZERO;
         for x in 0..(1 << s) {
             claim +=  eq_tau[x] * (
@@ -624,7 +581,7 @@ mod tests {
         let (mut q_l_fold, mut q_r_fold, mut q_o_fold, mut q_m_fold, mut q_c_fold) = (q_l.clone(), q_r.clone(), q_o.clone(), q_m.clone(), q_c.clone());
         let mut eq_tau_fold = eq_tau.clone();
 
-        // compute z_A(r), z_B(r), z_C(r), q_l(r), q_r(r), q_o(r), q_m(r), q_c(r)
+        // Invoking the zerocheck protocol on f(x) eq_tau(x) = c demonstrates that the circuit is valid at every gate. 
         for i in 0..s {
             // compute the round message
             let g = SpeedySpartanProver::<F, MT>::zerocheck_round_message(
@@ -658,15 +615,13 @@ mod tests {
             q_c_fold[0]
         );
 
-        // TODO verifier checks this...
+        //  verifier checks this...
 
-        // ! Step 4: 
         // prover sends vA <- ~zA(r), vB <- ~zB(r), vC <- ~zC(r)
         let vA = inner_product(&eq_r, &zA);
         let vB = inner_product(&eq_r, &zB);
         let vC = inner_product(&eq_r, &zC);
 
-        // ! Step 5:
         // verifier computes vl <- ~q_l(r), vr <- ~q_r(r), vo <- ~q_o(r), vm <- ~q_m(r), vc <- ~q_c(r)
         // and checks that c = e (vl * vA + vr * vB + vo * vC + vm * vA * vB + vc)
         // where e = eq(r, \tau)
@@ -679,11 +634,7 @@ mod tests {
 
         assert_eq!(c, e * (vl * vA + vr * vB + vo * vC + vm * vA * vB + vc));
 
-        // ! Step 6: SHOUT
-
-        // sumcheck on vM = eq(r, j) * addr_M(k, j) * z(k) for M in {A,B,C}
-
-        // Test that the sumcheck algebra works...
+        // Test that the algebra for SHOUT sumcheck vM = eq(r, j) * addr_M(k, j) * z(k) for M in {A,B,C}
         let (mut rhsA, mut rhsB, mut rhsC) = (F::ZERO, F::ZERO, F::ZERO);
         for j in 0..m {
             for k in 0..n {
@@ -705,7 +656,6 @@ mod tests {
         // first log(K) rounds
         let mut claim_A = vA;
         for i in 0..s_prime {
-            println!("round {}", i);
             let g = round_message_k_variables(&eq_r_fold, &addr_A_fold, &lookup_table_fold);
             claim_A = check_round_msg_consistency_quadratic(&g, claim_A, r_address[i]);
 
@@ -729,9 +679,8 @@ mod tests {
 
         // everything has been folded completely
         assert_eq!(eq_r_fold.len(), 1);          // eq_r(r_cycle)
-        assert_eq!(addr_A_fold.len(), 1);       // addr_A(r_address, r_cycle)
-        assert_eq!(lookup_table_fold.len(), 1); // lookup_table(r_address)
-
+        assert_eq!(addr_A_fold.len(), 1);        // addr_A(r_address, r_cycle)
+        assert_eq!(lookup_table_fold.len(), 1);  // lookup_table(r_address)
 
         let eq_r_cycle = tensor_expand(&r_cycle);
         let eq_r_address = tensor_expand(&r_address);
