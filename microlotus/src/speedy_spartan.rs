@@ -42,7 +42,7 @@ where
     pub fn new(
         circuit: Circuit<F>, 
         inv_log_rate: usize,
-        random_foldable_code_witness: &'a RandomFoldableCode<F>,
+        random_foldable_code_witness: &'a RandomFoldableCode<F>, // TODO, the current rfc encode function assumes the input is always the max log size, this is why two rfc instances are used here. But this can be fixed by reinterpretting the recursion level dynamically within the encoding function so that we can just use one rfc instance.
         random_foldable_code_address: &'a RandomFoldableCode<F>,
         transcript: &mut ProverTranscript<F>,
         num_fri_queries: usize,
