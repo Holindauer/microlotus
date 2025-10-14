@@ -151,7 +151,7 @@ impl<F: Field> Circuit<F> {
 /// 
 /// 0 = q_l ◦ Az + q_r ◦ Bz + q_o ◦ Cz + q_m ◦ Az ◦ Bz + q_c
 #[allow(non_snake_case)]
-fn plonkish_satisfiability_check<F: Field>(
+pub fn plonkish_satisfiability_check<F: Field>(
     A: &Vec<Vec<F>>,
     B: &Vec<Vec<F>>,
     C: &Vec<Vec<F>>,
