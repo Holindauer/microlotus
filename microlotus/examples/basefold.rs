@@ -2,7 +2,10 @@ use clap::Parser;
 use rand::{SeedableRng, rngs::StdRng};
 use microlotus::{
     field::{fermat::FermatPrimeField, fermat_tower::FermatTower, field::Field}, 
-    pcs::basefold::{Basefold, BasefoldProver, verify_basefold_non_interactive_proof, check_fri_sumcheck_consistency},
+    pcs::{
+        basefold::{Basefold, BasefoldProver, verify_basefold_non_interactive_proof, check_fri_sumcheck_consistency},
+        pcs::PCSProver,
+    },
     random_foldable_code::RandomFoldableCode,
     transcript::ProverTranscript,
     utils::{inner_product, tensor_expand, eq_r_eval},
@@ -61,9 +64,9 @@ fn main() {
     let _span = tracing::debug_span!("basefold commit").entered();
 
     let mut basefold_prover = Basefold::<'_, L, MerkleTreeKeccak>::commit(
+        &mle, 
         args.log_n, 
         args.inv_log_rate, 
-        &mle, 
         &encoding_scheme, 
         &mut transcript, 
         args.num_fri_queries,

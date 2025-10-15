@@ -7,7 +7,10 @@ use crate::{
     merkle_tree::{MerkleTree, KeccakDigest},
     random_foldable_code::RandomFoldableCode,
     shout::{round_message_k_variables, round_message_j_variables},
-    pcs::basefold::{check_fri_sumcheck_consistency, Basefold, BasefoldProver, verify_basefold_non_interactive_proof_commitments_already_read},
+    pcs::{
+        basefold::{check_fri_sumcheck_consistency, Basefold, BasefoldProver, verify_basefold_non_interactive_proof_commitments_already_read},
+        pcs::PCSProver,
+    },
     profile,
 };
 
@@ -468,16 +471,16 @@ where
 
         // makes commitment internally
         let basefold_witness = Basefold::commit(
-            witness.len().ilog2() as usize, inv_log_rate, &witness, random_foldable_code_witness, transcript, num_fri_queries
+            &witness, witness.len().ilog2() as usize, inv_log_rate, random_foldable_code_witness, transcript, num_fri_queries
         );
         let basefold_A = Basefold::commit(
-            addr_A.len().ilog2() as usize, inv_log_rate, &addr_A, random_foldable_code_address, transcript, num_fri_queries
+            &addr_A, addr_A.len().ilog2() as usize, inv_log_rate, random_foldable_code_address, transcript, num_fri_queries
         );
         let basefold_B = Basefold::commit(
-            addr_B.len().ilog2() as usize, inv_log_rate, &addr_B, random_foldable_code_address, transcript, num_fri_queries
+            &addr_B, addr_B.len().ilog2() as usize, inv_log_rate, random_foldable_code_address, transcript, num_fri_queries
         );
         let basefold_C = Basefold::commit(
-            addr_C.len().ilog2() as usize, inv_log_rate, &addr_C, random_foldable_code_address, transcript, num_fri_queries
+            &addr_C, addr_C.len().ilog2() as usize, inv_log_rate, random_foldable_code_address, transcript, num_fri_queries
         );
 
         Self { circuit, basefold_witness, basefold_A, basefold_B, basefold_C, witness, addr_A, addr_B, addr_C }
