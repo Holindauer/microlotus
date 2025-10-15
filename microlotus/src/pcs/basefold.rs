@@ -7,6 +7,7 @@ use crate::{
     transcript::{ProverTranscript, VerifierTranscript},
     utils::Error,
     merkle_tree::{MerkleTree, KeccakDigest},
+    pcs::pcs::PCSProver,
     profile
 };
 
@@ -36,12 +37,44 @@ pub struct Basefold<'a, F: Field, MT: MerkleTree> {
 }
 
 impl<'a, F: Field, MT: MerkleTree> Basefold<'a, F, MT> {
+    // // In some protocols, we may require that a commitment is made first, and the eval claim for 
+    // // that mle is made known later on as a result/output of some other protocol.
+    // pub fn commit(
+    //     log_n: usize,
+    //     inv_log_rate: usize,
+    //     mle: &Vec<F>,
+    //     encoding_scheme: &'a RandomFoldableCode<F>,
+    //     transcript: &mut ProverTranscript<F>,
+    //     num_fri_queries: usize,
+    // ) -> Self {
+    //     profile!("Basefold::new_with_unknown_eval_claim");
+        
+    //     // Make commitment to mle w/ expectation that the eval claim will be known later
+    //     let mut fri = FRI::new(log_n, inv_log_rate, &encoding_scheme);
+    //     fri.commit(&mle, transcript).unwrap();
+
+    //     Self { log_n, num_fri_queries, eval_claim: None, fri, sumcheck: None }
+    // }
+
+    // // Method to set the eval claim and initialize sumcheck after the fact
+    // pub fn set_eval_claim(&mut self, eval_claim: F, mle: Vec<F>, transparent_mle: Vec<F>) {
+    //     profile!("Basefold::set_eval_claim");
+
+    //     assert!(self.eval_claim.is_none(), "eval claim already set");
+    //     assert!(self.sumcheck.is_none(), "sumcheck already initialized");
+        
+    //     self.eval_claim = Some(eval_claim);
+    //     self.sumcheck = Some(MleCheckProver::new(mle, transparent_mle, eval_claim, FoldDirection::HighToLow));
+    // }
+}
+
+impl<'a, F: Field, MT: MerkleTree>PCSProver<'a, F> for Basefold<'a, F, MT> {
     // In some protocols, we may require that a commitment is made first, and the eval claim for 
     // that mle is made known later on as a result/output of some other protocol.
-    pub fn commit(
+    fn commit(
+        mle: &Vec<F>,
         log_n: usize,
         inv_log_rate: usize,
-        mle: &Vec<F>,
         encoding_scheme: &'a RandomFoldableCode<F>,
         transcript: &mut ProverTranscript<F>,
         num_fri_queries: usize,
@@ -56,7 +89,7 @@ impl<'a, F: Field, MT: MerkleTree> Basefold<'a, F, MT> {
     }
 
     // Method to set the eval claim and initialize sumcheck after the fact
-    pub fn set_eval_claim(&mut self, eval_claim: F, mle: Vec<F>, transparent_mle: Vec<F>) {
+    fn set_eval_claim(&mut self, eval_claim: F, mle: Vec<F>, transparent_mle: Vec<F>) {
         profile!("Basefold::set_eval_claim");
 
         assert!(self.eval_claim.is_none(), "eval claim already set");
@@ -352,9 +385,9 @@ mod tests {
         let mut transcript: ProverTranscript<F> = ProverTranscript::new(0u64);
 
         let mut basefold_prover = Basefold::<'_, F, MT>::commit(
+            &mle,
             log_n,
             inv_log_rate,
-            &mle,
             &encoding_scheme,
             &mut transcript,
             NUM_FRI_QUERIES,
@@ -408,9 +441,9 @@ mod tests {
         let mut transcript: ProverTranscript<F> = ProverTranscript::new(0u64);
 
         let mut basefold_prover = Basefold::<'_, F, MT>::commit(
+            &mle,
             log_n,
             inv_log_rate,
-            &mle,
             &encoding_scheme,
             &mut transcript,
             NUM_FRI_QUERIES,

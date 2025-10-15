@@ -11,8 +11,11 @@ use microlotus::{
     merkle_tree::MerkleTreeKeccak,
     random_foldable_code::RandomFoldableCode,
     transcript::ProverTranscript,
-    pcs::basefold::{Basefold, BasefoldProver, verify_basefold_non_interactive_proof, check_fri_sumcheck_consistency},
-    pcs::packed_basefold::lift_small_to_large_field,
+    pcs::{
+        packed_basefold::lift_small_to_large_field,
+        basefold::{Basefold, BasefoldProver, verify_basefold_non_interactive_proof, check_fri_sumcheck_consistency},
+        pcs::PCSProver,
+    },
 };
 
 #[derive(Parser, Debug)]
@@ -101,9 +104,9 @@ fn main() {
 
     // prove a opening
     let mut basefold_a_prover = Basefold::<'_, K, MT>::commit(
+        &a_lifted, 
         args.n_vars, 
         args.inv_log_rate, 
-        &a_lifted, 
         &encoding_scheme, 
         &mut transcript, 
         args.num_fri_queries,
@@ -113,9 +116,9 @@ fn main() {
 
     // prove b opening
     let mut basefold_b_prover = Basefold::<'_, K, MT>::commit(
+        &b_lifted, 
         args.n_vars, 
         args.inv_log_rate, 
-        &b_lifted, 
         &encoding_scheme, 
         &mut transcript, 
         args.num_fri_queries,
@@ -125,9 +128,9 @@ fn main() {
 
     // prove c opening
     let mut basefold_c_prover = Basefold::<'_, K, MT>::commit(
+        &c_lifted, 
         args.n_vars, 
         args.inv_log_rate, 
-        &c_lifted, 
         &encoding_scheme, 
         &mut transcript, 
         args.num_fri_queries,

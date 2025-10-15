@@ -1,5 +1,8 @@
 use crate::{
-    pcs::basefold::{check_fri_sumcheck_consistency, Basefold, BasefoldProver, verify_basefold_non_interactive_proof},
+    pcs::{
+        basefold::{check_fri_sumcheck_consistency,Basefold, BasefoldProver, verify_basefold_non_interactive_proof},
+        pcs::PCSProver,
+    },
     field::{extension_field::ExtensionField, field::Field},
     random_foldable_code::RandomFoldableCode,
     tensor_algebra::TensorAlgebra,
@@ -113,9 +116,9 @@ where
 
         // Create basefold prover
         let mut basefold_prover: Basefold<'_, L, MerkleTreeKeccak> = Basefold::commit(
+            &self.packed_mle,
             large_field_log_n,
             self.inv_log_rate,
-            &self.packed_mle,
             &self.encoding_scheme,
             transcript,
             self.num_fri_queries,

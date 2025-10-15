@@ -14,6 +14,7 @@ pub trait PCSProver<'a, F: Field> {
         inv_log_rate: usize,
         encoding_scheme: &'a RandomFoldableCode<F>,
         transcript: &mut ProverTranscript<F>,
+        num_fri_queries: usize,
     ) -> Self;
     
     /// Set the eval claim of the mle. The mle should match the one that was committed to 
@@ -27,8 +28,6 @@ pub trait PCSProver<'a, F: Field> {
         transparent_mle: Vec<F>
     );
 
-    fn prove_non_interactive(self, transcript: &mut ProverTranscript<F>) -> Result<(), Error>;
-
-
-    fn verify_non_interactive(self, transcript: &mut VerifierTranscript<F>) -> Result<(), Error>;
+    // fn prove_non_interactive(self, transcript: &mut ProverTranscript<F>) -> Result<(), Error>;
+    // fn verify_non_interactive(self, transcript: &mut VerifierTranscript<F>) -> Result<(), Error>;
 }
