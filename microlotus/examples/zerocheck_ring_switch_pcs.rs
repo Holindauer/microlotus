@@ -3,11 +3,11 @@ use rand::{rngs::StdRng, SeedableRng};
 use microlotus::{
     field::{field::Field, fermat::FermatPrimeField, fermat_tower::FermatTower, extension_field::ExtensionField},
     utils::{random_mle, tensor_expand},
-    zerocheck::{ZerocheckProver, verify_zerocheck_non_interactive_proof},
-    sumcheck::FoldDirection,
+    sumcheck::zerocheck::{ZerocheckProver, verify_zerocheck_non_interactive_proof},
+    sumcheck::sumcheck::FoldDirection,
     random_foldable_code::RandomFoldableCode,
     transcript::ProverTranscript,
-    pcs::{RingSwitchedPCS, large_to_small_field_mle, lift_small_to_large_field, verify_ring_switched_pcs_non_interactive},
+    pcs::packed_basefold::{RingSwitchedPCS, large_to_small_field_mle, lift_small_to_large_field, verify_ring_switched_pcs_non_interactive},
 };
 
 #[derive(Parser, Debug)]

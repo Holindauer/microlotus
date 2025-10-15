@@ -4,13 +4,15 @@ use rand::{rngs::StdRng, SeedableRng};
 use microlotus::{
     field::{field::Field, fermat::FermatPrimeField, fermat_tower::FermatTower},
     utils::{eq_r_eval, random_mle, tensor_expand},
-    zerocheck::{ZerocheckProver, verify_zerocheck_non_interactive_proof},
+    sumcheck::{
+        zerocheck::{ZerocheckProver, verify_zerocheck_non_interactive_proof},
+        sumcheck::FoldDirection,
+    },
     merkle_tree::MerkleTreeKeccak,
-    sumcheck::FoldDirection,
     random_foldable_code::RandomFoldableCode,
     transcript::ProverTranscript,
-    basefold::{Basefold, BasefoldProver, verify_basefold_non_interactive_proof, check_fri_sumcheck_consistency},
-    pcs::lift_small_to_large_field,
+    pcs::basefold::{Basefold, BasefoldProver, verify_basefold_non_interactive_proof, check_fri_sumcheck_consistency},
+    pcs::packed_basefold::lift_small_to_large_field,
 };
 
 #[derive(Parser, Debug)]
@@ -97,42 +99,40 @@ fn main() {
     fold_challenges.reverse();
     let eval_point_tensor = tensor_expand(&fold_challenges);
 
-    let mut basefold_a_prover = Basefold::<'_, K, MT>::new(
+    // prove a opening
+    let mut basefold_a_prover = Basefold::<'_, K, MT>::commit(
         args.n_vars, 
         args.inv_log_rate, 
-        a_lifted, 
-        eval_point_tensor.clone(), 
-        final_msg[0], 
-        &encoding_scheme,
-        &mut transcript,
+        &a_lifted, 
+        &encoding_scheme, 
+        &mut transcript, 
         args.num_fri_queries,
     );
+    basefold_a_prover.set_eval_claim(final_msg[0], a_lifted, eval_point_tensor.clone());
     basefold_a_prover.prove_non_interactive(&mut transcript).unwrap();
 
     // prove b opening
-    let mut basefold_b_prover = Basefold::<'_, K, MT>::new(
+    let mut basefold_b_prover = Basefold::<'_, K, MT>::commit(
         args.n_vars, 
         args.inv_log_rate, 
-        b_lifted, 
-        eval_point_tensor.clone(), 
-        final_msg[1], 
-        &encoding_scheme,
-        &mut transcript,
+        &b_lifted, 
+        &encoding_scheme, 
+        &mut transcript, 
         args.num_fri_queries,
     );
+    basefold_b_prover.set_eval_claim(final_msg[1], b_lifted, eval_point_tensor.clone());
     basefold_b_prover.prove_non_interactive(&mut transcript).unwrap();
 
     // prove c opening
-    let mut basefold_c_prover = Basefold::<'_, K, MT>::new(
+    let mut basefold_c_prover = Basefold::<'_, K, MT>::commit(
         args.n_vars, 
         args.inv_log_rate, 
-        c_lifted, 
-        eval_point_tensor.clone(), 
-        final_msg[2], 
-        &encoding_scheme,
-        &mut transcript,
+        &c_lifted, 
+        &encoding_scheme, 
+        &mut transcript, 
         args.num_fri_queries,
     );
+    basefold_c_prover.set_eval_claim(final_msg[2], c_lifted, eval_point_tensor.clone());
     basefold_c_prover.prove_non_interactive(&mut transcript).unwrap();
     drop(_span);
 

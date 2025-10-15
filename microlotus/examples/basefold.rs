@@ -2,7 +2,7 @@ use clap::Parser;
 use rand::{SeedableRng, rngs::StdRng};
 use microlotus::{
     field::{fermat::FermatPrimeField, fermat_tower::FermatTower, field::Field}, 
-    basefold::{Basefold, BasefoldProver, verify_basefold_non_interactive_proof, check_fri_sumcheck_consistency},
+    pcs::basefold::{Basefold, BasefoldProver, verify_basefold_non_interactive_proof, check_fri_sumcheck_consistency},
     random_foldable_code::RandomFoldableCode,
     transcript::ProverTranscript,
     utils::{inner_product, tensor_expand, eq_r_eval},
@@ -58,17 +58,18 @@ fn main() {
     let mut transcript: ProverTranscript<L> = ProverTranscript::new(seed);
 
     // commit
-    let _span = tracing::debug_span!("basefold init (commit)").entered();
-    let mut basefold_prover = Basefold::<'_, L, MerkleTreeKeccak>::new(
+    let _span = tracing::debug_span!("basefold commit").entered();
+
+    let mut basefold_prover = Basefold::<'_, L, MerkleTreeKeccak>::commit(
         args.log_n, 
         args.inv_log_rate, 
-        mle, 
-        eval_point_tensor, 
-        eval_claim, 
-        &encoding_scheme,
-        &mut transcript,
+        &mle, 
+        &encoding_scheme, 
+        &mut transcript, 
         args.num_fri_queries,
     );
+    basefold_prover.set_eval_claim(eval_claim, mle, eval_point_tensor);
+    
     drop(_span);
 
     // prove

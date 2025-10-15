@@ -1,7 +1,7 @@
 use crate::{
     utils::{fold_mle_high_to_low, fold_mle_low_to_high, Error},
     profile, field::{field::Field, extension_field::ExtensionField}, 
-    sumcheck::{SumcheckProver, FoldDirection, check_round_msg_consistency_quadratic},
+    sumcheck::sumcheck::{SumcheckProver, FoldDirection, check_round_msg_consistency_quadratic},
     transcript::{ProverTranscript, VerifierTranscript},
 };
 use std::marker::PhantomData;
@@ -250,7 +250,7 @@ mod tests {
     use crate::{
         field::{fermat::FermatPrimeField, fermat_tower::FermatTower},
         utils::{inner_product, random_mle, tensor_expand},
-        pcs::lift_small_to_large_field,
+        pcs::packed_basefold::lift_small_to_large_field,
     }; 
     use rand::{rngs::StdRng, SeedableRng};
 

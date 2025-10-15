@@ -1,13 +1,13 @@
 use crate::{
     utils::{eq_r_eval, tensor_expand, Error, fold_codeword_high_to_low},
     profile, field::{field::Field, extension_field::ExtensionField}, 
-    sumcheck::{SumcheckProver, FoldDirection, check_round_msg_consistency_quadratic},
-    basefold::BasefoldProver, 
+    sumcheck::sumcheck::{SumcheckProver, FoldDirection, check_round_msg_consistency_quadratic},
+    pcs::basefold::BasefoldProver, 
     transcript::{ProverTranscript, VerifierTranscript},
     random_foldable_code::RandomFoldableCode,
     fri::{FRI, FRIProver, verify_fri_queries},
     merkle_tree::{MerkleTree, KeccakDigest},
-    zerocheck::{ZerocheckProver},
+    sumcheck::zerocheck::{ZerocheckProver},
 };
 
 /// Interleaved Zerocheck/FRI Prover
@@ -258,7 +258,7 @@ mod tests {
         field::{fermat::FermatPrimeField, fermat_tower::FermatTower},
         utils::{random_mle, tensor_expand, fold_mle_high_to_low},
         merkle_tree::MerkleTreeKeccak,
-        pcs::lift_small_to_large_field,
+        pcs::packed_basefold::lift_small_to_large_field,
     };
     use rand::{rngs::StdRng, SeedableRng};
 
