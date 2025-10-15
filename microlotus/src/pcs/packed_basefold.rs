@@ -1,6 +1,10 @@
 use crate::{
     pcs::{
-        basefold::{check_fri_sumcheck_consistency,Basefold, BasefoldProver, verify_basefold_non_interactive_proof},
+        basefold::{
+            check_fri_sumcheck_consistency,Basefold, 
+            BasefoldProver, 
+            verify_basefold_non_interactive_proof_commitments_already_read
+        },
         pcs::PCSProver,
     },
     field::{extension_field::ExtensionField, field::Field},
@@ -9,7 +13,7 @@ use crate::{
     transcript::{ProverTranscript, VerifierTranscript},
     utils::{inner_product, tensor_expand, Error},
     profile,
-    merkle_tree::MerkleTreeKeccak
+    merkle_tree::{MerkleTreeKeccak, KeccakDigest}
 };
 use std::marker::PhantomData;
 
@@ -81,6 +85,18 @@ where
     pub fn prove_non_interactive(self, transcript: &mut ProverTranscript<L>) -> Result<(), Error> {
         profile!("RingSwitchedPCS::prove_non_interactive");
 
+        let large_field_log_n = self.small_field_log_n - Self::KAPPA;
+
+        // Create basefold prover
+        let mut basefold_prover: Basefold<'_, L, MerkleTreeKeccak> = Basefold::commit(
+            &self.packed_mle,
+            large_field_log_n,
+            self.inv_log_rate,
+            &self.encoding_scheme,
+            transcript,
+            self.num_fri_queries,
+        );
+
         // commit to eval claim and eval point
         transcript.write_field_elm(self.eval_claim);
         transcript.write_field_vec(&self.eval_point);
@@ -112,17 +128,7 @@ where
 
         let rs_eq_mle = ring_switch_eq_indicator(&eval_point_upper, &batching_scalars);
 
-        let large_field_log_n = self.small_field_log_n - Self::KAPPA;
 
-        // Create basefold prover
-        let mut basefold_prover: Basefold<'_, L, MerkleTreeKeccak> = Basefold::commit(
-            &self.packed_mle,
-            large_field_log_n,
-            self.inv_log_rate,
-            &self.encoding_scheme,
-            transcript,
-            self.num_fri_queries,
-        );
         basefold_prover.set_eval_claim(
             verifier_computed_sumcheck_claim, self.packed_mle, rs_eq_mle);
 
@@ -212,6 +218,8 @@ where
     L: Field + ExtensionField<K>,
 {
     profile!("verify_ring_switched_pcs_non_interactive");
+
+    let packed_mle_commit = KeccakDigest(transcript.read_bytes().try_into().unwrap());
     
     let kappa = L::LOG_DEGREE;
     let relative_degree = 1 << L::LOG_DEGREE; 
@@ -253,12 +261,13 @@ where
     let large_field_log_n = small_field_log_n - kappa;
 
     // verify interleaved fri sumcheck
-    let (fri_final_oracle, sumcheck_final_claim, challenges) = verify_basefold_non_interactive_proof(
+    let (fri_final_oracle, sumcheck_final_claim, challenges) = verify_basefold_non_interactive_proof_commitments_already_read(
         verifier_computed_sumcheck_claim,
         large_field_log_n,
         num_fri_queries,
         &encoding_scheme,
         transcript,
+        packed_mle_commit,
     );
 
     // ! there is a way more succint way to do this eq eval
