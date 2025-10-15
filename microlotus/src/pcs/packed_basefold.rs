@@ -65,21 +65,6 @@ where
         }
     }
 
-    pub fn commit(        
-        // mle: &Vec<F>,
-        // log_n: usize,
-        // inv_log_rate: usize,
-        // encoding_scheme: &'a RandomFoldableCode<F>,
-        // transcript: &mut ProverTranscript<F>
-    ) {
-    }
-
-    pub fn set_eval_claim(&mut self, eval_claim: L, mle: Vec<L>, transparent_mle: Vec<L>) {
-        // self.eval_claim = eval_claim;
-        // self.packed_mle = mle;
-        // self.transparent_mle = transparent_mle;
-    }
-
     /// prove ring switched pcs non-interactively
     /// consumes the pcs prover object, returns a verifier transcript
     pub fn prove_non_interactive(self, transcript: &mut ProverTranscript<L>) -> Result<(), Error> {
