@@ -1,11 +1,12 @@
 use crate::{
-    basefold::{check_fri_sumcheck_consistency, Basefold, BasefoldProver, verify_basefold_non_interactive_proof},
+    pcs::basefold::{check_fri_sumcheck_consistency, Basefold, BasefoldProver, verify_basefold_non_interactive_proof},
     field::{extension_field::ExtensionField, field::Field},
     random_foldable_code::RandomFoldableCode,
     tensor_algebra::TensorAlgebra,
     transcript::{ProverTranscript, VerifierTranscript},
     utils::{inner_product, tensor_expand, Error},
-    profile
+    profile,
+    merkle_tree::MerkleTreeKeccak
 };
 use std::marker::PhantomData;
 
@@ -57,6 +58,21 @@ where
         }
     }
 
+    pub fn commit(        
+        // mle: &Vec<F>,
+        // log_n: usize,
+        // inv_log_rate: usize,
+        // encoding_scheme: &'a RandomFoldableCode<F>,
+        // transcript: &mut ProverTranscript<F>
+    ) {
+    }
+
+    pub fn set_eval_claim(&mut self, eval_claim: L, mle: Vec<L>, transparent_mle: Vec<L>) {
+        // self.eval_claim = eval_claim;
+        // self.packed_mle = mle;
+        // self.transparent_mle = transparent_mle;
+    }
+
     /// prove ring switched pcs non-interactively
     /// consumes the pcs prover object, returns a verifier transcript
     pub fn prove_non_interactive(self, transcript: &mut ProverTranscript<L>) -> Result<(), Error> {
@@ -96,16 +112,16 @@ where
         let large_field_log_n = self.small_field_log_n - Self::KAPPA;
 
         // Create basefold prover
-        let mut basefold_prover: Basefold<'_, L, crate::merkle_tree::MerkleTreeKeccak> = Basefold::new(
+        let mut basefold_prover: Basefold<'_, L, MerkleTreeKeccak> = Basefold::commit(
             large_field_log_n,
             self.inv_log_rate,
-            self.packed_mle,
-            rs_eq_mle,
-            verifier_computed_sumcheck_claim,
+            &self.packed_mle,
             &self.encoding_scheme,
             transcript,
             self.num_fri_queries,
         );
+        basefold_prover.set_eval_claim(
+            verifier_computed_sumcheck_claim, self.packed_mle, rs_eq_mle);
 
         basefold_prover.prove_non_interactive(transcript)?;
 
@@ -166,7 +182,6 @@ where
     L: Field + ExtensionField<K>,
 {
     profile!("large_to_small_field_mle");
-    
     packed_mle
         .iter()
         .flat_map(|&elm| L::basis_decompose(elm))
@@ -181,7 +196,6 @@ where
     L: Field + ExtensionField<K>,
 {
     profile!("lift_small_to_large_field");
-    
     small_field_mle.iter().map(|&elm| L::lift(elm)).collect()
 }
 

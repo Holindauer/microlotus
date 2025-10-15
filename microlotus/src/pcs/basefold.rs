@@ -2,8 +2,8 @@ use crate::{
     field::field::Field,
     fri::{FRIProver, FRI, verify_fri_queries},
     random_foldable_code::RandomFoldableCode,
-    sumcheck::{FoldDirection, SumcheckProver, check_round_msg_consistency_quadratic},
-    mlecheck::MleCheckProver,
+    sumcheck::sumcheck::{FoldDirection, SumcheckProver, check_round_msg_consistency_quadratic},
+    sumcheck::mlecheck::MleCheckProver,
     transcript::{ProverTranscript, VerifierTranscript},
     utils::Error,
     merkle_tree::{MerkleTree, KeccakDigest},
@@ -36,30 +36,9 @@ pub struct Basefold<'a, F: Field, MT: MerkleTree> {
 }
 
 impl<'a, F: Field, MT: MerkleTree> Basefold<'a, F, MT> {
-    pub fn new(
-        log_n: usize,
-        inv_log_rate: usize,
-        mle: Vec<F>,
-        transparent_mle: Vec<F>,
-        eval_claim: F,
-        encoding_scheme: &'a RandomFoldableCode<F>,
-        transcript: &mut ProverTranscript<F>,
-        num_fri_queries: usize,
-    ) -> Self {
-        profile!("Basefold::new");
-        
-        // setup sumcheck and fri
-        let mut fri = FRI::new(log_n, inv_log_rate, &encoding_scheme);
-        fri.commit(&mle, transcript).unwrap();
-
-        let sumcheck = MleCheckProver::new(mle, transparent_mle, eval_claim, FoldDirection::HighToLow);
-
-        Self {log_n, num_fri_queries, eval_claim: Some(eval_claim), fri, sumcheck: Some(sumcheck)}
-    }
-
     // In some protocols, we may require that a commitment is made first, and the eval claim for 
     // that mle is made known later on as a result/output of some other protocol.
-    pub fn new_with_unknown_eval_claim(
+    pub fn commit(
         log_n: usize,
         inv_log_rate: usize,
         mle: &Vec<F>,
@@ -202,7 +181,6 @@ pub fn verify_basefold_non_interactive_proof_commitments_already_read<F: Field>(
     keccak_digest: KeccakDigest,
 ) -> (F, F, Vec<F>) {
     // read initial fri commitment from transcript
-    // let initial_fri_commit = KeccakDigest(transcript.read_bytes().try_into().unwrap());
     let initial_fri_commit = keccak_digest;
 
     // read round commits/msgs/challenges from transcript
@@ -246,6 +224,116 @@ mod tests {
 
     const NUM_FRI_QUERIES: usize = 4;
 
+    // #[test]
+    // fn test_basefold_non_interactive_valid_proof() {
+    //     let mut rng = StdRng::seed_from_u64(0);
+
+    //     let log_n = 4;
+    //     let inv_log_rate = 2;
+
+    //     let mle = random_mle(&mut rng, log_n);
+    //     let eval_point = (0..log_n).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
+    //     let eval_point_tensor = tensor_expand(&eval_point);
+
+    //     // compute mle evaluation at eval_point
+    //     let eval_claim = inner_product(&eval_point_tensor, &mle);
+
+    //     let encoding_scheme = RandomFoldableCode::new(log_n, inv_log_rate, &mut rng);
+    //     let seed = 0;
+    //     let mut transcript: ProverTranscript<F> = ProverTranscript::new(seed);
+
+    //     let mut basefold_prover = Basefold::<'_, F, MT>::new(
+    //         log_n,
+    //         inv_log_rate,
+    //         mle,
+    //         eval_point_tensor.clone(),
+    //         eval_claim,
+    //         &encoding_scheme,
+    //         &mut transcript,
+    //         NUM_FRI_QUERIES,
+    //     );
+        
+    //     basefold_prover
+    //         .prove_non_interactive(&mut transcript)
+    //         .unwrap();
+
+    //     let mut verifier_transcript = transcript.to_verifier();
+
+    //     let (fri_final_oracle, sumcheck_final_claim, basefold_challenges) = verify_basefold_non_interactive_proof(
+    //         eval_claim,
+    //         log_n,
+    //         NUM_FRI_QUERIES,
+    //         &encoding_scheme,
+    //         &mut verifier_transcript,
+    //     );
+
+    //     // fri folds high to low atm so we need to reverse the challenges
+    //     let mut rev_basefold_challenges: Vec<F> = basefold_challenges.to_vec();
+    //     rev_basefold_challenges.reverse();
+
+    //     let eq_at_r = eq_r_eval(&eval_point, &rev_basefold_challenges);
+
+    //     check_fri_sumcheck_consistency(fri_final_oracle, sumcheck_final_claim, eq_at_r);
+    // }
+
+    // #[test]
+    // #[should_panic]
+    // fn test_basefold_non_interactive_invalid_proof() {
+    //     let mut rng = StdRng::seed_from_u64(0);
+
+    //     let log_n = 6;
+    //     let inv_log_rate = 2;
+
+    //     let mle = random_mle(&mut rng, log_n);
+    //     let eval_point = (0..log_n).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
+    //     let eval_point_tensor = tensor_expand(&eval_point);
+
+    //     // compute mle evaluation at eval_point
+    //     let eval_claim = inner_product(&eval_point_tensor, &mle) + F::ONE;
+
+    //     let encoding_scheme = RandomFoldableCode::new(log_n, inv_log_rate, &mut rng);
+
+    //     let seed = 0;
+    //     let mut transcript: ProverTranscript<F> = ProverTranscript::new(seed);
+
+    //     let mut basefold_prover = Basefold::<'_, F, MerkleTreeKeccak>::new(
+    //         log_n,
+    //         inv_log_rate,
+    //         mle,
+    //         eval_point_tensor.clone(),
+    //         eval_claim,
+    //         &encoding_scheme,
+    //         &mut transcript,
+    //         NUM_FRI_QUERIES,
+    //     );
+
+    //     basefold_prover
+    //         .prove_non_interactive(&mut transcript)
+    //         .unwrap();
+
+    //     let mut verifier_transcript = transcript.to_verifier();
+
+    //     let (
+    //         fri_final_oracle, 
+    //         sumcheck_final_claim, 
+    //         basefold_challenges
+    //     ) = verify_basefold_non_interactive_proof(
+    //         eval_claim,
+    //         log_n,
+    //         NUM_FRI_QUERIES,
+    //         &encoding_scheme,
+    //         &mut verifier_transcript,
+    //     );
+
+    //     // fri folds high to low atm so we need to reverse the challenges
+    //     let mut rev_basefold_challenges: Vec<F> = basefold_challenges.to_vec();
+    //     rev_basefold_challenges.reverse();
+
+    //     let eq_at_r = eq_r_eval(&eval_point, &rev_basefold_challenges);
+
+    //     check_fri_sumcheck_consistency(fri_final_oracle, sumcheck_final_claim, eq_at_r);
+    // }
+
     #[test]
     fn test_basefold_non_interactive_valid_proof() {
         let mut rng = StdRng::seed_from_u64(0);
@@ -261,120 +349,9 @@ mod tests {
         let eval_claim = inner_product(&eval_point_tensor, &mle);
 
         let encoding_scheme = RandomFoldableCode::new(log_n, inv_log_rate, &mut rng);
-        let seed = 0;
-        let mut transcript: ProverTranscript<F> = ProverTranscript::new(seed);
+        let mut transcript: ProverTranscript<F> = ProverTranscript::new(0u64);
 
-        let mut basefold_prover = Basefold::<'_, F, MT>::new(
-            log_n,
-            inv_log_rate,
-            mle,
-            eval_point_tensor.clone(),
-            eval_claim,
-            &encoding_scheme,
-            &mut transcript,
-            NUM_FRI_QUERIES,
-        );
-        
-        basefold_prover
-            .prove_non_interactive(&mut transcript)
-            .unwrap();
-
-        let mut verifier_transcript = transcript.to_verifier();
-
-        let (fri_final_oracle, sumcheck_final_claim, basefold_challenges) = verify_basefold_non_interactive_proof(
-            eval_claim,
-            log_n,
-            NUM_FRI_QUERIES,
-            &encoding_scheme,
-            &mut verifier_transcript,
-        );
-
-        // fri folds high to low atm so we need to reverse the challenges
-        let mut rev_basefold_challenges: Vec<F> = basefold_challenges.to_vec();
-        rev_basefold_challenges.reverse();
-
-        let eq_at_r = eq_r_eval(&eval_point, &rev_basefold_challenges);
-
-        check_fri_sumcheck_consistency(fri_final_oracle, sumcheck_final_claim, eq_at_r);
-    }
-
-    #[test]
-    #[should_panic]
-    fn test_basefold_non_interactive_invalid_proof() {
-        let mut rng = StdRng::seed_from_u64(0);
-
-        let log_n = 6;
-        let inv_log_rate = 2;
-
-        let mle = random_mle(&mut rng, log_n);
-        let eval_point = (0..log_n).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
-        let eval_point_tensor = tensor_expand(&eval_point);
-
-        // compute mle evaluation at eval_point
-        let eval_claim = inner_product(&eval_point_tensor, &mle) + F::ONE;
-
-        let encoding_scheme = RandomFoldableCode::new(log_n, inv_log_rate, &mut rng);
-
-        let seed = 0;
-        let mut transcript: ProverTranscript<F> = ProverTranscript::new(seed);
-
-        let mut basefold_prover = Basefold::<'_, F, MerkleTreeKeccak>::new(
-            log_n,
-            inv_log_rate,
-            mle,
-            eval_point_tensor.clone(),
-            eval_claim,
-            &encoding_scheme,
-            &mut transcript,
-            NUM_FRI_QUERIES,
-        );
-
-        basefold_prover
-            .prove_non_interactive(&mut transcript)
-            .unwrap();
-
-        let mut verifier_transcript = transcript.to_verifier();
-
-        let (
-            fri_final_oracle, 
-            sumcheck_final_claim, 
-            basefold_challenges
-        ) = verify_basefold_non_interactive_proof(
-            eval_claim,
-            log_n,
-            NUM_FRI_QUERIES,
-            &encoding_scheme,
-            &mut verifier_transcript,
-        );
-
-        // fri folds high to low atm so we need to reverse the challenges
-        let mut rev_basefold_challenges: Vec<F> = basefold_challenges.to_vec();
-        rev_basefold_challenges.reverse();
-
-        let eq_at_r = eq_r_eval(&eval_point, &rev_basefold_challenges);
-
-        check_fri_sumcheck_consistency(fri_final_oracle, sumcheck_final_claim, eq_at_r);
-    }
-
-    #[test]
-    fn test_basefold_staggered_eval_claim_non_interactive_valid_proof() {
-        let mut rng = StdRng::seed_from_u64(0);
-
-        let log_n = 4;
-        let inv_log_rate = 2;
-
-        let mle = random_mle(&mut rng, log_n);
-        let eval_point = (0..log_n).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
-        let eval_point_tensor = tensor_expand(&eval_point);
-
-        // compute mle evaluation at eval_point
-        let eval_claim = inner_product(&eval_point_tensor, &mle);
-
-        let encoding_scheme = RandomFoldableCode::new(log_n, inv_log_rate, &mut rng);
-        let seed = 0;
-        let mut transcript: ProverTranscript<F> = ProverTranscript::new(seed);
-
-        let mut basefold_prover = Basefold::<'_, F, MT>::new_with_unknown_eval_claim(
+        let mut basefold_prover = Basefold::<'_, F, MT>::commit(
             log_n,
             inv_log_rate,
             &mle,
@@ -413,7 +390,7 @@ mod tests {
 
     #[test]
     #[should_panic]
-    fn test_basefold_staggered_eval_claim_non_interactive_invalid_proof() {
+    fn test_basefold_non_interactive_invalid_proof() {
         let mut rng = StdRng::seed_from_u64(0);
 
         let log_n = 6;
@@ -428,10 +405,9 @@ mod tests {
 
         let encoding_scheme = RandomFoldableCode::new(log_n, inv_log_rate, &mut rng);
 
-        let seed = 0;
-        let mut transcript: ProverTranscript<F> = ProverTranscript::new(seed);
+        let mut transcript: ProverTranscript<F> = ProverTranscript::new(0u64);
 
-        let mut basefold_prover = Basefold::<'_, F, MT>::new_with_unknown_eval_claim(
+        let mut basefold_prover = Basefold::<'_, F, MT>::commit(
             log_n,
             inv_log_rate,
             &mle,

@@ -1,13 +1,13 @@
 use crate::{
     utils::{Error, fold_codeword_high_to_low},
     profile, field::{field::Field, extension_field::ExtensionField}, 
-    sumcheck::{SumcheckProver, FoldDirection, check_round_msg_consistency_quadratic},
-    basefold::BasefoldProver, 
+    sumcheck::sumcheck::{SumcheckProver, FoldDirection, check_round_msg_consistency_quadratic},
+    pcs::basefold::BasefoldProver, 
     transcript::{ProverTranscript, VerifierTranscript},
     random_foldable_code::RandomFoldableCode,
     fri::{FRI, FRIProver, verify_fri_queries},
     merkle_tree::{MerkleTree, KeccakDigest},
-    mlecheck::MleCheckProver,
+    sumcheck::mlecheck::MleCheckProver,
 };
 use std::marker::PhantomData;
 

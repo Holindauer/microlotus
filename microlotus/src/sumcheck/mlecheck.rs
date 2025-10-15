@@ -1,7 +1,7 @@
 use crate::{
     utils::{fold_mle_high_to_low, fold_mle_low_to_high, Error},
     profile, field::field::Field, 
-    sumcheck::{SumcheckProver, FoldDirection}
+    sumcheck::sumcheck::{SumcheckProver, FoldDirection}
 };
 
 /// MLECheck prover for the composition A * B
@@ -125,7 +125,7 @@ mod tests {
     use crate::{
         field::baby_bear::BabyBearField,
         utils::{inner_product, random_mle, tensor_expand},
-        sumcheck::check_round_msg_consistency_quadratic,
+        sumcheck::sumcheck::check_round_msg_consistency_quadratic,
     };
     use rand::{rngs::StdRng, SeedableRng};
 
