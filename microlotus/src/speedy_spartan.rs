@@ -469,19 +469,16 @@ where
         let addr_B = flatten_matrix(&circuit.B);
         let addr_C = flatten_matrix(&circuit.C);
 
-        // makes commitment internally
-        let basefold_witness = Basefold::commit(
-            &witness, witness.len().ilog2() as usize, inv_log_rate, random_foldable_code_witness, transcript, num_fri_queries
-        );
-        let basefold_A = Basefold::commit(
-            &addr_A, addr_A.len().ilog2() as usize, inv_log_rate, random_foldable_code_address, transcript, num_fri_queries
-        );
-        let basefold_B = Basefold::commit(
-            &addr_B, addr_B.len().ilog2() as usize, inv_log_rate, random_foldable_code_address, transcript, num_fri_queries
-        );
-        let basefold_C = Basefold::commit(
-            &addr_C, addr_C.len().ilog2() as usize, inv_log_rate, random_foldable_code_address, transcript, num_fri_queries
-        );
+        // commit to polynomials
+        let mut basefold_witness = Basefold::<'_, F, MT>::new(witness.len().ilog2() as usize, inv_log_rate, num_fri_queries);
+        let mut basefold_A = Basefold::<'_, F, MT>::new(addr_A.len().ilog2() as usize, inv_log_rate, num_fri_queries);
+        let mut basefold_B = Basefold::<'_, F, MT>::new(addr_B.len().ilog2() as usize, inv_log_rate, num_fri_queries);
+        let mut basefold_C = Basefold::<'_, F, MT>::new(addr_C.len().ilog2() as usize, inv_log_rate, num_fri_queries);
+
+        basefold_witness.commit(&witness, &random_foldable_code_witness, transcript).unwrap();
+        basefold_A.commit(&addr_A, &random_foldable_code_address, transcript).unwrap();
+        basefold_B.commit(&addr_B, &random_foldable_code_address, transcript).unwrap();
+        basefold_C.commit(&addr_C, &random_foldable_code_address, transcript).unwrap();
 
         Self { circuit, basefold_witness, basefold_A, basefold_B, basefold_C, witness, addr_A, addr_B, addr_C }
     }

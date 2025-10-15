@@ -9,13 +9,11 @@ pub trait PCSProver<'a, F: Field> {
 
     /// Commit to the provided mle
     fn commit(
+        &mut self,
         mle: &Vec<F>,
-        log_n: usize,
-        inv_log_rate: usize,
         encoding_scheme: &'a RandomFoldableCode<F>,
         transcript: &mut ProverTranscript<F>,
-        num_fri_queries: usize,
-    ) -> Self;
+    ) -> Result<(), Error>;
     
     /// Set the eval claim of the mle. The mle should match the one that was committed to 
     /// The transparent mle is the tensor expansion/equality indicator of the evaluation point.

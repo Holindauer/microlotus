@@ -30,30 +30,37 @@ pub trait BasefoldProver<F: Field> {
 #[derive(Clone, Debug)]
 pub struct Basefold<'a, F: Field, MT: MerkleTree> {
     log_n: usize,
+    inv_log_rate: usize,
     num_fri_queries: usize,
     eval_claim: Option<F>,
-    fri: FRI<'a, F, MT>,
+    fri: Option<FRI<'a, F, MT>>,
     sumcheck: Option<MleCheckProver<F>>,
+}
+
+impl<'a, F: Field, MT: MerkleTree> Basefold<'a, F, MT> {
+    pub fn new(log_n: usize, inv_log_rate: usize, num_fri_queries: usize) -> Self {
+        Self { log_n, inv_log_rate, num_fri_queries, eval_claim: None, fri: None, sumcheck: None }
+    }
 }
 
 impl<'a, F: Field, MT: MerkleTree>PCSProver<'a, F> for Basefold<'a, F, MT> {
     // In some protocols, we may require that a commitment is made first, and the eval claim for 
     // that mle is made known later on as a result/output of some other protocol.
     fn commit(
+        &mut self,
         mle: &Vec<F>,
-        log_n: usize,
-        inv_log_rate: usize,
         encoding_scheme: &'a RandomFoldableCode<F>,
         transcript: &mut ProverTranscript<F>,
-        num_fri_queries: usize,
-    ) -> Self {
+    ) -> Result<(), Error> {
         profile!("Basefold::new_with_unknown_eval_claim");
         
         // Make commitment to mle w/ expectation that the eval claim will be known later
-        let mut fri = FRI::new(log_n, inv_log_rate, &encoding_scheme);
+        let mut fri = FRI::new(self.log_n, self.inv_log_rate, &encoding_scheme);
         fri.commit(&mle, transcript).unwrap();
 
-        Self { log_n, num_fri_queries, eval_claim: None, fri, sumcheck: None }
+        self.fri = Some(fri);
+
+        Ok(())
     }
 
     // Method to set the eval claim and initialize sumcheck after the fact
@@ -78,13 +85,13 @@ impl<'a, F: Field, MT: MerkleTree> BasefoldProver<F> for Basefold<'a, F, MT> {
     fn fold(&mut self, challenge: F, transcript: &mut ProverTranscript<F>) -> Result<(), Error> {
         profile!("Basefold::fold");
         self.sumcheck.as_mut().unwrap().fold(challenge)?;
-        self.fri.fold(challenge, transcript)?;
+        self.fri.as_mut().unwrap().fold(challenge, transcript)?;
         Ok(())
     }
 
     fn finalize(self, transcript: &mut ProverTranscript<F>) -> Result<(Vec<F>, Vec<F>), Error> {
         profile!("Basefold::finalize");
-        let fri_final_oracle = self.fri.finalize(transcript)?;
+        let fri_final_oracle = self.fri.as_ref().unwrap().finalize(transcript)?;
         let sumcheck_final_claim = self.sumcheck.unwrap().finalize()?;
         Ok((vec![fri_final_oracle], sumcheck_final_claim))
     }
@@ -107,14 +114,14 @@ impl<'a, F: Field, MT: MerkleTree> BasefoldProver<F> for Basefold<'a, F, MT> {
             claim = next_claim;
         }
 
-        let fri_final_oracle = self.fri.round_codewords.last().expect("codeword not found")[0];
+        let fri_final_oracle = self.fri.as_ref().unwrap().round_codewords.last().expect("codeword not found")[0];
 
         // write the final fri oracle and sumcheck clm
         transcript.write_field_elm(claim);
         transcript.write_field_elm(fri_final_oracle);
 
         // prove FRI queries
-        self.fri.prove_queries(self.num_fri_queries, transcript).unwrap();
+        self.fri.as_mut().unwrap().prove_queries(self.num_fri_queries, transcript).unwrap();
 
         Ok(())
     }
@@ -242,20 +249,11 @@ mod tests {
         let encoding_scheme = RandomFoldableCode::new(log_n, inv_log_rate, &mut rng);
         let mut transcript: ProverTranscript<F> = ProverTranscript::new(0u64);
 
-        let mut basefold_prover = Basefold::<'_, F, MT>::commit(
-            &mle,
-            log_n,
-            inv_log_rate,
-            &encoding_scheme,
-            &mut transcript,
-            NUM_FRI_QUERIES,
-        );
-        
-        basefold_prover.set_eval_claim(eval_claim, mle, eval_point_tensor.clone());
+        let mut basefold_prover = Basefold::<'_, F, MT>::new(log_n, inv_log_rate, NUM_FRI_QUERIES);
 
-        basefold_prover
-            .prove_non_interactive(&mut transcript)
-            .unwrap();
+        basefold_prover.commit(&mle, &encoding_scheme, &mut transcript).unwrap();
+        basefold_prover.set_eval_claim(eval_claim, mle, eval_point_tensor.clone());
+        basefold_prover.prove_non_interactive(&mut transcript).unwrap();
 
         let mut verifier_transcript = transcript.to_verifier();
 
@@ -298,19 +296,12 @@ mod tests {
 
         let mut transcript: ProverTranscript<F> = ProverTranscript::new(0u64);
 
-        let mut basefold_prover = Basefold::<'_, F, MT>::commit(
-            &mle,
-            log_n,
-            inv_log_rate,
-            &encoding_scheme,
-            &mut transcript,
-            NUM_FRI_QUERIES,
-        );
-        
+
+        let mut basefold_prover = Basefold::<'_, F, MT>::new(log_n, inv_log_rate, NUM_FRI_QUERIES);
+
+        basefold_prover.commit(&mle, &encoding_scheme, &mut transcript).unwrap();
         basefold_prover.set_eval_claim(eval_claim, mle, eval_point_tensor.clone());
-        basefold_prover
-            .prove_non_interactive(&mut transcript)
-            .unwrap();
+        basefold_prover.prove_non_interactive(&mut transcript).unwrap();
 
         let mut verifier_transcript = transcript.to_verifier();
 

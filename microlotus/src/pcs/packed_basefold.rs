@@ -72,15 +72,12 @@ where
 
         let large_field_log_n = self.small_field_log_n - Self::KAPPA;
 
-        // Create basefold prover
-        let mut basefold_prover: Basefold<'_, L, MerkleTreeKeccak> = Basefold::commit(
-            &self.packed_mle,
-            large_field_log_n,
-            self.inv_log_rate,
-            &self.encoding_scheme,
-            transcript,
-            self.num_fri_queries,
-        );
+        // make commitment to packed mle
+        let mut basefold_prover = Basefold::<'_, L, MerkleTreeKeccak>::new(
+            large_field_log_n, self.inv_log_rate, self.num_fri_queries);
+        basefold_prover.commit(
+            &self.packed_mle, &self.encoding_scheme, transcript
+        )?;
 
         // commit to eval claim and eval point
         transcript.write_field_elm(self.eval_claim);
