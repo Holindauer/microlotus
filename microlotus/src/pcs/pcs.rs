@@ -3,6 +3,7 @@ use crate::{
     transcript::{ProverTranscript, VerifierTranscript},
     utils::Error,
     random_foldable_code::RandomFoldableCode,
+    merkle_tree::KeccakDigest,
 };
 
 pub trait PCSProver<'a, F: Field> {
@@ -26,6 +27,9 @@ pub trait PCSProver<'a, F: Field> {
         transparent_mle: Vec<F>
     );
 
+    fn read_commitment(transcript: &mut VerifierTranscript<F>) -> Result<KeccakDigest, Error> {
+        Ok(KeccakDigest(transcript.read_bytes().try_into().unwrap()))
+    }
     // fn prove_non_interactive(self, transcript: &mut ProverTranscript<F>) -> Result<(), Error>;
     // fn verify_non_interactive(self, transcript: &mut VerifierTranscript<F>) -> Result<(), Error>;
 }

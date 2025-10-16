@@ -13,7 +13,7 @@ use microlotus::{
     transcript::ProverTranscript,
     pcs::{
         packed_basefold::lift_small_to_large_field,
-        basefold::{Basefold, BasefoldProver, verify_basefold_non_interactive_proof, check_fri_sumcheck_consistency},
+        // basefold::{Basefold, BasefoldProver, verify_basefold_non_interactive_proof, check_fri_sumcheck_consistency},
         pcs::PCSProver,
     },
 };
