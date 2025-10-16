@@ -15,7 +15,6 @@ pub trait BasefoldProver<F: Field> {
     fn execute(&mut self) -> Result<Vec<F>, Error>;
     fn fold(&mut self, challenge: F, transcript: &mut ProverTranscript<F>) -> Result<(), Error>;
     fn finalize(self, transcript: &mut ProverTranscript<F>) -> Result<(Vec<F>, Vec<F>), Error>;
-    fn prove_non_interactive(&mut self, transcript: &mut ProverTranscript<F>) -> Result<(), Error>;
 }
 
 /// Basefold is a field agnostic pcs protocol that runs Sumcheck and FRI in tandem on
@@ -73,30 +72,8 @@ impl<'a, F: Field, MT: MerkleTree>PCSProver<'a, F> for Basefold<'a, F, MT> {
         self.eval_claim = Some(eval_claim);
         self.sumcheck = Some(MleCheckProver::new(mle, transparent_mle, eval_claim, FoldDirection::HighToLow));
     }
-}
 
-impl<'a, F: Field, MT: MerkleTree> BasefoldProver<F> for Basefold<'a, F, MT> {
-
-    fn execute(&mut self) -> Result<Vec<F>, Error> {
-        profile!("Basefold::execute");
-        Ok(self.sumcheck.as_mut().unwrap().execute()?)
-    }
-
-    fn fold(&mut self, challenge: F, transcript: &mut ProverTranscript<F>) -> Result<(), Error> {
-        profile!("Basefold::fold");
-        self.sumcheck.as_mut().unwrap().fold(challenge)?;
-        self.fri.as_mut().unwrap().fold(challenge, transcript)?;
-        Ok(())
-    }
-
-    fn finalize(self, transcript: &mut ProverTranscript<F>) -> Result<(Vec<F>, Vec<F>), Error> {
-        profile!("Basefold::finalize");
-        let fri_final_oracle = self.fri.as_ref().unwrap().finalize(transcript)?;
-        let sumcheck_final_claim = self.sumcheck.unwrap().finalize()?;
-        Ok((vec![fri_final_oracle], sumcheck_final_claim))
-    }
-
-    fn prove_non_interactive(&mut self, transcript: &mut ProverTranscript<F>) -> Result<(), Error> {
+    fn prove_non_interactive(mut self, transcript: &mut ProverTranscript<F>) -> Result<(), Error> {
         profile!("Basefold::prove_non_interactive");
         
         let mut claim = self.eval_claim.unwrap();
@@ -127,6 +104,28 @@ impl<'a, F: Field, MT: MerkleTree> BasefoldProver<F> for Basefold<'a, F, MT> {
     }
 }
 
+impl<'a, F: Field, MT: MerkleTree> BasefoldProver<F> for Basefold<'a, F, MT> {
+
+    fn execute(&mut self) -> Result<Vec<F>, Error> {
+        profile!("Basefold::execute");
+        Ok(self.sumcheck.as_mut().unwrap().execute()?)
+    }
+
+    fn fold(&mut self, challenge: F, transcript: &mut ProverTranscript<F>) -> Result<(), Error> {
+        profile!("Basefold::fold");
+        self.sumcheck.as_mut().unwrap().fold(challenge)?;
+        self.fri.as_mut().unwrap().fold(challenge, transcript)?;
+        Ok(())
+    }
+
+    fn finalize(self, transcript: &mut ProverTranscript<F>) -> Result<(Vec<F>, Vec<F>), Error> {
+        profile!("Basefold::finalize");
+        let fri_final_oracle = self.fri.as_ref().unwrap().finalize(transcript)?;
+        let sumcheck_final_claim = self.sumcheck.unwrap().finalize()?;
+        Ok((vec![fri_final_oracle], sumcheck_final_claim))
+    }
+}
+
 // relate final FRI oracle to the sumcheck claim
 pub fn check_fri_sumcheck_consistency<F: Field>(
     fri_final_oracle: F,
@@ -135,46 +134,6 @@ pub fn check_fri_sumcheck_consistency<F: Field>(
 ) {
     assert_eq!(fri_final_oracle * eq_at_r, sumcheck_final_claim, "basefold fri/sumcheck inconsistent");
 }
-
-// /// NOTE: The final consistency check is NOT performed in this function.
-// /// It is expected that the caller performs this check after calling this
-// /// function.
-// pub fn verify_basefold_non_interactive_proof<F: Field>(
-//     eval_claim: F,
-//     log_n: usize,
-//     num_fri_queries: usize,
-//     encoding_scheme: &RandomFoldableCode<F>,
-//     transcript: &mut VerifierTranscript<F>,
-// ) -> (F, F, Vec<F>) {
-//     // read initial fri commitment from transcript
-//     let initial_fri_commit = KeccakDigest(transcript.read_bytes().try_into().unwrap());
-
-//     // read round commits/msgs/challenges from transcript
-//     let (mut basefold_challenges, mut round_msgs, mut fri_commits) = (vec![], vec![], vec![initial_fri_commit]);
-//     for _ in 0..log_n {
-//         round_msgs.push(transcript.read_field_vec());
-//         basefold_challenges.push(transcript.sample_field_vector(1)[0]);
-//         fri_commits.push(KeccakDigest(transcript.read_bytes().try_into().unwrap()));
-//     }
-
-//     // read final sumcheck claim and fri oracle from transcript
-//     let sumcheck_final_claim = transcript.read_field_elm();
-//     let fri_final_oracle = transcript.read_field_elm();
-
-//     verify_fri_queries(transcript, &fri_commits, &basefold_challenges, num_fri_queries, log_n, &encoding_scheme);
-
-//     // verify basefold main loop from each round msg and challenge read
-//     let mut claim = eval_claim;
-//     for (round_msg, &challenge) in round_msgs.iter().zip(basefold_challenges.iter()) {
-//         let next_claim = check_round_msg_consistency_quadratic(round_msg, claim, challenge);
-//         claim = next_claim;
-//     }
-
-//     assert_eq!(claim, sumcheck_final_claim, "final sumcheck claim inconsistent");
-
-//     (fri_final_oracle, sumcheck_final_claim, basefold_challenges)
-// }
-
 
 /// Sometimes we may want to commit up front to a multlilienar, then verify the 
 /// evaluation claim once it is avaialble, this function is the same as 
@@ -186,13 +145,11 @@ pub fn verify_basefold_non_interactive_proof<F: Field>(
     num_fri_queries: usize,
     encoding_scheme: &RandomFoldableCode<F>,
     transcript: &mut VerifierTranscript<F>,
-    commitment: KeccakDigest,
+    initial_fri_commitment: KeccakDigest,
 ) -> (F, F, Vec<F>) {
-    // read initial fri commitment from transcript
-    let initial_fri_commit = commitment;
 
     // read round commits/msgs/challenges from transcript
-    let (mut basefold_challenges, mut round_msgs, mut fri_commits) = (vec![], vec![], vec![initial_fri_commit]);
+    let (mut basefold_challenges, mut round_msgs, mut fri_commits) = (vec![], vec![], vec![initial_fri_commitment]);
     for _ in 0..log_n {
         round_msgs.push(transcript.read_field_vec());
         basefold_challenges.push(transcript.sample_field_vector(1)[0]);
