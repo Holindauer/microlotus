@@ -323,6 +323,72 @@ mod tests {
     const NUM_QUERIES: usize = 20;
 
     #[test]
+    #[should_panic]
+    fn test_fri_proof_with_incorrect_commitment_fails() {
+        let mut rng = StdRng::seed_from_u64(0);
+        let log_n = 5;
+        let inv_log_rate = 2;
+        let n = 1 << log_n;
+
+        // setup input and challenges
+        let correct_polynomial = (0..n).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
+        let challenges = (0..log_n).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
+
+        // setup protocol
+        let encoding_scheme = RandomFoldableCode::new(log_n, inv_log_rate, &mut rng);
+        let mut fri = FRI::<F, MT>::new(log_n, inv_log_rate, &encoding_scheme);
+        let mut transcript = ProverTranscript::new(0);
+
+        // Run a valid FRI proof for the correct polynomial
+        fri.commit(&correct_polynomial, &mut transcript).unwrap();
+        for _ in challenges.clone() {
+            let challenge = transcript.sample_field_vector(1)[0];
+            fri.fold(challenge, &mut transcript).unwrap();
+        }
+        let _output = fri.finalize(&mut transcript).unwrap();
+        fri.prove_queries(NUM_QUERIES, &mut transcript).unwrap();
+
+        // Create a merkle commitment for a different, incorrect poylnomial
+        let incorrect_polynomial = (0..n).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
+        let incorrect_polynomial_codeword = encoding_scheme.encode(&incorrect_polynomial);
+        let serialized_incorrect_codeword = serialize_field_elements(&incorrect_polynomial_codeword);
+        let merkle_input: Vec<&[u8]> = serialized_incorrect_codeword.iter().map(|x| x.as_slice()).collect();
+        let mut merkle_tree = MT::new();
+        merkle_tree.ingest_data(&merkle_input);
+        let invalid_commitment = merkle_tree.compute_root();
+    
+        // read the correct initial commitment from the transcript
+        let mut verifier_transcript = transcript.to_verifier();
+        let true_initial_commitment = KeccakDigest(verifier_transcript.read_bytes().try_into().unwrap());
+
+        assert_ne!(true_initial_commitment, invalid_commitment);
+
+        // Read round codeword commitments and the challenges for their folding
+
+        // However, during verification, pass in the invalid commitment instead of the correct 
+        // one. This should fail the FRI query verification.
+        let mut commitment_digests = vec![invalid_commitment];
+        let mut fold_challenges = Vec::new();
+        for _ in 0..fri.round_codewords.len() - 1 {
+            fold_challenges.push(verifier_transcript.sample_field_vector(1)[0]);
+            commitment_digests.push(KeccakDigest(verifier_transcript.read_bytes().try_into().unwrap()));
+        }
+
+        // read final FRI oracle from transcript
+        let _final_fri_oracle = verifier_transcript.read_field_elm();
+
+        // verify FRI queries read from transcript
+        verify_fri_queries(
+            &mut verifier_transcript, 
+            &commitment_digests, 
+            &fold_challenges, 
+            NUM_QUERIES, 
+            fri.log_n,
+            &fri.encoding_scheme,
+        );
+    }
+
+    #[test]
     fn test_fri_composable() {
         let mut rng = StdRng::seed_from_u64(0);
         let log_n = 5;
