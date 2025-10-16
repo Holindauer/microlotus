@@ -12,7 +12,6 @@ use microlotus::{
     merkle_tree::MerkleTreeKeccak,
     random_foldable_code::RandomFoldableCode,
     transcript::ProverTranscript,
-    pcs::basefold::BasefoldProver,
     pcs::packed_basefold::lift_small_to_large_field,
 };
 use rand::{rngs::StdRng, SeedableRng};

@@ -75,6 +75,13 @@ PERFETTO_TRACE_FILE_PATH=interleaved_zerocheck_fri_quadratic.perfetto-trace ../t
     --inv-log-rate $INV_LOG_RATE \
     --proof-file interleaved_zerocheck_fri_quadratic.bin
 
+# interleaved zerocheck fri quadratic (quadratic packing)
+PERFETTO_TRACE_FILE_PATH=speedy_spartan_basefold.perfetto-trace ../target/release/examples/speedy_spartan \
+    --n-vars $LOG_N \
+    --num-fri-queries $NUM_FRI_QUERIES \
+    --inv-log-rate $INV_LOG_RATE \
+    --proof-file speedy_spartan_basefold.bin
+
 ls -lh *.bin
 
 rm *.bin *.perfetto-trace

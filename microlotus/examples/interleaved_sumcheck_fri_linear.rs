@@ -9,7 +9,6 @@ use microlotus::{
     merkle_tree::MerkleTreeKeccak,
     random_foldable_code::RandomFoldableCode,
     transcript::ProverTranscript,
-    pcs::basefold::BasefoldProver,
 };
 use rand::{rngs::StdRng, SeedableRng};
 
