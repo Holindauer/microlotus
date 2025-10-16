@@ -105,6 +105,7 @@ where
         // make commitment to packed mle
         self.basefold_prover = Some(Basefold::<'a, L, MT>::new(
             large_field_log_n, self.inv_log_rate, self.num_fri_queries));
+            
         self.basefold_prover.as_mut().unwrap().commit(mle, encoding_scheme, transcript)?;
 
         Ok(())

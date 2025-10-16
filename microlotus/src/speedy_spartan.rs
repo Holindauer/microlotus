@@ -15,6 +15,58 @@ use crate::{
 };
 use std::marker::PhantomData;
 
+/// The SpeedySpartan preprocessing phase happens prior to online proof generation and
+/// is responsible for making commitments to the arithmetized circuit polynomials.
+/// The preprocessor is a trusted party in the context of speedy spartan proof generation.
+/// Commitments made by the preprocessor are assumed to be correct for a given circuit.
+pub struct PreprocessedCircuit<'a, F, MT, PCS> // TODO make the PCS a generic type
+where
+    F: Field,
+    MT: MerkleTree,
+    PCS: PCSProver<'a, F, MT>,
+{
+    transcript: ProverTranscript<F>,
+    pcs_addr_A: PCS,
+    pcs_addr_B: PCS,
+    pcs_addr_C: PCS,
+    _phantom: PhantomData<&'a (F, MT, PCS)>,
+}
+
+/// Makes commitments to the the arithmetized circuit polynomials. Returns a prover
+/// transcript containing the serialized commitments, along with the pcs instances that
+/// generated the commitments. The prover recieves the transcript and pcs provers at the
+/// start of the online proof generation phase.
+#[allow(non_snake_case)]
+pub fn preprocess_circuit_basefold<'a, F, MT, PCS>(
+    circuit: Circuit<F>,
+    inv_log_rate: usize,
+    num_fri_queries: usize,
+    random_foldable_code: &'a RandomFoldableCode<F>
+) -> Result<PreprocessedCircuit<'a, F, MT, Basefold<'a, F, MT>>, Error> 
+where
+    F: Field,
+    MT: MerkleTree,
+    PCS: PCSProver<'a, F, MT>,
+{
+    let mut transcript = ProverTranscript::<F>::new(0u64);
+
+    let addr_A = flatten_matrix(&circuit.A);
+    let addr_B = flatten_matrix(&circuit.B);
+    let addr_C = flatten_matrix(&circuit.C);
+
+    let log_n = addr_A.len().ilog2() as usize;
+
+    let mut pcs_addr_A = Basefold::<'_, F, MT>::new(log_n, inv_log_rate, num_fri_queries);
+    let mut pcs_addr_B = Basefold::<'_, F, MT>::new(log_n, inv_log_rate, num_fri_queries);
+    let mut pcs_addr_C = Basefold::<'_, F, MT>::new(log_n, inv_log_rate, num_fri_queries);
+
+    pcs_addr_A.commit(&addr_A, &random_foldable_code, &mut transcript)?;
+    pcs_addr_B.commit(&addr_B, &random_foldable_code, &mut transcript)?;
+    pcs_addr_C.commit(&addr_C, &random_foldable_code, &mut transcript)?;
+
+    Ok(PreprocessedCircuit { transcript, pcs_addr_A, pcs_addr_B, pcs_addr_C, _phantom: PhantomData })
+}
+
 /// SpeedySpartan SNARK prover trait
 #[allow(non_snake_case)]
 pub trait SpeedySpartanProver<'a, F, MT, PCS> 
@@ -152,15 +204,18 @@ where
 
     #[allow(non_snake_case)]
     fn prove_non_interactive(
+        preprocessed_circuit: PreprocessedCircuit<'a, F, MT, PCS>,
         circuit: Circuit<F>,
         witness: &Vec<F>,
-        transcript: &mut ProverTranscript<F>,
         pcs_witness: PCS,
-        pcs_A: PCS,
-        pcs_B: PCS,
-        pcs_C: PCS,
-    ) -> Result<(), Error> {
+    ) -> Result<VerifierTranscript<F>, Error> {
         profile!("SpeedySpartanProver::prove_non_interactive");
+
+
+        let mut transcript = preprocessed_circuit.transcript;
+        let mut pcs_A = preprocessed_circuit.pcs_addr_A;
+        let mut pcs_B = preprocessed_circuit.pcs_addr_B;
+        let mut pcs_C = preprocessed_circuit.pcs_addr_C;
 
         let (m, n) = (circuit.A.len(), circuit.A[0].len()); // num constraints, num witness elms + io
         let (s, s_prime) = (m.ilog2() as usize, n.ilog2() as usize);
@@ -284,10 +339,10 @@ where
             witness.clone(), addr_A, addr_B, addr_C,                              // polynomials previously committed to
             eq_r_address, eq_r_addres_cycle,                                      // eq indicators for eval points
             pcs_witness, pcs_A, pcs_B, pcs_C,                                     // pcs provers
-            transcript,                                                           // transcript
+            &mut transcript,                                                      // transcript
         )?;
 
-        Ok(())
+        Ok(transcript.to_verifier())
     }
     
     #[allow(non_snake_case)]
@@ -303,11 +358,13 @@ where
         let (m, n) = (circuit.A.len(), circuit.A[0].len());  // num constraints, num witness elms + io
         let (s, s_prime) = (m.ilog2() as usize, n.ilog2() as usize);
     
-        // read commitments to the witness and address polynomials
-        let witness_commitment = KeccakDigest(transcript.read_bytes().try_into().unwrap());
+        // read the commitments made during the preprocessing phase
         let addr_A_commitment = KeccakDigest(transcript.read_bytes().try_into().unwrap());
         let addr_B_commitment = KeccakDigest(transcript.read_bytes().try_into().unwrap());
         let addr_C_commitment = KeccakDigest(transcript.read_bytes().try_into().unwrap());
+
+        // read the witness committed to by the prover
+        let witness_commitment = KeccakDigest(transcript.read_bytes().try_into().unwrap());
     
         // read sampled tau from transcript
         let tau = transcript.sample_field_vector(s);
@@ -414,47 +471,6 @@ where
     }
 }
 
-/// The speedy spartan preprocessing phase happens prior to online proof generation.
-/// The preprocessor is responsible for making commitments to circuit related polynomials.
-/// 
-/// The preprocessor is a trusted party in the context of speedy spartan proof generation.
-/// Commitments made by the processor are assumed to be correct for a given circuit.
-pub trait SpeedySpartanPreprocessor<'a, F, MT, PCS> 
-where
-    F: Field,
-    MT: MerkleTree,
-    PCS: PCSProver<'a, F, MT>,
-{
-    /// Returns a ProverTranscript containing the commitments made by the preprocessor.
-    #[allow(non_snake_case)]
-    fn preprocess_circuit(
-        circuit: Circuit<F>,
-        inv_log_rate: usize,
-        num_fri_queries: usize,
-        random_foldable_code: &'a RandomFoldableCode<F>,
-    ) -> ProverTranscript<F> 
-    {
-        let mut transcript = ProverTranscript::<F>::new(0u64);
-
-        let addr_A = flatten_matrix(&circuit.A);
-        let addr_B = flatten_matrix(&circuit.B);
-        let addr_C = flatten_matrix(&circuit.C);
-
-        let log_n = addr_A.len().ilog2() as usize;
-
-        let mut basefold_addr_A = Basefold::<'_, F, MT>::new(log_n, inv_log_rate, num_fri_queries);
-        let mut basefold_addr_B = Basefold::<'_, F, MT>::new(log_n, inv_log_rate, num_fri_queries);
-        let mut basefold_addr_C = Basefold::<'_, F, MT>::new(log_n, inv_log_rate, num_fri_queries);
-
-        basefold_addr_A.commit(&addr_A, &random_foldable_code, &mut transcript).unwrap();
-        basefold_addr_B.commit(&addr_B, &random_foldable_code, &mut transcript).unwrap();
-        basefold_addr_C.commit(&addr_C, &random_foldable_code, &mut transcript).unwrap();
-
-        transcript
-    }
-}
-
-
 #[allow(non_snake_case)]
 pub struct SpeedySpartan<'a, F, MT, PCS>  // TODO figure out a better abstraction
 where   
@@ -464,9 +480,6 @@ where
 {
     circuit: Circuit<F>, // TODO, do we need to give ownership of the circuit here?
     pub basefold_witness: Basefold<'a, F, MT>,
-    pub basefold_A: Basefold<'a, F, MT>,
-    pub basefold_B: Basefold<'a, F, MT>,
-    pub basefold_C: Basefold<'a, F, MT>,
     witness: Vec<F>,
     addr_A: Vec<F>,
     addr_B: Vec<F>,
@@ -505,23 +518,13 @@ where
         let addr_B = flatten_matrix(&circuit.B);
         let addr_C = flatten_matrix(&circuit.C);
 
-        // commit to polynomials
+        // commit to witness
         let mut basefold_witness = Basefold::<'_, F, MT>::new(witness.len().ilog2() as usize, inv_log_rate, num_fri_queries);
-        let mut basefold_A = Basefold::<'_, F, MT>::new(addr_A.len().ilog2() as usize, inv_log_rate, num_fri_queries);
-        let mut basefold_B = Basefold::<'_, F, MT>::new(addr_B.len().ilog2() as usize, inv_log_rate, num_fri_queries);
-        let mut basefold_C = Basefold::<'_, F, MT>::new(addr_C.len().ilog2() as usize, inv_log_rate, num_fri_queries);
-
         basefold_witness.commit(&witness, &random_foldable_code_witness, transcript).unwrap();
-        basefold_A.commit(&addr_A, &random_foldable_code_address, transcript).unwrap();
-        basefold_B.commit(&addr_B, &random_foldable_code_address, transcript).unwrap();
-        basefold_C.commit(&addr_C, &random_foldable_code_address, transcript).unwrap();
 
         Self { 
             circuit, 
             basefold_witness, 
-            basefold_A, 
-            basefold_B, 
-            basefold_C, 
             witness, 
             addr_A, 
             addr_B, 
@@ -556,18 +559,24 @@ where
 
         // basefold proofs of polynomial evals
         pcs_witness.set_eval_claim(witness_eval_claim, witness, eq_r_address);
+
+
         pcs_A.set_eval_claim(addr_A_eval_claim, addr_A, eq_r_addres_cycle.clone());
         pcs_B.set_eval_claim(addr_B_eval_claim, addr_B, eq_r_addres_cycle.clone());
         pcs_C.set_eval_claim(addr_C_eval_claim, addr_C, eq_r_addres_cycle);
 
         // write eval claims to the transcript
         transcript.write_field_elm(witness_eval_claim);
+
+
         transcript.write_field_elm(addr_A_eval_claim);
         transcript.write_field_elm(addr_B_eval_claim);
         transcript.write_field_elm(addr_C_eval_claim);
 
         // pcs proofs
         pcs_witness.prove_non_interactive(transcript)?;
+
+
         pcs_A.prove_non_interactive(transcript)?;
         pcs_B.prove_non_interactive(transcript)?;
         pcs_C.prove_non_interactive(transcript)?;
@@ -623,33 +632,37 @@ mod tests {
     fn run_snark_proof_and_verify(circuit: Circuit<F>) {
         let mut rng = StdRng::seed_from_u64(0u64);
 
-        let mut prover_transcript = ProverTranscript::<F>::new(0u64);
-
         let fri_log_size = (circuit.A.len().ilog2() as usize) * 2; // Do we need 2 rfc instances here for both w and addr_M ?
 
         let encoding_scheme_address = RandomFoldableCode::new(fri_log_size, INV_LOG_RATE, &mut rng);
         let encoding_scheme_witness = RandomFoldableCode::new(fri_log_size / 2, INV_LOG_RATE, &mut rng);
+
+        let mut preprocessed_circuit: PreprocessedCircuit<F, MT, Basefold<F, MT>> = 
+            preprocess_circuit_basefold::<F, MT, Basefold<F, MT>>(
+                circuit.clone(), 
+                INV_LOG_RATE, 
+                NUM_FRI_QUERIES, 
+                &encoding_scheme_address
+            ).unwrap();
 
         let prover = SpeedySpartan::<F, MerkleTreeKeccak, Basefold<F, MerkleTreeKeccak>>::commit(
             circuit.clone(),
             INV_LOG_RATE, 
             &encoding_scheme_witness,
             &encoding_scheme_address,
-            &mut prover_transcript,
+            &mut preprocessed_circuit.transcript,
             NUM_FRI_QUERIES
         );
 
-        SpeedySpartan::<F, MT, Basefold<F, MT>>::prove_non_interactive(
-            circuit.clone(),
-            &circuit.z,
-            &mut prover_transcript,
-            prover.basefold_witness,
-            prover.basefold_A,
-            prover.basefold_B,
-            prover.basefold_C,
-        ).unwrap();
+        let mut verifier_transcript = 
+            SpeedySpartan::<F, MT, Basefold<F, MT>>::prove_non_interactive(
+                preprocessed_circuit,
+                circuit.clone(),
+                &circuit.z,
+                prover.basefold_witness,
+            ).unwrap();
 
-        let mut verifier_transcript = prover_transcript.to_verifier();
+        // let mut verifier_transcript = prover_transcript.to_verifier();
         SpeedySpartan::<F, MT, Basefold<F, MT>>::verify_non_interactive(
             &circuit,
             &mut verifier_transcript, 
