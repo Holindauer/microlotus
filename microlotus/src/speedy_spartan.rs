@@ -8,7 +8,7 @@ use crate::{
     random_foldable_code::RandomFoldableCode,
     shout::{round_message_k_variables, round_message_j_variables},
     pcs::{
-        basefold::{check_fri_sumcheck_consistency, Basefold, BasefoldProver, verify_basefold_non_interactive_proof_commitments_already_read},
+        basefold::{check_fri_sumcheck_consistency, Basefold, BasefoldProver, verify_basefold_non_interactive_proof},
         pcs::PCSProver,
     },
     profile,
@@ -535,7 +535,7 @@ where
         profile!("SpeedySpartan::verify_basefold_proof_with_prior_commitment");
     
         let (final_fri_oracle_witness, final_sumcheck_claim_witness, basefold_challenges_witness) = 
-            verify_basefold_non_interactive_proof_commitments_already_read(
+            verify_basefold_non_interactive_proof(
                 eval_claim, log_n, num_fri_queries, encoding_scheme, transcript, commitment);
     
         // fri folds high to low atm so we need to reverse the challenges
