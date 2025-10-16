@@ -421,10 +421,10 @@ where
     PCS: PCSProver<'a, F, MT>,
 {
     circuit: Circuit<F>, // TODO, do we need to give ownership of the circuit here?
-    basefold_witness: Basefold<'a, F, MT>,
-    basefold_A: Basefold<'a, F, MT>,
-    basefold_B: Basefold<'a, F, MT>,
-    basefold_C: Basefold<'a, F, MT>,
+    pub basefold_witness: Basefold<'a, F, MT>,
+    pub basefold_A: Basefold<'a, F, MT>,
+    pub basefold_B: Basefold<'a, F, MT>,
+    pub basefold_C: Basefold<'a, F, MT>,
     witness: Vec<F>,
     addr_A: Vec<F>,
     addr_B: Vec<F>,

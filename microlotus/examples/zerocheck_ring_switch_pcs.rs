@@ -7,7 +7,11 @@ use microlotus::{
     sumcheck::sumcheck::FoldDirection,
     random_foldable_code::RandomFoldableCode,
     transcript::ProverTranscript,
-    pcs::packed_basefold::{RingSwitchedPCS, large_to_small_field_mle, lift_small_to_large_field, verify_ring_switched_pcs_non_interactive},
+    pcs::{
+        packed_basefold::{RingSwitchedPCS, large_to_small_field_mle, lift_small_to_large_field, verify_ring_switched_pcs_non_interactive},
+        pcs::PCSProver,
+    },
+    merkle_tree::MerkleTreeKeccak,
 };
 
 #[derive(Parser, Debug)]
@@ -25,154 +29,153 @@ struct Args {
 
 type F = FermatPrimeField;
 type K = FermatTower<F>;
+type MT = MerkleTreeKeccak;
 
 const FOLD_DIRECTION: FoldDirection = FoldDirection::HighToLow;
 
 fn main() {
-    // let args = Args::parse();
-    // println!(
-    //     "zerocheck with ring switched pcs: MLE size: 2^{}, Inverse log rate: {}, num fri queries: {}", 
-    //     args.n_vars, args.inv_log_rate, args.num_fri_queries
-    // );
+    let args = Args::parse();
+    println!(
+        "zerocheck with ring switched pcs: MLE size: 2^{}, Inverse log rate: {}, num fri queries: {}", 
+        args.n_vars, args.inv_log_rate, args.num_fri_queries
+    );
 
-    // let seed = 0u64;
-    // let mut rng = StdRng::seed_from_u64(seed);
+    let seed = 0u64;
+    let mut rng = StdRng::seed_from_u64(seed);
 
-    // let packed_log_n = args.n_vars - K::LOG_DEGREE;
+    let packed_log_n = args.n_vars - K::LOG_DEGREE;
 
-    // // packed a * b - c = 0
-    // let a_packed: Vec<K> = random_mle::<K>(&mut rng, packed_log_n);
-    // let b_packed: Vec<K> = vec![K::all_ones(); 1 << packed_log_n];
-    // let c_packed: Vec<K> = a_packed.clone();
+    // packed a * b - c = 0
+    let a_packed: Vec<K> = random_mle::<K>(&mut rng, packed_log_n);
+    let b_packed: Vec<K> = vec![K::all_ones(); 1 << packed_log_n];
+    let c_packed: Vec<K> = a_packed.clone();
 
-    // // unpacked a * b - c = 0
-    // let a_unpacked: Vec<F> = large_to_small_field_mle(&a_packed);
-    // let b_unpacked: Vec<F> = large_to_small_field_mle(&b_packed);
-    // let c_unpacked: Vec<F> = large_to_small_field_mle(&c_packed);
+    // unpacked a * b - c = 0
+    let a_unpacked: Vec<F> = large_to_small_field_mle(&a_packed);
+    let b_unpacked: Vec<F> = large_to_small_field_mle(&b_packed);
+    let c_unpacked: Vec<F> = large_to_small_field_mle(&c_packed);
 
-    // // lift to the extension field for the zerocheck
-    // let a_unpacked_lifted: Vec<K> = lift_small_to_large_field(&a_unpacked);
-    // let b_unpacked_lifted: Vec<K> = lift_small_to_large_field(&b_unpacked);
-    // let c_unpacked_lifted: Vec<K> = lift_small_to_large_field(&c_unpacked);
+    // lift to the extension field for the zerocheck
+    let a_unpacked_lifted: Vec<K> = lift_small_to_large_field(&a_unpacked);
+    let b_unpacked_lifted: Vec<K> = lift_small_to_large_field(&b_unpacked);
+    let c_unpacked_lifted: Vec<K> = lift_small_to_large_field(&c_unpacked);
 
-    // // subfield composition is zero over all points in the domain
-    // let sum_composition = ZerocheckProver::<F, K>::sum_composition(
-    //     &a_unpacked, &b_unpacked, &c_unpacked);
+    // subfield composition is zero over all points in the domain
+    let sum_composition = ZerocheckProver::<F, K>::sum_composition(
+        &a_unpacked, &b_unpacked, &c_unpacked);
 
-    // assert_eq!(sum_composition, F::ZERO);
+    assert_eq!(sum_composition, F::ZERO);
 
-    // // zerocheck challenges over the extension field
-    // let zerocheck_challenges: Vec<K> = (0..args.n_vars).map(|_| K::random(&mut rng)).collect::<Vec<K>>();
-    // let eq_zerocheck_challenge: Vec<K> = tensor_expand(&zerocheck_challenges);
+    // zerocheck challenges over the extension field
+    let zerocheck_challenges: Vec<K> = (0..args.n_vars).map(|_| K::random(&mut rng)).collect::<Vec<K>>();
+    let eq_zerocheck_challenge: Vec<K> = tensor_expand(&zerocheck_challenges);
 
-    // // evaluating the composition at a random point will also be 0 if the
-    // // the composition truly evaluates to the zero polynomial
-    // let sum_zerocheck_composition = 
-    //     ZerocheckProver::<F, K>::sum_zerocheck_composition(
-    //         &a_unpacked_lifted, 
-    //         &b_unpacked_lifted, 
-    //         &c_unpacked_lifted, 
-    //         &eq_zerocheck_challenge
-    //     );
+    // evaluating the composition at a random point will also be 0 if the
+    // the composition truly evaluates to the zero polynomial
+    let sum_zerocheck_composition = 
+        ZerocheckProver::<F, K>::sum_zerocheck_composition(
+            &a_unpacked_lifted, 
+            &b_unpacked_lifted, 
+            &c_unpacked_lifted, 
+            &eq_zerocheck_challenge
+        );
 
-    // assert_eq!(sum_zerocheck_composition, K::ZERO);
+    assert_eq!(sum_zerocheck_composition, K::ZERO);
 
-    // let mut prover_transcript = ProverTranscript::<K>::new(seed);
+    let mut prover_transcript = ProverTranscript::<K>::new(seed);
 
-    // // random foldable code w/ max log n for the packed context
-    // let encoding_scheme = RandomFoldableCode::new(packed_log_n, args.inv_log_rate, &mut rng);
+    // random foldable code w/ max log n for the packed context
+    let encoding_scheme = RandomFoldableCode::new(packed_log_n, args.inv_log_rate, &mut rng);
 
-    // // initialize tracing
-    // let _guard = tracing_profile::init_tracing().unwrap();
+    // initialize tracing
+    let _guard = tracing_profile::init_tracing().unwrap();
 
-    // // Create zerocheck prover over the extension field with the lifted unpacked composition
-    // let _span = tracing::debug_span!("zerocheck w/ rs pcs init").entered();
-    // let prover = ZerocheckProver::<F, K>::new(
-    //     a_unpacked_lifted, 
-    //     b_unpacked_lifted, 
-    //     c_unpacked_lifted, 
-    //     eq_zerocheck_challenge, 
-    //     FOLD_DIRECTION, 
-    //     sum_zerocheck_composition
-    // );
-    // drop(_span);
+    // Create zerocheck prover over the extension field with the lifted unpacked composition
+    let _span = tracing::debug_span!("zerocheck w/ rs pcs init").entered();
+    let prover = ZerocheckProver::<F, K>::new(
+        a_unpacked_lifted, 
+        b_unpacked_lifted, 
+        c_unpacked_lifted, 
+        eq_zerocheck_challenge, 
+        FOLD_DIRECTION, 
+        sum_zerocheck_composition
+    );
+    drop(_span);
 
-    // // Prove non-interactive zerocheck
-    // let _span = tracing::debug_span!("zerocheck w/ rs pcs prove").entered();
+    // Prove non-interactive zerocheck
+    let _span = tracing::debug_span!("zerocheck w/ rs pcs prove").entered();
 
-    // // zerocheck prove,
-    // let (final_msg, mut fold_challenges) = 
-    //     prover.prove_non_interactive(&mut prover_transcript).unwrap();
+    // zerocheck prove,
+    let (final_msg, mut fold_challenges) = 
+        prover.prove_non_interactive(&mut prover_transcript).unwrap();
 
-    // // because we folded high to low, we need to reverse the challenges
-    // fold_challenges.reverse();
+    // because we folded high to low, we need to reverse the challenges
+    fold_challenges.reverse();
 
-    // // prove reductions...
-    // let pcs_prover_a = RingSwitchedPCS::new(
-    //     a_packed,
-    //     fold_challenges.clone(),
-    //     final_msg[0],
-    //     args.n_vars,
-    //     args.inv_log_rate,
-    //     args.num_fri_queries,
-    //     encoding_scheme.clone()
-    // );
+    // prove reductions...
+    let pcs_prover_a = RingSwitchedPCS::<'_, F, K, MT>::new(
+        a_packed.clone(),
+        fold_challenges.clone(),
+        final_msg[0],
+        args.n_vars,
+        args.inv_log_rate,
+        args.num_fri_queries,
+        &encoding_scheme,
+    );
+    pcs_prover_a.prove_non_interactive(&mut prover_transcript).unwrap();
 
-    // let pcs_prover_b = RingSwitchedPCS::new(
-    //     b_packed,
-    //     fold_challenges.clone(),
-    //     final_msg[1],
-    //     args.n_vars,
-    //     args.inv_log_rate,
-    //     args.num_fri_queries,
-    //     encoding_scheme.clone()
-    // );
+    let pcs_prover_b = RingSwitchedPCS::<'_, F, K, MT>::new(
+        b_packed.clone(),
+        fold_challenges.clone(),
+        final_msg[1],
+        args.n_vars,
+        args.inv_log_rate,
+        args.num_fri_queries,
+        &encoding_scheme,
+    );
+    pcs_prover_b.prove_non_interactive(&mut prover_transcript).unwrap();
 
-    // let pcs_prover_c = RingSwitchedPCS::new(
-    //     c_packed,
-    //     fold_challenges,
-    //     final_msg[2],
-    //     args.n_vars,
-    //     args.inv_log_rate,
-    //     args.num_fri_queries,
-    //     encoding_scheme.clone()
-    // );
+    let pcs_prover_c = RingSwitchedPCS::<'_, F, K, MT>::new(
+        c_packed.clone(),
+        fold_challenges,
+        final_msg[2],
+        args.n_vars,
+        args.inv_log_rate,
+        args.num_fri_queries,
+        &encoding_scheme,
+    );
+    pcs_prover_c.prove_non_interactive(&mut prover_transcript).unwrap();
 
-    // // prove each opening
-    // pcs_prover_a.prove_non_interactive(&mut prover_transcript).unwrap();
-    // pcs_prover_b.prove_non_interactive(&mut prover_transcript).unwrap();
-    // pcs_prover_c.prove_non_interactive(&mut prover_transcript).unwrap();
+    drop(_span);
 
-    // drop(_span);
+    let mut verifier_transcript = prover_transcript.to_verifier();
 
-    // let mut verifier_transcript = prover_transcript.to_verifier();
+    // Save the proof to a file
+    verifier_transcript.save_proof(&args.proof_file).unwrap();
 
-    // // Save the proof to a file
-    // verifier_transcript.save_proof(&args.proof_file).unwrap();
-
-    // // verify zerocheck
-    // let _span = tracing::debug_span!("zerocheck w/ rs pcs verify").entered();
+    // verify zerocheck
+    let _span = tracing::debug_span!("zerocheck w/ rs pcs verify").entered();
     
-    // // verify the zerocheck protocol
-    // let _ = verify_zerocheck_non_interactive_proof(
-    //     &mut verifier_transcript, args.n_vars).unwrap();
+    // verify the zerocheck protocol
+    let _ = verify_zerocheck_non_interactive_proof(
+        &mut verifier_transcript, args.n_vars).unwrap();
 
-    // // verify each pcs proof 
-    // verify_ring_switched_pcs_non_interactive::<F,K>(
-    //     &mut verifier_transcript, 
-    //     encoding_scheme.clone(), 
-    //     args.num_fri_queries
-    // ).unwrap();
+    // verify each pcs proof 
+    verify_ring_switched_pcs_non_interactive::<F, K, MT>(
+        &mut verifier_transcript, 
+        &encoding_scheme, 
+        args.num_fri_queries
+    ).unwrap();
 
-    // verify_ring_switched_pcs_non_interactive::<F,K>(
-    //     &mut verifier_transcript, 
-    //     encoding_scheme.clone(), 
-    //     args.num_fri_queries
-    // ).unwrap();
+    verify_ring_switched_pcs_non_interactive::<F, K, MT>(
+        &mut verifier_transcript, 
+        &encoding_scheme, 
+        args.num_fri_queries
+    ).unwrap();
 
-    // verify_ring_switched_pcs_non_interactive::<F,K>(
-    //     &mut verifier_transcript, 
-    //     encoding_scheme.clone(), 
-    //     args.num_fri_queries
-    // ).unwrap();
+    verify_ring_switched_pcs_non_interactive::<F, K, MT>(
+        &mut verifier_transcript, 
+        &encoding_scheme, 
+        args.num_fri_queries
+    ).unwrap();
 }
