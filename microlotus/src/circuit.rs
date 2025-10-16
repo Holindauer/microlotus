@@ -187,7 +187,7 @@ pub fn plonkish_satisfiability_check<F: Field>(
 }
 
 #[allow(non_snake_case)]
-pub fn example_circuit<F: Field>() -> Circuit<F> {
+pub fn example_circuit_valid<F: Field>() -> Circuit<F> {
     let mut rng = StdRng::seed_from_u64(0);
 
     let x = F::random(&mut rng); // addr 1
@@ -234,6 +234,56 @@ pub fn example_circuit<F: Field>() -> Circuit<F> {
     circuit
 }
 
+#[allow(non_snake_case)]
+pub fn example_circuit_invalid<F: Field>() -> Circuit<F> {
+    let mut rng = StdRng::seed_from_u64(0);
+
+    let x = F::random(&mut rng); // addr 1
+    let y = F::random(&mut rng); // addr 2
+
+    // manual circuit eval
+    let g1 = x;
+    let g2 = y;
+    let g3 = g1 * g2;
+    let g4 = g3 + x;
+    let g5 = g4 + y;
+    let g6 = g5 * g5;
+    let g7 = g6 + g6;
+    let g8 = g7 * g7;
+
+    let gates = vec![
+        Gate::<F>::constant(x), // g1 = x
+        Gate::<F>::constant(y), // g2 = y
+        Gate::<F>::mul(0, 1),   // g3 = g1 * g2
+        Gate::<F>::add(2, 0),   // g4 = g3 + x
+        Gate::<F>::add(3, 1),   // g5 = g4 + y
+        Gate::<F>::mul(4, 4),   // g6 = g5 * g5
+        Gate::<F>::add(5, 5),   // g7 = g6 + g6
+        Gate::<F>::mul(6, 6),   // g8 = g7 * g7
+    ];
+
+    let mut circuit = Circuit::new(gates);
+
+    // dubiously modify the witness to make it invalid
+    circuit.z[0] = F::ZERO;
+
+    assert!(
+        !plonkish_satisfiability_check(
+            &circuit.A, 
+            &circuit.B, 
+            &circuit.C, 
+            &circuit.z, 
+            &circuit.q_m, 
+            &circuit.q_l, 
+            &circuit.q_r, 
+            &circuit.q_o, 
+            &circuit.q_c
+        )
+    );
+
+    circuit
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -242,8 +292,11 @@ mod tests {
     type F = FermatTower<FermatPrimeField>;
 
     #[test]
-    fn test_circuit() {
-        // plonkish satisfiability check is done internally
-        let _circuit = example_circuit::<F>();
+    fn test_example_circuit_valid() {
+        let _circuit = example_circuit_valid::<F>();
+    }
+    #[test]
+    fn test_example_circuit_invalid() {
+        let _circuit = example_circuit_invalid::<F>();
     }
 }

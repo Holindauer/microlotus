@@ -413,6 +413,48 @@ where
         Ok(())
     }
 }
+
+/// The speedy spartan preprocessing phase happens prior to online proof generation.
+/// The preprocessor is responsible for making commitments to circuit related polynomials.
+/// 
+/// The preprocessor is a trusted party in the context of speedy spartan proof generation.
+/// Commitments made by the processor are assumed to be correct for a given circuit.
+pub trait SpeedySpartanPreprocessor<'a, F, MT, PCS> 
+where
+    F: Field,
+    MT: MerkleTree,
+    PCS: PCSProver<'a, F, MT>,
+{
+    /// Returns a ProverTranscript containing the commitments made by the preprocessor.
+    #[allow(non_snake_case)]
+    fn preprocess_circuit(
+        circuit: Circuit<F>,
+        inv_log_rate: usize,
+        num_fri_queries: usize,
+        random_foldable_code: &'a RandomFoldableCode<F>,
+    ) -> ProverTranscript<F> 
+    {
+        let mut transcript = ProverTranscript::<F>::new(0u64);
+
+        let addr_A = flatten_matrix(&circuit.A);
+        let addr_B = flatten_matrix(&circuit.B);
+        let addr_C = flatten_matrix(&circuit.C);
+
+        let log_n = addr_A.len().ilog2() as usize;
+
+        let mut basefold_addr_A = Basefold::<'_, F, MT>::new(log_n, inv_log_rate, num_fri_queries);
+        let mut basefold_addr_B = Basefold::<'_, F, MT>::new(log_n, inv_log_rate, num_fri_queries);
+        let mut basefold_addr_C = Basefold::<'_, F, MT>::new(log_n, inv_log_rate, num_fri_queries);
+
+        basefold_addr_A.commit(&addr_A, &random_foldable_code, &mut transcript).unwrap();
+        basefold_addr_B.commit(&addr_B, &random_foldable_code, &mut transcript).unwrap();
+        basefold_addr_C.commit(&addr_C, &random_foldable_code, &mut transcript).unwrap();
+
+        transcript
+    }
+}
+
+
 #[allow(non_snake_case)]
 pub struct SpeedySpartan<'a, F, MT, PCS>  // TODO figure out a better abstraction
 where   
@@ -474,7 +516,18 @@ where
         basefold_B.commit(&addr_B, &random_foldable_code_address, transcript).unwrap();
         basefold_C.commit(&addr_C, &random_foldable_code_address, transcript).unwrap();
 
-        Self { circuit, basefold_witness, basefold_A, basefold_B, basefold_C, witness, addr_A, addr_B, addr_C, _phantom: PhantomData }
+        Self { 
+            circuit, 
+            basefold_witness, 
+            basefold_A, 
+            basefold_B, 
+            basefold_C, 
+            witness, 
+            addr_A, 
+            addr_B, 
+            addr_C,
+            _phantom: PhantomData 
+        }
     }
     
     fn prove_openings(
@@ -554,7 +607,7 @@ mod tests {
     use rand::{rngs::StdRng, SeedableRng};
     use crate::{
         field::{fermat::FermatPrimeField, fermat_tower::FermatTower, field::Field},
-        circuit::example_circuit,
+        circuit::{example_circuit_valid, example_circuit_invalid},
         utils::{tensor_expand, inner_product, fold_mle_low_to_high, flatten_matrix},
         shout::{round_message_k_variables, round_message_j_variables},
         sumcheck::sumcheck::check_round_msg_consistency_quadratic,
@@ -567,11 +620,9 @@ mod tests {
     const INV_LOG_RATE: usize = 1;
     const NUM_FRI_QUERIES: usize = 10;
 
-    #[test]
-    fn test_speedy_spartan_non_interactive() {
+    fn run_snark_proof_and_verify(circuit: Circuit<F>) {
         let mut rng = StdRng::seed_from_u64(0u64);
 
-        let circuit = example_circuit::<F>();
         let mut prover_transcript = ProverTranscript::<F>::new(0u64);
 
         let fri_log_size = (circuit.A.len().ilog2() as usize) * 2; // Do we need 2 rfc instances here for both w and addr_M ?
@@ -607,6 +658,16 @@ mod tests {
             &encoding_scheme_address,
         ).unwrap();
     }
+    #[test]
+    fn test_speedy_spartan_non_interactive_valid_proof() {
+        run_snark_proof_and_verify(example_circuit_valid::<F>());
+    }
+
+    #[test]
+    #[should_panic]
+    fn test_speedy_spartan_non_interactive_invalid_proof() {
+        run_snark_proof_and_verify(example_circuit_invalid::<F>());
+    }
 
     #[allow(non_snake_case)]
     #[test]
@@ -621,7 +682,7 @@ mod tests {
         //   of operation to perform across the circuit
         // - addr_A, addr_B, addr_C vectors representing the mle of the 
         //   A, B, C matrices (flattened)
-        let circuit = example_circuit::<F>();
+        let circuit = example_circuit_valid::<F>();
 
         let (A, B, C) = (circuit.A, circuit.B, circuit.C);
         let (q_l, q_r, q_o, q_m, q_c) = (circuit.q_l, circuit.q_r, circuit.q_o, circuit.q_m, circuit.q_c);

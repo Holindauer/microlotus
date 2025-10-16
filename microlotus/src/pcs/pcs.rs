@@ -11,7 +11,6 @@ where
     F: Field,
     MT: MerkleTree,
 {
-
     /// Commit to the provided mle
     fn commit(
         &mut self,
@@ -19,6 +18,9 @@ where
         encoding_scheme: &'a RandomFoldableCode<F>,
         transcript: &mut ProverTranscript<F>,
     ) -> Result<(), Error>;
+
+    /// Initialize the pcs prover with a commitment made by a trusted party/preprocessor
+    // TODO fn accept_commitment() -> Self;
     
     /// Set the eval claim the pcs is proving. The mle should match the one that was committed to 
     /// The transparent mle is the tensor expansion/equality indicator of the evaluation point.
