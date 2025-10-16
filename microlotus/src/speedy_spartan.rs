@@ -8,16 +8,21 @@ use crate::{
     random_foldable_code::RandomFoldableCode,
     shout::{round_message_k_variables, round_message_j_variables},
     pcs::{
-        basefold::{check_fri_sumcheck_consistency, Basefold, BasefoldProver, verify_basefold_non_interactive_proof},
+        basefold::{check_fri_sumcheck_consistency, Basefold, verify_basefold_non_interactive_proof},
         pcs::PCSProver,
     },
     profile,
 };
+use std::marker::PhantomData;
 
 /// SpeedySpartan SNARK prover trait
-/// NOTE: commitment is expected to be implemented at the intance level to enable easy swapping of the pcs 
 #[allow(non_snake_case)]
-pub trait SpeedySpartanProver<'a, F: Field, MT: MerkleTree> {
+pub trait SpeedySpartanProver<'a, F, MT, PCS> 
+where 
+    F: Field,
+    MT: MerkleTree,
+    PCS: PCSProver<'a, F, MT>,
+{
     fn commit(
         circuit: Circuit<F>, 
         inv_log_rate: usize,
@@ -27,21 +32,11 @@ pub trait SpeedySpartanProver<'a, F: Field, MT: MerkleTree> {
         num_fri_queries: usize,
     ) -> Self; 
 
-    fn prove_openings(
-        witness_eval_claim: F,
-        addr_A_eval_claim: F,
-        addr_B_eval_claim: F,
-        addr_C_eval_claim: F,
-        witness: Vec<F>,
-        addr_A: Vec<F>,
-        addr_B: Vec<F>,
-        addr_C: Vec<F>,
-        eq_r_address: Vec<F>,
-        eq_r_addres_cycle: Vec<F>,
-        basefold_witness: Basefold<'a, F, MT>,
-        basefold_A: Basefold<'a, F, MT>,
-        basefold_B: Basefold<'a, F, MT>,
-        basefold_C: Basefold<'a, F, MT>,
+    fn prove_openings( 
+        witness_eval_claim: F, addr_A_eval_claim: F, addr_B_eval_claim: F, addr_C_eval_claim: F,
+        witness: Vec<F>, addr_A: Vec<F>, addr_B: Vec<F>, addr_C: Vec<F>,
+        eq_r_address: Vec<F>, eq_r_addres_cycle: Vec<F>,
+        pcs_witness: PCS, pcs_A: PCS, pcs_B: PCS, pcs_C: PCS,
         transcript: &mut ProverTranscript<F>,
     ) -> Result<(), Error>;
 
@@ -160,10 +155,10 @@ pub trait SpeedySpartanProver<'a, F: Field, MT: MerkleTree> {
         circuit: Circuit<F>,
         witness: &Vec<F>,
         transcript: &mut ProverTranscript<F>,
-        basefold_witness: Basefold<'a, F, MT>,
-        basefold_A: Basefold<'a, F, MT>,
-        basefold_B: Basefold<'a, F, MT>,
-        basefold_C: Basefold<'a, F, MT>, // TODO: should we make a PCS trait so we can commit inside this function
+        pcs_witness: PCS,
+        pcs_A: PCS,
+        pcs_B: PCS,
+        pcs_C: PCS,
     ) -> Result<(), Error> {
         profile!("SpeedySpartanProver::prove_non_interactive");
 
@@ -187,7 +182,8 @@ pub trait SpeedySpartanProver<'a, F: Field, MT: MerkleTree> {
         let mut claim = F::ZERO;
         for i in 0..s {
             // compute the round message and write to transcript
-            let g = SpeedySpartan::<F, MT>::zerocheck_round_message(
+            // let g = SpeedySpartan::<F, MT, PCS>::zerocheck_round_message(
+            let g = Self::zerocheck_round_message(
                 &zA_fold, &zB_fold, &zC_fold, &q_l_fold, &q_r_fold, &q_o_fold, &q_m_fold, &q_c_fold, &eq_tau_fold);
             transcript.write_field_vec(&g);
             
@@ -287,7 +283,7 @@ pub trait SpeedySpartanProver<'a, F: Field, MT: MerkleTree> {
             lookup_table_fold[0], addr_A_fold[0], addr_B_fold[0], addr_C_fold[0], // eval claims
             witness.clone(), addr_A, addr_B, addr_C,                              // polynomials previously committed to
             eq_r_address, eq_r_addres_cycle,                                      // eq indicators for eval points
-            basefold_witness, basefold_A, basefold_B, basefold_C,                 // basefold provers
+            pcs_witness, pcs_A, pcs_B, pcs_C,                                     // pcs provers
             transcript,                                                           // transcript
         )?;
 
@@ -318,17 +314,14 @@ pub trait SpeedySpartanProver<'a, F: Field, MT: MerkleTree> {
         let eq_tau = tensor_expand(&tau);
     
         // retrieve round msgs and challenges from transcript for initial sumcheck
-        let mut round_msgs = Vec::with_capacity(s);
         let mut r = Vec::with_capacity(s);
-        for _ in 0..s {
-            round_msgs.push(transcript.read_field_vec());
-            r.push(transcript.sample_field_vector(1)[0]);
-        }
     
-        // verify the zerocheck proof
+        // verify the zerocheck proof from the transcript
         let mut c = F::ZERO;
         for i in 0..s {
-            c = check_round_msg_consistency_quartic(&round_msgs[i], c, r[i]);
+            let round_msg = transcript.read_field_vec();
+            r.push(transcript.sample_field_vector(1)[0]);
+            c = check_round_msg_consistency_quartic(&round_msg, c, r[i]);
         }
     
         // read vA, vB, vC from transcript
@@ -420,13 +413,12 @@ pub trait SpeedySpartanProver<'a, F: Field, MT: MerkleTree> {
         Ok(())
     }
 }
-
-
 #[allow(non_snake_case)]
-pub struct SpeedySpartan<'a, F, MT>  // TODO figure out a better abstraction
+pub struct SpeedySpartan<'a, F, MT, PCS>  // TODO figure out a better abstraction
 where   
     F: Field,
     MT: MerkleTree,
+    PCS: PCSProver<'a, F, MT>,
 {
     circuit: Circuit<F>, // TODO, do we need to give ownership of the circuit here?
     basefold_witness: Basefold<'a, F, MT>,
@@ -437,13 +429,15 @@ where
     addr_A: Vec<F>,
     addr_B: Vec<F>,
     addr_C: Vec<F>,
+    _phantom: PhantomData<PCS>,
 }
 
 #[allow(non_snake_case)]
-impl<'a, F, MT> SpeedySpartanProver<'a, F, MT> for SpeedySpartan<'a, F, MT> 
+impl<'a, F, MT, PCS> SpeedySpartanProver<'a, F, MT, PCS> for SpeedySpartan<'a, F, MT, PCS> 
 where 
     F: Field,
     MT: MerkleTree,
+    PCS: PCSProver<'a, F, MT>,
 {
     /// Makes a FRI commitment to the witness and the address polynomials in shout
     /// The q_l, q_r, q_o, q_m, q_c, addr_M, M polynomials/matrices are created 
@@ -480,7 +474,7 @@ where
         basefold_B.commit(&addr_B, &random_foldable_code_address, transcript).unwrap();
         basefold_C.commit(&addr_C, &random_foldable_code_address, transcript).unwrap();
 
-        Self { circuit, basefold_witness, basefold_A, basefold_B, basefold_C, witness, addr_A, addr_B, addr_C }
+        Self { circuit, basefold_witness, basefold_A, basefold_B, basefold_C, witness, addr_A, addr_B, addr_C, _phantom: PhantomData }
     }
     
     fn prove_openings(
@@ -494,24 +488,24 @@ where
         addr_C: Vec<F>,
         eq_r_address: Vec<F>,
         eq_r_addres_cycle: Vec<F>,
-        basefold_witness: Basefold<'a, F, MT>,
-        basefold_A: Basefold<'a, F, MT>,
-        basefold_B: Basefold<'a, F, MT>,
-        basefold_C: Basefold<'a, F, MT>,
+        pcs_witness: PCS,
+        pcs_A: PCS,
+        pcs_B: PCS,
+        pcs_C: PCS,
         transcript: &mut ProverTranscript<F>,
     ) -> Result<(), Error> {
         profile!("SpeedySpartan::prove_openings");
 
-        let mut basefold_witness = basefold_witness;
-        let mut basefold_A = basefold_A;
-        let mut basefold_B = basefold_B;
-        let mut basefold_C = basefold_C;
+        let mut pcs_witness = pcs_witness;
+        let mut pcs_A = pcs_A;
+        let mut pcs_B = pcs_B;
+        let mut pcs_C = pcs_C;
 
         // basefold proofs of polynomial evals
-        basefold_witness.set_eval_claim(witness_eval_claim, witness, eq_r_address);
-        basefold_A.set_eval_claim(addr_A_eval_claim, addr_A, eq_r_addres_cycle.clone());
-        basefold_B.set_eval_claim(addr_B_eval_claim, addr_B, eq_r_addres_cycle.clone());
-        basefold_C.set_eval_claim(addr_C_eval_claim, addr_C, eq_r_addres_cycle);
+        pcs_witness.set_eval_claim(witness_eval_claim, witness, eq_r_address);
+        pcs_A.set_eval_claim(addr_A_eval_claim, addr_A, eq_r_addres_cycle.clone());
+        pcs_B.set_eval_claim(addr_B_eval_claim, addr_B, eq_r_addres_cycle.clone());
+        pcs_C.set_eval_claim(addr_C_eval_claim, addr_C, eq_r_addres_cycle);
 
         // write eval claims to the transcript
         transcript.write_field_elm(witness_eval_claim);
@@ -520,10 +514,10 @@ where
         transcript.write_field_elm(addr_C_eval_claim);
 
         // pcs proofs
-        basefold_witness.prove_non_interactive(transcript)?;
-        basefold_A.prove_non_interactive(transcript)?;
-        basefold_B.prove_non_interactive(transcript)?;
-        basefold_C.prove_non_interactive(transcript)?;
+        pcs_witness.prove_non_interactive(transcript)?;
+        pcs_A.prove_non_interactive(transcript)?;
+        pcs_B.prove_non_interactive(transcript)?;
+        pcs_C.prove_non_interactive(transcript)?;
 
         Ok(())
     }
@@ -585,8 +579,7 @@ mod tests {
         let encoding_scheme_address = RandomFoldableCode::new(fri_log_size, INV_LOG_RATE, &mut rng);
         let encoding_scheme_witness = RandomFoldableCode::new(fri_log_size / 2, INV_LOG_RATE, &mut rng);
 
-
-        let prover = SpeedySpartan::<F, MerkleTreeKeccak>::commit(
+        let prover = SpeedySpartan::<F, MerkleTreeKeccak, Basefold<F, MerkleTreeKeccak>>::commit(
             circuit.clone(),
             INV_LOG_RATE, 
             &encoding_scheme_witness,
@@ -595,7 +588,7 @@ mod tests {
             NUM_FRI_QUERIES
         );
 
-        SpeedySpartan::<F, MT>::prove_non_interactive(
+        SpeedySpartan::<F, MT, Basefold<F, MT>>::prove_non_interactive(
             circuit.clone(),
             &circuit.z,
             &mut prover_transcript,
@@ -606,7 +599,7 @@ mod tests {
         ).unwrap();
 
         let mut verifier_transcript = prover_transcript.to_verifier();
-        SpeedySpartan::<F, MT>::verify_non_interactive(
+        SpeedySpartan::<F, MT, Basefold<F, MT>>::verify_non_interactive(
             &circuit,
             &mut verifier_transcript, 
             NUM_FRI_QUERIES, 
@@ -687,7 +680,7 @@ mod tests {
         // Invoking the zerocheck protocol on f(x) eq_tau(x) = c demonstrates that the circuit is valid at every gate. 
         for i in 0..s {
             // compute the round message
-            let g = SpeedySpartan::<F, MT>::zerocheck_round_message(
+            let g = SpeedySpartan::<F, MT, Basefold<F, MT>>::zerocheck_round_message(
                 &zA_fold, &zB_fold, &zC_fold, 
                 &q_l_fold, &q_r_fold, &q_o_fold, &q_m_fold, &q_c_fold,
                 &eq_tau_fold

@@ -3,10 +3,14 @@ use crate::{
     transcript::{ProverTranscript, VerifierTranscript},
     utils::Error,
     random_foldable_code::RandomFoldableCode,
-    merkle_tree::KeccakDigest,
+    merkle_tree::{KeccakDigest, MerkleTree},
 };
 
-pub trait PCSProver<'a, F: Field> {
+pub trait PCSProver<'a, F, MT>
+where
+    F: Field,
+    MT: MerkleTree,
+{
 
     /// Commit to the provided mle
     fn commit(
@@ -26,5 +30,13 @@ pub trait PCSProver<'a, F: Field> {
         Ok(KeccakDigest(transcript.read_bytes().try_into().unwrap()))
     }
     fn prove_non_interactive(self, transcript: &mut ProverTranscript<F>) -> Result<(), Error>;
-    // fn verify_non_interactive(self, transcript: &mut VerifierTranscript<F>) -> Result<(), Error>;
+
+    // fn verify_non_interactive(
+    //     eval_claim: F,
+    //     log_n: usize,
+    //     num_fri_queries: usize,
+    //     encoding_scheme: &RandomFoldableCode<F>,
+    //     transcript: &mut VerifierTranscript<F>,
+    //     initial_fri_commitment: KeccakDigest
+    // ) -> Result<(), Error>;
 }

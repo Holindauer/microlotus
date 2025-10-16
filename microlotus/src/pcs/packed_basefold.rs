@@ -8,11 +8,7 @@ use crate::{
     profile,
     pcs::{
         pcs::PCSProver,
-        basefold::{
-            verify_basefold_non_interactive_proof,
-            check_fri_sumcheck_consistency,Basefold, 
-            BasefoldProver, 
-        },
+        basefold::{verify_basefold_non_interactive_proof, check_fri_sumcheck_consistency,Basefold},
     },
 };
 use std::marker::PhantomData;
@@ -92,7 +88,7 @@ where
     }
 }
 
-impl<'a, K, L, MT> PCSProver<'a, L> for RingSwitchedPCS<'a, K, L, MT>
+impl<'a, K, L, MT> PCSProver<'a, L, MT> for RingSwitchedPCS<'a, K, L, MT>
 where
     K: Field,
     L: Field + ExtensionField<K>,
@@ -109,16 +105,16 @@ where
         // make commitment to packed mle
         self.basefold_prover = Some(Basefold::<'a, L, MT>::new(
             large_field_log_n, self.inv_log_rate, self.num_fri_queries));
-            
         self.basefold_prover.as_mut().unwrap().commit(mle, encoding_scheme, transcript)?;
 
         Ok(())
     }
     
     fn set_eval_claim(&mut self, eval_claim: L, mle: Vec<L>, transparent_mle: Vec<L>) {
+        assert!(false); // TODO do something here...
     }
-
-        /// prove ring switched pcs non-interactively
+    
+    /// prove ring switched pcs non-interactively
     /// consumes the pcs prover object, returns a verifier transcript
     fn prove_non_interactive(mut self, transcript: &mut ProverTranscript<L>) -> Result<(), Error> {
         profile!("RingSwitchedPCS::prove_non_interactive");
@@ -160,9 +156,9 @@ where
 
         let rs_eq_mle = ring_switch_eq_indicator(&eval_point_upper, &batching_scalars);
 
+        // prove basefold 
         self.basefold_prover.as_mut().unwrap().set_eval_claim(
             verifier_computed_sumcheck_claim, self.packed_mle, rs_eq_mle);
-
         self.basefold_prover.take().unwrap().prove_non_interactive(transcript)?;
 
         Ok(())
@@ -229,7 +225,6 @@ where
 {
     profile!("verify_ring_switched_pcs_non_interactive");
 
-    // let packed_mle_commit = KeccakDigest(transcript.read_bytes().try_into().unwrap());
     let packed_mle_commit = RingSwitchedPCS::<'a, K, L, MT>::read_commitment(transcript)?; // TODO replace w/ self type once in trait
     
     let kappa = L::LOG_DEGREE;
