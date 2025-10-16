@@ -38,10 +38,10 @@ pub trait SpeedySpartanProver<'a, F: Field, MT: MerkleTree> {
         addr_C: Vec<F>,
         eq_r_address: Vec<F>,
         eq_r_addres_cycle: Vec<F>,
-        basefold_witness: &mut Basefold<'a, F, MT>,
-        basefold_A: &mut Basefold<'a, F, MT>,
-        basefold_B: &mut Basefold<'a, F, MT>,
-        basefold_C: &mut Basefold<'a, F, MT>,
+        basefold_witness: Basefold<'a, F, MT>,
+        basefold_A: Basefold<'a, F, MT>,
+        basefold_B: Basefold<'a, F, MT>,
+        basefold_C: Basefold<'a, F, MT>,
         transcript: &mut ProverTranscript<F>,
     ) -> Result<(), Error>;
 
@@ -160,10 +160,10 @@ pub trait SpeedySpartanProver<'a, F: Field, MT: MerkleTree> {
         circuit: Circuit<F>,
         witness: &Vec<F>,
         transcript: &mut ProverTranscript<F>,
-        basefold_witness: &mut Basefold<'a, F, MT>,
-        basefold_A: &mut Basefold<'a, F, MT>,
-        basefold_B: &mut Basefold<'a, F, MT>,
-        basefold_C: &mut Basefold<'a, F, MT>, // TODO: should we make a PCS trait so we can commit inside this function
+        basefold_witness: Basefold<'a, F, MT>,
+        basefold_A: Basefold<'a, F, MT>,
+        basefold_B: Basefold<'a, F, MT>,
+        basefold_C: Basefold<'a, F, MT>, // TODO: should we make a PCS trait so we can commit inside this function
     ) -> Result<(), Error> {
         profile!("SpeedySpartanProver::prove_non_interactive");
 
@@ -494,13 +494,18 @@ where
         addr_C: Vec<F>,
         eq_r_address: Vec<F>,
         eq_r_addres_cycle: Vec<F>,
-        basefold_witness: &mut Basefold<'a, F, MT>,
-        basefold_A: &mut Basefold<'a, F, MT>,
-        basefold_B: &mut Basefold<'a, F, MT>,
-        basefold_C: &mut Basefold<'a, F, MT>,
+        basefold_witness: Basefold<'a, F, MT>,
+        basefold_A: Basefold<'a, F, MT>,
+        basefold_B: Basefold<'a, F, MT>,
+        basefold_C: Basefold<'a, F, MT>,
         transcript: &mut ProverTranscript<F>,
     ) -> Result<(), Error> {
         profile!("SpeedySpartan::prove_openings");
+
+        let mut basefold_witness = basefold_witness;
+        let mut basefold_A = basefold_A;
+        let mut basefold_B = basefold_B;
+        let mut basefold_C = basefold_C;
 
         // basefold proofs of polynomial evals
         basefold_witness.set_eval_claim(witness_eval_claim, witness, eq_r_address);
@@ -581,7 +586,7 @@ mod tests {
         let encoding_scheme_witness = RandomFoldableCode::new(fri_log_size / 2, INV_LOG_RATE, &mut rng);
 
 
-        let mut prover = SpeedySpartan::<F, MerkleTreeKeccak>::commit(
+        let prover = SpeedySpartan::<F, MerkleTreeKeccak>::commit(
             circuit.clone(),
             INV_LOG_RATE, 
             &encoding_scheme_witness,
@@ -594,10 +599,10 @@ mod tests {
             circuit.clone(),
             &circuit.z,
             &mut prover_transcript,
-            &mut prover.basefold_witness,
-            &mut prover.basefold_A,
-            &mut prover.basefold_B,
-            &mut prover.basefold_C,
+            prover.basefold_witness,
+            prover.basefold_A,
+            prover.basefold_B,
+            prover.basefold_C,
         ).unwrap();
 
         let mut verifier_transcript = prover_transcript.to_verifier();

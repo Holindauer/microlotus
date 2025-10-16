@@ -81,36 +81,8 @@ where
             sum + ((a[i] * b[i]) - c[i]) * eq_zerocheck_challenge[i]
         })
     }
-}
 
-impl<'a, F, K, MT> BasefoldProver<K> for BatchedInterleavedZerocheckProver<'a, F, K, MT> 
-where 
-    F: Field,
-    K: ExtensionField<F>,
-    MT: MerkleTree,
-{
-    fn execute(&mut self) -> Result<Vec<K>, Error> {
-        Ok(self.zerocheck_prover.execute()?)
-    }
-    
-    fn fold(&mut self, challenge: K, transcript: &mut ProverTranscript<K>) -> Result<(), Error> {
-        self.zerocheck_prover.fold(challenge)?;
-        self.fri.fold(challenge, transcript)?;
-        Ok(())
-    }
-    
-    fn finalize(self, transcript: &mut ProverTranscript<K>) -> Result<(Vec<K>, Vec<K>), Error>{
-
-        // finalize zerocheck sumcheck
-        let zerocheck_final_claim = self.zerocheck_prover.finalize()?;
-
-        // finalize each FRI instance
-        let fri_final_oracle = self.fri.finalize(transcript)?;
-
-        Ok((vec![fri_final_oracle], zerocheck_final_claim))
-    }
-
-    fn prove_non_interactive(&mut self, transcript: &mut ProverTranscript<K>) -> Result<(), Error> {
+   pub fn prove_non_interactive(&mut self, transcript: &mut ProverTranscript<K>) -> Result<(), Error> {
         profile!("InterleavedZerocheckFRIProver::prove_non_interactive");
 
         // fold over run sumcheck over x variables
@@ -141,6 +113,34 @@ where
         self.fri.prove_queries(self.num_fri_queries, transcript).unwrap();
 
         Ok(())
+    }
+}
+
+impl<'a, F, K, MT> BasefoldProver<K> for BatchedInterleavedZerocheckProver<'a, F, K, MT> 
+where 
+    F: Field,
+    K: ExtensionField<F>,
+    MT: MerkleTree,
+{
+    fn execute(&mut self) -> Result<Vec<K>, Error> {
+        Ok(self.zerocheck_prover.execute()?)
+    }
+    
+    fn fold(&mut self, challenge: K, transcript: &mut ProverTranscript<K>) -> Result<(), Error> {
+        self.zerocheck_prover.fold(challenge)?;
+        self.fri.fold(challenge, transcript)?;
+        Ok(())
+    }
+    
+    fn finalize(self, transcript: &mut ProverTranscript<K>) -> Result<(Vec<K>, Vec<K>), Error>{
+
+        // finalize zerocheck sumcheck
+        let zerocheck_final_claim = self.zerocheck_prover.finalize()?;
+
+        // finalize each FRI instance
+        let fri_final_oracle = self.fri.finalize(transcript)?;
+
+        Ok((vec![fri_final_oracle], zerocheck_final_claim))
     }
 }
 

@@ -4,7 +4,7 @@ use crate::{
     tensor_algebra::TensorAlgebra,
     transcript::{ProverTranscript, VerifierTranscript},
     utils::{inner_product, tensor_expand, Error},
-    merkle_tree::{MerkleTree, KeccakDigest},
+    merkle_tree::MerkleTree,
     profile,
     pcs::{
         pcs::PCSProver,
@@ -69,56 +69,6 @@ where
         }
     }
 
-    /// prove ring switched pcs non-interactively
-    /// consumes the pcs prover object, returns a verifier transcript
-    pub fn prove_non_interactive(mut self, transcript: &mut ProverTranscript<L>) -> Result<(), Error> {
-        profile!("RingSwitchedPCS::prove_non_interactive");
-
-        // Extract values to avoid borrowing conflicts
-        let packed_mle = self.packed_mle.clone();
-        let encoding_scheme = self.encoding_scheme;
-        
-        // Call the commit method to set up the basefold prover
-        self.commit(&packed_mle, encoding_scheme, transcript)?;
-
-        // commit to eval claim and eval point
-        transcript.write_field_elm(self.eval_claim);
-        transcript.write_field_vec(&self.eval_point);
-
-        let eval_point_upper = &self.eval_point[Self::KAPPA..];
-
-        let small_field_mle = large_to_small_field_mle(&self.packed_mle);
-
-        // partial eval of the small field mle at the upper variables
-        let s_hat_v = Self::compute_s_hat_v(
-            &small_field_mle, eval_point_upper, self.small_field_log_n);
-
-        // write s_hat_v to transcript
-        transcript.write_field_vec(&s_hat_v);
-
-        // basis decompose/recombine s_hat_v across opposite dimension
-        let s_hat_u = TensorAlgebra::<K>::from_row_representation(s_hat_v, Self::RELATIVE_DEGREE)
-            .decompose_transpose_recombine::<L>();
-
-        // verifier samples batching scalars
-        let batching_scalars = transcript.sample_field_vector(Self::KAPPA);
-        let batching_scalars_tensor = tensor_expand(&batching_scalars);
-
-        // The verifier is able to comptue the expected sumcheck claim for the final verification of
-        // the ring switched pcs soundness agument from the existing message s_hat_v and available
-        // transparent multilinears.
-        let verifier_computed_sumcheck_claim = inner_product(&s_hat_u, &batching_scalars_tensor);
-
-        let rs_eq_mle = ring_switch_eq_indicator(&eval_point_upper, &batching_scalars);
-
-        self.basefold_prover.as_mut().unwrap().set_eval_claim(
-            verifier_computed_sumcheck_claim, self.packed_mle, rs_eq_mle);
-
-        self.basefold_prover.as_mut().unwrap().prove_non_interactive(transcript)?;
-
-        Ok(())
-    }
-
     // partially evaluate the small field mle at the upper variables
     pub fn compute_s_hat_v(small_field_mle: &[K], eval_point_upper: &[L], log_n: usize) -> Vec<L> {
         profile!("RingSwitchedPCS::compute_s_hat_v");
@@ -166,6 +116,56 @@ where
     }
     
     fn set_eval_claim(&mut self, eval_claim: L, mle: Vec<L>, transparent_mle: Vec<L>) {
+    }
+
+        /// prove ring switched pcs non-interactively
+    /// consumes the pcs prover object, returns a verifier transcript
+    fn prove_non_interactive(mut self, transcript: &mut ProverTranscript<L>) -> Result<(), Error> {
+        profile!("RingSwitchedPCS::prove_non_interactive");
+
+        // Extract values to avoid borrowing conflicts
+        let packed_mle = self.packed_mle.clone();
+        let encoding_scheme = self.encoding_scheme;
+        
+        // Call the commit method to set up the basefold prover
+        self.commit(&packed_mle, encoding_scheme, transcript)?;
+
+        // commit to eval claim and eval point
+        transcript.write_field_elm(self.eval_claim);
+        transcript.write_field_vec(&self.eval_point);
+
+        let eval_point_upper = &self.eval_point[Self::KAPPA..];
+
+        let small_field_mle = large_to_small_field_mle(&self.packed_mle);
+
+        // partial eval of the small field mle at the upper variables
+        let s_hat_v = Self::compute_s_hat_v(
+            &small_field_mle, eval_point_upper, self.small_field_log_n);
+
+        // write s_hat_v to transcript
+        transcript.write_field_vec(&s_hat_v);
+
+        // basis decompose/recombine s_hat_v across opposite dimension
+        let s_hat_u = TensorAlgebra::<K>::from_row_representation(s_hat_v, Self::RELATIVE_DEGREE)
+            .decompose_transpose_recombine::<L>();
+
+        // verifier samples batching scalars
+        let batching_scalars = transcript.sample_field_vector(Self::KAPPA);
+        let batching_scalars_tensor = tensor_expand(&batching_scalars);
+
+        // The verifier is able to comptue the expected sumcheck claim for the final verification of
+        // the ring switched pcs soundness agument from the existing message s_hat_v and available
+        // transparent multilinears.
+        let verifier_computed_sumcheck_claim = inner_product(&s_hat_u, &batching_scalars_tensor);
+
+        let rs_eq_mle = ring_switch_eq_indicator(&eval_point_upper, &batching_scalars);
+
+        self.basefold_prover.as_mut().unwrap().set_eval_claim(
+            verifier_computed_sumcheck_claim, self.packed_mle, rs_eq_mle);
+
+        self.basefold_prover.take().unwrap().prove_non_interactive(transcript)?;
+
+        Ok(())
     }
 }
 
