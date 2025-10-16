@@ -42,7 +42,7 @@ impl<'a, F: Field, MT: MerkleTree> Basefold<'a, F, MT> {
     }
 }
 
-impl<'a, F: Field, MT: MerkleTree>PCSProver<'a, F> for Basefold<'a, F, MT> {
+impl<'a, F: Field, MT: MerkleTree>PCSProver<'a, F, MT> for Basefold<'a, F, MT> {
     // In some protocols, we may require that a commitment is made first, and the eval claim for 
     // that mle is made known later on as a result/output of some other protocol.
     fn commit(
@@ -191,7 +191,7 @@ mod tests {
 
     #[test]
     fn test_basefold_non_interactive_valid_proof() {
-        let mut rng = StdRng::seed_from_u64(0);
+        let mut rng = StdRng::seed_from_u64(0u64);
 
         let log_n = 4;
         let inv_log_rate = 2;
