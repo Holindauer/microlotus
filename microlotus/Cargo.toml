@@ -45,9 +45,5 @@ name = "interleaved_zerocheck_fri_multilinear"
 path = "examples/interleaved_zerocheck_fri_multilinear.rs"
 
 [[example]]
-name = "interleaved_zerocheck_fri_quadratic"
-path = "examples/interleaved_zerocheck_fri_quadratic.rs"
-
-[[example]]
 name = "speedy_spartan"
 path = "examples/speedy_spartan.rs"
