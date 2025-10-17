@@ -8,7 +8,6 @@ use crate::{
 };
 use std::marker::PhantomData;
 
-
 #[allow(non_snake_case)]
 pub struct SpeedySpartanBasefold<'a, F, K, MT, PCS>
 where   
@@ -99,17 +98,13 @@ where
     }
 }
 
-
-
 #[cfg(test)]
 mod tests {
     use super::*;
     use rand::{rngs::StdRng, SeedableRng};
     use crate::{
-        field::{fermat::FermatPrimeField, fermat_tower::FermatTower, field::Field},
-        core::utils::{tensor_expand, inner_product, fold_mle_low_to_high, flatten_matrix},
-        snark::{circuit::{example_circuit_valid, example_circuit_invalid, Circuit}, shout::{round_message_k_variables, round_message_j_variables}, preprocessor::{preprocess_circuit_basefold, PreprocessedCircuit}},
-        sumcheck::sumcheck::check_round_msg_consistency_quadratic,
+        field::{fermat::FermatPrimeField, fermat_tower::FermatTower},
+        snark::{circuit::{example_circuit_valid, example_circuit_invalid, Circuit}, preprocessor::{preprocess_circuit_basefold, PreprocessedCircuit}},
         iopp::merkle_tree::MerkleTreeKeccak,
     };
 
@@ -165,13 +160,13 @@ mod tests {
         ).unwrap();
     }
     #[test]
-    fn test_speedy_spartan_non_interactive_valid_proof() {
+    fn test_speedy_spartan_basefold_valid_proof() {
         run_snark_proof_and_verify(example_circuit_valid::<K>());
     }
 
     #[test]
     #[should_panic]
-    fn test_speedy_spartan_non_interactive_invalid_proof() {
+    fn test_speedy_spartan_basefold_invalid_proof() {
         run_snark_proof_and_verify(example_circuit_invalid::<K>());
     }
 }
