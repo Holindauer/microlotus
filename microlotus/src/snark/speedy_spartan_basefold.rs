@@ -38,7 +38,7 @@ where
         transcript: &mut ProverTranscript<K>,
         num_fri_queries: usize,
     ) -> Self {
-        profile!("SpeedySpartan::commit");
+        profile!("SpeedySpartanBasefold::commit");
 
         // commit to witness
         let mut basefold_witness = Basefold::<'_, K, MT>::new(
@@ -56,7 +56,7 @@ where
         pcs_prover: PCS,
         transcript: &mut ProverTranscript<K>,
     ) -> Result<(), Error> {
-        profile!("SpeedySpartan::prove_opening");
+        profile!("SpeedySpartanBasefold::prove_opening");
         
         let mut pcs_prover = pcs_prover;
 
@@ -79,7 +79,7 @@ where
         transcript: &mut VerifierTranscript<K>,
         commitment: KeccakDigest,
     ) -> Result<K, Error> {
-        profile!("SpeedySpartan::verify_basefold_proof_with_prior_commitment");
+        profile!("SpeedySpartanBasefold::verify_opening");
 
         let eval_claim = transcript.read_field_elm();
     

@@ -6,7 +6,7 @@ use microlotus::{
     sumcheck::{zerocheck::{ZerocheckProver, verify_zerocheck_non_interactive_proof}, sumcheck::FoldDirection},
     iopp::{random_foldable_code::RandomFoldableCode, merkle_tree::MerkleTreeKeccak},
     core::{transcript::ProverTranscript, utils::{eq_r_eval, tensor_expand}, test_utils::random_mle},
-    pcs::{ring_switching::lift_small_to_large_field, basefold::{Basefold, verify_basefold_non_interactive_proof, check_fri_sumcheck_consistency}, pcs::PCSProver},
+    pcs::{ring_switching::lift_unpacked_mle_coeffs, basefold::{Basefold, verify_basefold_non_interactive_proof, check_fri_sumcheck_consistency}, pcs::PCSProver},
 };
 
 #[derive(Parser, Debug)]
@@ -42,9 +42,9 @@ fn main() {
     let b = vec![F::ONE; 1 << args.n_vars];
     let c = a.clone();
 
-    let a_lifted: Vec<K> = lift_small_to_large_field(&a);
-    let b_lifted: Vec<K> = lift_small_to_large_field(&b);
-    let c_lifted: Vec<K> = lift_small_to_large_field(&c);
+    let a_lifted: Vec<K> = lift_unpacked_mle_coeffs(&a);
+    let b_lifted: Vec<K> = lift_unpacked_mle_coeffs(&b);
+    let c_lifted: Vec<K> = lift_unpacked_mle_coeffs(&c);
 
     // Sum the subfield composition
     let sum_composition = ZerocheckProver::<F, K>::sum_composition(&a, &b, &c);

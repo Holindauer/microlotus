@@ -3,7 +3,7 @@ use crate::{
     core::{transcript::ProverTranscript, utils::{flatten_matrix, Error}},
     iopp::{merkle_tree::MerkleTree, random_foldable_code::RandomFoldableCode},
     snark::{circuit::Circuit},
-    pcs::{basefold::Basefold, pcs::PCSProver},
+    pcs::{basefold::Basefold, ring_switched_basefold::RingSwitchedBasefold, pcs::PCSProver},
 };
 use std::marker::PhantomData;
 
@@ -38,6 +38,8 @@ where
     _phantom: PhantomData<&'a (F, K, MT, PCS, Vec<K>, Vec<K>, Vec<K>, Vec<K>, Vec<K>, Vec<K>)>,
 }
 
+// TODO can this function be made generic?
+
 /// Makes commitments to the the arithmetized circuit polynomials. Returns a prover
 /// transcript containing the serialized commitments, along with the pcs instances that
 /// generated the commitments. The prover recieves the transcript and pcs provers at the
@@ -67,6 +69,51 @@ where
     let mut pcs_addr_A = Basefold::<'_, K, MT>::new(log_n, inv_log_rate, num_fri_queries);
     let mut pcs_addr_B = Basefold::<'_, K, MT>::new(log_n, inv_log_rate, num_fri_queries);
     let mut pcs_addr_C = Basefold::<'_, K, MT>::new(log_n, inv_log_rate, num_fri_queries);
+
+    pcs_addr_A.commit(&addr_A, &random_foldable_code, &mut transcript)?;
+    pcs_addr_B.commit(&addr_B, &random_foldable_code, &mut transcript)?;
+    pcs_addr_C.commit(&addr_C, &random_foldable_code, &mut transcript)?;
+
+    Ok(PreprocessedCircuit { 
+        transcript, 
+        pcs_addr_A, pcs_addr_B, pcs_addr_C, 
+        addr_A, addr_B, addr_C,
+        A, B, C,
+        q_l, q_r, q_o, q_m, q_c,
+        _phantom: PhantomData 
+    })
+}
+
+
+/// Makes commitments to the the arithmetized circuit polynomials. Returns a prover
+/// transcript containing the serialized commitments, along with the pcs instances that
+/// generated the commitments. The prover recieves the transcript and pcs provers at the
+/// start of the online proof generation phase.
+#[allow(non_snake_case)]
+pub fn preprocess_circuit_ring_switched_basefold<'a, F, K, MT, PCS>(
+    circuit: Circuit<K>,
+    inv_log_rate: usize,
+    num_fri_queries: usize,
+    random_foldable_code: &'a RandomFoldableCode<K>
+) -> Result<PreprocessedCircuit<'a, F, K, MT, RingSwitchedBasefold<'a, F, K, MT>>, Error> 
+where
+    F: Field,
+    K: ExtensionField<F> + Field,
+    MT: MerkleTree,
+    PCS: PCSProver<'a, K, MT>,
+{
+    let mut transcript = ProverTranscript::<K>::new(0u64);
+
+    let (A, B, C) = (circuit.A, circuit.B, circuit.C); 
+    let (q_l, q_r, q_o, q_m, q_c) = (circuit.q_l, circuit.q_r, circuit.q_o, circuit.q_m, circuit.q_c);
+
+    // TODO, unnecessary clone, an algorithm change can eliminate the need to store M and addr_M
+    let (addr_A, addr_B, addr_C) = (flatten_matrix(&A), flatten_matrix(&B), flatten_matrix(&C)); 
+    let log_n = addr_A.len().ilog2() as usize;
+
+    let mut pcs_addr_A = RingSwitchedBasefold::<'_, F, K, MT>::new(log_n, inv_log_rate, num_fri_queries);
+    let mut pcs_addr_B = RingSwitchedBasefold::<'_, F, K, MT>::new(log_n, inv_log_rate, num_fri_queries);
+    let mut pcs_addr_C = RingSwitchedBasefold::<'_, F, K, MT>::new(log_n, inv_log_rate, num_fri_queries);
 
     pcs_addr_A.commit(&addr_A, &random_foldable_code, &mut transcript)?;
     pcs_addr_B.commit(&addr_B, &random_foldable_code, &mut transcript)?;

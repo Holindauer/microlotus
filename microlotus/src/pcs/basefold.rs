@@ -1,5 +1,3 @@
-use core::fmt;
-
 use crate::{
     field::field::Field,
     sumcheck::sumcheck::{FoldDirection, SumcheckProver, check_round_msg_consistency_quadratic},

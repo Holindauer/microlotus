@@ -1,8 +1,8 @@
 use crate::{
     field::{extension_field::ExtensionField, field::Field},
     core::{transcript::{ProverTranscript, VerifierTranscript}, utils::{inner_product, tensor_expand, Error}},
-    iopp::{random_foldable_code::RandomFoldableCode, merkle_tree::MerkleTree},
-    pcs::{tensor_algebra::TensorAlgebra, ring_switching::{ring_switch_eq_indicator, large_to_small_field_mle}, pcs::PCSProver, basefold::{verify_basefold_non_interactive_proof, check_fri_sumcheck_consistency, Basefold}},
+    iopp::{random_foldable_code::RandomFoldableCode, merkle_tree::{MerkleTree, KeccakDigest}},
+    pcs::{tensor_algebra::TensorAlgebra, ring_switching::{ring_switch_eq_indicator, unpack_mle}, pcs::PCSProver, basefold::{verify_basefold_non_interactive_proof, check_fri_sumcheck_consistency, Basefold}},
     profile,
 };
 use std::marker::PhantomData;
@@ -129,7 +129,7 @@ where
 
         let eval_point_upper = &eval_point[Self::KAPPA..];
 
-        let small_field_mle = large_to_small_field_mle(&packed_mle);
+        let small_field_mle = unpack_mle(&packed_mle);
 
         // partial eval of the small field mle at the upper variables
         let s_hat_v = Self::compute_s_hat_v(
@@ -163,11 +163,12 @@ where
     }
 }
 
+// Returns the verified eval claim if successful, otherwise returns an error
 pub fn verify_ring_switched_pcs_non_interactive<'a, F, K, MT>(
     transcript: &mut VerifierTranscript<K>,
     encoding_scheme: &'a RandomFoldableCode<K>,
     num_fri_queries: usize,
-) -> Result<(), Error>
+) -> Result<(K, Vec<K>, KeccakDigest), Error>
 where
     F: Field,
     K: Field + ExtensionField<F>,
@@ -243,7 +244,7 @@ where
     // verify fri sumcheck consistency
     check_fri_sumcheck_consistency(fri_final_oracle, sumcheck_final_claim, eq_at_r);
 
-    Ok(())
+    Ok((eval_claim, eval_point, packed_mle_commit))
 }
 
 #[cfg(test)]
@@ -254,7 +255,7 @@ mod tests {
         field::{extension_field::ExtensionField, fermat::FermatPrimeField, fermat_tower::FermatTower},
         core::utils::{inner_product, tensor_expand},
         iopp::merkle_tree::MerkleTreeKeccak,
-        pcs::ring_switching::lift_small_to_large_field,
+        pcs::ring_switching::lift_unpacked_mle_coeffs,
     };
 
     const NUM_FRI_QUERIES: usize = 10;
@@ -284,8 +285,7 @@ mod tests {
             .map(|_| K::random(&mut rng)).collect::<Vec<K>>();
 
         let eval_point_tensor = tensor_expand(&eval_point);
-        let lifted_small_field_mle =
-            lift_small_to_large_field(&large_to_small_field_mle(&packed_mle));
+        let lifted_small_field_mle = lift_unpacked_mle_coeffs(&unpack_mle(&packed_mle));
 
         // expected eval of the small field mle at the full eval point
         let eval_claim = match valid_proof {
@@ -296,13 +296,12 @@ mod tests {
         let mut pcs = RingSwitchedBasefold::<'_, F, K, MT>::new(
             SMALL_FIELD_LOG_N, INV_LOG_RATE, NUM_FRI_QUERIES);
 
-
         // commit 
         let mut prover_transcript = ProverTranscript::new(0u64);
         pcs.commit(&packed_mle, &encoding_scheme, &mut prover_transcript).unwrap();
 
         pcs.set_eval_claim(eval_claim);
-        pcs.set_eval_point(eval_point);
+        pcs.set_eval_point(eval_point.clone());
         pcs.set_mle(packed_mle);
 
         // generate proof
@@ -310,8 +309,12 @@ mod tests {
 
         // verify
         let mut verifier_transcript = prover_transcript.to_verifier();
-        verify_ring_switched_pcs_non_interactive::<F, K, MT>(
-            &mut verifier_transcript, &encoding_scheme, NUM_FRI_QUERIES).unwrap();
+       let (verified_eval_claim, verified_eval_point, _verified_packed_mle_commit) = 
+            verify_ring_switched_pcs_non_interactive::<F, K, MT>(
+                    &mut verifier_transcript, &encoding_scheme, NUM_FRI_QUERIES).unwrap();
+
+        assert_eq!(verified_eval_claim, eval_claim);
+        assert_eq!(verified_eval_point, eval_point);
     }
     
     #[test]

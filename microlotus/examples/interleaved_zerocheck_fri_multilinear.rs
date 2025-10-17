@@ -4,7 +4,7 @@ use microlotus::{
     sumcheck::{interleaved_zerocheck_fri_multilinear::{BatchedInterleavedZerocheckProver, verify_interleaved_zerocheck_fri_non_interactive_batched_proof}, sumcheck::FoldDirection},
     iopp::{random_foldable_code::RandomFoldableCode, merkle_tree::MerkleTreeKeccak},
     core::{transcript::ProverTranscript, utils::tensor_expand, test_utils::random_mle},
-    pcs::ring_switching::lift_small_to_large_field,
+    pcs::ring_switching::lift_unpacked_mle_coeffs,
 };
 use rand::{rngs::StdRng, SeedableRng};
 
@@ -41,9 +41,9 @@ fn main() {
     let b = vec![F::ONE; 1 << args.n_vars];
     let c = a.clone();
 
-    let a_lifted: Vec<K> = lift_small_to_large_field(&a);
-    let b_lifted: Vec<K> = lift_small_to_large_field(&b);
-    let c_lifted: Vec<K> = lift_small_to_large_field(&c);
+    let a_lifted: Vec<K> = lift_unpacked_mle_coeffs(&a);
+    let b_lifted: Vec<K> = lift_unpacked_mle_coeffs(&b);
+    let c_lifted: Vec<K> = lift_unpacked_mle_coeffs(&c);
 
     let sum_composition = BatchedInterleavedZerocheckProver::<F, K, MT>::sum_composition(&a, &b, &c);
 

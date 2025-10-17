@@ -5,7 +5,7 @@ use microlotus::{
     sumcheck::zerocheck::{ZerocheckProver, verify_zerocheck_non_interactive_proof},
     sumcheck::sumcheck::FoldDirection,
     core::{transcript::ProverTranscript, utils::tensor_expand, test_utils::random_mle},
-    pcs::{ring_switched_basefold::{RingSwitchedBasefold, verify_ring_switched_pcs_non_interactive}, ring_switching::{large_to_small_field_mle, lift_small_to_large_field}, pcs::PCSProver},
+    pcs::{ring_switched_basefold::{RingSwitchedBasefold, verify_ring_switched_pcs_non_interactive}, ring_switching::{unpack_mle, lift_unpacked_mle_coeffs}, pcs::PCSProver},
     iopp::{random_foldable_code::RandomFoldableCode, merkle_tree::MerkleTreeKeccak},
 };
 
@@ -45,14 +45,14 @@ fn main() {
     let c_packed: Vec<K> = a_packed.clone();
 
     // unpacked a * b - c = 0
-    let a_unpacked: Vec<F> = large_to_small_field_mle(&a_packed);
-    let b_unpacked: Vec<F> = large_to_small_field_mle(&b_packed);
-    let c_unpacked: Vec<F> = large_to_small_field_mle(&c_packed);
+    let a_unpacked: Vec<F> = unpack_mle(&a_packed);
+    let b_unpacked: Vec<F> = unpack_mle(&b_packed);
+    let c_unpacked: Vec<F> = unpack_mle(&c_packed);
 
     // lift to the extension field for the zerocheck
-    let a_unpacked_lifted: Vec<K> = lift_small_to_large_field(&a_unpacked);
-    let b_unpacked_lifted: Vec<K> = lift_small_to_large_field(&b_unpacked);
-    let c_unpacked_lifted: Vec<K> = lift_small_to_large_field(&c_unpacked);
+    let a_unpacked_lifted: Vec<K> = lift_unpacked_mle_coeffs(&a_unpacked);
+    let b_unpacked_lifted: Vec<K> = lift_unpacked_mle_coeffs(&b_unpacked);
+    let c_unpacked_lifted: Vec<K> = lift_unpacked_mle_coeffs(&c_unpacked);
 
     // subfield composition is zero over all points in the domain
     let sum_composition = ZerocheckProver::<F, K>::sum_composition(
