@@ -107,10 +107,8 @@ mod tests {
     use super::*;
     use rand::{rngs::StdRng, SeedableRng};
     use crate::{
-        field::{extension_field::ExtensionField, fermat::FermatPrimeField, fermat_tower::FermatTower},
-        core::utils::{inner_product, tensor_expand},
+        field::{fermat::FermatPrimeField, fermat_tower::FermatTower},
         iopp::merkle_tree::MerkleTreeKeccak,
-        pcs::ring_switching::lift_unpacked_mle_coeffs,
         snark::{circuit::{example_circuit_valid, example_circuit_invalid, Circuit}, preprocessor::{preprocess_circuit_ring_switched_basefold, PreprocessedCircuit}},
     };
 
@@ -119,12 +117,10 @@ mod tests {
     type MT = MerkleTreeKeccak;
 
     const NUM_FRI_QUERIES: usize = 10;
-    const SMALL_FIELD_LOG_N: usize = 12;
-    const LARGE_FIELD_LOG_N: usize = SMALL_FIELD_LOG_N - K::LOG_DEGREE;
     const INV_LOG_RATE: usize = 2;
 
     // TODO make generic for pcs
-    fn run_snark_proof_and_verify(circuit: Circuit<K>) {
+    fn run_snark_proof_and_verify(circuit: Circuit<F>) {
         let mut rng = StdRng::seed_from_u64(0u64);
 
         let fri_log_size = (circuit.A.len().ilog2() as usize) * 2; // Do we need 2 rfc instances here for both w and addr_M ?
@@ -143,9 +139,12 @@ mod tests {
                 &encoding_scheme_address
             ).unwrap();
 
+
+        let witness_lifted = lift_unpacked_mle_coeffs(&circuit.z);
+
         let prover = 
             SpeedySpartanRingSwitchedBasefold::<F, K, MT, RingSwitchedBasefold<F, K, MT>>::commit(
-                circuit.z.clone(),
+                witness_lifted.clone(),
                 INV_LOG_RATE, 
                 &encoding_scheme_witness,
                 &mut preprocessed_circuit.transcript,
@@ -155,7 +154,7 @@ mod tests {
         let mut verifier_transcript = 
             SpeedySpartanRingSwitchedBasefold::<F, K, MT, RingSwitchedBasefold<F, K, MT>>::prove_non_interactive(
                 preprocessed_circuit.clone(),
-                &circuit.z,
+                &witness_lifted,
                 prover.rs_basefold_witness,
             ).unwrap();
 
@@ -170,12 +169,12 @@ mod tests {
 
     #[test]
     fn test_speedy_spartan_ring_switched_basefold_valid_proof() {
-        run_snark_proof_and_verify(example_circuit_valid::<K>());
+        run_snark_proof_and_verify(example_circuit_valid::<F>());
     }
 
     #[test]
     #[should_panic]
     fn test_speedy_spartan_ring_switched_basefold_invalid_proof() {
-        run_snark_proof_and_verify(example_circuit_invalid::<K>());
+        run_snark_proof_and_verify(example_circuit_invalid::<F>());
     }
 }

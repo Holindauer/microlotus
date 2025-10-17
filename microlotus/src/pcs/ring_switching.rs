@@ -51,14 +51,14 @@ where
 
 /// lifts each coefficient of a small field multilinear extension to the large field
 #[allow(dead_code)]
-pub fn lift_subfield_matrix_elements<F, K>(small_field_matrix: Vec<Vec<F>>) -> Vec<Vec<K>>
+pub fn lift_subfield_matrix_elements<F, K>(small_field_matrix: &Vec<Vec<F>>) -> Vec<Vec<K>>
 where
     F: Field,
     K: Field + ExtensionField<F>,
 {
     profile!("lift_small_to_large_field");
     small_field_matrix.into_iter().map(
-        |row| row.into_iter().map(|elm| K::lift(elm)).collect()).collect()
+        |row| row.into_iter().map(|elm| K::lift(*elm)).collect()).collect()
 }
 
 pub fn pack_mle<F, K>(subfield_mle: &[F]) -> Vec<K>
@@ -136,7 +136,7 @@ mod tests {
         let small_field_matrix: Vec<Vec<F>> = 
             (0..4).map(|_| (0..4).map(|_| F::random(&mut rng)).collect()).collect();
 
-        let lifted_matrix = lift_subfield_matrix_elements::<F, K>(small_field_matrix.clone());
+        let lifted_matrix = lift_subfield_matrix_elements::<F, K>(&small_field_matrix);
         
         assert_eq!(lifted_matrix.len(), 4);
         assert_eq!(lifted_matrix[0].len(), 4);
