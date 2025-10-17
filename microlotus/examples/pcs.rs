@@ -6,12 +6,14 @@ use microlotus::{
         packed_basefold::{RingSwitchedPCS, large_to_small_field_mle, lift_small_to_large_field, verify_ring_switched_pcs_non_interactive},
         pcs::PCSProver,
     },
-    random_foldable_code::RandomFoldableCode,
     core::{
         transcript::ProverTranscript,
         utils::{inner_product, tensor_expand},
     },
-    merkle_tree::MerkleTreeKeccak,
+    iopp::{
+        random_foldable_code::RandomFoldableCode,
+        merkle_tree::MerkleTreeKeccak,
+    },
 };
 
 #[derive(Parser, Debug)]

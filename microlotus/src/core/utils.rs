@@ -1,4 +1,4 @@
-use crate::{field::field::Field, random_foldable_code::RandomFoldableCode};
+use crate::{field::field::Field, iopp::random_foldable_code::RandomFoldableCode};
 use rand::Rng;
 use rayon::prelude::*;
 

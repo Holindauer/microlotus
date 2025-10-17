@@ -6,12 +6,14 @@ use microlotus::{
         basefold::{Basefold, verify_basefold_non_interactive_proof, check_fri_sumcheck_consistency},
         pcs::PCSProver,
     },
-    random_foldable_code::RandomFoldableCode,
     core::{
         transcript::ProverTranscript,
         utils::{inner_product, tensor_expand, eq_r_eval},
     },
-    merkle_tree::MerkleTreeKeccak,
+    iopp::{
+        random_foldable_code::RandomFoldableCode,
+        merkle_tree::MerkleTreeKeccak,
+    },
 };
 
 #[derive(Parser, Debug)]

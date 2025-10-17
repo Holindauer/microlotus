@@ -5,8 +5,10 @@ use microlotus::{
         interleaved_zerocheck_fri::{InterleavedZerocheckFRIProver, verify_interleaved_zerocheck_fri_non_interactive_proof},
         sumcheck::FoldDirection,
     },
-    merkle_tree::MerkleTreeKeccak,
-    random_foldable_code::RandomFoldableCode,
+    iopp::{
+        random_foldable_code::RandomFoldableCode,
+        merkle_tree::MerkleTreeKeccak,
+    },
     core::{
         transcript::ProverTranscript,
         utils::{random_mle, tensor_expand},

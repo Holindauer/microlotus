@@ -5,8 +5,10 @@ use microlotus::{
         interleaved_sumcheck_fri_linear::{BatchedInterleavedSumcheckProver, verify_interleaved_sumcheck_fri_batched},
         sumcheck::FoldDirection,
     },
-    merkle_tree::MerkleTreeKeccak,
-    random_foldable_code::RandomFoldableCode,
+    iopp::{
+        random_foldable_code::RandomFoldableCode,
+        merkle_tree::MerkleTreeKeccak,
+    },
     core::{
         transcript::ProverTranscript,
         utils::random_mle,

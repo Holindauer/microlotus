@@ -1,12 +1,14 @@
 use crate::{
     field::field::Field,
-    random_foldable_code::RandomFoldableCode,
     core::{
         utils::{interpolate2, fold_codeword_high_to_low, serialize_field_elements, Error},
         transcript::{ProverTranscript, VerifierTranscript},
     },
+    iopp::{
+        random_foldable_code::RandomFoldableCode,
+        merkle_tree::{MerkleTree, InclusionProof, KeccakDigest, MerkleTreeKeccak},
+    },
     profile,
-    merkle_tree::{MerkleTree, InclusionProof, KeccakDigest, MerkleTreeKeccak},
 };
 use std::marker::PhantomData;
 
@@ -312,7 +314,7 @@ pub fn manual_encoded_fri_eval<F: Field>(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{field::baby_bear::BabyBearField, merkle_tree::MerkleTreeKeccak};
+    use crate::{field::baby_bear::BabyBearField, iopp::merkle_tree::MerkleTreeKeccak};
     use rand::{rngs::StdRng, SeedableRng};
 
     type F = BabyBearField;

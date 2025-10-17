@@ -4,8 +4,10 @@ use crate::{
         transcript::{ProverTranscript, VerifierTranscript},
         utils::Error,
     },
-    random_foldable_code::RandomFoldableCode,
-    merkle_tree::{KeccakDigest, MerkleTree},
+    iopp::{
+        random_foldable_code::RandomFoldableCode,
+        merkle_tree::{MerkleTree, KeccakDigest},
+    },
 };
 
 pub trait PCSProver<'a, F, MT>

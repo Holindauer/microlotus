@@ -6,8 +6,10 @@ use crate::{
         transcript::{ProverTranscript, VerifierTranscript},
         utils::{flatten_matrix, Error, tensor_expand, fold_mle_low_to_high, inner_product, eq_r_eval},
     },
-    merkle_tree::{MerkleTree, KeccakDigest},
-    random_foldable_code::RandomFoldableCode,
+    iopp::{
+        merkle_tree::{MerkleTree, KeccakDigest},
+        random_foldable_code::RandomFoldableCode,
+    },
     shout::{round_message_k_variables, round_message_j_variables},
     pcs::{
         basefold::{check_fri_sumcheck_consistency, Basefold, verify_basefold_non_interactive_proof},
@@ -582,7 +584,7 @@ mod tests {
         core::utils::{tensor_expand, inner_product, fold_mle_low_to_high, flatten_matrix},
         shout::{round_message_k_variables, round_message_j_variables},
         sumcheck::sumcheck::check_round_msg_consistency_quadratic,
-        merkle_tree::MerkleTreeKeccak,
+        iopp::merkle_tree::MerkleTreeKeccak,
     };
 
     type F = FermatTower<FermatPrimeField>;

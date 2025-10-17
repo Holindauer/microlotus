@@ -8,8 +8,10 @@ use microlotus::{
         },
         sumcheck::FoldDirection,
     },
-    merkle_tree::MerkleTreeKeccak,
-    random_foldable_code::RandomFoldableCode,
+    iopp::{
+        random_foldable_code::RandomFoldableCode,
+        merkle_tree::MerkleTreeKeccak,
+    },
     core::{
         transcript::ProverTranscript,
         utils::{random_mle, tensor_expand},

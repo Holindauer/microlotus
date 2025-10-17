@@ -6,9 +6,11 @@ use crate::{
         transcript::{ProverTranscript, VerifierTranscript},
         utils::{Error, fold_codeword_high_to_low},
     },
-    random_foldable_code::RandomFoldableCode,
-    fri::{FRI, FRIProver, verify_fri_queries},
-    merkle_tree::{MerkleTree, KeccakDigest},
+    iopp::{
+        random_foldable_code::RandomFoldableCode,
+        fri::{FRI, FRIProver, verify_fri_queries},
+        merkle_tree::{MerkleTree, KeccakDigest},
+    },
     sumcheck::mlecheck::MleCheckProver,
 };
 use std::marker::PhantomData;
@@ -226,7 +228,7 @@ mod tests {
     use crate::{
         field::{fermat::FermatPrimeField, fermat_tower::FermatTower, field::Field},
         core::utils::{random_mle, fold_mle_low_to_high, fold_mle_high_to_low},
-        merkle_tree::MerkleTreeKeccak,
+        iopp::merkle_tree::MerkleTreeKeccak,
     };
     use rand::{rngs::StdRng, SeedableRng};
 

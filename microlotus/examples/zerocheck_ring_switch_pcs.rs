@@ -4,7 +4,6 @@ use microlotus::{
     field::{field::Field, fermat::FermatPrimeField, fermat_tower::FermatTower, extension_field::ExtensionField},
     sumcheck::zerocheck::{ZerocheckProver, verify_zerocheck_non_interactive_proof},
     sumcheck::sumcheck::FoldDirection,
-    random_foldable_code::RandomFoldableCode,
     core::{
         transcript::ProverTranscript,
         utils::{random_mle, tensor_expand},
@@ -13,7 +12,10 @@ use microlotus::{
         packed_basefold::{RingSwitchedPCS, large_to_small_field_mle, lift_small_to_large_field, verify_ring_switched_pcs_non_interactive},
         pcs::PCSProver,
     },
-    merkle_tree::MerkleTreeKeccak,
+    iopp::{
+        random_foldable_code::RandomFoldableCode,
+        merkle_tree::MerkleTreeKeccak,
+    },
 };
 
 #[derive(Parser, Debug)]

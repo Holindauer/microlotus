@@ -6,9 +6,11 @@ use crate::{
         transcript::{ProverTranscript, VerifierTranscript},
         utils::{eq_r_eval, tensor_expand, Error, fold_codeword_high_to_low},
     },
-    random_foldable_code::RandomFoldableCode,
-    fri::{FRI, FRIProver, verify_fri_queries},
-    merkle_tree::{MerkleTree, KeccakDigest},
+    iopp::{
+        random_foldable_code::RandomFoldableCode,
+        fri::{FRI, FRIProver, verify_fri_queries},
+        merkle_tree::{MerkleTree, KeccakDigest},
+    },
     sumcheck::zerocheck::{ZerocheckProver},
 };
 
@@ -259,7 +261,7 @@ mod tests {
     use crate::{
         field::{fermat::FermatPrimeField, fermat_tower::FermatTower},
         core::utils::{random_mle, tensor_expand, fold_mle_high_to_low},
-        merkle_tree::MerkleTreeKeccak,
+        iopp::merkle_tree::MerkleTreeKeccak,
         pcs::packed_basefold::lift_small_to_large_field,
     };
     use rand::{rngs::StdRng, SeedableRng};

@@ -7,8 +7,10 @@ use microlotus::{
         zerocheck::{ZerocheckProver, verify_zerocheck_non_interactive_proof},
         sumcheck::FoldDirection,
     },
-    merkle_tree::MerkleTreeKeccak,
-    random_foldable_code::RandomFoldableCode,
+    iopp::{
+        random_foldable_code::RandomFoldableCode,
+        merkle_tree::MerkleTreeKeccak,
+    },
     core::{
         transcript::ProverTranscript,
         utils::{eq_r_eval, random_mle, tensor_expand},

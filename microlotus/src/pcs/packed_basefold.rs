@@ -1,12 +1,14 @@
 use crate::{
     field::{extension_field::ExtensionField, field::Field},
-    random_foldable_code::RandomFoldableCode,
     tensor_algebra::TensorAlgebra,
     core::{
         transcript::{ProverTranscript, VerifierTranscript},
         utils::{inner_product, tensor_expand, Error},
     },
-    merkle_tree::MerkleTree,
+    iopp::{
+        random_foldable_code::RandomFoldableCode,
+        merkle_tree::MerkleTree,
+    },
     profile,
     pcs::{
         pcs::PCSProver,
@@ -306,7 +308,7 @@ mod tests {
     use crate::{
         field::{extension_field::ExtensionField, fermat::FermatPrimeField, fermat_tower::FermatTower},
         core::utils::{inner_product, tensor_expand},
-        merkle_tree::MerkleTreeKeccak,
+        iopp::merkle_tree::MerkleTreeKeccak,
     };
 
     const NUM_FRI_QUERIES: usize = 10;

@@ -6,9 +6,11 @@ use crate::{
     field::{field::Field, extension_field::ExtensionField}, 
     sumcheck::sumcheck::{SumcheckProver, FoldDirection, check_round_msg_consistency_quadratic},
     pcs::basefold::BasefoldProver, 
-    random_foldable_code::RandomFoldableCode,
-    fri::{FRI, FRIProver, verify_fri_queries},
-    merkle_tree::{MerkleTree, KeccakDigest},
+    iopp::{
+        random_foldable_code::RandomFoldableCode,
+        fri::{FRI, FRIProver, verify_fri_queries},
+        merkle_tree::{MerkleTree, KeccakDigest},
+    },
     sumcheck::zerocheck::{ZerocheckProver},
     profile, 
 };
@@ -218,7 +220,7 @@ mod tests {
     use crate::{
         field::{fermat::FermatPrimeField, fermat_tower::FermatTower},
         core::utils::{random_mle, tensor_expand},
-        merkle_tree::MerkleTreeKeccak,
+        iopp::merkle_tree::MerkleTreeKeccak,
         pcs::packed_basefold::lift_small_to_large_field,
     };
     use rand::{rngs::StdRng, SeedableRng};
