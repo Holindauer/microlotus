@@ -2,18 +2,9 @@ use clap::Parser;
 use rand::{SeedableRng, rngs::StdRng};
 use microlotus::{
     field::{fermat::FermatPrimeField, fermat_tower::FermatTower, field::Field}, 
-    pcs::{
-        basefold::{Basefold, verify_basefold_non_interactive_proof, check_fri_sumcheck_consistency},
-        pcs::PCSProver,
-    },
-    core::{
-        transcript::ProverTranscript,
-        utils::{inner_product, tensor_expand, eq_r_eval},
-    },
-    iopp::{
-        random_foldable_code::RandomFoldableCode,
-        merkle_tree::MerkleTreeKeccak,
-    },
+    pcs::{basefold::{Basefold, verify_basefold_non_interactive_proof, check_fri_sumcheck_consistency}, pcs::PCSProver},
+    core::{transcript::ProverTranscript, utils::{inner_product, tensor_expand, eq_r_eval}},
+    iopp::{random_foldable_code::RandomFoldableCode, merkle_tree::MerkleTreeKeccak},
 };
 
 #[derive(Parser, Debug)]

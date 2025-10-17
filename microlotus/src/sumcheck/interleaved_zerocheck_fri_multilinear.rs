@@ -260,7 +260,7 @@ mod tests {
     use super::*;
     use crate::{
         field::{fermat::FermatPrimeField, fermat_tower::FermatTower},
-        core::utils::{random_mle, tensor_expand, fold_mle_high_to_low},
+        core::{utils::{tensor_expand, fold_mle_high_to_low}, test_utils::random_mle},
         iopp::merkle_tree::MerkleTreeKeccak,
         pcs::ring_switching::lift_small_to_large_field,
     };

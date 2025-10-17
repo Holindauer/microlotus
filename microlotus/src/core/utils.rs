@@ -1,5 +1,4 @@
 use crate::{field::field::Field, iopp::random_foldable_code::RandomFoldableCode};
-use rand::Rng;
 use rayon::prelude::*;
 
 pub type Error = Box<dyn std::error::Error>;
@@ -12,11 +11,6 @@ macro_rules! profile {
         #[cfg(feature = "profile")]
         let _span = tracing::debug_span!($name).entered();
     };
-}
-
-#[inline(always)]
-pub fn random_mle<F: Field>(r: &mut impl Rng, n_vars: usize) -> Vec<F> {
-    (0..(1 << n_vars)).map(|_| F::random(r)).collect()
 }
 
 pub fn serialize_field_elements<F: Field>(field_elements: &[F]) -> Vec<Vec<u8>> {
@@ -297,9 +291,8 @@ fn fold_codeword_high_to_low_par<F: Field>(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::field::baby_bear::BabyBearField;
-    use rand::rngs::StdRng;
-    use rand::SeedableRng;
+    use crate::{field::baby_bear::BabyBearField, core::test_utils::random_mle};
+    use rand::{rngs::StdRng, SeedableRng};
 
     #[test]
     fn test_inner_product_parallel_consistent() {

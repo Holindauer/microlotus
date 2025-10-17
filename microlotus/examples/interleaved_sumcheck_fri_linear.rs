@@ -1,18 +1,9 @@
 use clap::Parser;
 use microlotus::{
     field::{fermat::FermatPrimeField, fermat_tower::FermatTower},
-    sumcheck::{
-        interleaved_sumcheck_fri_linear::{BatchedInterleavedSumcheckProver, verify_interleaved_sumcheck_fri_batched},
-        sumcheck::FoldDirection,
-    },
-    iopp::{
-        random_foldable_code::RandomFoldableCode,
-        merkle_tree::MerkleTreeKeccak,
-    },
-    core::{
-        transcript::ProverTranscript,
-        utils::random_mle,
-    },
+    sumcheck::{interleaved_sumcheck_fri_linear::{BatchedInterleavedSumcheckProver, verify_interleaved_sumcheck_fri_batched}, sumcheck::FoldDirection},
+    iopp::{random_foldable_code::RandomFoldableCode, merkle_tree::MerkleTreeKeccak},
+    core::{transcript::ProverTranscript, test_utils::random_mle},
 };
 use rand::{rngs::StdRng, SeedableRng};
 

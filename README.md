@@ -37,6 +37,22 @@ Release build with perfetto call stack instrumentation
     # profile multi threaded
     RUSTFLAGS="-C target-cpu=native" cargo run --example pcs --release --featues "profile,parallel" 
 
+# Benchmarks
+
+The examples directory contains standalone binaries for end invocations of the protocols implemented in this library.
+
+To run all examples under shared parameters,
+
+### Run All Single Threaded Examples
+
+    cd examples
+    ./run_examples.sh --log-n=16 --inv-log-rate=1 --num-fri-queries=10 --multi-threaded=false --profile=false
+
+### Run All Multi Threaded Examples
+
+    cd examples
+    ./run_examples.sh --log-n=16 --inv-log-rate=1 --num-fri-queries=10 --multi-threaded=true --profile=false
+    
 # Crate Structure
     .
     ├── core
@@ -77,39 +93,3 @@ Release build with perfetto call stack instrumentation
         ├── mod.rs
         ├── sumcheck.rs
         └── zerocheck.rs
-
-# Benchmarks
-
-To run all examples under shared parameters,
-
-The examples directory contains various one shot protocol binaries. 
-
-### Run All Single Threaded Examples
-
-    cd examples
-    ./run_examples.sh --log-n=16 --inv-log-rate=1 --num-fri-queries=10 --multi-threaded=false --profile=false
-
-### Run All Multi Threaded Examples
-
-    cd examples
-    ./run_examples.sh --log-n=16 --inv-log-rate=1 --num-fri-queries=10 --multi-threaded=true --profile=false
-
-### PCS Results
-
-
-| Variant | Threads | MLE Size | Inverse Log Rate | FRI Queries | Commit (ms) | Prove (ms) | Verify (ms) | Proof Size (KB) |
-|----------|----------|----------|------------------|----------------|--------------|-------------|--------------|----------------|
-| Basefold | ST | 2^16 | 1 | 10 | 211.77 | 206.20 | 1.12 | 171 |
-| Basefold PCS | MT | 2^16 | 1 | 10 | 79.21 | 105.38 | 1.13 | 171 |
-| Packed Basefold | ST | 2^16 | 1 | 10 | 11.04 | 41.24 | 9.67 | 106 |
-| Packed Basefold | MT | 2^16 | 1 | 10 | 11.24 | 41.31 | 9.80 | 106 |
-
-### Zerocheck Results
-
-...
-
-### SNARK Results
-
-...
-
-### Criterion... TODO migrate from other repo

@@ -124,7 +124,7 @@ mod tests {
     use super::*;
     use crate::{
         field::baby_bear::BabyBearField,
-        core::utils::{inner_product, random_mle, tensor_expand},
+        core::{utils::{inner_product, tensor_expand}, test_utils::random_mle},
         sumcheck::sumcheck::check_round_msg_consistency_quadratic,
     };
     use rand::{rngs::StdRng, SeedableRng};
