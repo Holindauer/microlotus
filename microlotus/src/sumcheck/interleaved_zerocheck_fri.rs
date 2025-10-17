@@ -1,13 +1,18 @@
 use crate::{
-    utils::{eq_r_eval, tensor_expand, Error},
-    profile, field::{field::Field, extension_field::ExtensionField}, 
+    core::{
+        utils::{eq_r_eval, tensor_expand, Error},
+        transcript::{ProverTranscript, VerifierTranscript}
+    },
+    field::{field::Field, extension_field::ExtensionField}, 
     sumcheck::sumcheck::{SumcheckProver, FoldDirection, check_round_msg_consistency_quadratic},
     pcs::basefold::BasefoldProver, 
-    transcript::{ProverTranscript, VerifierTranscript},
-    random_foldable_code::RandomFoldableCode,
-    fri::{FRI, FRIProver, verify_fri_queries},
-    merkle_tree::{MerkleTree, KeccakDigest},
+    iopp::{
+        random_foldable_code::RandomFoldableCode,
+        fri::{FRI, FRIProver, verify_fri_queries},
+        merkle_tree::{MerkleTree, KeccakDigest},
+    },
     sumcheck::zerocheck::{ZerocheckProver},
+    profile, 
 };
 
 /// Interleaved Zerocheck/FRI Prover
@@ -214,9 +219,9 @@ mod tests {
     use super::*;
     use crate::{
         field::{fermat::FermatPrimeField, fermat_tower::FermatTower},
-        utils::{random_mle, tensor_expand},
-        merkle_tree::MerkleTreeKeccak,
-        pcs::packed_basefold::lift_small_to_large_field,
+        core::utils::{random_mle, tensor_expand},
+        iopp::merkle_tree::MerkleTreeKeccak,
+        pcs::ring_switching::lift_small_to_large_field,
     };
     use rand::{rngs::StdRng, SeedableRng};
 

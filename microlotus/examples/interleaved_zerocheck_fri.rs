@@ -1,15 +1,19 @@
 use clap::Parser;
 use microlotus::{
     field::{field::Field, fermat::FermatPrimeField, fermat_tower::FermatTower},
-    utils::{random_mle, tensor_expand},
     sumcheck::{
         interleaved_zerocheck_fri::{InterleavedZerocheckFRIProver, verify_interleaved_zerocheck_fri_non_interactive_proof},
         sumcheck::FoldDirection,
     },
-    merkle_tree::MerkleTreeKeccak,
-    random_foldable_code::RandomFoldableCode,
-    transcript::ProverTranscript,
-    pcs::packed_basefold::lift_small_to_large_field,
+    iopp::{
+        random_foldable_code::RandomFoldableCode,
+        merkle_tree::MerkleTreeKeccak,
+    },
+    core::{
+        transcript::ProverTranscript,
+        utils::{random_mle, tensor_expand},
+    },
+    pcs::ring_switching::lift_small_to_large_field,
 };
 use rand::{rngs::StdRng, SeedableRng};
 

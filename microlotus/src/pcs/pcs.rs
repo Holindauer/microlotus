@@ -1,9 +1,13 @@
 use crate::{
     field::field::Field, 
-    transcript::{ProverTranscript, VerifierTranscript},
-    utils::Error,
-    random_foldable_code::RandomFoldableCode,
-    merkle_tree::{KeccakDigest, MerkleTree},
+    core::{
+        transcript::{ProverTranscript, VerifierTranscript},
+        utils::Error,
+    },
+    iopp::{
+        random_foldable_code::RandomFoldableCode,
+        merkle_tree::{MerkleTree, KeccakDigest},
+    },
 };
 
 pub trait PCSProver<'a, F, MT>

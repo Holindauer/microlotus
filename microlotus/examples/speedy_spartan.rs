@@ -1,11 +1,15 @@
 use rand::{rngs::StdRng, SeedableRng};
 use microlotus::{
     field::{fermat::FermatPrimeField, fermat_tower::FermatTower, field::Field},
-    merkle_tree::MerkleTreeKeccak,
-    speedy_spartan::{SpeedySpartan, SpeedySpartanProver},
-    random_foldable_code::RandomFoldableCode,
-    transcript::ProverTranscript,
-    circuit::{Circuit, Gate, plonkish_satisfiability_check},
+    iopp::{
+        random_foldable_code::RandomFoldableCode,
+        merkle_tree::MerkleTreeKeccak,
+    },
+    core::transcript::ProverTranscript,
+    snark::{
+        speedy_spartan::{SpeedySpartan, SpeedySpartanProver},
+        circuit::{Circuit, Gate, plonkish_satisfiability_check},
+    },
     pcs::basefold::Basefold,
 };
 

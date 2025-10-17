@@ -3,16 +3,20 @@ use clap::Parser;
 use rand::{rngs::StdRng, SeedableRng};
 use microlotus::{
     field::{field::Field, fermat::FermatPrimeField, fermat_tower::FermatTower},
-    utils::{eq_r_eval, random_mle, tensor_expand},
     sumcheck::{
         zerocheck::{ZerocheckProver, verify_zerocheck_non_interactive_proof},
         sumcheck::FoldDirection,
     },
-    merkle_tree::MerkleTreeKeccak,
-    random_foldable_code::RandomFoldableCode,
-    transcript::ProverTranscript,
+    iopp::{
+        random_foldable_code::RandomFoldableCode,
+        merkle_tree::MerkleTreeKeccak,
+    },
+    core::{
+        transcript::ProverTranscript,
+        utils::{eq_r_eval, random_mle, tensor_expand},
+    },
     pcs::{
-        packed_basefold::lift_small_to_large_field,
+        ring_switching::lift_small_to_large_field,
         basefold::{Basefold, verify_basefold_non_interactive_proof, check_fri_sumcheck_consistency},
         pcs::PCSProver,
     },

@@ -1,12 +1,16 @@
 use crate::{
-    utils::{Error, fold_codeword_high_to_low},
     profile, field::{field::Field, extension_field::ExtensionField}, 
     sumcheck::sumcheck::{SumcheckProver, FoldDirection, check_round_msg_consistency_quadratic},
     pcs::basefold::BasefoldProver, 
-    transcript::{ProverTranscript, VerifierTranscript},
-    random_foldable_code::RandomFoldableCode,
-    fri::{FRI, FRIProver, verify_fri_queries},
-    merkle_tree::{MerkleTree, KeccakDigest},
+    core::{
+        transcript::{ProverTranscript, VerifierTranscript},
+        utils::{Error, fold_codeword_high_to_low},
+    },
+    iopp::{
+        random_foldable_code::RandomFoldableCode,
+        fri::{FRI, FRIProver, verify_fri_queries},
+        merkle_tree::{MerkleTree, KeccakDigest},
+    },
     sumcheck::mlecheck::MleCheckProver,
 };
 use std::marker::PhantomData;
@@ -223,8 +227,8 @@ mod tests {
     use super::*;
     use crate::{
         field::{fermat::FermatPrimeField, fermat_tower::FermatTower, field::Field},
-        utils::{random_mle, fold_mle_low_to_high, fold_mle_high_to_low},
-        merkle_tree::MerkleTreeKeccak,
+        core::utils::{random_mle, fold_mle_low_to_high, fold_mle_high_to_low},
+        iopp::merkle_tree::MerkleTreeKeccak,
     };
     use rand::{rngs::StdRng, SeedableRng};
 

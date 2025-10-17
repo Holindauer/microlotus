@@ -1,5 +1,5 @@
 use crate::{
-    utils::{fold_mle_high_to_low, fold_mle_low_to_high, Error},
+    core::utils::{fold_mle_high_to_low, fold_mle_low_to_high, Error},
     profile, field::field::Field, 
     sumcheck::sumcheck::{SumcheckProver, FoldDirection}
 };
@@ -124,7 +124,7 @@ mod tests {
     use super::*;
     use crate::{
         field::baby_bear::BabyBearField,
-        utils::{inner_product, random_mle, tensor_expand},
+        core::utils::{inner_product, random_mle, tensor_expand},
         sumcheck::sumcheck::check_round_msg_consistency_quadratic,
     };
     use rand::{rngs::StdRng, SeedableRng};
