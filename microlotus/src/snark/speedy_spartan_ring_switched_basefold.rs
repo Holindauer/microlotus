@@ -1,0 +1,115 @@
+use crate::{
+    field::{Field, extension_field::ExtensionField},
+    core::{transcript::{ProverTranscript, VerifierTranscript}, utils::{Error, eq_r_eval}},
+    iopp::{merkle_tree::{MerkleTree, KeccakDigest}, random_foldable_code::RandomFoldableCode},
+    // pcs::{basefold::{check_fri_sumcheck_consistency, Basefold, verify_basefold_non_interactive_proof}, pcs::PCSProver},
+    pcs::{ring_switched_basefold::{RingSwitchedBasefold, verify_ring_switched_pcs_non_interactive}, pcs::PCSProver},
+    snark::speedy_spartan::SpeedySpartanProver,
+    profile,
+};
+use std::marker::PhantomData;
+
+#[allow(non_snake_case)]
+pub struct SpeedySpartanRingSwitchedBasefold<'a, F, K, MT, PCS>
+where   
+    F: Field,
+    K: ExtensionField<F> + Field,
+    MT: MerkleTree,
+    PCS: PCSProver<'a, K, MT>,
+{
+    pub basefold_witness: RingSwitchedBasefold<'a, F, K, MT>,
+    _phantom: PhantomData<(PCS, F)>,
+}
+
+
+// #[allow(non_snake_case)]
+// impl<'a, F, K, MT, PCS> SpeedySpartanProver<'a, F, K, MT, PCS> for SpeedySpartanBasefold<'a, F, K, MT, PCS> 
+// where 
+//     F: Field,
+//     K: ExtensionField<F> + Field,
+//     MT: MerkleTree,
+//     PCS: PCSProver<'a, K, MT>,
+// {
+//     /// Makes a FRI commitment to the witness. Commitments to the circuit 
+//     /// polynomials are handled during the preprocessing phase.
+//     #[allow(non_snake_case)]
+//     fn commit(
+//         witness: Vec<K>,
+//         inv_log_rate: usize,
+//         random_foldable_code: &'a RandomFoldableCode<K>,
+//         transcript: &mut ProverTranscript<K>,
+//         num_fri_queries: usize,
+//     ) -> Self {
+//         profile!("SpeedySpartan::commit");
+
+//         // commit to witness
+//         let mut rs_basefold_witness = RingSwitchedBasefold::<'_, F, K, MT>::new(
+//             witness.len().ilog2() as usize, 
+//             inv_log_rate, 
+//             num_fri_queries
+//         );
+
+//         rs_basefold_witness.commit(&witness, &random_foldable_code, transcript).unwrap();
+
+//         Self { rs_basefold_witness, _phantom: PhantomData }
+//     }
+
+//     fn prove_opening(
+//         eval_claim: K,
+//         mle: Vec<K>, 
+//         eq_eval_point: Vec<K>,
+//         pcs_prover: PCS,
+//         transcript: &mut ProverTranscript<K>,
+//     ) -> Result<(), Error> {
+//         profile!("SpeedySpartan::prove_opening");
+        
+//         // let mut pcs_prover = pcs_prover;
+
+//         // // set eval claim internally in pcs prover, write claim to transcript
+//         // pcs_prover.set_eval_claim(eval_claim, mle, eq_eval_point);
+//         // transcript.write_field_elm(eval_claim);
+
+//         // // prove eval claim
+//         // pcs_prover.prove_non_interactive(transcript)?;
+
+//         Ok(())
+//     }
+
+//     // Returns the verified opening if successful, otherwise returns an error
+//     fn verify_opening(
+//         eval_point: &Vec<K>,
+//         log_n: usize,
+//         num_fri_queries: usize,
+//         encoding_scheme: &RandomFoldableCode<K>,
+//         transcript: &mut VerifierTranscript<K>,
+//         commitment: KeccakDigest,
+//     ) -> Result<K, Error> {
+//         // profile!("SpeedySpartan::verify_basefold_proof_with_prior_commitment");
+
+//         // let eval_claim = transcript.read_field_elm();
+    
+//         // let (final_fri_oracle_witness, final_sumcheck_claim_witness, basefold_challenges_witness) = 
+//         //     verify_basefold_non_interactive_proof(
+//         //         eval_claim, log_n, num_fri_queries, encoding_scheme, transcript, commitment);
+    
+//         // // fri folds high to low atm so we need to reverse the challenges
+//         // let mut rev_basefold_challenges: Vec<K> = basefold_challenges_witness.to_vec();
+//         // rev_basefold_challenges.reverse();
+//         // let eq_at_r = eq_r_eval(&eval_point, &rev_basefold_challenges);
+    
+//         // check_fri_sumcheck_consistency(final_fri_oracle_witness, final_sumcheck_claim_witness, eq_at_r);
+
+//         // Ok(eval_claim)
+
+//         Ok(K::ZERO) // ! Placeholder for now
+//     }
+// }
+
+// #[cfg(test)]
+// mod tests {
+//     use super::*;
+
+//     #[test]
+//     fn test_speedy_spartan_ring_switched_basefold_valid_proof() {
+//     }
+// }

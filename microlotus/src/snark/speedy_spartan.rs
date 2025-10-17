@@ -1,13 +1,12 @@
 use crate::{
     field::{Field, extension_field::ExtensionField},
     sumcheck::sumcheck::{check_round_msg_consistency_quadratic, check_round_msg_consistency_quartic},
-    core::{transcript::{ProverTranscript, VerifierTranscript}, utils::{Error, tensor_expand, fold_mle_low_to_high, inner_product, eq_r_eval}},
+    core::{transcript::{ProverTranscript, VerifierTranscript}, utils::{Error, tensor_expand, fold_mle_low_to_high, inner_product}},
     iopp::{merkle_tree::{MerkleTree, KeccakDigest}, random_foldable_code::RandomFoldableCode},
     snark::{shout::{round_message_k_variables, round_message_j_variables}, preprocessor::PreprocessedCircuit},
-    pcs::{basefold::{check_fri_sumcheck_consistency, Basefold, verify_basefold_non_interactive_proof}, pcs::PCSProver},
+    pcs::pcs::PCSProver,
     profile,
 };
-use std::marker::PhantomData;
 
 /// SpeedySpartan SNARK prover trait
 #[allow(non_snake_case)]
@@ -411,9 +410,10 @@ mod tests {
     use crate::{
         field::{fermat::FermatPrimeField, fermat_tower::FermatTower, field::Field},
         core::utils::{tensor_expand, inner_product, fold_mle_low_to_high, flatten_matrix},
-        snark::{circuit::{example_circuit_valid, example_circuit_invalid, Circuit}, shout::{round_message_k_variables, round_message_j_variables}, preprocessor::{preprocess_circuit_basefold, PreprocessedCircuit}, speedy_spartan_basefold::SpeedySpartanBasefold},
+        snark::{circuit::{example_circuit_valid}, shout::{round_message_k_variables, round_message_j_variables}, speedy_spartan_basefold::SpeedySpartanBasefold},
         sumcheck::sumcheck::check_round_msg_consistency_quadratic,
         iopp::merkle_tree::MerkleTreeKeccak,
+        pcs::basefold::Basefold,
     };
 
     // type F = FermatTower<FermatPrimeField>;
