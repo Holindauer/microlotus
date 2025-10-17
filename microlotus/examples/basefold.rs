@@ -31,8 +31,7 @@ fn main() {
         args.log_n, args.inv_log_rate, args.num_fri_queries
     );
 
-    let seed = 0u64;
-    let mut rng = StdRng::seed_from_u64(seed);
+    let mut rng = StdRng::seed_from_u64(0u64);
 
     let mle = (0..(1 << args.log_n))
         .map(|_| L::random(&mut rng))
@@ -53,7 +52,7 @@ fn main() {
 
 	let _guard = tracing_profile::init_tracing().unwrap();
 
-    let mut transcript: ProverTranscript<L> = ProverTranscript::new(seed);
+    let mut transcript: ProverTranscript<L> = ProverTranscript::new(0u64);
 
     let mut basefold_prover = Basefold::<'_, L, MerkleTreeKeccak>::new(
         args.log_n, args.inv_log_rate, args.num_fri_queries);
