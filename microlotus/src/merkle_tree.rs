@@ -25,6 +25,7 @@ pub struct KeccakDigest(pub [u8; 32]);
 /// 
 /// Stores only leaves and recomputes the root when compute_root() is called.
 /// Intended for FRI codeword openings, which will be independent across rounds.
+#[derive(Clone)]
 pub struct MerkleTreeKeccak {
     levels: Vec<Vec<KeccakDigest>>,
     tree_built: bool,

@@ -123,14 +123,16 @@ impl<'a, F: Field, MT: MerkleTree> FRIProver<F, MT> for FRI<'a, F, MT>
             for round_idx in 0..self.round_codewords.len() - 1{
                 let challenge = self.fold_challenges[round_idx];
                 let n_curr = self.round_codewords[round_idx].len();
-                let n_next = n_curr >> 1;
+                
+                let half = n_curr >> 1;
+                let low_idx = challenge_idx;
+                let high_idx = challenge_idx + half;
                 
                 // random foldable code level
                 let stage_idx = self.encoding_scheme.log_rate + (self.encoding_scheme.max_log_h - 1 - round_idx);
                 let level = self.encoding_scheme.get_level(stage_idx);
 
                 // high to low fold pair
-                let (low_idx, high_idx) = (challenge_idx, challenge_idx + n_next);
                 let (low, high) = (self.round_codewords[round_idx][low_idx], self.round_codewords[round_idx][high_idx]);
 
                 // write low and high values to the transcript
@@ -149,12 +151,19 @@ impl<'a, F: Field, MT: MerkleTree> FRIProver<F, MT> for FRI<'a, F, MT>
                     challenge,
                 );
                 
+                // open same index in next round
+                let next_value = self.round_codewords[round_idx + 1][low_idx];
+                transcript.write_field_elm(next_value);
+
+                let next_proof = self.merkle_trees[round_idx + 1].inclusion_proof(&next_value.to_bytes());
+                transcript.write_bytes(&next_proof.to_bytes());
+
                 // Sanity check that folded value matches the next round's codeword
-                assert_eq!(expected_folded, self.round_codewords[round_idx + 1][challenge_idx]);
+                assert_eq!(expected_folded, next_value);
 
                 // The challenge index always defines the low index for the fold pair, therefore it must 
                 // always be <= half the length of the next round codeword.
-                challenge_idx = challenge_idx % (n_next >> 1);
+                challenge_idx = challenge_idx % (half >> 1);
             }
         }
 
@@ -194,59 +203,45 @@ pub fn verify_fri_queries<F: Field>(
         // Sample challenge index from transcript
         let mut challenge_idx = transcript.sample_usize() % (initial_codeword_len >> 1);
 
-        // First gather all low/high pairs from the transcript, verifying their inclusion proofs
-        let mut fold_pairs = Vec::new();
         for round_idx in 0..log_n {
+            let n_curr = initial_codeword_len >> round_idx;
+            let half = n_curr >> 1;
+            
+            let low_idx = challenge_idx;
+            let _high_idx = challenge_idx + half;
+
             // read low and high values from the transcript
-            let (low, high) = (transcript.read_field_elm(), transcript.read_field_elm());
-            fold_pairs.push((low, high));
+            let low = transcript.read_field_elm();
+            let high = transcript.read_field_elm();
 
             // read inclusion proofs for folding pair from the transcript
             let low_inclusion_proof = InclusionProof::from_bytes(&transcript.read_bytes());
             let high_inclusion_proof = InclusionProof::from_bytes(&transcript.read_bytes());
-            
-            // verify inclusion proofs
-            MerkleTreeKeccak::verify_inclusion_proof(&low.to_bytes(), &low_inclusion_proof, &commitment_digests[round_idx]);
-            MerkleTreeKeccak::verify_inclusion_proof(&high.to_bytes(), &high_inclusion_proof, &commitment_digests[round_idx]);   
-        }
 
-        // high contains the folded result from the previous round. This is because within
-        // a particular round, folding high to low will place the result in the low index, 
-        // however, the challenge index will be divided by 2 after each round, so the next
-        // codewords high index will contain the folded result.
+            // This assertion verifies that the low and high values are included in the commitment of the current round
+            assert!(MerkleTreeKeccak::verify_inclusion_proof(&low.to_bytes(), &low_inclusion_proof, &commitment_digests[round_idx]));
+            assert!(MerkleTreeKeccak::verify_inclusion_proof(&high.to_bytes(), &high_inclusion_proof, &commitment_digests[round_idx]));
 
-        // tmp vars for folding
-        let (mut prev_low, mut prev_high) = fold_pairs[0];
-        let mut curr_len = initial_codeword_len;
-
-        // fold across rounds for the given challenge index
-        for (round_idx, (low, high)) in fold_pairs.iter().enumerate().skip(1) {
-            let prev_round = round_idx - 1;
-
-            // previous round level
-            let stage_idx_prev = encoding_scheme.log_rate + (encoding_scheme.max_log_h - 1 - prev_round);
-            let level_prev = encoding_scheme.get_level(stage_idx_prev);
-            
-            // fold the pair from the previous round
+            // compute fold
+            let stage_idx = encoding_scheme.log_rate + (encoding_scheme.max_log_h - 1 - round_idx);
+            let level = encoding_scheme.get_level(stage_idx);
             let expected_folded = interpolate2(
-                &[(level_prev[challenge_idx], prev_low), (-level_prev[challenge_idx], prev_high)],
-                fold_challenges[prev_round],
+                &[(level[low_idx], low), (-level[low_idx], high)],
+                fold_challenges[round_idx],
             );
 
-            // In the next round, the child at path j is low if j < next_half, else high
-            let next_len  = curr_len >> 1;
-            let next_half = next_len >> 1;
-            let committed_fold = if challenge_idx < next_half { *low } else { *high };
+            // read next value + proof, verify it under next root
+            let next_value = transcript.read_field_elm();
+            let next_proof = InclusionProof::from_bytes(&transcript.read_bytes());
 
-            // check folding is correct
-            assert_eq!(expected_folded, committed_fold);
+            // This assertion verifies that the next value is included in the commitment of the next round
+            assert!(MerkleTreeKeccak::verify_inclusion_proof(&next_value.to_bytes(), &next_proof, &commitment_digests[round_idx + 1]));
+            
+            // This assertion verifies the cross round consistency of folding across commitments
+            assert_eq!(expected_folded, next_value);
 
-            // propagate challenge index to next round codeword
-            challenge_idx = challenge_idx % next_half;
-
-            prev_low = *low;
-            prev_high = *high;
-            curr_len >>= 1;
+            // advance
+            challenge_idx = challenge_idx % (half >> 1);
         }
     }
 }
@@ -384,5 +379,71 @@ mod tests {
 
         // Check that the folded MLE is the same as the FRI output
         assert_eq!(final_fri_oracle, mle_evaluation);
+    }
+
+    #[test]
+    #[should_panic]
+    fn test_fri_proof_with_incorrect_commitment_fails() {
+        let mut rng = StdRng::seed_from_u64(0);
+        let log_n = 5;
+        let inv_log_rate = 2;
+        let n = 1 << log_n;
+
+        // setup input and challenges
+        let correct_polynomial = (0..n).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
+        let challenges = (0..log_n).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
+
+        // setup protocol
+        let encoding_scheme = RandomFoldableCode::new(log_n, inv_log_rate, &mut rng);
+        let mut fri = FRI::<F, MT>::new(log_n, inv_log_rate, &encoding_scheme);
+        let mut transcript = ProverTranscript::new(0);
+
+        // Run a valid FRI proof for the correct polynomial
+        fri.commit(&correct_polynomial, &mut transcript).unwrap();
+        for _ in challenges.clone() {
+            let challenge = transcript.sample_field_vector(1)[0];
+            fri.fold(challenge, &mut transcript).unwrap();
+        }
+        let _output = fri.finalize(&mut transcript).unwrap();
+        fri.prove_queries(NUM_QUERIES, &mut transcript).unwrap();
+
+        // Create a merkle commitment for a different, incorrect poylnomial
+        let incorrect_polynomial = (0..n).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
+        let incorrect_polynomial_codeword = encoding_scheme.encode(&incorrect_polynomial);
+        let serialized_incorrect_codeword = serialize_field_elements(&incorrect_polynomial_codeword);
+        let merkle_input: Vec<&[u8]> = serialized_incorrect_codeword.iter().map(|x| x.as_slice()).collect();
+        let mut merkle_tree = MT::new();
+        merkle_tree.ingest_data(&merkle_input);
+        let invalid_commitment = merkle_tree.compute_root();
+    
+        // read the correct initial commitment from the transcript
+        let mut verifier_transcript = transcript.to_verifier();
+        let true_initial_commitment = KeccakDigest(verifier_transcript.read_bytes().try_into().unwrap());
+
+        assert_ne!(true_initial_commitment, invalid_commitment);
+
+        // Read round codeword commitments and the challenges for their folding
+
+        // However, during verification, pass in the invalid commitment instead of the correct 
+        // one. This should fail the FRI query verification.
+        let mut commitment_digests = vec![invalid_commitment];
+        let mut fold_challenges = Vec::new();
+        for _ in 0..fri.round_codewords.len() - 1 {
+            fold_challenges.push(verifier_transcript.sample_field_vector(1)[0]);
+            commitment_digests.push(KeccakDigest(verifier_transcript.read_bytes().try_into().unwrap()));
+        }
+
+        // read final FRI oracle from transcript
+        let _final_fri_oracle = verifier_transcript.read_field_elm();
+
+        // verify FRI queries read from transcript
+        verify_fri_queries(
+            &mut verifier_transcript, 
+            &commitment_digests, 
+            &fold_challenges, 
+            NUM_QUERIES, 
+            fri.log_n,
+            &fri.encoding_scheme,
+        );
     }
 }

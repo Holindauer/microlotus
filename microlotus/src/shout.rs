@@ -81,7 +81,7 @@ pub fn round_message_j_variables<F: Field>(eq_r: &[F], addr_M: &[F], z: &[F]) ->
 mod tests {
     use rand::{rngs::StdRng, SeedableRng};
     use crate::{
-        circuit::example_circuit,
+        circuit::example_circuit_valid,
         field::{fermat::FermatPrimeField, fermat_tower::FermatTower, field::Field},
         utils::{tensor_expand, inner_product, flatten_matrix},
     };
@@ -94,7 +94,7 @@ mod tests {
     fn test_address_polynomials() {
         let mut rng = StdRng::seed_from_u64(0u64);
 
-        let circuit = example_circuit::<F>();
+        let circuit = example_circuit_valid::<F>();
 
         let lookup_table = circuit.z;
 

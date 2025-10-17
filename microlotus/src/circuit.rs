@@ -58,8 +58,6 @@ pub struct Circuit<F: Field> {
 }
 
 /// Circuit builder for quadratic arithmetic programs
-/// 
-/// TODO handle public io better
 impl<F: Field> Circuit<F> {
     #[allow(non_snake_case)]
     pub fn new(gates: Vec<Gate<F>>) -> Self {
@@ -166,13 +164,11 @@ pub fn plonkish_satisfiability_check<F: Field>(
     let n = z.len();
 
     for i in 0..m {
-        let mut az = F::ZERO;
-        let mut bz = F::ZERO;
-        let mut cz = F::ZERO;
+        let (mut az, mut bz, mut cz) = (F::ZERO, F::ZERO, F::ZERO);
         
         for j in 0..n {
             az += A[i][j] * z[j];
-            bz += B[i][j] * z[j];
+            bz += B[i][j] * z[j];   
             cz += C[i][j] * z[j];
         }
 
@@ -186,7 +182,6 @@ pub fn plonkish_satisfiability_check<F: Field>(
     true
 }
 
-#[allow(non_snake_case)]
 pub fn example_circuit<F: Field>() -> Circuit<F> {
     let mut rng = StdRng::seed_from_u64(0);
 
@@ -219,19 +214,32 @@ pub fn example_circuit<F: Field>() -> Circuit<F> {
     // check final value in z vector is the correct circuit output
     assert!(circuit.z.last().unwrap() == &g8);
 
-    assert!(plonkish_satisfiability_check(
-        &circuit.A, 
-        &circuit.B, 
-        &circuit.C, 
-        &circuit.z, 
-        &circuit.q_m, 
-        &circuit.q_l, 
-        &circuit.q_r, 
-        &circuit.q_o, 
-        &circuit.q_c
-    ));
-
     circuit
+}
+
+#[allow(non_snake_case)]
+pub fn example_circuit_valid<F: Field>() -> Circuit<F> {
+
+    let c = example_circuit::<F>();
+    assert!(plonkish_satisfiability_check(
+        &c.A, &c.B, &c.C, &c.z, &c.q_m, &c.q_l, &c.q_r, &c.q_o, &c.q_c)
+    );
+
+    c
+}
+
+#[allow(non_snake_case)]
+pub fn example_circuit_invalid<F: Field>() -> Circuit<F> {
+
+    // dubiously modify the witness to make it invalid
+    let mut c = example_circuit::<F>();
+    c.z[0] = F::ZERO;
+
+    assert!(!plonkish_satisfiability_check(
+        &c.A, &c.B, &c.C, &c.z, &c.q_m, &c.q_l, &c.q_r, &c.q_o, &c.q_c)
+    );
+
+    c
 }
 
 #[cfg(test)]
@@ -242,8 +250,11 @@ mod tests {
     type F = FermatTower<FermatPrimeField>;
 
     #[test]
-    fn test_circuit() {
-        // plonkish satisfiability check is done internally
-        let _circuit = example_circuit::<F>();
+    fn test_example_circuit_valid() {
+        let _circuit = example_circuit_valid::<F>();
+    }
+    #[test]
+    fn test_example_circuit_invalid() {
+        let _circuit = example_circuit_invalid::<F>();
     }
 }
