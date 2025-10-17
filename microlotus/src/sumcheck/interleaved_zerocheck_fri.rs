@@ -221,7 +221,7 @@ mod tests {
         field::{fermat::FermatPrimeField, fermat_tower::FermatTower},
         core::utils::{random_mle, tensor_expand},
         iopp::merkle_tree::MerkleTreeKeccak,
-        pcs::packed_basefold::lift_small_to_large_field,
+        pcs::ring_switching::lift_small_to_large_field,
     };
     use rand::{rngs::StdRng, SeedableRng};
 

@@ -16,7 +16,7 @@ use microlotus::{
         utils::{eq_r_eval, random_mle, tensor_expand},
     },
     pcs::{
-        packed_basefold::lift_small_to_large_field,
+        ring_switching::lift_small_to_large_field,
         basefold::{Basefold, verify_basefold_non_interactive_proof, check_fri_sumcheck_consistency},
         pcs::PCSProver,
     },

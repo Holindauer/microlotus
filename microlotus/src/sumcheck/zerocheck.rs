@@ -252,7 +252,7 @@ mod tests {
     use crate::{
         field::{fermat::FermatPrimeField, fermat_tower::FermatTower},
         core::utils::{inner_product, random_mle, tensor_expand},
-        pcs::packed_basefold::lift_small_to_large_field,
+        pcs::ring_switching::lift_small_to_large_field,
     }; 
     use rand::{rngs::StdRng, SeedableRng};
 

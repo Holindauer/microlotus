@@ -4,4 +4,3 @@ pub mod core;
 pub mod sumcheck;
 pub mod iopp;
 pub mod snark;
-pub mod tensor_algebra;

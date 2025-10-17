@@ -9,7 +9,8 @@ use microlotus::{
         utils::{random_mle, tensor_expand},
     },
     pcs::{
-        packed_basefold::{RingSwitchedPCS, large_to_small_field_mle, lift_small_to_large_field, verify_ring_switched_pcs_non_interactive},
+        packed_basefold::{RingSwitchedPCS, verify_ring_switched_pcs_non_interactive},
+        ring_switching::{large_to_small_field_mle, lift_small_to_large_field},
         pcs::PCSProver,
     },
     iopp::{
