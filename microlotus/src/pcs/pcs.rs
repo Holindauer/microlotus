@@ -1,13 +1,7 @@
 use crate::{
     field::field::Field, 
-    core::{
-        transcript::{ProverTranscript, VerifierTranscript},
-        utils::Error,
-    },
-    iopp::{
-        random_foldable_code::RandomFoldableCode,
-        merkle_tree::{MerkleTree, KeccakDigest},
-    },
+    core::{transcript::{ProverTranscript, VerifierTranscript}, utils::Error},
+    iopp::{random_foldable_code::RandomFoldableCode, merkle_tree::{MerkleTree, KeccakDigest}},
 };
 
 pub trait PCSProver<'a, F, MT>
@@ -30,11 +24,27 @@ where
     /// The transparent mle is the tensor expansion/equality indicator of the evaluation point.
     /// For protocol composability, the eval claim is able to be set after the commitment is made,
     /// but not before.
-    fn set_eval_claim(&mut self, eval_claim: F, mle: Vec<F>, transparent_mle: Vec<F>);
+    /// 
+    
+
+
+
+    // For modularity, the eval point can be set by the direct point, its tensor expansion, or both.
+    fn set_eval_claim(&mut self, eval_claim: F);
+    fn set_mle(&mut self, mle: Vec<F>);
+    fn set_eval_point(&mut self, eval_point: Vec<F>);
+    fn setup_sumcheck(&mut self, eval_claim: F, mle: Vec<F>, transparent_mle: Vec<F>);
+
 
     fn read_commitment(transcript: &mut VerifierTranscript<F>) -> Result<KeccakDigest, Error> {
         Ok(KeccakDigest(transcript.read_bytes().try_into().unwrap()))
     }
+
+
+    
+
+
+
     fn prove_non_interactive(self, transcript: &mut ProverTranscript<F>) -> Result<(), Error>;
 
     // fn verify_non_interactive(

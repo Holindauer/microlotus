@@ -1,25 +1,25 @@
-use crate::{
-    field::{Field, extension_field::ExtensionField},
-    core::{transcript::{ProverTranscript, VerifierTranscript}, utils::{Error, eq_r_eval}},
-    iopp::{merkle_tree::{MerkleTree, KeccakDigest}, random_foldable_code::RandomFoldableCode},
-    // pcs::{basefold::{check_fri_sumcheck_consistency, Basefold, verify_basefold_non_interactive_proof}, pcs::PCSProver},
-    pcs::{ring_switched_basefold::{RingSwitchedBasefold, verify_ring_switched_pcs_non_interactive}, pcs::PCSProver},
-    snark::speedy_spartan::SpeedySpartanProver,
-    profile,
-};
-use std::marker::PhantomData;
+// use crate::{
+//     field::{Field, extension_field::ExtensionField},
+//     core::{transcript::{ProverTranscript, VerifierTranscript}, utils::{Error, eq_r_eval}},
+//     iopp::{merkle_tree::{MerkleTree, KeccakDigest}, random_foldable_code::RandomFoldableCode},
+//     // pcs::{basefold::{check_fri_sumcheck_consistency, Basefold, verify_basefold_non_interactive_proof}, pcs::PCSProver},
+//     pcs::{ring_switched_basefold::{RingSwitchedBasefold, verify_ring_switched_pcs_non_interactive}, pcs::PCSProver},
+//     snark::speedy_spartan::SpeedySpartanProver,
+//     profile,
+// };
+// use std::marker::PhantomData;
 
-#[allow(non_snake_case)]
-pub struct SpeedySpartanRingSwitchedBasefold<'a, F, K, MT, PCS>
-where   
-    F: Field,
-    K: ExtensionField<F> + Field,
-    MT: MerkleTree,
-    PCS: PCSProver<'a, K, MT>,
-{
-    pub basefold_witness: RingSwitchedBasefold<'a, F, K, MT>,
-    _phantom: PhantomData<(PCS, F)>,
-}
+// #[allow(non_snake_case)]
+// pub struct SpeedySpartanRingSwitchedBasefold<'a, F, K, MT, PCS>
+// where   
+//     F: Field,
+//     K: ExtensionField<F> + Field,
+//     MT: MerkleTree,
+//     PCS: PCSProver<'a, K, MT>,
+// {
+//     pub basefold_witness: RingSwitchedBasefold<'a, F, K, MT>,
+//     _phantom: PhantomData<(PCS, F)>,
+// }
 
 
 // #[allow(non_snake_case)]
@@ -108,6 +108,52 @@ where
 // #[cfg(test)]
 // mod tests {
 //     use super::*;
+
+
+//     // TODO make generic for pcs
+//     // fn run_snark_proof_and_verify(circuit: Circuit<K>) {
+//     //     let mut rng = StdRng::seed_from_u64(0u64);
+
+//     //     let fri_log_size = (circuit.A.len().ilog2() as usize) * 2; // Do we need 2 rfc instances here for both w and addr_M ?
+
+//     //     // TODO, the current rfc encode function assumes the input is always the max log size, this is why two rfc instances 
+//     //     // are used here. But this can be fixed by reinterpretting the recursion level dynamically within the encoding function 
+//     //     // so that we can just use one rfc instance.
+//     //     let encoding_scheme_address = RandomFoldableCode::new(fri_log_size, INV_LOG_RATE, &mut rng);
+//     //     let encoding_scheme_witness = RandomFoldableCode::new(fri_log_size / 2, INV_LOG_RATE, &mut rng);
+
+//     //     let mut preprocessed_circuit: PreprocessedCircuit<F, K, MT, Basefold<K, MT>> = 
+//     //         preprocess_circuit_basefold::<F, K, MT, Basefold<K, MT>>(
+//     //             circuit.clone(), 
+//     //             INV_LOG_RATE, 
+//     //             NUM_FRI_QUERIES, 
+//     //             &encoding_scheme_address
+//     //         ).unwrap();
+
+//     //     let prover = 
+//     //         SpeedySpartanBasefold::<F, K, MT, Basefold<K, MT>>::commit(
+//     //             circuit.z.clone(),
+//     //             INV_LOG_RATE, 
+//     //             &encoding_scheme_witness,
+//     //             &mut preprocessed_circuit.transcript,
+//     //             NUM_FRI_QUERIES
+//     //         );
+
+//     //     let mut verifier_transcript = 
+//     //         SpeedySpartanBasefold::<F, K, MT, Basefold<K, MT>>::prove_non_interactive(
+//     //             preprocessed_circuit.clone(),
+//     //             &circuit.z,
+//     //             prover.basefold_witness,
+//     //         ).unwrap();
+
+//     //     SpeedySpartanBasefold::<F, K, MT, Basefold<K, MT>>::verify_non_interactive(
+//     //         preprocessed_circuit,
+//     //         &mut verifier_transcript, 
+//     //         NUM_FRI_QUERIES, 
+//     //         &encoding_scheme_witness,
+//     //         &encoding_scheme_address,
+//     //     ).unwrap();
+//     // }
 
 //     #[test]
 //     fn test_speedy_spartan_ring_switched_basefold_valid_proof() {

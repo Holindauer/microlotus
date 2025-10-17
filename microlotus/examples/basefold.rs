@@ -62,7 +62,7 @@ fn main() {
     basefold_prover.commit(&mle, &encoding_scheme, &mut transcript).unwrap();
     drop(_span);
 
-    basefold_prover.set_eval_claim(eval_claim, mle, eval_point_tensor);
+    basefold_prover.setup_sumcheck(eval_claim, mle, eval_point_tensor);
     
     // prove
     let _span = tracing::debug_span!("proof generation").entered();

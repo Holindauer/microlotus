@@ -1,3 +1,5 @@
+use core::fmt;
+
 use crate::{
     field::field::Field,
     sumcheck::sumcheck::{FoldDirection, SumcheckProver, check_round_msg_consistency_quadratic},
@@ -60,7 +62,7 @@ impl<'a, F: Field, MT: MerkleTree>PCSProver<'a, F, MT> for Basefold<'a, F, MT> {
     }
 
     // Method to set the eval claim and initialize sumcheck after the fact
-    fn set_eval_claim(&mut self, eval_claim: F, mle: Vec<F>, transparent_mle: Vec<F>) {
+    fn setup_sumcheck(&mut self, eval_claim: F, mle: Vec<F>, transparent_mle: Vec<F>) {
         profile!("Basefold::set_eval_claim");
 
         assert!(self.eval_claim.is_none(), "eval claim already set");
@@ -69,6 +71,11 @@ impl<'a, F: Field, MT: MerkleTree>PCSProver<'a, F, MT> for Basefold<'a, F, MT> {
         self.eval_claim = Some(eval_claim);
         self.sumcheck = Some(MleCheckProver::new(mle, transparent_mle, eval_claim, FoldDirection::HighToLow));
     }
+
+    // not implemented for basefold
+    fn set_mle(&mut self, _mle: Vec<F>) { unimplemented!(); }
+    fn set_eval_claim(&mut self, _eval_claim: F) { unimplemented!(); }
+    fn set_eval_point(&mut self, _eval_point: Vec<F>) { unimplemented!(); }
 
     fn prove_non_interactive(mut self, transcript: &mut ProverTranscript<F>) -> Result<(), Error> {
         profile!("Basefold::prove_non_interactive");
@@ -205,7 +212,7 @@ mod tests {
         let mut basefold_prover = Basefold::<'_, F, MT>::new(LOG_N, INV_LOG_RATE, NUM_FRI_QUERIES);
 
         basefold_prover.commit(&mle, &encoding_scheme, &mut transcript).unwrap();
-        basefold_prover.set_eval_claim(eval_claim, mle, eval_point_tensor.clone());
+        basefold_prover.setup_sumcheck(eval_claim, mle, eval_point_tensor.clone());
         basefold_prover.prove_non_interactive(&mut transcript).unwrap();
 
         let mut verifier_transcript = transcript.to_verifier();

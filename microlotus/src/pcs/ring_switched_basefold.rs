@@ -14,9 +14,9 @@ where
     K: Field + ExtensionField<F>,
     MT: MerkleTree,
 {
-    packed_mle: Vec<K>,
-    eval_point: Vec<K>,
-    eval_claim: K,
+    packed_mle: Option<Vec<K>>,
+    eval_point: Option<Vec<K>>,
+    eval_claim: Option<K>,
     small_field_log_n: usize,
     inv_log_rate: usize,
     num_fri_queries: usize,
@@ -35,19 +35,14 @@ where
     const KAPPA: usize = K::LOG_DEGREE;
 
     pub fn new(
-        packed_mle: Vec<K>,
-        eval_point: Vec<K>,
-        eval_claim: K,
         small_field_log_n: usize,
         inv_log_rate: usize,
         num_fri_queries: usize,
     ) -> Self {
-        assert_eq!(packed_mle.len(), 1 << (small_field_log_n - K::LOG_DEGREE));
-
         Self {
-            packed_mle,
-            eval_point,
-            eval_claim,
+            packed_mle: None,   
+            eval_point: None,
+            eval_claim: None,
             small_field_log_n,
             inv_log_rate,
             num_fri_queries,
@@ -101,9 +96,21 @@ where
 
         Ok(())
     }
+
+    fn set_mle(&mut self, mle: Vec<K>) {
+        self.packed_mle = Some(mle);
+    }
     
-    fn set_eval_claim(&mut self, eval_claim: K, mle: Vec<K>, transparent_mle: Vec<K>) {
-        assert!(false); // TODO do something here...
+    fn set_eval_point(&mut self, eval_point: Vec<K>) {
+        self.eval_point = Some(eval_point);
+    }
+
+    fn set_eval_claim(&mut self, eval_claim: K) {
+        self.eval_claim = Some(eval_claim);
+    }
+
+    fn setup_sumcheck(&mut self, _eval_claim: K, _mle: Vec<K>, _transparent_mle: Vec<K>) { 
+        unimplemented!(); 
     }
     
     /// prove ring switched pcs non-interactively. Assumes commitment has already been made
@@ -112,13 +119,17 @@ where
     fn prove_non_interactive(mut self, transcript: &mut ProverTranscript<K>) -> Result<(), Error> {
         profile!("RingSwitchedPCS::prove_non_interactive");
 
+        let eval_claim = self.eval_claim.take().unwrap();
+        let eval_point = self.eval_point.take().unwrap();
+        let packed_mle = self.packed_mle.take().unwrap();
+
         // commit to eval claim and eval point
-        transcript.write_field_elm(self.eval_claim);
-        transcript.write_field_vec(&self.eval_point);
+        transcript.write_field_elm(eval_claim);
+        transcript.write_field_vec(&eval_point);
 
-        let eval_point_upper = &self.eval_point[Self::KAPPA..];
+        let eval_point_upper = &eval_point[Self::KAPPA..];
 
-        let small_field_mle = large_to_small_field_mle(&self.packed_mle);
+        let small_field_mle = large_to_small_field_mle(&packed_mle);
 
         // partial eval of the small field mle at the upper variables
         let s_hat_v = Self::compute_s_hat_v(
@@ -143,8 +154,9 @@ where
         let rs_eq_mle = ring_switch_eq_indicator(&eval_point_upper, &batching_scalars);
 
         // prove basefold 
-        self.basefold_prover.as_mut().unwrap().set_eval_claim(
-            verifier_computed_sumcheck_claim, self.packed_mle, rs_eq_mle);
+        self.basefold_prover.as_mut().unwrap().setup_sumcheck(
+            verifier_computed_sumcheck_claim, packed_mle, rs_eq_mle);
+
         self.basefold_prover.take().unwrap().prove_non_interactive(transcript)?;
 
         Ok(())
@@ -282,13 +294,16 @@ mod tests {
         };
 
         let mut pcs = RingSwitchedBasefold::<'_, F, K, MT>::new(
-            packed_mle, eval_point, eval_claim, SMALL_FIELD_LOG_N, INV_LOG_RATE, NUM_FRI_QUERIES);
+            SMALL_FIELD_LOG_N, INV_LOG_RATE, NUM_FRI_QUERIES);
 
-        let mut prover_transcript = ProverTranscript::new(0u64);
-        let packed_mle = pcs.packed_mle.clone();
 
         // commit 
+        let mut prover_transcript = ProverTranscript::new(0u64);
         pcs.commit(&packed_mle, &encoding_scheme, &mut prover_transcript).unwrap();
+
+        pcs.set_eval_claim(eval_claim);
+        pcs.set_eval_point(eval_point);
+        pcs.set_mle(packed_mle);
 
         // generate proof
         pcs.prove_non_interactive(&mut prover_transcript).unwrap();

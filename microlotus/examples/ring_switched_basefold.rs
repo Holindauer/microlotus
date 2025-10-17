@@ -60,13 +60,11 @@ fn main() {
 	let _guard = tracing_profile::init_tracing().unwrap();
 
     let mut pcs = RingSwitchedBasefold::<'_, F, K, MT>::new( // TODO: should this be outside of the commit span?
-        packed_mle.clone(),
-        eval_point,
-        eval_claim,
-        args.log_n,
-        args.inv_log_rate,
-        args.num_fri_queries,
-    );
+        args.log_n, args.inv_log_rate, args.num_fri_queries);
+
+    pcs.set_eval_claim(eval_claim);
+    pcs.set_eval_point(eval_point);
+    pcs.set_mle(packed_mle.clone());
 
     let mut transcript: ProverTranscript<K> = ProverTranscript::new(seed);
 

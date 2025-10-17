@@ -61,7 +61,7 @@ where
         let mut pcs_prover = pcs_prover;
 
         // set eval claim internally in pcs prover, write claim to transcript
-        pcs_prover.set_eval_claim(eval_claim, mle, eq_eval_point);
+        pcs_prover.setup_sumcheck(eval_claim, mle, eq_eval_point);
         transcript.write_field_elm(eval_claim);
 
         // prove eval claim
@@ -159,6 +159,7 @@ mod tests {
             &encoding_scheme_address,
         ).unwrap();
     }
+
     #[test]
     fn test_speedy_spartan_basefold_valid_proof() {
         run_snark_proof_and_verify(example_circuit_valid::<K>());

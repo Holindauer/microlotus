@@ -96,19 +96,19 @@ fn main() {
     // prove a opening
     let mut basefold_a_prover = Basefold::<'_, K, MT>::new(args.n_vars, args.inv_log_rate, args.num_fri_queries);
     basefold_a_prover.commit(&a_lifted, &encoding_scheme, &mut transcript).unwrap();
-    basefold_a_prover.set_eval_claim(final_msg[0], a_lifted, eval_point_tensor.clone());
+    basefold_a_prover.setup_sumcheck(final_msg[0], a_lifted, eval_point_tensor.clone());
     basefold_a_prover.prove_non_interactive(&mut transcript).unwrap();
 
     // prove b opening
     let mut basefold_b_prover = Basefold::<'_, K, MT>::new(args.n_vars, args.inv_log_rate, args.num_fri_queries);
     basefold_b_prover.commit(&b_lifted, &encoding_scheme, &mut transcript).unwrap();
-    basefold_b_prover.set_eval_claim(final_msg[1], b_lifted, eval_point_tensor.clone());
+    basefold_b_prover.setup_sumcheck(final_msg[1], b_lifted, eval_point_tensor.clone());
     basefold_b_prover.prove_non_interactive(&mut transcript).unwrap();
 
     // prove c opening
     let mut basefold_c_prover = Basefold::<'_, K, MT>::new(args.n_vars, args.inv_log_rate, args.num_fri_queries);
     basefold_c_prover.commit(&c_lifted, &encoding_scheme, &mut transcript).unwrap();
-    basefold_c_prover.set_eval_claim(final_msg[2], c_lifted, eval_point_tensor.clone());
+    basefold_c_prover.setup_sumcheck(final_msg[2], c_lifted, eval_point_tensor.clone());
     basefold_c_prover.prove_non_interactive(&mut transcript).unwrap();
     drop(_span);
 
