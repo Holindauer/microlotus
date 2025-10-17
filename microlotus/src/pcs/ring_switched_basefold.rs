@@ -255,91 +255,58 @@ mod tests {
     type L = FermatTower<K>;
     type MT = MerkleTreeKeccak;
 
-    fn setup_ring_switched_pcs<'a>(
-        valid_claim: bool, 
-        encoding_scheme: &'a RandomFoldableCode<L>,
-        small_field_log_n: usize,
-        inv_log_rate: usize,
-        num_fri_queries: usize,
-    ) -> RingSwitchedBasefold<'a, K, L, MT> {
+    fn run_rs_basefold_prove_and_verify(valid_proof: bool) {
         let mut rng = StdRng::seed_from_u64(0u64);
 
         // extension degree parameters
-        let kappa = L::LOG_DEGREE;
-        let large_field_log_n = small_field_log_n - kappa;
+        let large_field_log_n = SMALL_FIELD_LOG_N - L::LOG_DEGREE;
+        
+        let encoding_scheme: RandomFoldableCode<L> =
+            RandomFoldableCode::new(LARGE_FIELD_LOG_N, INV_LOG_RATE, &mut rng);
 
-        // packed mle
         let packed_mle = (0..(1 << large_field_log_n))
-            .map(|_| L::random(&mut rng))
-            .collect::<Vec<L>>();
+            .map(|_| L::random(&mut rng)).collect::<Vec<L>>();
 
         // eval point over the large field
-        let eval_point = (0..small_field_log_n)
-            .map(|_| L::random(&mut rng))
-            .collect::<Vec<L>>();
+        let eval_point = (0..SMALL_FIELD_LOG_N)
+            .map(|_| L::random(&mut rng)).collect::<Vec<L>>();
 
         let eval_point_tensor = tensor_expand(&eval_point);
         let lifted_small_field_mle =
             lift_small_to_large_field(&large_to_small_field_mle(&packed_mle));
 
         // expected eval of the small field mle at the full eval point
-        let eval_claim = match valid_claim {
+        let eval_claim = match valid_proof {
             true => inner_product(&eval_point_tensor, &lifted_small_field_mle),
             false => inner_product(&eval_point_tensor, &lifted_small_field_mle) + L::ONE,
         };
 
-        RingSwitchedBasefold::new(
-            packed_mle,
-            eval_point,
-            eval_claim,
-            small_field_log_n,
-            inv_log_rate,
-            num_fri_queries,
-        )
+        let mut pcs = RingSwitchedBasefold::<'_, K, L, MT>::new(
+            packed_mle, eval_point, eval_claim, SMALL_FIELD_LOG_N, INV_LOG_RATE, NUM_FRI_QUERIES);
+
+        let mut prover_transcript = ProverTranscript::new(0u64);
+        let packed_mle = pcs.packed_mle.clone();
+
+        // commit 
+        pcs.commit(&packed_mle, &encoding_scheme, &mut prover_transcript).unwrap();
+
+        // generate proof
+        pcs.prove_non_interactive(&mut prover_transcript).unwrap();
+
+        // verify
+        let mut verifier_transcript = prover_transcript.to_verifier();
+        verify_ring_switched_pcs_non_interactive::<K, L, MT>(
+            &mut verifier_transcript, &encoding_scheme, NUM_FRI_QUERIES).unwrap();
     }
     
     #[test]
     fn test_ring_switched_pcs_non_interactive_valid_proof() {
-        let mut rng = StdRng::seed_from_u64(0);
-        
-        let encoding_scheme: RandomFoldableCode<L> =
-            RandomFoldableCode::new(LARGE_FIELD_LOG_N, INV_LOG_RATE, &mut rng);
-        
-        let valid_claim = true;
-        let mut pcs = setup_ring_switched_pcs(
-            valid_claim, &encoding_scheme, SMALL_FIELD_LOG_N, INV_LOG_RATE, NUM_FRI_QUERIES);
-
-
-        let mut prover_transcript = ProverTranscript::new(0u64);
-        let packed_mle = pcs.packed_mle.clone();
-        pcs.commit(&packed_mle, &encoding_scheme, &mut prover_transcript).unwrap();
-        pcs.prove_non_interactive(&mut prover_transcript).unwrap();
-
-        let mut verifier_transcript = prover_transcript.to_verifier();
-        verify_ring_switched_pcs_non_interactive::<K, L, MT>(
-            &mut verifier_transcript, &encoding_scheme, NUM_FRI_QUERIES).unwrap();
+        run_rs_basefold_prove_and_verify(true);
     }
 
     #[test]
     #[should_panic]
     fn test_ring_switched_pcs_non_interactive_invalid_proof() {
-        let mut rng = StdRng::seed_from_u64(0);
-
-        let encoding_scheme: RandomFoldableCode<L> =
-            RandomFoldableCode::new(LARGE_FIELD_LOG_N, INV_LOG_RATE, &mut rng);
-        
-        let valid_claim = false;
-        let mut pcs = setup_ring_switched_pcs(
-            valid_claim, &encoding_scheme, SMALL_FIELD_LOG_N, INV_LOG_RATE, NUM_FRI_QUERIES);
-
-        let mut prover_transcript = ProverTranscript::new(0u64);
-        let packed_mle = pcs.packed_mle.clone();
-        pcs.commit(&packed_mle, &encoding_scheme, &mut prover_transcript).unwrap();
-        pcs.prove_non_interactive(&mut prover_transcript).unwrap();
-    
-
-        let mut verifier_transcript = prover_transcript.to_verifier();
-        verify_ring_switched_pcs_non_interactive::<K, L, MT>(
-            &mut verifier_transcript, &encoding_scheme, NUM_FRI_QUERIES).unwrap();
+        run_rs_basefold_prove_and_verify(false);
     }
 }
