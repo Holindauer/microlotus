@@ -114,7 +114,6 @@ fn main() {
         args.n_vars,
         args.inv_log_rate,
         args.num_fri_queries,
-        &encoding_scheme,
     );
     pcs_prover_a.commit(&a_packed, &encoding_scheme, &mut prover_transcript).unwrap();
     pcs_prover_a.prove_non_interactive(&mut prover_transcript).unwrap();
@@ -126,7 +125,6 @@ fn main() {
         args.n_vars,
         args.inv_log_rate,
         args.num_fri_queries,
-        &encoding_scheme,
     );
     pcs_prover_b.commit(&b_packed, &encoding_scheme, &mut prover_transcript).unwrap();
     pcs_prover_b.prove_non_interactive(&mut prover_transcript).unwrap();
@@ -138,7 +136,6 @@ fn main() {
         args.n_vars,
         args.inv_log_rate,
         args.num_fri_queries,
-        &encoding_scheme,
     );
     pcs_prover_c.commit(&c_packed, &encoding_scheme, &mut prover_transcript).unwrap();
     pcs_prover_c.prove_non_interactive(&mut prover_transcript).unwrap();

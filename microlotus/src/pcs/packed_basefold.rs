@@ -20,7 +20,6 @@ where
     small_field_log_n: usize,
     inv_log_rate: usize,
     num_fri_queries: usize,
-    encoding_scheme: &'a RandomFoldableCode<L>,
     basefold_prover: Option<Basefold<'a, L, MT>>,
     _phantom: PhantomData<(K, L)>,
 }
@@ -42,7 +41,6 @@ where
         small_field_log_n: usize,
         inv_log_rate: usize,
         num_fri_queries: usize,
-        encoding_scheme: &'a RandomFoldableCode<L>,
     ) -> Self {
         assert_eq!(packed_mle.len(), 1 << (small_field_log_n - L::LOG_DEGREE));
 
@@ -53,7 +51,6 @@ where
             small_field_log_n,
             inv_log_rate,
             num_fri_queries,
-            encoding_scheme,
             basefold_prover: None, // wait to create basefold prover util commitment is made
             _phantom: PhantomData,
         }
@@ -298,7 +295,6 @@ mod tests {
             small_field_log_n,
             inv_log_rate,
             num_fri_queries,
-            encoding_scheme,
         )
     }
     

@@ -185,25 +185,26 @@ mod tests {
     type MT = MerkleTreeKeccak;
 
     const NUM_FRI_QUERIES: usize = 4;
+    const LOG_N: usize = 4;
+    const INV_LOG_RATE: usize = 2;
 
-    #[test]
-    fn test_basefold_non_interactive_valid_proof() {
+    fn run_basefold_prove_and_verify(valid_proof: bool) {
         let mut rng = StdRng::seed_from_u64(0u64);
 
-        let log_n = 4;
-        let inv_log_rate = 2;
-
-        let mle = random_mle(&mut rng, log_n);
-        let eval_point = (0..log_n).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
+        let mle = random_mle(&mut rng, LOG_N);
+        let eval_point = (0..LOG_N).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
         let eval_point_tensor = tensor_expand(&eval_point);
 
         // compute mle evaluation at eval_point
-        let eval_claim = inner_product(&eval_point_tensor, &mle);
+        let eval_claim = match valid_proof {
+            true => inner_product(&eval_point_tensor, &mle),
+            false => inner_product(&eval_point_tensor, &mle) + F::ONE,
+        };
 
-        let encoding_scheme = RandomFoldableCode::new(log_n, inv_log_rate, &mut rng);
+        let encoding_scheme = RandomFoldableCode::new(LOG_N, INV_LOG_RATE, &mut rng);
         let mut transcript: ProverTranscript<F> = ProverTranscript::new(0u64);
 
-        let mut basefold_prover = Basefold::<'_, F, MT>::new(log_n, inv_log_rate, NUM_FRI_QUERIES);
+        let mut basefold_prover = Basefold::<'_, F, MT>::new(LOG_N, INV_LOG_RATE, NUM_FRI_QUERIES);
 
         basefold_prover.commit(&mle, &encoding_scheme, &mut transcript).unwrap();
         basefold_prover.set_eval_claim(eval_claim, mle, eval_point_tensor.clone());
@@ -215,7 +216,7 @@ mod tests {
 
         let (fri_final_oracle, sumcheck_final_claim, basefold_challenges) = verify_basefold_non_interactive_proof(
             eval_claim,
-            log_n,
+            LOG_N,
             NUM_FRI_QUERIES,
             &encoding_scheme,
             &mut verifier_transcript,
@@ -232,53 +233,13 @@ mod tests {
     }
 
     #[test]
+    fn test_basefold_non_interactive_valid_proof() {
+        run_basefold_prove_and_verify(true);
+    }
+
+    #[test]
     #[should_panic]
     fn test_basefold_non_interactive_invalid_proof() {
-        let mut rng = StdRng::seed_from_u64(0);
-
-        let log_n = 6;
-        let inv_log_rate = 2;
-
-        let mle = random_mle(&mut rng, log_n);
-        let eval_point = (0..log_n).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
-        let eval_point_tensor = tensor_expand(&eval_point);
-
-        // compute mle evaluation at eval_point
-        let eval_claim = inner_product(&eval_point_tensor, &mle) + F::ONE;
-
-        let encoding_scheme = RandomFoldableCode::new(log_n, inv_log_rate, &mut rng);
-
-        let mut transcript: ProverTranscript<F> = ProverTranscript::new(0u64);
-
-
-        let mut basefold_prover = Basefold::<'_, F, MT>::new(log_n, inv_log_rate, NUM_FRI_QUERIES);
-
-        basefold_prover.commit(&mle, &encoding_scheme, &mut transcript).unwrap();
-        basefold_prover.set_eval_claim(eval_claim, mle, eval_point_tensor.clone());
-        basefold_prover.prove_non_interactive(&mut transcript).unwrap();
-
-        let mut verifier_transcript = transcript.to_verifier();
-
-        // read the fri commitment from the transcript first
-        let commitment = Basefold::<'_, F, MT>::read_commitment(&mut verifier_transcript).unwrap();
-
-        // then verify
-        let (fri_final_oracle, sumcheck_final_claim, basefold_challenges) = 
-            verify_basefold_non_interactive_proof(
-                eval_claim,
-                log_n,
-                NUM_FRI_QUERIES,
-                &encoding_scheme,
-                &mut verifier_transcript,
-                commitment,
-            );
-
-        // fri folds high to low atm so we need to reverse the challenges
-        let mut rev_basefold_challenges: Vec<F> = basefold_challenges.to_vec();
-        rev_basefold_challenges.reverse();
-
-        let eq_at_r = eq_r_eval(&eval_point, &rev_basefold_challenges);
-
-        check_fri_sumcheck_consistency(fri_final_oracle, sumcheck_final_claim, eq_at_r);
+        run_basefold_prove_and_verify(false);
     }
 }

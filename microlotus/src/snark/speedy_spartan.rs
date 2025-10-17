@@ -480,7 +480,7 @@ where
 }
 
 #[allow(non_snake_case)]
-pub struct SpeedySpartan<'a, F, K, MT, PCS>
+pub struct SpeedySpartanBasefold<'a, F, K, MT, PCS>
 where   
     F: Field,
     K: ExtensionField<F> + Field,
@@ -492,7 +492,7 @@ where
 }
 
 #[allow(non_snake_case)]
-impl<'a, F, K, MT, PCS> SpeedySpartanProver<'a, F, K, MT, PCS> for SpeedySpartan<'a, F, K, MT, PCS> 
+impl<'a, F, K, MT, PCS> SpeedySpartanProver<'a, F, K, MT, PCS> for SpeedySpartanBasefold<'a, F, K, MT, PCS> 
 where 
     F: Field,
     K: ExtensionField<F> + Field,
@@ -612,7 +612,7 @@ mod tests {
             ).unwrap();
 
         let prover = 
-            SpeedySpartan::<F, K, MT, Basefold<K, MT>>::commit(
+            SpeedySpartanBasefold::<F, K, MT, Basefold<K, MT>>::commit(
                 circuit.z.clone(),
                 INV_LOG_RATE, 
                 &encoding_scheme_witness,
@@ -621,13 +621,13 @@ mod tests {
             );
 
         let mut verifier_transcript = 
-            SpeedySpartan::<F, K, MT, Basefold<K, MT>>::prove_non_interactive(
+            SpeedySpartanBasefold::<F, K, MT, Basefold<K, MT>>::prove_non_interactive(
                 preprocessed_circuit.clone(),
                 &circuit.z,
                 prover.basefold_witness,
             ).unwrap();
 
-        SpeedySpartan::<F, K, MT, Basefold<K, MT>>::verify_non_interactive(
+        SpeedySpartanBasefold::<F, K, MT, Basefold<K, MT>>::verify_non_interactive(
             preprocessed_circuit,
             &mut verifier_transcript, 
             NUM_FRI_QUERIES, 
@@ -718,7 +718,7 @@ mod tests {
         // Invoking the zerocheck protocol on f(x) eq_tau(x) = c demonstrates that the circuit is valid at every gate. 
         for i in 0..s {
             // compute the round message
-            let g = SpeedySpartan::<F, K, MT, Basefold<K, MT>>::zerocheck_round_message(
+            let g = SpeedySpartanBasefold::<F, K, MT, Basefold<K, MT>>::zerocheck_round_message(
                 &zA_fold, &zB_fold, &zC_fold, 
                 &q_l_fold, &q_r_fold, &q_o_fold, &q_m_fold, &q_c_fold,
                 &eq_tau_fold

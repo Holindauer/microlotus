@@ -66,7 +66,6 @@ fn main() {
         args.log_n,
         args.inv_log_rate,
         args.num_fri_queries,
-        &encoding_scheme,
     );
 
     let mut transcript: ProverTranscript<K> = ProverTranscript::new(seed);
