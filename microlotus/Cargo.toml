@@ -17,8 +17,8 @@ profile = []
 parallel = []
 
 [[example]]
-name = "packed_basefold"
-path = "examples/packed_basefold.rs"
+name = "ring_switched_basefold"
+path = "examples/ring_switched_basefold.rs"
 
 [[example]]
 name = "basefold"

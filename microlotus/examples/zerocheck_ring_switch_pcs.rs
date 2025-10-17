@@ -5,7 +5,7 @@ use microlotus::{
     sumcheck::zerocheck::{ZerocheckProver, verify_zerocheck_non_interactive_proof},
     sumcheck::sumcheck::FoldDirection,
     core::{transcript::ProverTranscript, utils::tensor_expand, test_utils::random_mle},
-    pcs::{packed_basefold::{RingSwitchedPCS, verify_ring_switched_pcs_non_interactive}, ring_switching::{large_to_small_field_mle, lift_small_to_large_field}, pcs::PCSProver},
+    pcs::{ring_switched_basefold::{RingSwitchedBasefold, verify_ring_switched_pcs_non_interactive}, ring_switching::{large_to_small_field_mle, lift_small_to_large_field}, pcs::PCSProver},
     iopp::{random_foldable_code::RandomFoldableCode, merkle_tree::MerkleTreeKeccak},
 };
 
@@ -107,7 +107,7 @@ fn main() {
     fold_challenges.reverse();
 
     // prove reductions...
-    let mut pcs_prover_a = RingSwitchedPCS::<'_, F, K, MT>::new(
+    let mut pcs_prover_a = RingSwitchedBasefold::<'_, F, K, MT>::new(
         a_packed.clone(),
         fold_challenges.clone(),
         final_msg[0],
@@ -118,7 +118,7 @@ fn main() {
     pcs_prover_a.commit(&a_packed, &encoding_scheme, &mut prover_transcript).unwrap();
     pcs_prover_a.prove_non_interactive(&mut prover_transcript).unwrap();
 
-    let mut pcs_prover_b = RingSwitchedPCS::<'_, F, K, MT>::new(
+    let mut pcs_prover_b = RingSwitchedBasefold::<'_, F, K, MT>::new(
         b_packed.clone(),
         fold_challenges.clone(),
         final_msg[1],
@@ -129,7 +129,7 @@ fn main() {
     pcs_prover_b.commit(&b_packed, &encoding_scheme, &mut prover_transcript).unwrap();
     pcs_prover_b.prove_non_interactive(&mut prover_transcript).unwrap();
 
-    let mut pcs_prover_c = RingSwitchedPCS::<'_, F, K, MT>::new(
+    let mut pcs_prover_c = RingSwitchedBasefold::<'_, F, K, MT>::new(
         c_packed.clone(),
         fold_challenges,
         final_msg[2],

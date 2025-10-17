@@ -8,7 +8,7 @@ use crate::{
 use std::marker::PhantomData;
 
 #[derive(Clone, Debug)]
-pub struct RingSwitchedPCS<'a, K, L, MT>
+pub struct RingSwitchedBasefold<'a, K, L, MT>
 where
     K: Field,
     L: Field + ExtensionField<K>,
@@ -24,7 +24,7 @@ where
     _phantom: PhantomData<(K, L)>,
 }
 
-impl<'a, K, L, MT> RingSwitchedPCS<'a, K, L, MT>
+impl<'a, K, L, MT> RingSwitchedBasefold<'a, K, L, MT>
 where
     K: Field,
     L: Field + ExtensionField<K>,
@@ -79,7 +79,7 @@ where
     }
 }
 
-impl<'a, K, L, MT> PCSProver<'a, L, MT> for RingSwitchedPCS<'a, K, L, MT>
+impl<'a, K, L, MT> PCSProver<'a, L, MT> for RingSwitchedBasefold<'a, K, L, MT>
 where
     K: Field,
     L: Field + ExtensionField<K>,
@@ -163,7 +163,7 @@ where
 {
     profile!("verify_ring_switched_pcs_non_interactive");
 
-    let packed_mle_commit = RingSwitchedPCS::<'a, K, L, MT>::read_commitment(transcript)?; // TODO replace w/ self type once in trait
+    let packed_mle_commit = RingSwitchedBasefold::<'a, K, L, MT>::read_commitment(transcript)?; // TODO replace w/ self type once in trait
     
     let kappa = L::LOG_DEGREE;
     let relative_degree = 1 << L::LOG_DEGREE; 
@@ -261,7 +261,7 @@ mod tests {
         small_field_log_n: usize,
         inv_log_rate: usize,
         num_fri_queries: usize,
-    ) -> RingSwitchedPCS<'a, K, L, MT> {
+    ) -> RingSwitchedBasefold<'a, K, L, MT> {
         let mut rng = StdRng::seed_from_u64(0u64);
 
         // extension degree parameters
@@ -288,7 +288,7 @@ mod tests {
             false => inner_product(&eval_point_tensor, &lifted_small_field_mle) + L::ONE,
         };
 
-        RingSwitchedPCS::new(
+        RingSwitchedBasefold::new(
             packed_mle,
             eval_point,
             eval_claim,
