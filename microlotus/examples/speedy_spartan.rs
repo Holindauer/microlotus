@@ -1,112 +1,87 @@
 use rand::{rngs::StdRng, SeedableRng};
 use microlotus::{
     field::{fermat::FermatPrimeField, fermat_tower::FermatTower, field::Field},
-    iopp::{
-        random_foldable_code::RandomFoldableCode,
-        merkle_tree::MerkleTreeKeccak,
-    },
-    core::transcript::ProverTranscript,
-    snark::{
-        speedy_spartan::{SpeedySpartan, SpeedySpartanProver},
-        circuit::{Circuit, Gate, plonkish_satisfiability_check},
-    },
+    iopp::{random_foldable_code::RandomFoldableCode, merkle_tree::MerkleTreeKeccak,},
+    snark::{speedy_spartan::{SpeedySpartan, SpeedySpartanProver, preprocess_circuit_basefold, PreprocessedCircuit}, circuit::{Circuit, Gate}},
     pcs::basefold::Basefold,
 };
 
 type F = FermatTower<FermatPrimeField>;
 type MT = MerkleTreeKeccak;
 
+// FRI parameters
 const INV_LOG_RATE: usize = 1;
 const NUM_FRI_QUERIES: usize = 10;
-const LOG_CIRCUIT_SIZE: usize = 6;
+
+// Circuit parameters
+const LOG_N_GATES: usize = 6;
+const N_GATES: usize = 1 << LOG_N_GATES;
 const NUM_IO_GATES: usize = 2;
+const N_GATES_EXCLUDING_IO: usize = N_GATES - NUM_IO_GATES;
 
 fn main() {
-    // let mut rng = StdRng::seed_from_u64(0u64);
+    let mut rng = StdRng::seed_from_u64(0u64);
 
-    // let _guard = tracing_profile::init_tracing().unwrap();
+    // IO gates
+    let (input_a, input_b) = (F::random(&mut rng), F::random(&mut rng));
+    let mut gates = vec![Gate::<F>::constant(input_a), Gate::<F>::constant(input_b)];
 
-    // let _span = tracing::debug_span!("build circuit").entered();
+    // Add/Mul Gates
+    for i in 0..N_GATES_EXCLUDING_IO {
+        if i % 2 == 0 { gates.push(Gate::<F>::mul(i, i)); } 
+        else { gates.push(Gate::<F>::add(i, i)); }
+    }
 
-    // let circuit_size = 1 << LOG_CIRCUIT_SIZE;
-    // let num_io_gates = NUM_IO_GATES;
-    // let circuit_size_excluding_io = circuit_size - num_io_gates;
+    let circuit = Circuit::new(gates);
+    let witness = circuit.z.clone();
 
-    // let mut gates = vec![
-    //     Gate::<F>::constant(F::random(&mut rng)),
-    //     Gate::<F>::constant(F::random(&mut rng)),
-    // ];
-    // for i in 0..circuit_size_excluding_io {
-    //     if i % 2 == 0 { gates.push(Gate::<F>::mul(i, i)); } 
-    //     else { gates.push(Gate::<F>::add(i, i)); }
-    // }
-    // let circuit = Circuit::new(gates);
+    let witness_log_size = witness.len().ilog2() as usize;
+    let addr_poly_log_size = (circuit.A.len().ilog2() as usize) + circuit.A[0].len().ilog2() as usize;
 
-    // drop(_span);
 
-    // let _span = tracing::debug_span!("check plonkish circuit satisfiability").entered();
-    // assert!(plonkish_satisfiability_check(
-    //     &circuit.A, 
-    //     &circuit.B, 
-    //     &circuit.C, 
-    //     &circuit.z, 
-    //     &circuit.q_m, 
-    //     &circuit.q_l, 
-    //     &circuit.q_r, 
-    //     &circuit.q_o, 
-    //     &circuit.q_c
-    // ));
-    // drop(_span);
+    // encoding scheme for preprocessing/circuit commitment
+    let encoding_scheme_address = 
+        RandomFoldableCode::new(addr_poly_log_size, INV_LOG_RATE, &mut rng);
 
-    // let _span = tracing::debug_span!("init encoding schemes").entered();
-
-    // let mut prover_transcript = ProverTranscript::<F>::new(0u64);
-
-    // let fri_log_size_address = (circuit.A.len().ilog2() as usize) * 2; 
-    // let fri_log_size_witness = circuit.A.len().ilog2() as usize;
-
-    // let encoding_scheme_address = RandomFoldableCode::new(fri_log_size_address, INV_LOG_RATE, &mut rng);
-    // let encoding_scheme_witness = RandomFoldableCode::new(fri_log_size_witness, INV_LOG_RATE, &mut rng);
-
-    // drop(_span);
-
-    // let _span = tracing::debug_span!("commit").entered();
-
-    // let prover = SpeedySpartan::<F, MerkleTreeKeccak, Basefold<F, MerkleTreeKeccak>>::commit(
-    //     circuit.clone(),
-    //     INV_LOG_RATE, 
-    //     &encoding_scheme_witness,
-    //     &encoding_scheme_address,
-    //     &mut prover_transcript,
-    //     NUM_FRI_QUERIES
-    // );
-
-    // drop(_span);
-
-    // let _span = tracing::debug_span!("prove").entered();
-
-    // SpeedySpartan::<F, MT, Basefold<F, MT>>::prove_non_interactive(
-    //     circuit.clone(),
-    //     &circuit.z,
-    //     &mut prover_transcript,
-    //     prover.basefold_witness,
-    //     prover.basefold_A,
-    //     prover.basefold_B,
-    //     prover.basefold_C,
-    // ).unwrap();
+    // Preprocess/commit to circuit
+    let mut preprocessed_circuit: PreprocessedCircuit<F, MT, Basefold<F, MT>> = 
+        preprocess_circuit_basefold::<F, MT, Basefold<F, MT>>(
+            circuit.clone(), 
+            INV_LOG_RATE, 
+            NUM_FRI_QUERIES, 
+            &encoding_scheme_address
+        ).unwrap();
     
-    // drop(_span);
+    // encoding scheme for witness commitment
+    let encoding_scheme_witness = 
+        RandomFoldableCode::new(witness_log_size, INV_LOG_RATE, &mut rng);
 
-    // let _span = tracing::debug_span!("verify").entered();
+    // Commit to witness
+    let prover = 
+        SpeedySpartan::<F, MT, Basefold<F, MT>>::commit(
+            witness,
+            INV_LOG_RATE, 
+            &encoding_scheme_witness,
+            &mut preprocessed_circuit.transcript,
+            NUM_FRI_QUERIES
+        );
 
-    // let mut verifier_transcript = prover_transcript.to_verifier();
-    // SpeedySpartan::<F, MT, Basefold<F, MT>>::verify_non_interactive(
-    //     &circuit,
-    //     &mut verifier_transcript, 
-    //     NUM_FRI_QUERIES, 
-    //     &encoding_scheme_witness,
-    //     &encoding_scheme_address,
-    // ).unwrap();
+    // Prove
+    let mut verifier_transcript = 
+        SpeedySpartan::<F, MT, Basefold<F, MT>>::prove_non_interactive(
+            preprocessed_circuit.clone(),
+            &circuit.z,
+            prover.basefold_witness,
+        ).unwrap();
 
-    // drop(_span);
+    // Verify
+    SpeedySpartan::<F, MT, Basefold<F, MT>>::verify_non_interactive(
+        preprocessed_circuit,
+        &mut verifier_transcript, 
+        NUM_FRI_QUERIES, 
+        &encoding_scheme_witness,
+        &encoding_scheme_address,
+    ).unwrap();
+
+    println!("Proof Verification successful");
 }
