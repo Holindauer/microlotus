@@ -2,16 +2,17 @@ use clap::Parser;
 use microlotus::{
     field::{field::Field, fermat::FermatPrimeField, fermat_tower::FermatTower},
     utils::{random_mle, tensor_expand},
-    interleaved_zerocheck_fri_multilinear::{
-        BatchedInterleavedZerocheckProver, 
-        verify_interleaved_zerocheck_fri_non_interactive_batched_proof
+    sumcheck::{
+        interleaved_zerocheck_fri_multilinear::{
+            BatchedInterleavedZerocheckProver, 
+            verify_interleaved_zerocheck_fri_non_interactive_batched_proof
+        },
+        sumcheck::FoldDirection,
     },
     merkle_tree::MerkleTreeKeccak,
-    sumcheck::FoldDirection,
     random_foldable_code::RandomFoldableCode,
     transcript::ProverTranscript,
-    basefold::BasefoldProver,
-    pcs::lift_small_to_large_field,
+    pcs::packed_basefold::lift_small_to_large_field,
 };
 use rand::{rngs::StdRng, SeedableRng};
 

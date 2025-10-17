@@ -2,12 +2,13 @@ use clap::Parser;
 use microlotus::{
     field::{fermat::FermatPrimeField, fermat_tower::FermatTower},
     utils::random_mle,
-    interleaved_sumcheck_fri_linear::{BatchedInterleavedSumcheckProver, verify_interleaved_sumcheck_fri_batched},
+    sumcheck::{
+        interleaved_sumcheck_fri_linear::{BatchedInterleavedSumcheckProver, verify_interleaved_sumcheck_fri_batched},
+        sumcheck::FoldDirection,
+    },
     merkle_tree::MerkleTreeKeccak,
-    sumcheck::FoldDirection,
     random_foldable_code::RandomFoldableCode,
     transcript::ProverTranscript,
-    basefold::BasefoldProver,
 };
 use rand::{rngs::StdRng, SeedableRng};
 

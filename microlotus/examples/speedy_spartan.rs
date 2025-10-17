@@ -2,13 +2,15 @@ use rand::{rngs::StdRng, SeedableRng};
 use microlotus::{
     field::{fermat::FermatPrimeField, fermat_tower::FermatTower, field::Field},
     merkle_tree::MerkleTreeKeccak,
-    speedy_spartan::{SpeedySpartanProver, verify_non_interactive},
+    speedy_spartan::{SpeedySpartan, SpeedySpartanProver},
     random_foldable_code::RandomFoldableCode,
     transcript::ProverTranscript,
     circuit::{Circuit, Gate, plonkish_satisfiability_check},
+    pcs::basefold::Basefold,
 };
 
 type F = FermatTower<FermatPrimeField>;
+type MT = MerkleTreeKeccak;
 
 const INV_LOG_RATE: usize = 1;
 const NUM_FRI_QUERIES: usize = 10;
@@ -66,7 +68,7 @@ fn main() {
 
     let _span = tracing::debug_span!("commit").entered();
 
-    let prover = SpeedySpartanProver::<F, MerkleTreeKeccak>::new(
+    let prover = SpeedySpartan::<F, MerkleTreeKeccak, Basefold<F, MerkleTreeKeccak>>::commit(
         circuit.clone(),
         INV_LOG_RATE, 
         &encoding_scheme_witness,
@@ -79,13 +81,22 @@ fn main() {
 
     let _span = tracing::debug_span!("prove").entered();
 
-    prover.prove_non_interactive(&mut prover_transcript).unwrap();
-
+    SpeedySpartan::<F, MT, Basefold<F, MT>>::prove_non_interactive(
+        circuit.clone(),
+        &circuit.z,
+        &mut prover_transcript,
+        prover.basefold_witness,
+        prover.basefold_A,
+        prover.basefold_B,
+        prover.basefold_C,
+    ).unwrap();
+    
     drop(_span);
 
     let _span = tracing::debug_span!("verify").entered();
+
     let mut verifier_transcript = prover_transcript.to_verifier();
-    verify_non_interactive(
+    SpeedySpartan::<F, MT, Basefold<F, MT>>::verify_non_interactive(
         &circuit,
         &mut verifier_transcript, 
         NUM_FRI_QUERIES, 

@@ -1,13 +1,13 @@
 use crate::{
     utils::{Error, fold_codeword_high_to_low},
     profile, field::{field::Field, extension_field::ExtensionField}, 
-    sumcheck::{SumcheckProver, FoldDirection, check_round_msg_consistency_quadratic},
-    basefold::BasefoldProver, 
+    sumcheck::sumcheck::{SumcheckProver, FoldDirection, check_round_msg_consistency_quadratic},
+    pcs::basefold::BasefoldProver, 
     transcript::{ProverTranscript, VerifierTranscript},
     random_foldable_code::RandomFoldableCode,
     fri::{FRI, FRIProver, verify_fri_queries},
     merkle_tree::{MerkleTree, KeccakDigest},
-    mlecheck::MleCheckProver,
+    sumcheck::mlecheck::MleCheckProver,
 };
 use std::marker::PhantomData;
 
@@ -77,33 +77,8 @@ where
         profile!("BatchedInterleavedSumcheck::sum_composition");
         (0..p.len()).fold(K::ZERO, |sum, i| sum + p[i] * q[i])
     }
-}
 
-impl<'a, F, K, MT> BasefoldProver<K> for BatchedInterleavedSumcheckProver<'a, F, K, MT> 
-where 
-    F: Field,
-    K: ExtensionField<F>,
-    MT: MerkleTree,
-{
-    fn execute(&mut self) -> Result<Vec<K>, Error> {
-        Ok(self.mlecheck_prover.execute()?)
-    }
-    
-    fn fold(&mut self, challenge: K, transcript: &mut ProverTranscript<K>) -> Result<(), Error> {
-        self.mlecheck_prover.fold(challenge)?;
-        self.fri.fold(challenge, transcript)?;
-        Ok(())
-    }
-    
-    fn finalize(self, transcript: &mut ProverTranscript<K>) -> Result<(Vec<K>, Vec<K>), Error>{
-
-        let zerocheck_final_claim = self.mlecheck_prover.finalize()?;
-        let fri_final_oracle = self.fri.finalize(transcript)?;
-
-        Ok((vec![fri_final_oracle], zerocheck_final_claim))
-    }
-
-    fn prove_non_interactive(&mut self, transcript: &mut ProverTranscript<K>) -> Result<(), Error> {
+    pub fn prove_non_interactive(&mut self, transcript: &mut ProverTranscript<K>) -> Result<(), Error> {
         profile!("BatchedInterleavedSumcheck::prove_non_interactive");
 
         let mut claim = self.claim;
@@ -132,6 +107,31 @@ where
         self.fri.prove_queries(self.num_fri_queries, transcript).unwrap();
 
         Ok(())
+    }
+}
+
+impl<'a, F, K, MT> BasefoldProver<K> for BatchedInterleavedSumcheckProver<'a, F, K, MT> 
+where 
+    F: Field,
+    K: ExtensionField<F>,
+    MT: MerkleTree,
+{
+    fn execute(&mut self) -> Result<Vec<K>, Error> {
+        Ok(self.mlecheck_prover.execute()?)
+    }
+    
+    fn fold(&mut self, challenge: K, transcript: &mut ProverTranscript<K>) -> Result<(), Error> {
+        self.mlecheck_prover.fold(challenge)?;
+        self.fri.fold(challenge, transcript)?;
+        Ok(())
+    }
+    
+    fn finalize(self, transcript: &mut ProverTranscript<K>) -> Result<(Vec<K>, Vec<K>), Error>{
+
+        let zerocheck_final_claim = self.mlecheck_prover.finalize()?;
+        let fri_final_oracle = self.fri.finalize(transcript)?;
+
+        Ok((vec![fri_final_oracle], zerocheck_final_claim))
     }
 }
 

@@ -2,10 +2,14 @@ use clap::Parser;
 use rand::{SeedableRng, rngs::StdRng};
 use microlotus::{
     field::{extension_field::ExtensionField, fermat::FermatPrimeField, fermat_tower::FermatTower, field::Field},    
-    pcs::{RingSwitchedPCS, large_to_small_field_mle, lift_small_to_large_field, verify_ring_switched_pcs_non_interactive},
+    pcs::{
+        packed_basefold::{RingSwitchedPCS, large_to_small_field_mle, lift_small_to_large_field, verify_ring_switched_pcs_non_interactive},
+        pcs::PCSProver,
+    },
     random_foldable_code::RandomFoldableCode,
     transcript::ProverTranscript,
     utils::{inner_product, tensor_expand},
+    merkle_tree::MerkleTreeKeccak,
 };
 
 #[derive(Parser, Debug)]
@@ -23,7 +27,7 @@ struct Args {
 
 type F = FermatPrimeField;
 type K = FermatTower<F>;
-
+type MT = MerkleTreeKeccak;
 fn main() {
     let args = Args::parse();
     println!(
@@ -60,16 +64,22 @@ fn main() {
 
 	let _guard = tracing_profile::init_tracing().unwrap();
 
-    let _span = tracing::debug_span!("ring switched pcs setup").entered();
-    let pcs = RingSwitchedPCS::new(
-        packed_mle,
+    let _span = tracing::debug_span!("commit").entered();
+
+    let mut transcript: ProverTranscript<K> = ProverTranscript::new(seed);
+    
+    let mut pcs = RingSwitchedPCS::<'_, F, K, MT>::new( // TODO: should this be outside of the commit span?
+        packed_mle.clone(),
         eval_point,
         eval_claim,
         args.log_n,
         args.inv_log_rate,
         args.num_fri_queries,
-        encoding_scheme.clone(),
+        &encoding_scheme,
     );
+
+    pcs.commit(&packed_mle, &encoding_scheme, &mut transcript).unwrap();
+    
     drop(_span);
 
     // prove
@@ -85,7 +95,7 @@ fn main() {
 
     // verify
     let _span = tracing::debug_span!("ring switched pcs verify").entered();
-    verify_ring_switched_pcs_non_interactive(
-        &mut verifier_transcript, encoding_scheme, args.num_fri_queries).unwrap();
+    verify_ring_switched_pcs_non_interactive::<F, K, MT>(
+        &mut verifier_transcript, &encoding_scheme, args.num_fri_queries).unwrap();
     drop(_span);
 }

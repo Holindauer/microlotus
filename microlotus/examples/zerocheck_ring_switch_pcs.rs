@@ -3,11 +3,15 @@ use rand::{rngs::StdRng, SeedableRng};
 use microlotus::{
     field::{field::Field, fermat::FermatPrimeField, fermat_tower::FermatTower, extension_field::ExtensionField},
     utils::{random_mle, tensor_expand},
-    zerocheck::{ZerocheckProver, verify_zerocheck_non_interactive_proof},
-    sumcheck::FoldDirection,
+    sumcheck::zerocheck::{ZerocheckProver, verify_zerocheck_non_interactive_proof},
+    sumcheck::sumcheck::FoldDirection,
     random_foldable_code::RandomFoldableCode,
     transcript::ProverTranscript,
-    pcs::{RingSwitchedPCS, large_to_small_field_mle, lift_small_to_large_field, verify_ring_switched_pcs_non_interactive},
+    pcs::{
+        packed_basefold::{RingSwitchedPCS, large_to_small_field_mle, lift_small_to_large_field, verify_ring_switched_pcs_non_interactive},
+        pcs::PCSProver,
+    },
+    merkle_tree::MerkleTreeKeccak,
 };
 
 #[derive(Parser, Debug)]
@@ -25,6 +29,7 @@ struct Args {
 
 type F = FermatPrimeField;
 type K = FermatTower<F>;
+type MT = MerkleTreeKeccak;
 
 const FOLD_DIRECTION: FoldDirection = FoldDirection::HighToLow;
 
@@ -108,39 +113,37 @@ fn main() {
     fold_challenges.reverse();
 
     // prove reductions...
-    let pcs_prover_a = RingSwitchedPCS::new(
-        a_packed,
+    let pcs_prover_a = RingSwitchedPCS::<'_, F, K, MT>::new(
+        a_packed.clone(),
         fold_challenges.clone(),
         final_msg[0],
         args.n_vars,
         args.inv_log_rate,
         args.num_fri_queries,
-        encoding_scheme.clone()
+        &encoding_scheme,
     );
+    pcs_prover_a.prove_non_interactive(&mut prover_transcript).unwrap();
 
-    let pcs_prover_b = RingSwitchedPCS::new(
-        b_packed,
+    let pcs_prover_b = RingSwitchedPCS::<'_, F, K, MT>::new(
+        b_packed.clone(),
         fold_challenges.clone(),
         final_msg[1],
         args.n_vars,
         args.inv_log_rate,
         args.num_fri_queries,
-        encoding_scheme.clone()
+        &encoding_scheme,
     );
+    pcs_prover_b.prove_non_interactive(&mut prover_transcript).unwrap();
 
-    let pcs_prover_c = RingSwitchedPCS::new(
-        c_packed,
+    let pcs_prover_c = RingSwitchedPCS::<'_, F, K, MT>::new(
+        c_packed.clone(),
         fold_challenges,
         final_msg[2],
         args.n_vars,
         args.inv_log_rate,
         args.num_fri_queries,
-        encoding_scheme.clone()
+        &encoding_scheme,
     );
-
-    // prove each opening
-    pcs_prover_a.prove_non_interactive(&mut prover_transcript).unwrap();
-    pcs_prover_b.prove_non_interactive(&mut prover_transcript).unwrap();
     pcs_prover_c.prove_non_interactive(&mut prover_transcript).unwrap();
 
     drop(_span);
@@ -158,21 +161,21 @@ fn main() {
         &mut verifier_transcript, args.n_vars).unwrap();
 
     // verify each pcs proof 
-    verify_ring_switched_pcs_non_interactive::<F,K>(
+    verify_ring_switched_pcs_non_interactive::<F, K, MT>(
         &mut verifier_transcript, 
-        encoding_scheme.clone(), 
+        &encoding_scheme, 
         args.num_fri_queries
     ).unwrap();
 
-    verify_ring_switched_pcs_non_interactive::<F,K>(
+    verify_ring_switched_pcs_non_interactive::<F, K, MT>(
         &mut verifier_transcript, 
-        encoding_scheme.clone(), 
+        &encoding_scheme, 
         args.num_fri_queries
     ).unwrap();
 
-    verify_ring_switched_pcs_non_interactive::<F,K>(
+    verify_ring_switched_pcs_non_interactive::<F, K, MT>(
         &mut verifier_transcript, 
-        encoding_scheme.clone(), 
+        &encoding_scheme, 
         args.num_fri_queries
     ).unwrap();
 }

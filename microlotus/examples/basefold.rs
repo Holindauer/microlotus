@@ -2,7 +2,10 @@ use clap::Parser;
 use rand::{SeedableRng, rngs::StdRng};
 use microlotus::{
     field::{fermat::FermatPrimeField, fermat_tower::FermatTower, field::Field}, 
-    basefold::{Basefold, BasefoldProver, verify_basefold_non_interactive_proof, check_fri_sumcheck_consistency},
+    pcs::{
+        basefold::{Basefold, verify_basefold_non_interactive_proof, check_fri_sumcheck_consistency},
+        pcs::PCSProver,
+    },
     random_foldable_code::RandomFoldableCode,
     transcript::ProverTranscript,
     utils::{inner_product, tensor_expand, eq_r_eval},
@@ -58,17 +61,14 @@ fn main() {
     let mut transcript: ProverTranscript<L> = ProverTranscript::new(seed);
 
     // commit
-    let _span = tracing::debug_span!("basefold init (commit)").entered();
+    let _span = tracing::debug_span!("basefold commit").entered();
+
     let mut basefold_prover = Basefold::<'_, L, MerkleTreeKeccak>::new(
-        args.log_n, 
-        args.inv_log_rate, 
-        mle, 
-        eval_point_tensor, 
-        eval_claim, 
-        &encoding_scheme,
-        &mut transcript,
-        args.num_fri_queries,
-    );
+        args.log_n, args.inv_log_rate, args.num_fri_queries);
+
+    basefold_prover.commit(&mle, &encoding_scheme, &mut transcript).unwrap();
+    basefold_prover.set_eval_claim(eval_claim, mle, eval_point_tensor);
+    
     drop(_span);
 
     // prove
@@ -84,13 +84,16 @@ fn main() {
     // verify basefold
     let _span = tracing::debug_span!("basefold pcs verify").entered();
 
-    let (fri_final_oracle, sumcheck_final_claim, basefold_challenges) = verify_basefold_non_interactive_proof(
-        eval_claim, 
-        args.log_n, 
-        args.num_fri_queries,
-        &encoding_scheme, 
-        &mut verifier_transcript,
-    );
+    let commitment = Basefold::<L, MerkleTreeKeccak>::read_commitment(&mut verifier_transcript).unwrap();
+    let (fri_final_oracle, sumcheck_final_claim, basefold_challenges) = 
+        verify_basefold_non_interactive_proof(
+            eval_claim, 
+            args.log_n, 
+            args.num_fri_queries,
+            &encoding_scheme, 
+            &mut verifier_transcript,
+            commitment,
+        );
     
     // fri folds high to low atm so we need to reverse the challenges
     let mut rev_basefold_challenges: Vec<L> = basefold_challenges.to_vec();

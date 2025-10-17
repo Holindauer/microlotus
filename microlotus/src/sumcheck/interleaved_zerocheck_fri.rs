@@ -1,13 +1,13 @@
 use crate::{
     utils::{eq_r_eval, tensor_expand, Error},
     profile, field::{field::Field, extension_field::ExtensionField}, 
-    sumcheck::{SumcheckProver, FoldDirection, check_round_msg_consistency_quadratic},
-    basefold::BasefoldProver, 
+    sumcheck::sumcheck::{SumcheckProver, FoldDirection, check_round_msg_consistency_quadratic},
+    pcs::basefold::BasefoldProver, 
     transcript::{ProverTranscript, VerifierTranscript},
     random_foldable_code::RandomFoldableCode,
     fri::{FRI, FRIProver, verify_fri_queries},
     merkle_tree::{MerkleTree, KeccakDigest},
-    zerocheck::{ZerocheckProver},
+    sumcheck::zerocheck::{ZerocheckProver},
 };
 
 /// Interleaved Zerocheck/FRI Prover
@@ -81,40 +81,8 @@ where
             sum + ((a[i] * b[i]) - c[i]) * eq_zerocheck_challenge[i]
         })
     }
-}
 
-impl<'a, F, K, MT> BasefoldProver<K> for InterleavedZerocheckFRIProver<'a, F, K, MT> 
-where 
-    F: Field,
-    K: ExtensionField<F>,
-    MT: MerkleTree,
-{
-    fn execute(&mut self) -> Result<Vec<K>, Error> {
-        Ok(self.zerocheck_prover.execute()?)
-    }
-    
-    fn fold(&mut self, challenge: K, transcript: &mut ProverTranscript<K>) -> Result<(), Error> {
-        self.zerocheck_prover.fold(challenge)?;
-        self.fri_a.fold(challenge, transcript)?;
-        self.fri_b.fold(challenge, transcript)?;
-        self.fri_c.fold(challenge, transcript)?;
-        Ok(())
-    }
-    
-    fn finalize(self, transcript: &mut ProverTranscript<K>) -> Result<(Vec<K>, Vec<K>), Error>{
-
-        // finalize zerocheck sumcheck
-        let zerocheck_final_claim = self.zerocheck_prover.finalize()?;
-
-        // finalize each FRI instance
-        let fri_a_final_oracle = self.fri_a.finalize(transcript)?;
-        let fri_b_final_oracle = self.fri_b.finalize(transcript)?;
-        let fri_c_final_oracle = self.fri_c.finalize(transcript)?;
-
-        Ok((vec![fri_a_final_oracle, fri_b_final_oracle, fri_c_final_oracle], zerocheck_final_claim))
-    }
-
-    fn prove_non_interactive(&mut self, transcript: &mut ProverTranscript<K>) -> Result<(), Error> {
+    pub fn prove_non_interactive(&mut self, transcript: &mut ProverTranscript<K>) -> Result<(), Error> {
         profile!("InterleavedZerocheckFRIProver::prove_non_interactive");
 
         let mut claim = K::ZERO;
@@ -148,6 +116,38 @@ where
         self.fri_c.prove_queries(self.num_fri_queries, transcript).unwrap();
 
         Ok(())
+    }
+}
+
+impl<'a, F, K, MT> BasefoldProver<K> for InterleavedZerocheckFRIProver<'a, F, K, MT> 
+where 
+    F: Field,
+    K: ExtensionField<F>,
+    MT: MerkleTree,
+{
+    fn execute(&mut self) -> Result<Vec<K>, Error> {
+        Ok(self.zerocheck_prover.execute()?)
+    }
+    
+    fn fold(&mut self, challenge: K, transcript: &mut ProverTranscript<K>) -> Result<(), Error> {
+        self.zerocheck_prover.fold(challenge)?;
+        self.fri_a.fold(challenge, transcript)?;
+        self.fri_b.fold(challenge, transcript)?;
+        self.fri_c.fold(challenge, transcript)?;
+        Ok(())
+    }
+    
+    fn finalize(self, transcript: &mut ProverTranscript<K>) -> Result<(Vec<K>, Vec<K>), Error>{
+
+        // finalize zerocheck sumcheck
+        let zerocheck_final_claim = self.zerocheck_prover.finalize()?;
+
+        // finalize each FRI instance
+        let fri_a_final_oracle = self.fri_a.finalize(transcript)?;
+        let fri_b_final_oracle = self.fri_b.finalize(transcript)?;
+        let fri_c_final_oracle = self.fri_c.finalize(transcript)?;
+
+        Ok((vec![fri_a_final_oracle, fri_b_final_oracle, fri_c_final_oracle], zerocheck_final_claim))
     }
 }
 
@@ -216,7 +216,7 @@ mod tests {
         field::{fermat::FermatPrimeField, fermat_tower::FermatTower},
         utils::{random_mle, tensor_expand},
         merkle_tree::MerkleTreeKeccak,
-        pcs::lift_small_to_large_field,
+        pcs::packed_basefold::lift_small_to_large_field,
     };
     use rand::{rngs::StdRng, SeedableRng};
 
