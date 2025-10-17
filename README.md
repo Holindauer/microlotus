@@ -37,11 +37,22 @@ Release build with perfetto call stack instrumentation
     # profile multi threaded
     RUSTFLAGS="-C target-cpu=native" cargo run --example pcs --release --featues "profile,parallel" 
 
+# Benchmarks
+
+The examples directory contains standalone binaries for end invocations of the protocols implemented in this library.
+
 To run all examples under shared parameters,
 
-    cd examples
-    ./run_examples.sh
+### Run All Single Threaded Examples
 
+    cd examples
+    ./run_examples.sh --log-n=16 --inv-log-rate=1 --num-fri-queries=10 --multi-threaded=false --profile=false
+
+### Run All Multi Threaded Examples
+
+    cd examples
+    ./run_examples.sh --log-n=16 --inv-log-rate=1 --num-fri-queries=10 --multi-threaded=true --profile=false
+    
 # Crate Structure
     .
     ├── core

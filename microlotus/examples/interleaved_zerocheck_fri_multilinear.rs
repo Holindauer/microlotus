@@ -1,21 +1,9 @@
 use clap::Parser;
 use microlotus::{
     field::{field::Field, fermat::FermatPrimeField, fermat_tower::FermatTower},
-    sumcheck::{
-        interleaved_zerocheck_fri_multilinear::{
-            BatchedInterleavedZerocheckProver, 
-            verify_interleaved_zerocheck_fri_non_interactive_batched_proof
-        },
-        sumcheck::FoldDirection,
-    },
-    iopp::{
-        random_foldable_code::RandomFoldableCode,
-        merkle_tree::MerkleTreeKeccak,
-    },
-    core::{
-        transcript::ProverTranscript,
-        utils::{random_mle, tensor_expand},
-    },
+    sumcheck::{interleaved_zerocheck_fri_multilinear::{BatchedInterleavedZerocheckProver, verify_interleaved_zerocheck_fri_non_interactive_batched_proof}, sumcheck::FoldDirection},
+    iopp::{random_foldable_code::RandomFoldableCode, merkle_tree::MerkleTreeKeccak},
+    core::{transcript::ProverTranscript, utils::tensor_expand, test_utils::random_mle},
     pcs::ring_switching::lift_small_to_large_field,
 };
 use rand::{rngs::StdRng, SeedableRng};
@@ -46,8 +34,7 @@ fn main() {
         args.n_vars, args.inv_log_rate, args.num_fri_queries
     );
 
-    let seed = 0u64;
-    let mut rng = StdRng::seed_from_u64(0);
+    let mut rng = StdRng::seed_from_u64(0u64);
 
     // a * b - c = 0
     let a = random_mle::<F>(&mut rng, args.n_vars);
@@ -75,7 +62,7 @@ fn main() {
 
     assert_eq!(sum_zerocheck_composition, K::ZERO);
 
-    let mut transcript = ProverTranscript::<K>::new(seed);
+    let mut transcript = ProverTranscript::<K>::new(0u64);
 
     let encoding_scheme = RandomFoldableCode::new(args.n_vars + 2, args.inv_log_rate, &mut rng);
 

@@ -1,22 +1,10 @@
 use crate::{
     field::Field,
     sumcheck::sumcheck::{check_round_msg_consistency_quadratic, check_round_msg_consistency_quartic},
-    core::{
-        transcript::{ProverTranscript, VerifierTranscript},
-        utils::{flatten_matrix, Error, tensor_expand, fold_mle_low_to_high, inner_product, eq_r_eval},
-    },
-    iopp::{
-        merkle_tree::{MerkleTree, KeccakDigest},
-        random_foldable_code::RandomFoldableCode,
-    },
-    snark::{
-        circuit::Circuit,
-        shout::{round_message_k_variables, round_message_j_variables},
-    },
-    pcs::{
-        basefold::{check_fri_sumcheck_consistency, Basefold, verify_basefold_non_interactive_proof},
-        pcs::PCSProver,
-    },
+    core::{transcript::{ProverTranscript, VerifierTranscript}, utils::{flatten_matrix, Error, tensor_expand, fold_mle_low_to_high, inner_product, eq_r_eval}},
+    iopp::{merkle_tree::{MerkleTree, KeccakDigest}, random_foldable_code::RandomFoldableCode},
+    snark::{circuit::Circuit, shout::{round_message_k_variables, round_message_j_variables}},
+    pcs::{basefold::{check_fri_sumcheck_consistency, Basefold, verify_basefold_non_interactive_proof}, pcs::PCSProver},
     profile,
 };
 use std::marker::PhantomData;
@@ -33,21 +21,21 @@ where
     MT: MerkleTree,
     PCS: PCSProver<'a, F, MT>,
 {
-    transcript: ProverTranscript<F>,
-    pcs_addr_A: PCS,
-    pcs_addr_B: PCS,
-    pcs_addr_C: PCS,
-    addr_A: Vec<F>,
-    addr_B: Vec<F>,
-    addr_C: Vec<F>,
-    A: Vec<Vec<F>>,
-    B: Vec<Vec<F>>,
-    C: Vec<Vec<F>>,
-    q_l: Vec<F>,
-    q_r: Vec<F>,
-    q_o: Vec<F>,
-    q_m: Vec<F>,
-    q_c: Vec<F>,
+    pub transcript: ProverTranscript<F>,
+    pub pcs_addr_A: PCS,
+    pub pcs_addr_B: PCS,
+    pub pcs_addr_C: PCS,
+    pub addr_A: Vec<F>,
+    pub addr_B: Vec<F>,
+    pub addr_C: Vec<F>,
+    pub A: Vec<Vec<F>>,
+    pub B: Vec<Vec<F>>,
+    pub C: Vec<Vec<F>>,
+    pub q_l: Vec<F>,
+    pub q_r: Vec<F>,
+    pub q_o: Vec<F>,
+    pub q_m: Vec<F>,
+    pub q_c: Vec<F>,
     _phantom: PhantomData<&'a (F, MT, PCS, Vec<F>, Vec<F>, Vec<F>, Vec<F>, Vec<F>, Vec<F>)>,
 }
 

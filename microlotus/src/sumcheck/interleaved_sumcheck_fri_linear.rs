@@ -227,7 +227,7 @@ mod tests {
     use super::*;
     use crate::{
         field::{fermat::FermatPrimeField, fermat_tower::FermatTower, field::Field},
-        core::utils::{random_mle, fold_mle_low_to_high, fold_mle_high_to_low},
+        core::{utils::{fold_mle_low_to_high, fold_mle_high_to_low}, test_utils::random_mle},
         iopp::merkle_tree::MerkleTreeKeccak,
     };
     use rand::{rngs::StdRng, SeedableRng};

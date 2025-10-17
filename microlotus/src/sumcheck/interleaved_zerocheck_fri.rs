@@ -1,17 +1,9 @@
 use crate::{
-    core::{
-        utils::{eq_r_eval, tensor_expand, Error},
-        transcript::{ProverTranscript, VerifierTranscript}
-    },
+    core::{utils::{eq_r_eval, tensor_expand, Error}, transcript::{ProverTranscript, VerifierTranscript}},
     field::{field::Field, extension_field::ExtensionField}, 
-    sumcheck::sumcheck::{SumcheckProver, FoldDirection, check_round_msg_consistency_quadratic},
+    sumcheck::{sumcheck::{SumcheckProver, FoldDirection, check_round_msg_consistency_quadratic},zerocheck::ZerocheckProver},
     pcs::basefold::BasefoldProver, 
-    iopp::{
-        random_foldable_code::RandomFoldableCode,
-        fri::{FRI, FRIProver, verify_fri_queries},
-        merkle_tree::{MerkleTree, KeccakDigest},
-    },
-    sumcheck::zerocheck::{ZerocheckProver},
+    iopp::{random_foldable_code::RandomFoldableCode, fri::{FRI, FRIProver, verify_fri_queries}, merkle_tree::{MerkleTree, KeccakDigest},},
     profile, 
 };
 
@@ -219,7 +211,7 @@ mod tests {
     use super::*;
     use crate::{
         field::{fermat::FermatPrimeField, fermat_tower::FermatTower},
-        core::utils::{random_mle, tensor_expand},
+        core::{utils::tensor_expand, test_utils::random_mle},
         iopp::merkle_tree::MerkleTreeKeccak,
         pcs::ring_switching::lift_small_to_large_field,
     };

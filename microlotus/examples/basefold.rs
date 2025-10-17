@@ -2,18 +2,9 @@ use clap::Parser;
 use rand::{SeedableRng, rngs::StdRng};
 use microlotus::{
     field::{fermat::FermatPrimeField, fermat_tower::FermatTower, field::Field}, 
-    pcs::{
-        basefold::{Basefold, verify_basefold_non_interactive_proof, check_fri_sumcheck_consistency},
-        pcs::PCSProver,
-    },
-    core::{
-        transcript::ProverTranscript,
-        utils::{inner_product, tensor_expand, eq_r_eval},
-    },
-    iopp::{
-        random_foldable_code::RandomFoldableCode,
-        merkle_tree::MerkleTreeKeccak,
-    },
+    pcs::{basefold::{Basefold, verify_basefold_non_interactive_proof, check_fri_sumcheck_consistency}, pcs::PCSProver},
+    core::{transcript::ProverTranscript, utils::{inner_product, tensor_expand, eq_r_eval}},
+    iopp::{random_foldable_code::RandomFoldableCode, merkle_tree::MerkleTreeKeccak},
 };
 
 #[derive(Parser, Debug)]
@@ -40,8 +31,7 @@ fn main() {
         args.log_n, args.inv_log_rate, args.num_fri_queries
     );
 
-    let seed = 0u64;
-    let mut rng = StdRng::seed_from_u64(seed);
+    let mut rng = StdRng::seed_from_u64(0u64);
 
     let mle = (0..(1 << args.log_n))
         .map(|_| L::random(&mut rng))
@@ -62,21 +52,20 @@ fn main() {
 
 	let _guard = tracing_profile::init_tracing().unwrap();
 
-    let mut transcript: ProverTranscript<L> = ProverTranscript::new(seed);
-
-    // commit
-    let _span = tracing::debug_span!("basefold commit").entered();
+    let mut transcript: ProverTranscript<L> = ProverTranscript::new(0u64);
 
     let mut basefold_prover = Basefold::<'_, L, MerkleTreeKeccak>::new(
         args.log_n, args.inv_log_rate, args.num_fri_queries);
 
+    // commit
+    let _span = tracing::debug_span!("commit").entered();
     basefold_prover.commit(&mle, &encoding_scheme, &mut transcript).unwrap();
-    basefold_prover.set_eval_claim(eval_claim, mle, eval_point_tensor);
-    
     drop(_span);
 
+    basefold_prover.set_eval_claim(eval_claim, mle, eval_point_tensor);
+    
     // prove
-    let _span = tracing::debug_span!("basefold pcs prove").entered();
+    let _span = tracing::debug_span!("proof generation").entered();
     basefold_prover.prove_non_interactive(&mut transcript).unwrap();
     drop(_span);
 
@@ -86,7 +75,7 @@ fn main() {
     verifier_transcript.save_proof(&args.proof_file).unwrap();
 
     // verify basefold
-    let _span = tracing::debug_span!("basefold pcs verify").entered();
+    let _span = tracing::debug_span!("verify").entered();
 
     let commitment = Basefold::<L, MerkleTreeKeccak>::read_commitment(&mut verifier_transcript).unwrap();
     let (fri_final_oracle, sumcheck_final_claim, basefold_challenges) = 

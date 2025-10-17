@@ -1,14 +1,9 @@
 use crate::{
     field::field::Field,
-
     sumcheck::sumcheck::{FoldDirection, SumcheckProver, check_round_msg_consistency_quadratic},
     sumcheck::mlecheck::MleCheckProver,
     core::{transcript::{ProverTranscript, VerifierTranscript}, utils::Error},
-    iopp::{
-        fri::{FRIProver, FRI, verify_fri_queries},
-        random_foldable_code::RandomFoldableCode,
-        merkle_tree::{MerkleTree, KeccakDigest},
-    },
+    iopp::{fri::{FRIProver, FRI, verify_fri_queries}, random_foldable_code::RandomFoldableCode, merkle_tree::{MerkleTree, KeccakDigest}},
     pcs::pcs::PCSProver,
     profile,
 };
@@ -181,7 +176,7 @@ mod tests {
     use super::*;
     use crate::{
         field::baby_bear::BabyBearField,
-        core::utils::{inner_product, random_mle, tensor_expand, eq_r_eval},
+        core::{utils::{inner_product, tensor_expand, eq_r_eval}, test_utils::random_mle},
         iopp::merkle_tree::MerkleTreeKeccak,
     };
     use rand::{rngs::StdRng, SeedableRng};

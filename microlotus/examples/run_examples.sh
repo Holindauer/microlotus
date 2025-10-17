@@ -1,11 +1,34 @@
-export LOG_N=16
-export INV_LOG_RATE=1
-export NUM_FRI_QUERIES=10
-export SINGLE_THREADED=true
-export PROFILE=false
+LOG_N=""
+INV_LOG_RATE=""
+NUM_FRI_QUERIES=""
+MULTI_THREADED=""
+PROFILE=""
+
+# Parse cli args
+for arg in "$@"; do
+    case "$arg" in
+        --log-n=*)           LOG_N="${arg#*=}" ;;
+        --inv-log-rate=*)    INV_LOG_RATE="${arg#*=}" ;;
+        --num-fri-queries=*) NUM_FRI_QUERIES="${arg#*=}" ;;
+        --multi-threaded=*)  MULTI_THREADED="${arg#*=}" ;;
+        --profile=*)         PROFILE="${arg#*=}" ;;
+        *) echo "Unknown option: $arg"; exit 1 ;;
+    esac
+done
+
+# check all params are set
+if [[ -z "$LOG_N" || -z "$INV_LOG_RATE" || -z "$NUM_FRI_QUERIES" || -z "$MULTI_THREADED" || -z "$PROFILE" ]]; then
+    echo "Error: All parameters are required" && exit 1
+fi
+
+export LOG_N
+export INV_LOG_RATE
+export NUM_FRI_QUERIES
+export MULTI_THREADED
+export PROFILE
 
 # build examples w/ toggling for multi-threading and perfetto profiling
-if [ "$SINGLE_THREADED" = "true" ]; then
+if [ "$MULTI_THREADED" = "false" ]; then
     if [ "$PROFILE" = "true" ]; then
         RUSTFLAGS="-C target-cpu=native" cargo build --release --examples --features "profile"
     else
@@ -68,7 +91,7 @@ PERFETTO_TRACE_FILE_PATH=interleaved_sumcheck_fri_linear.perfetto-trace ../targe
     --inv-log-rate $INV_LOG_RATE \
     --proof-file interleaved_sumcheck_fri_linear.bin
 
-# interleaved zerocheck fri quadratic (quadratic packing)
+# speedy spartan basefold
 PERFETTO_TRACE_FILE_PATH=speedy_spartan_basefold.perfetto-trace ../target/release/examples/speedy_spartan \
     --n-vars $LOG_N \
     --num-fri-queries $NUM_FRI_QUERIES \
@@ -76,6 +99,4 @@ PERFETTO_TRACE_FILE_PATH=speedy_spartan_basefold.perfetto-trace ../target/releas
     --proof-file speedy_spartan_basefold.bin
 
 ls -lh *.bin
-
-rm *.bin *.perfetto-trace
-# rm *.bin
+rm -f *.bin *.perfetto-trace .last_perfetto_trace_file_path

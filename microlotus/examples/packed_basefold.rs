@@ -2,19 +2,9 @@ use clap::Parser;
 use rand::{SeedableRng, rngs::StdRng};
 use microlotus::{
     field::{extension_field::ExtensionField, fermat::FermatPrimeField, fermat_tower::FermatTower, field::Field},    
-    pcs::{
-        packed_basefold::{RingSwitchedPCS, verify_ring_switched_pcs_non_interactive},
-        ring_switching::{large_to_small_field_mle, lift_small_to_large_field},
-        pcs::PCSProver,
-    },
-    core::{
-        transcript::ProverTranscript,
-        utils::{inner_product, tensor_expand},
-    },
-    iopp::{
-        random_foldable_code::RandomFoldableCode,
-        merkle_tree::MerkleTreeKeccak,
-    },
+    pcs::{packed_basefold::{RingSwitchedPCS, verify_ring_switched_pcs_non_interactive}, ring_switching::{large_to_small_field_mle, lift_small_to_large_field}, pcs::PCSProver},
+    core::{transcript::ProverTranscript, utils::{inner_product, tensor_expand}},
+    iopp::{random_foldable_code::RandomFoldableCode, merkle_tree::MerkleTreeKeccak},
 };
 
 #[derive(Parser, Debug)]
@@ -69,10 +59,6 @@ fn main() {
 
 	let _guard = tracing_profile::init_tracing().unwrap();
 
-    let _span = tracing::debug_span!("commit").entered();
-
-    let mut transcript: ProverTranscript<K> = ProverTranscript::new(seed);
-    
     let mut pcs = RingSwitchedPCS::<'_, F, K, MT>::new( // TODO: should this be outside of the commit span?
         packed_mle.clone(),
         eval_point,
@@ -83,13 +69,15 @@ fn main() {
         &encoding_scheme,
     );
 
+    let mut transcript: ProverTranscript<K> = ProverTranscript::new(seed);
+
+    // Commit
+    let _span = tracing::debug_span!("commit").entered();
     pcs.commit(&packed_mle, &encoding_scheme, &mut transcript).unwrap();
-    
     drop(_span);
 
     // prove
-    let _span = tracing::debug_span!("ring switched pcs prove").entered();
-    let mut transcript: ProverTranscript<K> = ProverTranscript::new(seed);
+    let _span = tracing::debug_span!("prove").entered();
     pcs.prove_non_interactive(&mut transcript).unwrap();
     drop(_span);
 
@@ -99,7 +87,7 @@ fn main() {
     verifier_transcript.save_proof(&args.proof_file).unwrap();
 
     // verify
-    let _span = tracing::debug_span!("ring switched pcs verify").entered();
+    let _span = tracing::debug_span!("verify").entered();
     verify_ring_switched_pcs_non_interactive::<F, K, MT>(
         &mut verifier_transcript, &encoding_scheme, args.num_fri_queries).unwrap();
     drop(_span);
