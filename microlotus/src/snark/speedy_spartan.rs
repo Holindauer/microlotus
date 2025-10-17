@@ -1,6 +1,5 @@
 use crate::{
     field::Field,
-    circuit::Circuit,
     sumcheck::sumcheck::{check_round_msg_consistency_quadratic, check_round_msg_consistency_quartic},
     core::{
         transcript::{ProverTranscript, VerifierTranscript},
@@ -10,7 +9,10 @@ use crate::{
         merkle_tree::{MerkleTree, KeccakDigest},
         random_foldable_code::RandomFoldableCode,
     },
-    shout::{round_message_k_variables, round_message_j_variables},
+    snark::{
+        circuit::Circuit,
+        shout::{round_message_k_variables, round_message_j_variables},
+    },
     pcs::{
         basefold::{check_fri_sumcheck_consistency, Basefold, verify_basefold_non_interactive_proof},
         pcs::PCSProver,
@@ -580,9 +582,11 @@ mod tests {
     use rand::{rngs::StdRng, SeedableRng};
     use crate::{
         field::{fermat::FermatPrimeField, fermat_tower::FermatTower, field::Field},
-        circuit::{example_circuit_valid, example_circuit_invalid},
         core::utils::{tensor_expand, inner_product, fold_mle_low_to_high, flatten_matrix},
-        shout::{round_message_k_variables, round_message_j_variables},
+        snark::{
+            circuit::{example_circuit_valid, example_circuit_invalid},
+            shout::{round_message_k_variables, round_message_j_variables},
+        },
         sumcheck::sumcheck::check_round_msg_consistency_quadratic,
         iopp::merkle_tree::MerkleTreeKeccak,
     };

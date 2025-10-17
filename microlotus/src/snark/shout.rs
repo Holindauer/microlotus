@@ -81,7 +81,7 @@ pub fn round_message_j_variables<F: Field>(eq_r: &[F], addr_M: &[F], z: &[F]) ->
 mod tests {
     use rand::{rngs::StdRng, SeedableRng};
     use crate::{
-        circuit::example_circuit_valid,
+        snark::circuit::example_circuit_valid,
         field::{fermat::FermatPrimeField, fermat_tower::FermatTower, field::Field},
         core::utils::{tensor_expand, inner_product, flatten_matrix},
     };

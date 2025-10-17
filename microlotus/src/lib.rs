@@ -3,7 +3,5 @@ pub mod pcs;
 pub mod core;
 pub mod sumcheck;
 pub mod iopp;
+pub mod snark;
 pub mod tensor_algebra;
-pub mod speedy_spartan;
-pub mod shout;
-pub mod circuit;
