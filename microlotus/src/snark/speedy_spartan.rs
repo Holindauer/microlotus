@@ -1,5 +1,5 @@
 use crate::{
-    field::Field,
+    field::{Field, extension_field::ExtensionField},
     sumcheck::sumcheck::{check_round_msg_consistency_quadratic, check_round_msg_consistency_quartic},
     core::{transcript::{ProverTranscript, VerifierTranscript}, utils::{flatten_matrix, Error, tensor_expand, fold_mle_low_to_high, inner_product, eq_r_eval}},
     iopp::{merkle_tree::{MerkleTree, KeccakDigest}, random_foldable_code::RandomFoldableCode},
@@ -15,28 +15,29 @@ use std::marker::PhantomData;
 /// Commitments made by the preprocessor are assumed to be correct for a given circuit.
 #[derive(Clone)]
 #[allow(non_snake_case)]
-pub struct PreprocessedCircuit<'a, F, MT, PCS>
+pub struct PreprocessedCircuit<'a, F, K, MT, PCS>
 where
     F: Field,
+    K: ExtensionField<F> + Field,
     MT: MerkleTree,
-    PCS: PCSProver<'a, F, MT>,
+    PCS: PCSProver<'a, K, MT>,
 {
-    pub transcript: ProverTranscript<F>,
+    pub transcript: ProverTranscript<K>,
     pub pcs_addr_A: PCS,
     pub pcs_addr_B: PCS,
     pub pcs_addr_C: PCS,
-    pub addr_A: Vec<F>,
-    pub addr_B: Vec<F>,
-    pub addr_C: Vec<F>,
-    pub A: Vec<Vec<F>>,
-    pub B: Vec<Vec<F>>,
-    pub C: Vec<Vec<F>>,
-    pub q_l: Vec<F>,
-    pub q_r: Vec<F>,
-    pub q_o: Vec<F>,
-    pub q_m: Vec<F>,
-    pub q_c: Vec<F>,
-    _phantom: PhantomData<&'a (F, MT, PCS, Vec<F>, Vec<F>, Vec<F>, Vec<F>, Vec<F>, Vec<F>)>,
+    pub addr_A: Vec<K>,
+    pub addr_B: Vec<K>,
+    pub addr_C: Vec<K>,
+    pub A: Vec<Vec<K>>,
+    pub B: Vec<Vec<K>>,
+    pub C: Vec<Vec<K>>,
+    pub q_l: Vec<K>,
+    pub q_r: Vec<K>,
+    pub q_o: Vec<K>,
+    pub q_m: Vec<K>,
+    pub q_c: Vec<K>,
+    _phantom: PhantomData<&'a (F, K, MT, PCS, Vec<K>, Vec<K>, Vec<K>, Vec<K>, Vec<K>, Vec<K>)>,
 }
 
 /// Makes commitments to the the arithmetized circuit polynomials. Returns a prover
@@ -44,18 +45,19 @@ where
 /// generated the commitments. The prover recieves the transcript and pcs provers at the
 /// start of the online proof generation phase.
 #[allow(non_snake_case)]
-pub fn preprocess_circuit_basefold<'a, F, MT, PCS>(
-    circuit: Circuit<F>,
+pub fn preprocess_circuit_basefold<'a, F, K, MT, PCS>(
+    circuit: Circuit<K>,
     inv_log_rate: usize,
     num_fri_queries: usize,
-    random_foldable_code: &'a RandomFoldableCode<F>
-) -> Result<PreprocessedCircuit<'a, F, MT, Basefold<'a, F, MT>>, Error> 
+    random_foldable_code: &'a RandomFoldableCode<K>
+) -> Result<PreprocessedCircuit<'a, F, K, MT, Basefold<'a, K, MT>>, Error> 
 where
     F: Field,
+    K: ExtensionField<F> + Field,
     MT: MerkleTree,
-    PCS: PCSProver<'a, F, MT>,
+    PCS: PCSProver<'a, K, MT>,
 {
-    let mut transcript = ProverTranscript::<F>::new(0u64);
+    let mut transcript = ProverTranscript::<K>::new(0u64);
 
     let (A, B, C) = (circuit.A, circuit.B, circuit.C); 
     let (q_l, q_r, q_o, q_m, q_c) = (circuit.q_l, circuit.q_r, circuit.q_o, circuit.q_m, circuit.q_c);
@@ -64,9 +66,9 @@ where
     let (addr_A, addr_B, addr_C) = (flatten_matrix(&A), flatten_matrix(&B), flatten_matrix(&C)); 
     let log_n = addr_A.len().ilog2() as usize;
 
-    let mut pcs_addr_A = Basefold::<'_, F, MT>::new(log_n, inv_log_rate, num_fri_queries);
-    let mut pcs_addr_B = Basefold::<'_, F, MT>::new(log_n, inv_log_rate, num_fri_queries);
-    let mut pcs_addr_C = Basefold::<'_, F, MT>::new(log_n, inv_log_rate, num_fri_queries);
+    let mut pcs_addr_A = Basefold::<'_, K, MT>::new(log_n, inv_log_rate, num_fri_queries);
+    let mut pcs_addr_B = Basefold::<'_, K, MT>::new(log_n, inv_log_rate, num_fri_queries);
+    let mut pcs_addr_C = Basefold::<'_, K, MT>::new(log_n, inv_log_rate, num_fri_queries);
 
     pcs_addr_A.commit(&addr_A, &random_foldable_code, &mut transcript)?;
     pcs_addr_B.commit(&addr_B, &random_foldable_code, &mut transcript)?;
@@ -84,37 +86,38 @@ where
 
 /// SpeedySpartan SNARK prover trait
 #[allow(non_snake_case)]
-pub trait SpeedySpartanProver<'a, F, MT, PCS> 
+pub trait SpeedySpartanProver<'a, F, K, MT, PCS> 
 where 
     F: Field,
+    K: ExtensionField<F> + Field,
     MT: MerkleTree,
-    PCS: PCSProver<'a, F, MT>,
+    PCS: PCSProver<'a, K, MT>,
 {
     fn commit(
-        witness: Vec<F>,
+        witness: Vec<K>,
         inv_log_rate: usize,
-        random_foldable_code: &'a RandomFoldableCode<F>,
-        transcript: &mut ProverTranscript<F>,
+        random_foldable_code: &'a RandomFoldableCode<K>,
+        transcript: &mut ProverTranscript<K>,
         num_fri_queries: usize,
     ) -> Self; 
 
     fn prove_opening( 
-        eval_claim: F,
-        mle: Vec<F>, 
-        eq_eval_point: Vec<F>,
+        eval_claim: K,
+        mle: Vec<K>, 
+        eq_eval_point: Vec<K>,
         pcs_prover: PCS,
-        transcript: &mut ProverTranscript<F>,
+        transcript: &mut ProverTranscript<K>,
     ) -> Result<(), Error>;
 
     // Returns the verified opening if successful, otherwise returns an error
     fn verify_opening(
-        eval_point: &Vec<F>,
+        eval_point: &Vec<K>,
         log_n: usize,
         num_fri_queries: usize,
-        encoding_scheme: &RandomFoldableCode<F>,
-        transcript: &mut VerifierTranscript<F>,
+        encoding_scheme: &RandomFoldableCode<K>,
+        transcript: &mut VerifierTranscript<K>,
         commitment: KeccakDigest
-    ) -> Result<F, Error>;
+    ) -> Result<K, Error>;
 
     /// The polynomial f(x) =  q_l(x) * z_A(x) + q_r(x) * z_B(x) + q_o(x) * z_C(x) + q_m(x) * z_A(x) * z_B(x) + q_c(x)
     /// is degree <= 3 in each variable due to the multiplication gate, which multiplies 3 multilinears q_m * z_A * z_B
@@ -131,16 +134,16 @@ where
     /// currently set up for low to high folding
     #[allow(non_snake_case)]
     fn zerocheck_round_message(
-        z_A: &[F], z_B: &[F], z_C: &[F], 
-        q_l: &[F], q_r: &[F], q_o: &[F], q_m: &[F], q_c: &[F],
-        eq_tau: &[F]
-    ) -> Vec<F> {
+        z_A: &[K], z_B: &[K], z_C: &[K], 
+        q_l: &[K], q_r: &[K], q_o: &[K], q_m: &[K], q_c: &[K],
+        eq_tau: &[K]
+    ) -> Vec<K> {
         profile!("SpeedySpartan::zerocheck_round_message");
 
         let n_half = z_A.len() >> 1;
 
-        let (mut g0, mut g1, mut g2, mut g3, mut g4) = (F::ZERO, F::ZERO, F::ZERO, F::ZERO, F::ZERO);
-        let (two, three, four) = (F::ONE + F::ONE, F::ONE + F::ONE + F::ONE, F::ONE + F::ONE + F::ONE + F::ONE);
+        let (mut g0, mut g1, mut g2, mut g3, mut g4) = (K::ZERO, K::ZERO, K::ZERO, K::ZERO, K::ZERO);
+        let (two, three, four) = (K::ONE + K::ONE, K::ONE + K::ONE + K::ONE, K::ONE + K::ONE + K::ONE + K::ONE);
         for i in 0..n_half {
             let (lo_idx, hi_idx) = (2*i, 2*i + 1);
 
@@ -218,10 +221,10 @@ where
 
     #[allow(non_snake_case)]
     fn prove_non_interactive(
-        preprocessed_circuit: PreprocessedCircuit<'a, F, MT, PCS>,
-        witness: &Vec<F>,
+        preprocessed_circuit: PreprocessedCircuit<'a, F, K, MT, PCS>,
+        witness: &Vec<K>,
         pcs_witness: PCS,
-    ) -> Result<VerifierTranscript<F>, Error> {
+    ) -> Result<VerifierTranscript<K>, Error> {
         profile!("SpeedySpartanProver::prove_non_interactive");
 
         let mut transcript = preprocessed_circuit.transcript;
@@ -238,9 +241,9 @@ where
         let tau = transcript.sample_field_vector(s);
 
         // zA, zB, zC are virtual mles representing the matrix vector products Az, Bz, Cz
-        let mut zA_fold = (0..m).map(|i| (0..n).fold(F::ZERO, |acc, j| acc + A[i][j] * witness[j])).collect::<Vec<F>>();
-        let mut zB_fold = (0..m).map(|i| (0..n).fold(F::ZERO, |acc, j| acc + B[i][j] * witness[j])).collect::<Vec<F>>();
-        let mut zC_fold = (0..m).map(|i| (0..n).fold(F::ZERO, |acc, j| acc + C[i][j] * witness[j])).collect::<Vec<F>>();
+        let mut zA_fold = (0..m).map(|i| (0..n).fold(K::ZERO, |acc, j| acc + A[i][j] * witness[j])).collect::<Vec<K>>();
+        let mut zB_fold = (0..m).map(|i| (0..n).fold(K::ZERO, |acc, j| acc + B[i][j] * witness[j])).collect::<Vec<K>>();
+        let mut zC_fold = (0..m).map(|i| (0..n).fold(K::ZERO, |acc, j| acc + C[i][j] * witness[j])).collect::<Vec<K>>();
 
         let mut eq_tau_fold = tensor_expand(&tau);
         let (mut q_l_fold, mut q_r_fold, mut q_o_fold, mut q_m_fold, mut q_c_fold) = (
@@ -253,7 +256,7 @@ where
 
         // Invoking the zerocheck protocol on f(x) eq_tau(x) = c demonstrates that the circuit is valid at every gate. 
         let mut r = Vec::with_capacity(s);
-        let mut claim = F::ZERO;
+        let mut claim = K::ZERO;
         for i in 0..s {
             // compute the round message and write to transcript
             let g = Self::zerocheck_round_message(
@@ -361,11 +364,11 @@ where
     
     #[allow(non_snake_case)]
     fn verify_non_interactive(
-        preprocessed_circuit: PreprocessedCircuit<'a, F, MT, PCS>,
-        transcript: &mut VerifierTranscript<F>,
+        preprocessed_circuit: PreprocessedCircuit<'a, F, K, MT, PCS>,
+        transcript: &mut VerifierTranscript<K>,
         num_fri_queries: usize,
-        encoding_scheme_witness: &RandomFoldableCode<F>,
-        encoding_scheme_address: &RandomFoldableCode<F>,
+        encoding_scheme_witness: &RandomFoldableCode<K>,
+        encoding_scheme_address: &RandomFoldableCode<K>,
     ) -> Result<(), Error> {
         profile!("speedy_spartan::verify_non_interactive");
     
@@ -388,7 +391,7 @@ where
         let mut r = Vec::with_capacity(s);
     
         // verify the zerocheck proof from the transcript
-        let mut c = F::ZERO;
+        let mut c = K::ZERO;
         for i in 0..s {
             let round_msg = transcript.read_field_vec();
             r.push(transcript.sample_field_vector(1)[0]);
@@ -477,37 +480,39 @@ where
 }
 
 #[allow(non_snake_case)]
-pub struct SpeedySpartan<'a, F, MT, PCS>
+pub struct SpeedySpartan<'a, F, K, MT, PCS>
 where   
     F: Field,
+    K: ExtensionField<F> + Field,
     MT: MerkleTree,
-    PCS: PCSProver<'a, F, MT>,
+    PCS: PCSProver<'a, K, MT>,
 {
-    pub basefold_witness: Basefold<'a, F, MT>,
-    _phantom: PhantomData<PCS>,
+    pub basefold_witness: Basefold<'a, K, MT>,
+    _phantom: PhantomData<(PCS, F)>,
 }
 
 #[allow(non_snake_case)]
-impl<'a, F, MT, PCS> SpeedySpartanProver<'a, F, MT, PCS> for SpeedySpartan<'a, F, MT, PCS> 
+impl<'a, F, K, MT, PCS> SpeedySpartanProver<'a, F, K, MT, PCS> for SpeedySpartan<'a, F, K, MT, PCS> 
 where 
     F: Field,
+    K: ExtensionField<F> + Field,
     MT: MerkleTree,
-    PCS: PCSProver<'a, F, MT>,
+    PCS: PCSProver<'a, K, MT>,
 {
     /// Makes a FRI commitment to the witness. Commitments to the circuit 
     /// polynomials are handled during the preprocessing phase.
     #[allow(non_snake_case)]
     fn commit(
-        witness: Vec<F>,
+        witness: Vec<K>,
         inv_log_rate: usize,
-        random_foldable_code: &'a RandomFoldableCode<F>,
-        transcript: &mut ProverTranscript<F>,
+        random_foldable_code: &'a RandomFoldableCode<K>,
+        transcript: &mut ProverTranscript<K>,
         num_fri_queries: usize,
     ) -> Self {
         profile!("SpeedySpartan::commit");
 
         // commit to witness
-        let mut basefold_witness = Basefold::<'_, F, MT>::new(
+        let mut basefold_witness = Basefold::<'_, K, MT>::new(
             witness.len().ilog2() as usize, inv_log_rate, num_fri_queries);
 
         basefold_witness.commit(&witness, &random_foldable_code, transcript).unwrap();
@@ -516,11 +521,11 @@ where
     }
 
     fn prove_opening(
-        eval_claim: F,
-        mle: Vec<F>, 
-        eq_eval_point: Vec<F>,
+        eval_claim: K,
+        mle: Vec<K>, 
+        eq_eval_point: Vec<K>,
         pcs_prover: PCS,
-        transcript: &mut ProverTranscript<F>,
+        transcript: &mut ProverTranscript<K>,
     ) -> Result<(), Error> {
         profile!("SpeedySpartan::prove_opening");
         
@@ -538,13 +543,13 @@ where
 
     // Returns the verified opening if successful, otherwise returns an error
     fn verify_opening(
-        eval_point: &Vec<F>,
+        eval_point: &Vec<K>,
         log_n: usize,
         num_fri_queries: usize,
-        encoding_scheme: &RandomFoldableCode<F>,
-        transcript: &mut VerifierTranscript<F>,
+        encoding_scheme: &RandomFoldableCode<K>,
+        transcript: &mut VerifierTranscript<K>,
         commitment: KeccakDigest,
-    ) -> Result<F, Error> {
+    ) -> Result<K, Error> {
         profile!("SpeedySpartan::verify_basefold_proof_with_prior_commitment");
 
         let eval_claim = transcript.read_field_elm();
@@ -554,7 +559,7 @@ where
                 eval_claim, log_n, num_fri_queries, encoding_scheme, transcript, commitment);
     
         // fri folds high to low atm so we need to reverse the challenges
-        let mut rev_basefold_challenges: Vec<F> = basefold_challenges_witness.to_vec();
+        let mut rev_basefold_challenges: Vec<K> = basefold_challenges_witness.to_vec();
         rev_basefold_challenges.reverse();
         let eq_at_r = eq_r_eval(&eval_point, &rev_basefold_challenges);
     
@@ -579,13 +584,15 @@ mod tests {
         iopp::merkle_tree::MerkleTreeKeccak,
     };
 
-    type F = FermatTower<FermatPrimeField>;
+    // type F = FermatTower<FermatPrimeField>;
+    type F = FermatPrimeField;
+    type K = FermatTower<F>;
     type MT = MerkleTreeKeccak;
 
     const INV_LOG_RATE: usize = 1;
     const NUM_FRI_QUERIES: usize = 10;
 
-    fn run_snark_proof_and_verify(circuit: Circuit<F>) {
+    fn run_snark_proof_and_verify(circuit: Circuit<K>) {
         let mut rng = StdRng::seed_from_u64(0u64);
 
         let fri_log_size = (circuit.A.len().ilog2() as usize) * 2; // Do we need 2 rfc instances here for both w and addr_M ?
@@ -596,8 +603,8 @@ mod tests {
         let encoding_scheme_address = RandomFoldableCode::new(fri_log_size, INV_LOG_RATE, &mut rng);
         let encoding_scheme_witness = RandomFoldableCode::new(fri_log_size / 2, INV_LOG_RATE, &mut rng);
 
-        let mut preprocessed_circuit: PreprocessedCircuit<F, MT, Basefold<F, MT>> = 
-            preprocess_circuit_basefold::<F, MT, Basefold<F, MT>>(
+        let mut preprocessed_circuit: PreprocessedCircuit<F, K, MT, Basefold<K, MT>> = 
+            preprocess_circuit_basefold::<F, K, MT, Basefold<K, MT>>(
                 circuit.clone(), 
                 INV_LOG_RATE, 
                 NUM_FRI_QUERIES, 
@@ -605,7 +612,7 @@ mod tests {
             ).unwrap();
 
         let prover = 
-            SpeedySpartan::<F, MerkleTreeKeccak, Basefold<F, MerkleTreeKeccak>>::commit(
+            SpeedySpartan::<F, K, MT, Basefold<K, MT>>::commit(
                 circuit.z.clone(),
                 INV_LOG_RATE, 
                 &encoding_scheme_witness,
@@ -614,13 +621,13 @@ mod tests {
             );
 
         let mut verifier_transcript = 
-            SpeedySpartan::<F, MT, Basefold<F, MT>>::prove_non_interactive(
+            SpeedySpartan::<F, K, MT, Basefold<K, MT>>::prove_non_interactive(
                 preprocessed_circuit.clone(),
                 &circuit.z,
                 prover.basefold_witness,
             ).unwrap();
 
-        SpeedySpartan::<F, MT, Basefold<F, MT>>::verify_non_interactive(
+        SpeedySpartan::<F, K, MT, Basefold<K, MT>>::verify_non_interactive(
             preprocessed_circuit,
             &mut verifier_transcript, 
             NUM_FRI_QUERIES, 
@@ -630,13 +637,13 @@ mod tests {
     }
     #[test]
     fn test_speedy_spartan_non_interactive_valid_proof() {
-        run_snark_proof_and_verify(example_circuit_valid::<F>());
+        run_snark_proof_and_verify(example_circuit_valid::<K>());
     }
 
     #[test]
     #[should_panic]
     fn test_speedy_spartan_non_interactive_invalid_proof() {
-        run_snark_proof_and_verify(example_circuit_invalid::<F>());
+        run_snark_proof_and_verify(example_circuit_invalid::<K>());
     }
 
     #[allow(non_snake_case)]
@@ -652,7 +659,7 @@ mod tests {
         //   of operation to perform across the circuit
         // - addr_A, addr_B, addr_C vectors representing the mle of the 
         //   A, B, C matrices (flattened)
-        let circuit = example_circuit_valid::<F>();
+        let circuit = example_circuit_valid::<K>();
 
         let (A, B, C) = (circuit.A, circuit.B, circuit.C);
         let (q_l, q_r, q_o, q_m, q_c) = (circuit.q_l, circuit.q_r, circuit.q_o, circuit.q_m, circuit.q_c);
@@ -669,7 +676,7 @@ mod tests {
         let n = lookup_table.len();  // num witness elms + io
 
         // The verifier samples \tau, and sends to the prover
-        let tau = (0..s).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
+        let tau = (0..s).map(|_| K::random(&mut rng)).collect::<Vec<K>>();
         let eq_tau = tensor_expand(&tau);        
 
         // The prover and verifier engage in a zerocheck protocol on f(x) to ensure that 
@@ -683,16 +690,16 @@ mod tests {
         // This reduces to eval claim f(r) * eq(r, \tau) = c 
 
         // zA, zB, zC are mle of Az, Bz, Cz
-        let zA = (0..m).map(|i| (0..n).fold(F::ZERO, |acc, j| acc + A[i][j] * lookup_table[j])).collect::<Vec<F>>();
-        let zB = (0..m).map(|i| (0..n).fold(F::ZERO, |acc, j| acc + B[i][j] * lookup_table[j])).collect::<Vec<F>>();
-        let zC = (0..m).map(|i| (0..n).fold(F::ZERO, |acc, j| acc + C[i][j] * lookup_table[j])).collect::<Vec<F>>();
+        let zA = (0..m).map(|i| (0..n).fold(K::ZERO, |acc, j| acc + A[i][j] * lookup_table[j])).collect::<Vec<K>>();
+        let zB = (0..m).map(|i| (0..n).fold(K::ZERO, |acc, j| acc + B[i][j] * lookup_table[j])).collect::<Vec<K>>();
+        let zC = (0..m).map(|i| (0..n).fold(K::ZERO, |acc, j| acc + C[i][j] * lookup_table[j])).collect::<Vec<K>>();
             
         // sumcheck challenges
-        let r = (0..s).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
+        let r = (0..s).map(|_| K::random(&mut rng)).collect::<Vec<K>>();
         let eq_r = tensor_expand(&r);
 
         // compute zerocheck claim, should be zero for a valid circuit
-        let mut claim = F::ZERO;
+        let mut claim = K::ZERO;
         for x in 0..(1 << s) {
             claim +=  eq_tau[x] * (
                 q_l[x] * zA[x] +
@@ -702,7 +709,7 @@ mod tests {
                 q_c[x]
             );
         }
-        assert_eq!(claim, F::ZERO); // valid circuit is zero across domain
+        assert_eq!(claim, K::ZERO); // valid circuit is zero across domain
 
         let (mut zA_fold, mut zB_fold, mut zC_fold) = (zA.clone(), zB.clone(), zC.clone());
         let (mut q_l_fold, mut q_r_fold, mut q_o_fold, mut q_m_fold, mut q_c_fold) = (q_l.clone(), q_r.clone(), q_o.clone(), q_m.clone(), q_c.clone());
@@ -711,7 +718,7 @@ mod tests {
         // Invoking the zerocheck protocol on f(x) eq_tau(x) = c demonstrates that the circuit is valid at every gate. 
         for i in 0..s {
             // compute the round message
-            let g = SpeedySpartan::<F, MT, Basefold<F, MT>>::zerocheck_round_message(
+            let g = SpeedySpartan::<F, K, MT, Basefold<K, MT>>::zerocheck_round_message(
                 &zA_fold, &zB_fold, &zC_fold, 
                 &q_l_fold, &q_r_fold, &q_o_fold, &q_m_fold, &q_c_fold,
                 &eq_tau_fold
@@ -760,7 +767,7 @@ mod tests {
         assert_eq!(c, e * (vl * vA + vr * vB + vo * vC + vm * vA * vB + vc));
 
         // Test that the algebra for SHOUT sumcheck vM = eq(r, j) * addr_M(k, j) * z(k) for M in {A,B,C}
-        let (mut rhsA, mut rhsB, mut rhsC) = (F::ZERO, F::ZERO, F::ZERO);
+        let (mut rhsA, mut rhsB, mut rhsC) = (K::ZERO, K::ZERO, K::ZERO);
         for j in 0..m {
             for k in 0..n {
                 rhsA += eq_r[j] * addr_A[j*n + k] * lookup_table[k];
@@ -775,8 +782,8 @@ mod tests {
         let mut lookup_table_fold = lookup_table.clone();
         let mut addr_A_fold = addr_A.clone();
         let mut eq_r_fold = eq_r.clone();
-        let r_address: Vec<F> = (0..s_prime).map(|_| F::random(&mut rng)).collect();
-        let r_cycle: Vec<F> = (0..s_prime).map(|_| F::random(&mut rng)).collect();
+        let r_address: Vec<K> = (0..s_prime).map(|_| K::random(&mut rng)).collect();
+        let r_cycle: Vec<K> = (0..s_prime).map(|_| K::random(&mut rng)).collect();
 
         // first log(K) rounds
         let mut claim_A = vA;
