@@ -40,13 +40,13 @@ where
 
 /// lifts each coefficient of a small field multilinear extension to the large field
 #[allow(dead_code)]
-pub fn lift_unpacked_mle_coeffs<F, K>(small_field_mle: &[F]) -> Vec<K>
+pub fn lift_unpacked_mle_coeffs<F, K>(subfield_mle: &[F]) -> Vec<K>
 where
     F: Field,
     K: Field + ExtensionField<F>,
 {
     profile!("lift_small_to_large_field");
-    small_field_mle.iter().map(|&elm| K::lift(elm)).collect()
+    subfield_mle.iter().map(|&elm| K::lift(elm)).collect()
 }
 
 /// lifts each coefficient of a small field multilinear extension to the large field
@@ -57,8 +57,8 @@ where
     K: Field + ExtensionField<F>,
 {
     profile!("lift_small_to_large_field");
-    small_field_matrix.into_iter().map(
-        |row| row.into_iter().map(|elm| K::lift(*elm)).collect()).collect()
+    small_field_matrix.iter().map(
+        |row| row.iter().map(|&elm| K::lift(elm)).collect()).collect()
 }
 
 pub fn pack_mle<F, K>(subfield_mle: &[F]) -> Vec<K>

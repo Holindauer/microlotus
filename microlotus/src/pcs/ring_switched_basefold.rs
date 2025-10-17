@@ -82,7 +82,7 @@ where
 {
     fn commit(
         &mut self, 
-        mle: &Vec<K>, 
+        packed_mle: &Vec<K>, 
         encoding_scheme: &'a RandomFoldableCode<K>, 
         transcript: &mut ProverTranscript<K>
     ) -> Result<(), Error> {
@@ -92,7 +92,7 @@ where
         self.basefold_prover = Some(Basefold::<'a, K, MT>::new(
             large_field_log_n, self.inv_log_rate, self.num_fri_queries));
             
-        self.basefold_prover.as_mut().unwrap().commit(mle, encoding_scheme, transcript)?;
+        self.basefold_prover.as_mut().unwrap().commit(packed_mle, encoding_scheme, transcript)?;
 
         Ok(())
     }
@@ -127,13 +127,17 @@ where
         transcript.write_field_elm(eval_claim);
         transcript.write_field_vec(&eval_point);
 
-        let eval_point_upper = &eval_point[Self::KAPPA..];
-
         let small_field_mle = unpack_mle(&packed_mle);
+        
+        let eval_point_upper = &eval_point[Self::KAPPA..];
+        
+        // Truncate eval_point_upper to the correct length for the subfield MLE
+        let log_vars_packed_mle = small_field_mle.len().ilog2() as usize - Self::KAPPA;
+        let eval_point_upper = &eval_point_upper[..log_vars_packed_mle];
 
         // partial eval of the small field mle at the upper variables
         let s_hat_v = Self::compute_s_hat_v(
-            &small_field_mle, eval_point_upper, self.small_field_log_n);
+            &small_field_mle, eval_point_upper, small_field_mle.len().ilog2() as usize);
 
         // write s_hat_v to transcript
         transcript.write_field_vec(&s_hat_v);

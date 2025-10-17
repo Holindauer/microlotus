@@ -1,13 +1,7 @@
 use crate::{
     field::field::Field,
-    core::{
-        utils::{interpolate2, fold_codeword_high_to_low, serialize_field_elements, Error},
-        transcript::{ProverTranscript, VerifierTranscript},
-    },
-    iopp::{
-        random_foldable_code::RandomFoldableCode,
-        merkle_tree::{MerkleTree, InclusionProof, KeccakDigest, MerkleTreeKeccak},
-    },
+    core::{utils::{interpolate2, fold_codeword_high_to_low, serialize_field_elements, Error}, transcript::{ProverTranscript, VerifierTranscript}},
+    iopp::{random_foldable_code::RandomFoldableCode, merkle_tree::{MerkleTree, InclusionProof, KeccakDigest, MerkleTreeKeccak}},
     profile,
 };
 use std::marker::PhantomData;

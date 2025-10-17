@@ -5,7 +5,7 @@ use crate::{
     snark::{circuit::Circuit},
     pcs::{basefold::Basefold, ring_switched_basefold::RingSwitchedBasefold, pcs::PCSProver, ring_switching::{pack_mle, lift_unpacked_mle_coeffs, lift_subfield_matrix_elements}},
 };
-use std::marker::PhantomData;
+use std::{marker::PhantomData, usize};
 
 /// The SpeedySpartan preprocessing phase happens prior to online proof generation and
 /// is responsible for making commitments to the arithmetized circuit polynomials.
@@ -84,9 +84,6 @@ where
     })
 }
 
-
-
-
 /// Accepts a circuit over the subfield. Commitments are made to the packed aritmetized 
 /// circuit polynomials and are expected to be proven using ring switched basefold.
 /// 
@@ -115,10 +112,10 @@ where
     let (addr_A, addr_B, addr_C) = (flatten_matrix(&A), flatten_matrix(&B), flatten_matrix(&C)); 
 
     // Commit
-    let log_n = addr_A.len().ilog2() as usize;
-    let mut pcs_addr_A = RingSwitchedBasefold::<'_, F, K, MT>::new(log_n, inv_log_rate, num_fri_queries);
-    let mut pcs_addr_B = RingSwitchedBasefold::<'_, F, K, MT>::new(log_n, inv_log_rate, num_fri_queries);
-    let mut pcs_addr_C = RingSwitchedBasefold::<'_, F, K, MT>::new(log_n, inv_log_rate, num_fri_queries);
+    let unpacked_log_n = addr_A.len().ilog2() as usize;
+    let mut pcs_addr_A = RingSwitchedBasefold::<'_, F, K, MT>::new(unpacked_log_n, inv_log_rate, num_fri_queries);
+    let mut pcs_addr_B = RingSwitchedBasefold::<'_, F, K, MT>::new(unpacked_log_n, inv_log_rate, num_fri_queries);
+    let mut pcs_addr_C = RingSwitchedBasefold::<'_, F, K, MT>::new(unpacked_log_n, inv_log_rate, num_fri_queries);
 
     pcs_addr_A.commit(&pack_mle(&addr_A), &random_foldable_code, &mut transcript)?;
     pcs_addr_B.commit(&pack_mle(&addr_B), &random_foldable_code, &mut transcript)?;

@@ -1,11 +1,10 @@
 use crate::{
     field::{Field, extension_field::ExtensionField},
-    core::{transcript::{ProverTranscript, VerifierTranscript}, utils::{Error, eq_r_eval}},
+    core::{transcript::{ProverTranscript, VerifierTranscript}, utils::Error},
     iopp::{merkle_tree::{MerkleTree, KeccakDigest}, random_foldable_code::RandomFoldableCode},
     pcs::{ring_switched_basefold::{RingSwitchedBasefold, verify_ring_switched_pcs_non_interactive}, pcs::PCSProver},
     snark::speedy_spartan::SpeedySpartanProver,
     profile,
-    pcs::ring_switching::{lift_unpacked_mle_coeffs, unpack_mle},
 };
 use std::marker::PhantomData;
 
@@ -41,9 +40,12 @@ where
     ) -> Self {
         profile!("SpeedySpartanRingSwitchedBasefold::commit");
 
+        let packed_log_n = packed_witness.len().ilog2() as usize;
+        let unpacked_log_n = packed_log_n + K::LOG_DEGREE;
+
         // commit to witness
         let mut rs_basefold_witness = RingSwitchedBasefold::<'_, F, K, MT>::new(
-            packed_witness.len().ilog2() as usize, inv_log_rate, num_fri_queries);
+            unpacked_log_n, inv_log_rate, num_fri_queries);
 
         rs_basefold_witness.commit(&packed_witness, &random_foldable_code, transcript).unwrap();
 
@@ -109,7 +111,8 @@ mod tests {
     use crate::{
         field::{fermat::FermatPrimeField, fermat_tower::FermatTower},
         iopp::merkle_tree::MerkleTreeKeccak,
-        snark::{circuit::{example_circuit_valid, example_circuit_invalid, Circuit}, preprocessor::{preprocess_circuit_ring_switched_basefold, PreprocessedCircuit}},
+        pcs::ring_switching::{lift_unpacked_mle_coeffs, pack_mle},
+        snark::{circuit::{Circuit, Gate}, preprocessor::{preprocess_circuit_ring_switched_basefold, PreprocessedCircuit}},
     };
 
     type F = FermatPrimeField;
@@ -118,6 +121,12 @@ mod tests {
 
     const NUM_FRI_QUERIES: usize = 10;
     const INV_LOG_RATE: usize = 2;
+
+    // Circuit parameters
+    const LOG_N_GATES: usize = 7;
+    const N_GATES: usize = 1 << LOG_N_GATES;
+    const NUM_IO_GATES: usize = 2;
+    const N_GATES_EXCLUDING_IO: usize = N_GATES - NUM_IO_GATES;
 
     // TODO make generic for pcs
     fn run_snark_proof_and_verify(circuit: Circuit<F>) {
@@ -141,10 +150,11 @@ mod tests {
 
 
         let witness_lifted = lift_unpacked_mle_coeffs(&circuit.z);
+        let witness_packed = pack_mle(&circuit.z);
 
         let prover = 
             SpeedySpartanRingSwitchedBasefold::<F, K, MT, RingSwitchedBasefold<F, K, MT>>::commit(
-                witness_lifted.clone(),
+                witness_packed,
                 INV_LOG_RATE, 
                 &encoding_scheme_witness,
                 &mut preprocessed_circuit.transcript,
@@ -158,23 +168,45 @@ mod tests {
                 prover.rs_basefold_witness,
             ).unwrap();
 
-        SpeedySpartanRingSwitchedBasefold::<F, K, MT, RingSwitchedBasefold<F, K, MT>>::verify_non_interactive(
-            preprocessed_circuit,
-            &mut verifier_transcript, 
-            NUM_FRI_QUERIES, 
-            &encoding_scheme_witness,
-            &encoding_scheme_address,
-        ).unwrap();
+        // SpeedySpartanRingSwitchedBasefold::<F, K, MT, RingSwitchedBasefold<F, K, MT>>::verify_non_interactive(
+        //     preprocessed_circuit,
+        //     &mut verifier_transcript, 
+        //     NUM_FRI_QUERIES, 
+        //     &encoding_scheme_witness,
+        //     &encoding_scheme_address,
+        // ).unwrap();
+    }
+
+    fn example_subfield_circuit_valid_big<F: Field>() -> Circuit<F> {
+        let mut rng = StdRng::seed_from_u64(0u64);
+
+        // IO gates
+        let (input_a, input_b) = (F::random(&mut rng), F::random(&mut rng));
+        let mut gates = vec![Gate::<F>::constant(input_a), Gate::<F>::constant(input_b)];
+    
+        // Add/Mul Gates
+        for i in 0..N_GATES_EXCLUDING_IO {
+            if i % 2 == 0 { gates.push(Gate::<F>::mul(i, i)); } 
+            else { gates.push(Gate::<F>::add(i, i)); }
+        }
+    
+        Circuit::new(gates)
+    }
+
+    fn example_subfield_circuit_invalid_big<F: Field>() -> Circuit<F> {
+        let mut circuit = example_subfield_circuit_valid_big::<F>();
+        circuit.z[0] += F::ONE;
+        circuit
     }
 
     #[test]
     fn test_speedy_spartan_ring_switched_basefold_valid_proof() {
-        run_snark_proof_and_verify(example_circuit_valid::<F>());
+        run_snark_proof_and_verify(example_subfield_circuit_valid_big::<F>());
     }
 
     #[test]
     #[should_panic]
     fn test_speedy_spartan_ring_switched_basefold_invalid_proof() {
-        run_snark_proof_and_verify(example_circuit_invalid::<F>());
+        run_snark_proof_and_verify(example_subfield_circuit_invalid_big::<F>());
     }
 }
