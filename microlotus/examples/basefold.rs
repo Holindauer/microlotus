@@ -7,8 +7,10 @@ use microlotus::{
         pcs::PCSProver,
     },
     random_foldable_code::RandomFoldableCode,
-    transcript::ProverTranscript,
-    utils::{inner_product, tensor_expand, eq_r_eval},
+    core::{
+        transcript::ProverTranscript,
+        utils::{inner_product, tensor_expand, eq_r_eval},
+    },
     merkle_tree::MerkleTreeKeccak,
 };
 

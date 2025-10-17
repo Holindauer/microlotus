@@ -4,7 +4,7 @@ use microlotus::{
     merkle_tree::MerkleTreeKeccak,
     speedy_spartan::{SpeedySpartan, SpeedySpartanProver},
     random_foldable_code::RandomFoldableCode,
-    transcript::ProverTranscript,
+    core::transcript::ProverTranscript,
     circuit::{Circuit, Gate, plonkish_satisfiability_check},
     pcs::basefold::Basefold,
 };

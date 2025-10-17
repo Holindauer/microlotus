@@ -1,10 +1,9 @@
 pub mod field;
 pub mod pcs;
 pub mod fri;
-pub mod utils;
+pub mod core;
 pub mod sumcheck;
 pub mod random_foldable_code;
-pub mod transcript;
 pub mod merkle_tree;
 pub mod tensor_algebra;
 pub mod speedy_spartan;

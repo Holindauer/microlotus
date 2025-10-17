@@ -1,9 +1,11 @@
 use crate::{
-    utils::{eq_r_eval, tensor_expand, Error, fold_codeword_high_to_low},
     profile, field::{field::Field, extension_field::ExtensionField}, 
     sumcheck::sumcheck::{SumcheckProver, FoldDirection, check_round_msg_consistency_quadratic},
     pcs::basefold::BasefoldProver, 
-    transcript::{ProverTranscript, VerifierTranscript},
+    core::{
+        transcript::{ProverTranscript, VerifierTranscript},
+        utils::{eq_r_eval, tensor_expand, Error, fold_codeword_high_to_low},
+    },
     random_foldable_code::RandomFoldableCode,
     fri::{FRI, FRIProver, verify_fri_queries},
     merkle_tree::{MerkleTree, KeccakDigest},
@@ -256,7 +258,7 @@ mod tests {
     use super::*;
     use crate::{
         field::{fermat::FermatPrimeField, fermat_tower::FermatTower},
-        utils::{random_mle, tensor_expand, fold_mle_high_to_low},
+        core::utils::{random_mle, tensor_expand, fold_mle_high_to_low},
         merkle_tree::MerkleTreeKeccak,
         pcs::packed_basefold::lift_small_to_large_field,
     };

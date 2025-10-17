@@ -1,7 +1,9 @@
 use crate::{
     field::field::Field, 
-    transcript::{ProverTranscript, VerifierTranscript},
-    utils::Error,
+    core::{
+        transcript::{ProverTranscript, VerifierTranscript},
+        utils::Error,
+    },
     random_foldable_code::RandomFoldableCode,
     merkle_tree::{KeccakDigest, MerkleTree},
 };

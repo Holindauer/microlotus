@@ -2,8 +2,10 @@ use crate::{
     field::{extension_field::ExtensionField, field::Field},
     random_foldable_code::RandomFoldableCode,
     tensor_algebra::TensorAlgebra,
-    transcript::{ProverTranscript, VerifierTranscript},
-    utils::{inner_product, tensor_expand, Error},
+    core::{
+        transcript::{ProverTranscript, VerifierTranscript},
+        utils::{inner_product, tensor_expand, Error},
+    },
     merkle_tree::MerkleTree,
     profile,
     pcs::{
@@ -303,7 +305,7 @@ mod tests {
     use rand::{rngs::StdRng, SeedableRng};
     use crate::{
         field::{extension_field::ExtensionField, fermat::FermatPrimeField, fermat_tower::FermatTower},
-        utils::{inner_product, tensor_expand},
+        core::utils::{inner_product, tensor_expand},
         merkle_tree::MerkleTreeKeccak,
     };
 

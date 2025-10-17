@@ -1,10 +1,12 @@
 use crate::{
     field::field::Field,
     random_foldable_code::RandomFoldableCode,
-    utils::{interpolate2, fold_codeword_high_to_low, serialize_field_elements, Error},
+    core::{
+        utils::{interpolate2, fold_codeword_high_to_low, serialize_field_elements, Error},
+        transcript::{ProverTranscript, VerifierTranscript},
+    },
     profile,
     merkle_tree::{MerkleTree, InclusionProof, KeccakDigest, MerkleTreeKeccak},
-    transcript::{ProverTranscript, VerifierTranscript}
 };
 use std::marker::PhantomData;
 

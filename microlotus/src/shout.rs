@@ -83,7 +83,7 @@ mod tests {
     use crate::{
         circuit::example_circuit_valid,
         field::{fermat::FermatPrimeField, fermat_tower::FermatTower, field::Field},
-        utils::{tensor_expand, inner_product, flatten_matrix},
+        core::utils::{tensor_expand, inner_product, flatten_matrix},
     };
 
     type F = FermatTower<FermatPrimeField>;

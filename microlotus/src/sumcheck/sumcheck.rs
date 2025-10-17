@@ -1,4 +1,4 @@
-use crate::{utils::Error, field::field::Field};
+use crate::{core::utils::Error, field::field::Field};
 
 pub trait SumcheckProver<F: Field> {
     fn execute(&mut self) -> Result<Vec<F>, Error>;

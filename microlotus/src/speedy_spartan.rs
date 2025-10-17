@@ -2,8 +2,10 @@ use crate::{
     field::Field,
     circuit::Circuit,
     sumcheck::sumcheck::{check_round_msg_consistency_quadratic, check_round_msg_consistency_quartic},
-    transcript::{ProverTranscript, VerifierTranscript},
-    utils::{flatten_matrix, Error, tensor_expand, fold_mle_low_to_high, inner_product, eq_r_eval},
+    core::{
+        transcript::{ProverTranscript, VerifierTranscript},
+        utils::{flatten_matrix, Error, tensor_expand, fold_mle_low_to_high, inner_product, eq_r_eval},
+    },
     merkle_tree::{MerkleTree, KeccakDigest},
     random_foldable_code::RandomFoldableCode,
     shout::{round_message_k_variables, round_message_j_variables},
@@ -577,7 +579,7 @@ mod tests {
     use crate::{
         field::{fermat::FermatPrimeField, fermat_tower::FermatTower, field::Field},
         circuit::{example_circuit_valid, example_circuit_invalid},
-        utils::{tensor_expand, inner_product, fold_mle_low_to_high, flatten_matrix},
+        core::utils::{tensor_expand, inner_product, fold_mle_low_to_high, flatten_matrix},
         shout::{round_message_k_variables, round_message_j_variables},
         sumcheck::sumcheck::check_round_msg_consistency_quadratic,
         merkle_tree::MerkleTreeKeccak,
