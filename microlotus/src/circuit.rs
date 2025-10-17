@@ -164,13 +164,11 @@ pub fn plonkish_satisfiability_check<F: Field>(
     let n = z.len();
 
     for i in 0..m {
-        let mut az = F::ZERO;
-        let mut bz = F::ZERO;
-        let mut cz = F::ZERO;
+        let (mut az, mut bz, mut cz) = (F::ZERO, F::ZERO, F::ZERO);
         
         for j in 0..n {
             az += A[i][j] * z[j];
-            bz += B[i][j] * z[j];
+            bz += B[i][j] * z[j];   
             cz += C[i][j] * z[j];
         }
 
