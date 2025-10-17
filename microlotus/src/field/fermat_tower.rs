@@ -85,15 +85,6 @@ impl<SF: Field> Field for FermatTower<SF> {
         }
         all_bytes
     }
-
-    fn sqrt(&self) -> Option<Self> {
-        if self.is_zero() { return Some(*self); }
-
-        let mut out = [SF::ZERO; EXTENSION_DEGREE];
-        sqrt_16::<SF>(&mut out, &self.coeffs)?;
-        
-        Some(Self { coeffs: out })
-    }
 }
 
 impl<SF: Field> ExtensionField<SF> for FermatTower<SF> {
@@ -405,164 +396,10 @@ karatsuba_level!(
     names = { multiply: multiply_16, invert: invert_16 }
 );
 
-
-// base (N=1)
-#[inline(always)]
-fn sqrt_1<SF: Field>(out: &mut [SF; 1], a: &[SF; 1]) -> Option<()> {
-    out[0] = a[0].sqrt()?;
-    Some(())
-}
-
-// Macro for recursive application of generalized tonelli-shanks using algorithm 10 from
-// https://eprint.iacr.org/2012/685.pdf
-macro_rules! sqrt_level {
-    (
-        N = $N:literal, H = $H:literal,
-        prev = { sqrt: $sqrt_prev:ident, multiply: $mul_prev:ident, invert: $inv_prev:ident },
-        name = { sqrt: $sqrt_curr:ident }
-    ) => {
-        #[inline(always)]
-        #[allow(non_snake_case)]
-        fn $sqrt_curr<SF: Field>(out: &mut [SF; $N], a: &[SF; $N]) -> Option<()> {
-
-            // get the two halves of the tower level
-            let (a0s, a1s) = a.split_at($H);
-            let a0: &[SF; $H] = a0s.try_into().unwrap();
-            let a1: &[SF; $H] = a1s.try_into().unwrap();
-
-            // If a1 == 0, sqrt a0 in subfield
-            if a1.iter().all(|c| c.is_zero()) {
-                let (lo_s, hi_s) = out.split_at_mut($H);
-
-                let lo:  &mut [SF; $H] = lo_s.try_into().unwrap();
-                let hi:  &mut [SF; $H] = hi_s.try_into().unwrap();
-
-                $sqrt_prev::<SF>(lo, a0)?;
-                for i in 0..$H { 
-                    hi[i] = SF::ZERO; 
-                }
-
-                return Some(());
-            }
-
-            let two = SF::ONE + SF::ONE;
-            let two_inv = two.invert();
-
-            // Y = X - T  with  Y^2 = delta = T^2 + 2
-            // T from the previous level embedded in one hot at index H/2
-            let mut T = [SF::ZERO; $H];
-            T[$H/2] = SF::ONE;
-            let mut T_sq = [SF::ZERO; $H];
-            $mul_prev::<SF>(&mut T_sq, &T, &T);
-
-            let mut delta = T_sq; 
-            delta[0] += two;
-
-            // a = A + B*Y with A = a0 + a1*T, B = a1
-            let mut a1T = [SF::ZERO; $H];
-            $mul_prev::<SF>(&mut a1T, a1, &T);
-
-            let mut A = [SF::ZERO; $H];
-            for i in 0..$H { 
-                A[i] = a0[i] + a1T[i]; 
-            }
-
-            let B: &[SF; $H] = a1;
-
-            // S = sqrt(A^2 - B^2 * delta) in one hot at index H/2
-            let mut A2 = [SF::ZERO; $H];
-            $mul_prev::<SF>(&mut A2, &A, &A);
-
-            let mut B2 = [SF::ZERO; $H];
-            $mul_prev::<SF>(&mut B2, B, B);
-
-            let mut B2Delta = [SF::ZERO; $H];
-            $mul_prev::<SF>(&mut B2Delta, &B2, &delta);
-
-            let mut under_S = [SF::ZERO; $H];
-            for i in 0..$H { 
-                under_S[i] = A2[i] - B2Delta[i]; 
-            }
-
-            let mut S = [SF::ZERO; $H];
-            $sqrt_prev::<SF>(&mut S, &under_S)?;
-
-            // t = (A + S)/2 on both branches if needed
-            let mut A_plus_S = [SF::ZERO; $H];
-            let mut t = [SF::ZERO; $H];
-            for i in 0..$H { 
-                A_plus_S[i] = A[i] + S[i]; 
-                t[i] = A_plus_S[i] * two_inv; 
-            }
-
-            let mut u = [SF::ZERO; $H];
-            if $sqrt_prev::<SF>(&mut u, &t).is_none() || u.iter().all(|c| c.is_zero()) {
-
-                let mut A_minus_S = [SF::ZERO; $H];
-                for i in 0..$H { 
-                    A_minus_S[i] = A[i] - S[i]; 
-                    t[i] = A_minus_S[i] * two_inv; 
-                }
-
-                // will succeed if a is a square
-                $sqrt_prev::<SF>(&mut u, &t)?; 
-                if u.iter().all(|c| c.is_zero()) { return None; }
-            }
-
-            // v = B / (2u)
-            let mut u_inv = [SF::ZERO; $H];
-            $inv_prev::<SF>(&mut u_inv, &u);
-
-            let mut v = [SF::ZERO; $H];
-            $mul_prev::<SF>(&mut v, B, &u_inv);
-            for i in 0..$H { 
-                v[i] = v[i] * two_inv;
-            }
-
-            // sqrt(a) = (u - v*T) + v X
-            let mut vT = [SF::ZERO; $H];
-            $mul_prev::<SF>(&mut vT, &v, &T);
-
-            let (lo_s, hi_s) = out.split_at_mut($H);
-            let lo:  &mut [SF; $H] = lo_s.try_into().unwrap();
-            let hi:  &mut [SF; $H] = hi_s.try_into().unwrap();
-
-            for i in 0..$H { 
-                lo[i] = u[i] - vT[i]; 
-                hi[i] = v[i]; 
-            }
-            Some(())
-        }
-    }
-}
-
-// Instantiate sqrt for N=2,4,8,16
-sqrt_level!(
-    N = 2,  H = 1,
-    prev  = { sqrt: sqrt_1,  multiply: multiply_1,  invert: invert_1 },
-    name  = { sqrt: sqrt_2 }
-);
-sqrt_level!(
-    N = 4,  H = 2,
-    prev  = { sqrt: sqrt_2,  multiply: multiply_2,  invert: invert_2 },
-    name  = { sqrt: sqrt_4 }
-);
-sqrt_level!(
-    N = 8,  H = 4,
-    prev  = { sqrt: sqrt_4,  multiply: multiply_4,  invert: invert_4 },
-    name  = { sqrt: sqrt_8 }
-);
-sqrt_level!(
-    N = 16, H = 8,
-    prev  = { sqrt: sqrt_8,  multiply: multiply_8,  invert: invert_8 },
-    name  = { sqrt: sqrt_16 }
-);
-
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::{field_unit_tests, field::FermatPrimeField};
-    use rand::{rngs::StdRng, SeedableRng};
 
     field_unit_tests!(
         mod fermat_tower_unit,
@@ -570,29 +407,4 @@ mod tests {
         raw = |x: &crate::field::FermatTower<FermatPrimeField>| x.coeffs[0].as_u16() as u64,
         n_bytes = 32
     );
-
-    fn validate_sqrt(x: FermatTower<FermatPrimeField>){
-        let sqrt = x.sqrt();
-        assert!(sqrt.is_some());
-        let sqrt = sqrt.unwrap();
-        assert_eq!(sqrt * sqrt, x);
-    }
-
-    #[test]
-    fn test_sqrt_zero() {
-        validate_sqrt(FermatTower::<FermatPrimeField>::ZERO);
-    }
-
-    #[test]
-    fn test_sqrt_one() {
-        validate_sqrt(FermatTower::<FermatPrimeField>::ONE);
-    }
-
-    #[test]
-    fn test_sqrt_property() {
-        let mut rng = StdRng::seed_from_u64(0);
-        let x = FermatTower::<FermatPrimeField>::random(&mut rng);
-        let x_squared = x * x;
-        validate_sqrt(x_squared);
-    }
 }

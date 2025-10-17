@@ -294,17 +294,6 @@ fn fold_codeword_high_to_low_par<F: Field>(
     values.truncate(half);
 }
 
-pub fn quadratic_formula<F: Field>(a: F, b: F, c: F) -> (F, F) {
-    let two = F::ONE + F::ONE;
-    let four = two + two;
-    let discriminant = b * b - four * a * c;
-    let sqrt_discriminant = discriminant.sqrt().unwrap();
-    (
-        (-b + sqrt_discriminant) * (two * a).invert(),  
-        (-b - sqrt_discriminant) * (two * a).invert()
-    )
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -367,22 +356,5 @@ mod tests {
         let parallel_result = tensor_expand_par(&challenges);
         
         assert_eq!(original_result, parallel_result);
-    }
-
-    #[test]
-    fn test_quadratic_formula() {
-        let mut rng = StdRng::seed_from_u64(0);
-
-        // (x - m)(x - n) = x^2 - (m + n)x + mn
-        let m = BabyBearField::random(&mut rng);
-        let n = BabyBearField::random(&mut rng);
-        let a = BabyBearField::ONE;
-        let b = -(m + n);
-        let c = m * n;
-
-        let (root_1, root_2) = quadratic_formula(a, b, c);
-
-        assert_eq!(root_1, m);
-        assert_eq!(root_2, n);  
     }
 }
