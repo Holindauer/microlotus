@@ -96,7 +96,13 @@ The examples directory contains various one shot protocol binaries.
 
 ### PCS Results
 
-...
+
+| Variant | Threads | MLE Size | Inverse Log Rate | FRI Queries | Commit (ms) | Prove (ms) | Verify (ms) | Proof Size (KB) |
+|----------|----------|----------|------------------|----------------|--------------|-------------|--------------|----------------|
+| Basefold | ST | 2^16 | 1 | 10 | 211.77 | 206.20 | 1.12 | 171 |
+| Basefold PCS | MT | 2^16 | 1 | 10 | 79.21 | 105.38 | 1.13 | 171 |
+| Packed Basefold | ST | 2^16 | 1 | 10 | 11.04 | 41.24 | 9.67 | 106 |
+| Packed Basefold | MT | 2^16 | 1 | 10 | 11.24 | 41.31 | 9.80 | 106 |
 
 ### Zerocheck Results
 
