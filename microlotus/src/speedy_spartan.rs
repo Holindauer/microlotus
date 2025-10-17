@@ -19,6 +19,8 @@ use std::marker::PhantomData;
 /// is responsible for making commitments to the arithmetized circuit polynomials.
 /// The preprocessor is a trusted party in the context of speedy spartan proof generation.
 /// Commitments made by the preprocessor are assumed to be correct for a given circuit.
+#[derive(Clone)]
+#[allow(non_snake_case)]
 pub struct PreprocessedCircuit<'a, F, MT, PCS>
 where
     F: Field,
@@ -35,6 +37,11 @@ where
     A: Vec<Vec<F>>,
     B: Vec<Vec<F>>,
     C: Vec<Vec<F>>,
+    q_l: Vec<F>,
+    q_r: Vec<F>,
+    q_o: Vec<F>,
+    q_m: Vec<F>,
+    q_c: Vec<F>,
     _phantom: PhantomData<&'a (F, MT, PCS, Vec<F>, Vec<F>, Vec<F>, Vec<F>, Vec<F>, Vec<F>)>,
 }
 
@@ -57,6 +64,7 @@ where
     let mut transcript = ProverTranscript::<F>::new(0u64);
 
     let (A, B, C) = (circuit.A, circuit.B, circuit.C); 
+    let (q_l, q_r, q_o, q_m, q_c) = (circuit.q_l, circuit.q_r, circuit.q_o, circuit.q_m, circuit.q_c);
 
     // TODO, unnecessary clone, an algorithm change can eliminate the need to store M and addr_M
     let (addr_A, addr_B, addr_C) = (flatten_matrix(&A), flatten_matrix(&B), flatten_matrix(&C)); 
@@ -75,6 +83,7 @@ where
         pcs_addr_A, pcs_addr_B, pcs_addr_C, 
         addr_A, addr_B, addr_C,
         A, B, C,
+        q_l, q_r, q_o, q_m, q_c,
         _phantom: PhantomData 
     })
 }
@@ -216,7 +225,6 @@ where
     #[allow(non_snake_case)]
     fn prove_non_interactive(
         preprocessed_circuit: PreprocessedCircuit<'a, F, MT, PCS>,
-        circuit: Circuit<F>,
         witness: &Vec<F>,
         pcs_witness: PCS,
     ) -> Result<VerifierTranscript<F>, Error> {
@@ -242,7 +250,12 @@ where
 
         let mut eq_tau_fold = tensor_expand(&tau);
         let (mut q_l_fold, mut q_r_fold, mut q_o_fold, mut q_m_fold, mut q_c_fold) = (
-            circuit.q_l, circuit.q_r, circuit.q_o, circuit.q_m, circuit.q_c);
+            preprocessed_circuit.q_l, 
+            preprocessed_circuit.q_r, 
+            preprocessed_circuit.q_o, 
+            preprocessed_circuit.q_m, 
+            preprocessed_circuit.q_c
+        );
 
         // Invoking the zerocheck protocol on f(x) eq_tau(x) = c demonstrates that the circuit is valid at every gate. 
         let mut r = Vec::with_capacity(s);
@@ -354,7 +367,7 @@ where
     
     #[allow(non_snake_case)]
     fn verify_non_interactive(
-        circuit: &Circuit<F>,
+        preprocessed_circuit: PreprocessedCircuit<'a, F, MT, PCS>,
         transcript: &mut VerifierTranscript<F>,
         num_fri_queries: usize,
         encoding_scheme_witness: &RandomFoldableCode<F>,
@@ -362,7 +375,7 @@ where
     ) -> Result<(), Error> {
         profile!("speedy_spartan::verify_non_interactive");
     
-        let (m, n) = (circuit.A.len(), circuit.A[0].len());  // num constraints, num witness elms + io
+        let (m, n) = (preprocessed_circuit.A.len(), preprocessed_circuit.A[0].len());  // num constraints, num witness elms + io
         let (s, s_prime) = (m.ilog2() as usize, n.ilog2() as usize);
     
         // read the commitments made during the preprocessing phase
@@ -395,11 +408,11 @@ where
     
         // query the q wiring polynomials and eq_tau at r
         let eq_r = tensor_expand(&r);
-        let vl = inner_product(&eq_r, &circuit.q_l);
-        let vr = inner_product(&eq_r, &circuit.q_r);
-        let vo = inner_product(&eq_r, &circuit.q_o);
-        let vm = inner_product(&eq_r, &circuit.q_m);
-        let vc = inner_product(&eq_r, &circuit.q_c);
+        let vl = inner_product(&eq_r, &preprocessed_circuit.q_l);
+        let vr = inner_product(&eq_r, &preprocessed_circuit.q_r);
+        let vo = inner_product(&eq_r, &preprocessed_circuit.q_o);
+        let vm = inner_product(&eq_r, &preprocessed_circuit.q_m);
+        let vc = inner_product(&eq_r, &preprocessed_circuit.q_c);
         let e = inner_product(&eq_r, &eq_tau);
     
         // verify the zerocheck claim is consistent with the circuit wiring
@@ -448,7 +461,7 @@ where
         r_cycle_address.extend(&r_cycle);
     
         let eq_r_cycle = tensor_expand(&r_cycle);
-        let eq_r_at_r_cycle  = inner_product(&eq_r, &eq_r_cycle);
+        let eq_r_at_r_cycle = inner_product(&eq_r, &eq_r_cycle);
     
         // Comptue the evaluations of the addr_A, addr_B, addr_C polynomials at the shout challenges
         let z_at_claim = Self::verify_opening(
@@ -487,12 +500,8 @@ where
     MT: MerkleTree,
     PCS: PCSProver<'a, F, MT>,
 {
-    /// Makes a FRI commitment to the witness and the address polynomials in shout
-    /// The q_l, q_r, q_o, q_m, q_c, addr_M, M polynomials/matrices are created 
-    /// during the preprocessing phase, and are available to both the prover and 
-    /// verifier. The prover will only need to open the witness and the address 
-    /// polynomials during the SNARK proof, the verifier can compute the remaining 
-    /// polynomail queries without interacion.
+    /// Makes a FRI commitment to the witness. Commitments to the circuit 
+    /// polynomials are handled during the preprocessing phase.
     #[allow(non_snake_case)]
     fn commit(
         witness: Vec<F>,
@@ -610,14 +619,13 @@ mod tests {
 
         let mut verifier_transcript = 
             SpeedySpartan::<F, MT, Basefold<F, MT>>::prove_non_interactive(
-                preprocessed_circuit,
-                circuit.clone(),
+                preprocessed_circuit.clone(),
                 &circuit.z,
                 prover.basefold_witness,
             ).unwrap();
 
         SpeedySpartan::<F, MT, Basefold<F, MT>>::verify_non_interactive(
-            &circuit,
+            preprocessed_circuit,
             &mut verifier_transcript, 
             NUM_FRI_QUERIES, 
             &encoding_scheme_witness,
@@ -737,8 +745,6 @@ mod tests {
             q_m_fold[0] * zA_fold[0] * zB_fold[0] + 
             q_c_fold[0]
         );
-
-        //  verifier checks this...
 
         // prover sends vA <- ~zA(r), vB <- ~zB(r), vC <- ~zC(r)
         let vA = inner_product(&eq_r, &zA);
