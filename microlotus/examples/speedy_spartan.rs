@@ -2,7 +2,7 @@ use rand::{rngs::StdRng, SeedableRng};
 use microlotus::{
     field::{fermat::FermatPrimeField, fermat_tower::FermatTower, field::Field},
     iopp::{random_foldable_code::RandomFoldableCode, merkle_tree::MerkleTreeKeccak,},
-    snark::{speedy_spartan::{SpeedySpartanBasefold, SpeedySpartanProver, preprocess_circuit_basefold, PreprocessedCircuit}, circuit::{Circuit, Gate}},
+    snark::{speedy_spartan::{SpeedySpartanBasefold, SpeedySpartanProver}, circuit::{Circuit, Gate}, preprocessor::{preprocess_circuit_basefold, PreprocessedCircuit}},
     pcs::basefold::Basefold,
 };
 
@@ -38,7 +38,6 @@ fn main() {
 
     let witness_log_size = witness.len().ilog2() as usize;
     let addr_poly_log_size = (circuit.A.len().ilog2() as usize) + circuit.A[0].len().ilog2() as usize;
-
 
     // encoding scheme for preprocessing/circuit commitment
     let encoding_scheme_address = 

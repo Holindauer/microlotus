@@ -81,11 +81,9 @@ impl<'a, F: Field, MT: MerkleTree>PCSProver<'a, F, MT> for Basefold<'a, F, MT> {
 
             let challenge = transcript.sample_field_vector(1)[0];
 
-            let next_claim = check_round_msg_consistency_quadratic(&round_msg, claim, challenge);
+            claim = check_round_msg_consistency_quadratic(&round_msg, claim, challenge);
 
             self.fold(challenge, transcript).unwrap();
-
-            claim = next_claim;
         }
 
         let fri_final_oracle = self.fri.as_ref().unwrap().round_codewords.last().expect("codeword not found")[0];

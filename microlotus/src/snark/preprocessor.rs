@@ -1,0 +1,83 @@
+use crate::{
+    field::{Field, extension_field::ExtensionField},
+    core::{transcript::ProverTranscript, utils::{flatten_matrix, Error}},
+    iopp::{merkle_tree::MerkleTree, random_foldable_code::RandomFoldableCode},
+    snark::{circuit::Circuit},
+    pcs::{basefold::Basefold, pcs::PCSProver},
+};
+use std::marker::PhantomData;
+
+/// The SpeedySpartan preprocessing phase happens prior to online proof generation and
+/// is responsible for making commitments to the arithmetized circuit polynomials.
+/// The preprocessor is a trusted party in the context of speedy spartan proof generation.
+/// Commitments made by the preprocessor are assumed to be correct for a given circuit.
+#[derive(Clone)]
+#[allow(non_snake_case)]
+pub struct PreprocessedCircuit<'a, F, K, MT, PCS>
+where
+    F: Field,
+    K: ExtensionField<F> + Field,
+    MT: MerkleTree,
+    PCS: PCSProver<'a, K, MT>,
+{
+    pub transcript: ProverTranscript<K>,
+    pub pcs_addr_A: PCS,
+    pub pcs_addr_B: PCS,
+    pub pcs_addr_C: PCS,
+    pub addr_A: Vec<K>,
+    pub addr_B: Vec<K>,
+    pub addr_C: Vec<K>,
+    pub A: Vec<Vec<K>>,
+    pub B: Vec<Vec<K>>,
+    pub C: Vec<Vec<K>>,
+    pub q_l: Vec<K>,
+    pub q_r: Vec<K>,
+    pub q_o: Vec<K>,
+    pub q_m: Vec<K>,
+    pub q_c: Vec<K>,
+    _phantom: PhantomData<&'a (F, K, MT, PCS, Vec<K>, Vec<K>, Vec<K>, Vec<K>, Vec<K>, Vec<K>)>,
+}
+
+/// Makes commitments to the the arithmetized circuit polynomials. Returns a prover
+/// transcript containing the serialized commitments, along with the pcs instances that
+/// generated the commitments. The prover recieves the transcript and pcs provers at the
+/// start of the online proof generation phase.
+#[allow(non_snake_case)]
+pub fn preprocess_circuit_basefold<'a, F, K, MT, PCS>(
+    circuit: Circuit<K>,
+    inv_log_rate: usize,
+    num_fri_queries: usize,
+    random_foldable_code: &'a RandomFoldableCode<K>
+) -> Result<PreprocessedCircuit<'a, F, K, MT, Basefold<'a, K, MT>>, Error> 
+where
+    F: Field,
+    K: ExtensionField<F> + Field,
+    MT: MerkleTree,
+    PCS: PCSProver<'a, K, MT>,
+{
+    let mut transcript = ProverTranscript::<K>::new(0u64);
+
+    let (A, B, C) = (circuit.A, circuit.B, circuit.C); 
+    let (q_l, q_r, q_o, q_m, q_c) = (circuit.q_l, circuit.q_r, circuit.q_o, circuit.q_m, circuit.q_c);
+
+    // TODO, unnecessary clone, an algorithm change can eliminate the need to store M and addr_M
+    let (addr_A, addr_B, addr_C) = (flatten_matrix(&A), flatten_matrix(&B), flatten_matrix(&C)); 
+    let log_n = addr_A.len().ilog2() as usize;
+
+    let mut pcs_addr_A = Basefold::<'_, K, MT>::new(log_n, inv_log_rate, num_fri_queries);
+    let mut pcs_addr_B = Basefold::<'_, K, MT>::new(log_n, inv_log_rate, num_fri_queries);
+    let mut pcs_addr_C = Basefold::<'_, K, MT>::new(log_n, inv_log_rate, num_fri_queries);
+
+    pcs_addr_A.commit(&addr_A, &random_foldable_code, &mut transcript)?;
+    pcs_addr_B.commit(&addr_B, &random_foldable_code, &mut transcript)?;
+    pcs_addr_C.commit(&addr_C, &random_foldable_code, &mut transcript)?;
+
+    Ok(PreprocessedCircuit { 
+        transcript, 
+        pcs_addr_A, pcs_addr_B, pcs_addr_C, 
+        addr_A, addr_B, addr_C,
+        A, B, C,
+        q_l, q_r, q_o, q_m, q_c,
+        _phantom: PhantomData 
+    })
+}
