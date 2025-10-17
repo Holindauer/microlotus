@@ -64,19 +64,18 @@ fn main() {
 
     let mut transcript: ProverTranscript<L> = ProverTranscript::new(seed);
 
-    // commit
-    let _span = tracing::debug_span!("basefold commit").entered();
-
     let mut basefold_prover = Basefold::<'_, L, MerkleTreeKeccak>::new(
         args.log_n, args.inv_log_rate, args.num_fri_queries);
 
+    // commit
+    let _span = tracing::debug_span!("commit").entered();
     basefold_prover.commit(&mle, &encoding_scheme, &mut transcript).unwrap();
-    basefold_prover.set_eval_claim(eval_claim, mle, eval_point_tensor);
-    
     drop(_span);
 
+    basefold_prover.set_eval_claim(eval_claim, mle, eval_point_tensor);
+    
     // prove
-    let _span = tracing::debug_span!("basefold pcs prove").entered();
+    let _span = tracing::debug_span!("proof generation").entered();
     basefold_prover.prove_non_interactive(&mut transcript).unwrap();
     drop(_span);
 
@@ -86,7 +85,7 @@ fn main() {
     verifier_transcript.save_proof(&args.proof_file).unwrap();
 
     // verify basefold
-    let _span = tracing::debug_span!("basefold pcs verify").entered();
+    let _span = tracing::debug_span!("verify").entered();
 
     let commitment = Basefold::<L, MerkleTreeKeccak>::read_commitment(&mut verifier_transcript).unwrap();
     let (fri_final_oracle, sumcheck_final_claim, basefold_challenges) = 

@@ -45,8 +45,7 @@ fn main() {
         args.n_vars, args.inv_log_rate, args.num_fri_queries
     );
 
-    let seed = 0u64;
-    let mut rng = StdRng::seed_from_u64(seed);
+    let mut rng = StdRng::seed_from_u64(0u64);
 
     let packed_log_n = args.n_vars - K::LOG_DEGREE;
 
@@ -87,7 +86,7 @@ fn main() {
 
     assert_eq!(sum_zerocheck_composition, K::ZERO);
 
-    let mut prover_transcript = ProverTranscript::<K>::new(seed);
+    let mut prover_transcript = ProverTranscript::<K>::new(0u64);
 
     // random foldable code w/ max log n for the packed context
     let encoding_scheme = RandomFoldableCode::new(packed_log_n, args.inv_log_rate, &mut rng);
@@ -118,7 +117,7 @@ fn main() {
     fold_challenges.reverse();
 
     // prove reductions...
-    let pcs_prover_a = RingSwitchedPCS::<'_, F, K, MT>::new(
+    let mut pcs_prover_a = RingSwitchedPCS::<'_, F, K, MT>::new(
         a_packed.clone(),
         fold_challenges.clone(),
         final_msg[0],
@@ -127,9 +126,10 @@ fn main() {
         args.num_fri_queries,
         &encoding_scheme,
     );
+    pcs_prover_a.commit(&a_packed, &encoding_scheme, &mut prover_transcript).unwrap();
     pcs_prover_a.prove_non_interactive(&mut prover_transcript).unwrap();
 
-    let pcs_prover_b = RingSwitchedPCS::<'_, F, K, MT>::new(
+    let mut pcs_prover_b = RingSwitchedPCS::<'_, F, K, MT>::new(
         b_packed.clone(),
         fold_challenges.clone(),
         final_msg[1],
@@ -138,9 +138,10 @@ fn main() {
         args.num_fri_queries,
         &encoding_scheme,
     );
+    pcs_prover_b.commit(&b_packed, &encoding_scheme, &mut prover_transcript).unwrap();
     pcs_prover_b.prove_non_interactive(&mut prover_transcript).unwrap();
 
-    let pcs_prover_c = RingSwitchedPCS::<'_, F, K, MT>::new(
+    let mut pcs_prover_c = RingSwitchedPCS::<'_, F, K, MT>::new(
         c_packed.clone(),
         fold_challenges,
         final_msg[2],
@@ -149,6 +150,7 @@ fn main() {
         args.num_fri_queries,
         &encoding_scheme,
     );
+    pcs_prover_c.commit(&c_packed, &encoding_scheme, &mut prover_transcript).unwrap();
     pcs_prover_c.prove_non_interactive(&mut prover_transcript).unwrap();
 
     drop(_span);

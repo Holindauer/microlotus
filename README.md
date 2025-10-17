@@ -37,11 +37,6 @@ Release build with perfetto call stack instrumentation
     # profile multi threaded
     RUSTFLAGS="-C target-cpu=native" cargo run --example pcs --release --featues "profile,parallel" 
 
-To run all examples under shared parameters,
-
-    cd examples
-    ./run_examples.sh
-
 # Crate Structure
     .
     ├── core
@@ -82,3 +77,33 @@ To run all examples under shared parameters,
         ├── mod.rs
         ├── sumcheck.rs
         └── zerocheck.rs
+
+# Benchmarks
+
+To run all examples under shared parameters,
+
+The examples directory contains various one shot protocol binaries. 
+
+### Run All Single Threaded Examples
+
+    cd examples
+    ./run_examples.sh --log-n=16 --inv-log-rate=1 --num-fri-queries=10 --multi-threaded=false --profile=false
+
+### Run All Multi Threaded Examples
+
+    cd examples
+    ./run_examples.sh --log-n=16 --inv-log-rate=1 --num-fri-queries=10 --multi-threaded=true --profile=false
+
+### PCS Results
+
+...
+
+### Zerocheck Results
+
+...
+
+### SNARK Results
+
+...
+
+### Criterion... TODO migrate from other repo

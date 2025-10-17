@@ -120,17 +120,11 @@ where
         assert!(false); // TODO do something here...
     }
     
-    /// prove ring switched pcs non-interactively
+    /// prove ring switched pcs non-interactively. Assumes commitment has already been made
+    /// and is stored within the transcript as the first message.
     /// consumes the pcs prover object, returns a verifier transcript
     fn prove_non_interactive(mut self, transcript: &mut ProverTranscript<L>) -> Result<(), Error> {
         profile!("RingSwitchedPCS::prove_non_interactive");
-
-        // Extract values to avoid borrowing conflicts
-        let packed_mle = self.packed_mle.clone();
-        let encoding_scheme = self.encoding_scheme;
-        
-        // Call the commit method to set up the basefold prover
-        self.commit(&packed_mle, encoding_scheme, transcript)?;
 
         // commit to eval claim and eval point
         transcript.write_field_elm(self.eval_claim);
@@ -327,10 +321,13 @@ mod tests {
             RandomFoldableCode::new(LARGE_FIELD_LOG_N, INV_LOG_RATE, &mut rng);
         
         let valid_claim = true;
-        let pcs = setup_ring_switched_pcs(
+        let mut pcs = setup_ring_switched_pcs(
             valid_claim, &encoding_scheme, SMALL_FIELD_LOG_N, INV_LOG_RATE, NUM_FRI_QUERIES);
 
+
         let mut prover_transcript = ProverTranscript::new(0u64);
+        let packed_mle = pcs.packed_mle.clone();
+        pcs.commit(&packed_mle, &encoding_scheme, &mut prover_transcript).unwrap();
         pcs.prove_non_interactive(&mut prover_transcript).unwrap();
 
         let mut verifier_transcript = prover_transcript.to_verifier();
@@ -347,11 +344,14 @@ mod tests {
             RandomFoldableCode::new(LARGE_FIELD_LOG_N, INV_LOG_RATE, &mut rng);
         
         let valid_claim = false;
-        let pcs = setup_ring_switched_pcs(
+        let mut pcs = setup_ring_switched_pcs(
             valid_claim, &encoding_scheme, SMALL_FIELD_LOG_N, INV_LOG_RATE, NUM_FRI_QUERIES);
 
         let mut prover_transcript = ProverTranscript::new(0u64);
+        let packed_mle = pcs.packed_mle.clone();
+        pcs.commit(&packed_mle, &encoding_scheme, &mut prover_transcript).unwrap();
         pcs.prove_non_interactive(&mut prover_transcript).unwrap();
+    
 
         let mut verifier_transcript = prover_transcript.to_verifier();
         verify_ring_switched_pcs_non_interactive::<K, L, MT>(
