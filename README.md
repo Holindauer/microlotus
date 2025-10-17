@@ -1,5 +1,7 @@
 # Microlotus
 
+![Nelumbo nucifera](nelumbo-nucifera.jpg)
+
 # Build
 
 ### Rust flags and Environment Variables
