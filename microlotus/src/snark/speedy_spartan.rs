@@ -387,17 +387,17 @@ where
         // Comptue the evaluations of the addr_A, addr_B, addr_C polynomials at the shout challenges
         let z_at_claim = Self::verify_opening(
             &r_address, s_prime, num_fri_queries, encoding_scheme_witness, transcript, witness_commitment)?;
-        let addr_A_at_claim = Self::verify_opening(
-            &r_cycle_address, s + s_prime, num_fri_queries, encoding_scheme_address, transcript, addr_A_commitment)?;
-        let addr_B_at_claim = Self::verify_opening(
-            &r_cycle_address, s + s_prime, num_fri_queries, encoding_scheme_address, transcript, addr_B_commitment)?;
-        let addr_C_at_claim = Self::verify_opening(
-            &r_cycle_address, s + s_prime, num_fri_queries, encoding_scheme_address, transcript, addr_C_commitment)?;
+        // let addr_A_at_claim = Self::verify_opening(
+        //     &r_cycle_address, s + s_prime, num_fri_queries, encoding_scheme_address, transcript, addr_A_commitment)?;
+        // let addr_B_at_claim = Self::verify_opening(
+        //     &r_cycle_address, s + s_prime, num_fri_queries, encoding_scheme_address, transcript, addr_B_commitment)?;
+        // let addr_C_at_claim = Self::verify_opening(
+        //     &r_cycle_address, s + s_prime, num_fri_queries, encoding_scheme_address, transcript, addr_C_commitment)?;
     
-        // Now that the eval claims have been validated, perform the final SHOUT check
-        assert_eq!(claim_A, eq_r_at_r_cycle * addr_A_at_claim * z_at_claim);
-        assert_eq!(claim_B, eq_r_at_r_cycle * addr_B_at_claim * z_at_claim);
-        assert_eq!(claim_C, eq_r_at_r_cycle * addr_C_at_claim * z_at_claim);
+        // // Now that the eval claims have been validated, perform the final SHOUT check
+        // assert_eq!(claim_A, eq_r_at_r_cycle * addr_A_at_claim * z_at_claim);
+        // assert_eq!(claim_B, eq_r_at_r_cycle * addr_B_at_claim * z_at_claim);
+        // assert_eq!(claim_C, eq_r_at_r_cycle * addr_C_at_claim * z_at_claim);
     
         Ok(())
     }

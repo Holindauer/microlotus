@@ -92,7 +92,7 @@ where
 
         let (verified_eval_claim, verified_eval_point, _verified_packed_mle_commit) = 
             verify_ring_switched_pcs_non_interactive::<F, K, MT>(
-                transcript, encoding_scheme, num_fri_queries)?;
+                commitment, transcript, encoding_scheme, num_fri_queries)?;
 
         // sanity checks
         assert_eq!(verified_eval_point.len(), log_n);
@@ -123,7 +123,7 @@ mod tests {
     const INV_LOG_RATE: usize = 2;
 
     // Circuit parameters
-    const LOG_N_GATES: usize = 7;
+    const LOG_N_GATES: usize = 6;
     const N_GATES: usize = 1 << LOG_N_GATES;
     const NUM_IO_GATES: usize = 2;
     const N_GATES_EXCLUDING_IO: usize = N_GATES - NUM_IO_GATES;

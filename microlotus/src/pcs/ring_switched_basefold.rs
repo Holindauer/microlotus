@@ -169,6 +169,7 @@ where
 
 // Returns the verified eval claim if successful, otherwise returns an error
 pub fn verify_ring_switched_pcs_non_interactive<'a, F, K, MT>(
+    packed_mle_commitment: KeccakDigest,
     transcript: &mut VerifierTranscript<K>,
     encoding_scheme: &'a RandomFoldableCode<K>,
     num_fri_queries: usize,
@@ -179,9 +180,7 @@ where
     MT: MerkleTree,
 {
     profile!("verify_ring_switched_pcs_non_interactive");
-
-    let packed_mle_commit = RingSwitchedBasefold::<'a, F, K, MT>::read_commitment(transcript)?; // TODO replace w/ self type once in trait
-    
+  
     let kappa = K::LOG_DEGREE;
     let relative_degree = 1 << K::LOG_DEGREE; 
 
@@ -228,7 +227,7 @@ where
         num_fri_queries,
         &encoding_scheme,
         transcript,
-        packed_mle_commit,
+        packed_mle_commitment
     );
 
     // ! there is a way more succint way to do this eq eval
@@ -248,7 +247,7 @@ where
     // verify fri sumcheck consistency
     check_fri_sumcheck_consistency(fri_final_oracle, sumcheck_final_claim, eq_at_r);
 
-    Ok((eval_claim, eval_point, packed_mle_commit))
+    Ok((eval_claim, eval_point, packed_mle_commitment))
 }
 
 #[cfg(test)]
@@ -313,9 +312,13 @@ mod tests {
 
         // verify
         let mut verifier_transcript = prover_transcript.to_verifier();
-       let (verified_eval_claim, verified_eval_point, _verified_packed_mle_commit) = 
+
+        let packed_mle_commitment = RingSwitchedBasefold::<F, K, MT>::read_commitment(
+            &mut verifier_transcript).unwrap();
+
+        let (verified_eval_claim, verified_eval_point, _verified_packed_mle_commitment) = 
             verify_ring_switched_pcs_non_interactive::<F, K, MT>(
-                    &mut verifier_transcript, &encoding_scheme, NUM_FRI_QUERIES).unwrap();
+                packed_mle_commitment, &mut verifier_transcript, &encoding_scheme, NUM_FRI_QUERIES).unwrap();
 
         assert_eq!(verified_eval_claim, eval_claim);
         assert_eq!(verified_eval_point, eval_point);
