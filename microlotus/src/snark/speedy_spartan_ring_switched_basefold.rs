@@ -2,7 +2,7 @@ use crate::{
     field::{Field, extension_field::ExtensionField},
     core::{transcript::{ProverTranscript, VerifierTranscript}, utils::Error},
     iopp::{merkle_tree::{MerkleTree, KeccakDigest}, random_foldable_code::RandomFoldableCode},
-    pcs::{ring_switched_basefold::{RingSwitchedBasefold, verify_ring_switched_pcs_non_interactive}, pcs::PCSProver},
+    pcs::{ring_switched_basefold::{RingSwitchedBasefold, verify_ring_switched_pcs_non_interactive}, pcs::PCSProver, ring_switching::{unlift_mle_coeffs, pack_mle}},
     snark::speedy_spartan::SpeedySpartanProver,
     profile,
 };
@@ -54,8 +54,8 @@ where
 
     fn prove_opening(
         eval_claim: K,
-        packed_mle: Vec<K>, 
-        eq_eval_point: Vec<K>,
+        lifted_unpacked_mle: Vec<K>, 
+        eval_point: &Vec<K>,
         pcs_prover: PCS,
         transcript: &mut ProverTranscript<K>,
     ) -> Result<(), Error> {
@@ -63,10 +63,13 @@ where
         
         let mut pcs_prover = pcs_prover;
 
+        let unpacked_mle = unlift_mle_coeffs(&lifted_unpacked_mle);
+        let packed_mle = pack_mle(&unpacked_mle);
+
         // set eval claim internally in pcs prover
         pcs_prover.set_eval_claim(eval_claim);
         pcs_prover.set_mle(packed_mle);
-        pcs_prover.set_eval_point(eq_eval_point);
+        pcs_prover.set_eval_point(eval_point.clone());
 
         // write claim to transcript
         transcript.write_field_elm(eval_claim);
@@ -132,13 +135,16 @@ mod tests {
     fn run_snark_proof_and_verify(circuit: Circuit<F>) {
         let mut rng = StdRng::seed_from_u64(0u64);
 
-        let fri_log_size = (circuit.A.len().ilog2() as usize) * 2; // Do we need 2 rfc instances here for both w and addr_M ?
+        // Calculate the packed dimensions for address poly
+        let addr_flattened_len = circuit.A.len() * circuit.A[0].len(); 
+        let addr_packed_len = addr_flattened_len / (1 << K::LOG_DEGREE); 
+        let addr_packed_log_n = addr_packed_len.ilog2() as usize; 
+        
+        let encoding_scheme_address = RandomFoldableCode::new(addr_packed_log_n, INV_LOG_RATE, &mut rng);
 
-        // TODO, the current rfc encode function assumes the input is always the max log size, this is why two rfc instances 
-        // are used here. But this can be fixed by reinterpretting the recursion level dynamically within the encoding function 
-        // so that we can just use one rfc instance.
-        let encoding_scheme_address = RandomFoldableCode::new(fri_log_size, INV_LOG_RATE, &mut rng);
-        let encoding_scheme_witness = RandomFoldableCode::new(fri_log_size / 2, INV_LOG_RATE, &mut rng);
+        // Use rfc setup for the packed context
+        let witness_packed_log_n = (circuit.z.len() / (1 << K::LOG_DEGREE)).ilog2() as usize;
+        let encoding_scheme_witness = RandomFoldableCode::new(witness_packed_log_n, INV_LOG_RATE, &mut rng);
 
         let mut preprocessed_circuit: PreprocessedCircuit<F, K, MT, RingSwitchedBasefold<F, K, MT>> = 
             preprocess_circuit_ring_switched_basefold::<F, K, MT, RingSwitchedBasefold<F, K, MT>>(

@@ -1,6 +1,6 @@
 use crate::{
     field::{Field, extension_field::ExtensionField},
-    core::{transcript::{ProverTranscript, VerifierTranscript}, utils::{Error, eq_r_eval}},
+    core::{transcript::{ProverTranscript, VerifierTranscript}, utils::{Error, eq_r_eval, tensor_expand}},
     iopp::{merkle_tree::{MerkleTree, KeccakDigest}, random_foldable_code::RandomFoldableCode},
     pcs::{basefold::{check_fri_sumcheck_consistency, Basefold, verify_basefold_non_interactive_proof}, pcs::PCSProver},
     snark::speedy_spartan::SpeedySpartanProver,
@@ -52,7 +52,7 @@ where
     fn prove_opening(
         eval_claim: K,
         mle: Vec<K>, 
-        eq_eval_point: Vec<K>,
+        eval_point: &Vec<K>,
         pcs_prover: PCS,
         transcript: &mut ProverTranscript<K>,
     ) -> Result<(), Error> {
@@ -61,6 +61,7 @@ where
         let mut pcs_prover = pcs_prover;
 
         // set eval claim internally in pcs prover, write claim to transcript
+        let eq_eval_point = tensor_expand(eval_point);
         pcs_prover.setup_sumcheck(eval_claim, mle, eq_eval_point);
         transcript.write_field_elm(eval_claim);
 

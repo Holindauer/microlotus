@@ -155,19 +155,25 @@ fn main() {
         &mut verifier_transcript, args.n_vars).unwrap();
 
     // verify each pcs proof 
+    let a_packed_commit = RingSwitchedBasefold::<F, K, MT>::read_commitment(&mut verifier_transcript).unwrap();
     verify_ring_switched_pcs_non_interactive::<F, K, MT>(
+        a_packed_commit,
         &mut verifier_transcript, 
         &encoding_scheme, 
         args.num_fri_queries
     ).unwrap();
 
+    let b_packed_commit = RingSwitchedBasefold::<F, K, MT>::read_commitment(&mut verifier_transcript).unwrap();
     verify_ring_switched_pcs_non_interactive::<F, K, MT>(
+        b_packed_commit,
         &mut verifier_transcript, 
         &encoding_scheme, 
         args.num_fri_queries
     ).unwrap();
 
+    let c_packed_commit = RingSwitchedBasefold::<F, K, MT>::read_commitment(&mut verifier_transcript).unwrap();
     verify_ring_switched_pcs_non_interactive::<F, K, MT>(
+        c_packed_commit,
         &mut verifier_transcript, 
         &encoding_scheme, 
         args.num_fri_queries

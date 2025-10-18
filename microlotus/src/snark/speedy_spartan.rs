@@ -28,7 +28,7 @@ where
     fn prove_opening( 
         eval_claim: K,
         mle: Vec<K>, 
-        eq_eval_point: Vec<K>,
+        eval_point: &Vec<K>,
         pcs_prover: PCS,
         transcript: &mut ProverTranscript<K>,
     ) -> Result<(), Error>;
@@ -274,14 +274,11 @@ where
         let mut r_addres_cycle = r_address.clone();
         r_addres_cycle.extend(r_cycle);
 
-        let eq_r_addres_cycle = tensor_expand(&r_addres_cycle);
-        let eq_r_address = tensor_expand(&r_address);
-
         // pcs proofs of openings
-        Self::prove_opening(lookup_table_fold[0], witness.clone(), eq_r_address, pcs_witness, &mut transcript)?;
-        Self::prove_opening(addr_A_fold[0], addr_A, eq_r_addres_cycle.clone(), pcs_A, &mut transcript)?;
-        Self::prove_opening(addr_B_fold[0], addr_B, eq_r_addres_cycle.clone(), pcs_B, &mut transcript)?;
-        Self::prove_opening(addr_C_fold[0], addr_C, eq_r_addres_cycle, pcs_C, &mut transcript)?;
+        Self::prove_opening(lookup_table_fold[0], witness.clone(), &r_address, pcs_witness, &mut transcript)?;
+        Self::prove_opening(addr_A_fold[0], addr_A, &r_addres_cycle, pcs_A, &mut transcript)?;
+        Self::prove_opening(addr_B_fold[0], addr_B, &r_addres_cycle, pcs_B, &mut transcript)?;
+        Self::prove_opening(addr_C_fold[0], addr_C, &r_addres_cycle, pcs_C, &mut transcript)?;
 
         Ok(transcript.to_verifier())
     }
@@ -387,17 +384,17 @@ where
         // Comptue the evaluations of the addr_A, addr_B, addr_C polynomials at the shout challenges
         let z_at_claim = Self::verify_opening(
             &r_address, s_prime, num_fri_queries, encoding_scheme_witness, transcript, witness_commitment)?;
-        // let addr_A_at_claim = Self::verify_opening(
-        //     &r_cycle_address, s + s_prime, num_fri_queries, encoding_scheme_address, transcript, addr_A_commitment)?;
-        // let addr_B_at_claim = Self::verify_opening(
-        //     &r_cycle_address, s + s_prime, num_fri_queries, encoding_scheme_address, transcript, addr_B_commitment)?;
-        // let addr_C_at_claim = Self::verify_opening(
-        //     &r_cycle_address, s + s_prime, num_fri_queries, encoding_scheme_address, transcript, addr_C_commitment)?;
+        let addr_A_at_claim = Self::verify_opening(
+            &r_cycle_address, s + s_prime, num_fri_queries, encoding_scheme_address, transcript, addr_A_commitment)?;
+        let addr_B_at_claim = Self::verify_opening(
+            &r_cycle_address, s + s_prime, num_fri_queries, encoding_scheme_address, transcript, addr_B_commitment)?;
+        let addr_C_at_claim = Self::verify_opening(
+            &r_cycle_address, s + s_prime, num_fri_queries, encoding_scheme_address, transcript, addr_C_commitment)?;
     
         // // Now that the eval claims have been validated, perform the final SHOUT check
-        // assert_eq!(claim_A, eq_r_at_r_cycle * addr_A_at_claim * z_at_claim);
-        // assert_eq!(claim_B, eq_r_at_r_cycle * addr_B_at_claim * z_at_claim);
-        // assert_eq!(claim_C, eq_r_at_r_cycle * addr_C_at_claim * z_at_claim);
+        assert_eq!(claim_A, eq_r_at_r_cycle * addr_A_at_claim * z_at_claim);
+        assert_eq!(claim_B, eq_r_at_r_cycle * addr_B_at_claim * z_at_claim);
+        assert_eq!(claim_C, eq_r_at_r_cycle * addr_C_at_claim * z_at_claim);
     
         Ok(())
     }

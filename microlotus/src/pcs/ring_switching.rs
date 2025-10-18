@@ -49,6 +49,17 @@ where
     subfield_mle.iter().map(|&elm| K::lift(elm)).collect()
 }
 
+/// unlifts each coefficient of a large field multilinear extension back to the small field
+/// This is the inverse of lift_unpacked_mle_coeffs
+pub fn unlift_mle_coeffs<F, K>(lifted_mle: &[K]) -> Vec<F>
+where
+    F: Field,
+    K: Field + ExtensionField<F>,
+{
+    profile!("unlift_large_to_small_field");
+    lifted_mle.iter().map(|&elm| K::basis_decompose(elm).next().unwrap()).collect()
+}
+
 /// lifts each coefficient of a small field multilinear extension to the large field
 #[allow(dead_code)]
 pub fn lift_subfield_matrix_elements<F, K>(small_field_matrix: &Vec<Vec<F>>) -> Vec<Vec<K>>
@@ -146,5 +157,20 @@ mod tests {
                 assert_eq!(lifted_matrix[i][j], K::lift(small_field_elm));
             }
         }
+    }
+
+    #[test]
+    fn test_lift_unlift_roundtrip() {
+        let mut rng = StdRng::seed_from_u64(0u64);
+        
+        let subfield_mle: Vec<F> = (0..(1 << 6)).map(|_| F::random(&mut rng)).collect();
+        
+        // Test lift -> unlift roundtrip
+        let lifted_mle = lift_unpacked_mle_coeffs::<F, K>(&subfield_mle);
+        let unlifted_mle = unlift_mle_coeffs::<F, K>(&lifted_mle);
+        
+        assert_eq!(subfield_mle, unlifted_mle);
+        assert_eq!(lifted_mle.len(), subfield_mle.len());
+        assert_eq!(unlifted_mle.len(), subfield_mle.len());
     }
 }

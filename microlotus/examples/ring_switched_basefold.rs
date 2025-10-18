@@ -85,7 +85,15 @@ fn main() {
 
     // verify
     let _span = tracing::debug_span!("verify").entered();
+    let packed_mle_commit = 
+        RingSwitchedBasefold::<F, K, MT>::read_commitment(&mut verifier_transcript).unwrap();
+    
     verify_ring_switched_pcs_non_interactive::<F, K, MT>(
-        &mut verifier_transcript, &encoding_scheme, args.num_fri_queries).unwrap();
+        packed_mle_commit,
+        &mut verifier_transcript, 
+        &encoding_scheme, 
+        args.num_fri_queries
+    ).unwrap();
+
     drop(_span);
 }

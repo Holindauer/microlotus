@@ -2,7 +2,7 @@ use crate::{
     field::{extension_field::ExtensionField, field::Field},
     core::{transcript::{ProverTranscript, VerifierTranscript}, utils::{inner_product, tensor_expand, Error}},
     iopp::{random_foldable_code::RandomFoldableCode, merkle_tree::{MerkleTree, KeccakDigest}},
-    pcs::{tensor_algebra::TensorAlgebra, ring_switching::{ring_switch_eq_indicator, unpack_mle}, pcs::PCSProver, basefold::{verify_basefold_non_interactive_proof, check_fri_sumcheck_consistency, Basefold}},
+    pcs::{tensor_algebra::TensorAlgebra, ring_switching::{ring_switch_eq_indicator, unpack_mle, lift_unpacked_mle_coeffs}, pcs::PCSProver, basefold::{verify_basefold_non_interactive_proof, check_fri_sumcheck_consistency, Basefold}},
     profile,
 };
 use std::marker::PhantomData;
@@ -97,8 +97,8 @@ where
         Ok(())
     }
 
-    fn set_mle(&mut self, mle: Vec<K>) {
-        self.packed_mle = Some(mle);
+    fn set_mle(&mut self, packed_mle: Vec<K>) {
+        self.packed_mle = Some(packed_mle);
     }
     
     fn set_eval_point(&mut self, eval_point: Vec<K>) {
@@ -127,17 +127,25 @@ where
         transcript.write_field_elm(eval_claim);
         transcript.write_field_vec(&eval_point);
 
-        let small_field_mle = unpack_mle(&packed_mle);
-        
-        let eval_point_upper = &eval_point[Self::KAPPA..];
-        
-        // Truncate eval_point_upper to the correct length for the subfield MLE
-        let log_vars_packed_mle = small_field_mle.len().ilog2() as usize - Self::KAPPA;
-        let eval_point_upper = &eval_point_upper[..log_vars_packed_mle];
+        let eval_point_upper = &eval_point[K::LOG_DEGREE..];
+
+        let subfield_mle = unpack_mle(&packed_mle);
 
         // partial eval of the small field mle at the upper variables
         let s_hat_v = Self::compute_s_hat_v(
-            &small_field_mle, eval_point_upper, small_field_mle.len().ilog2() as usize);
+            &subfield_mle, eval_point_upper, self.small_field_log_n);
+        
+        #[cfg(debug_assertions)]
+        {
+            debug_assert_eq!(
+                inner_product(&lift_unpacked_mle_coeffs(&subfield_mle), &tensor_expand(&eval_point)), 
+                eval_claim
+            );
+            debug_assert_eq!(
+                inner_product(&s_hat_v, &tensor_expand(&eval_point[..K::LOG_DEGREE])), 
+                eval_claim
+            );
+        }
 
         // write s_hat_v to transcript
         transcript.write_field_vec(&s_hat_v);
@@ -296,6 +304,7 @@ mod tests {
             false => inner_product(&eval_point_tensor, &lifted_small_field_mle) + K::ONE,
         };
 
+        println!("small field log n: {:?}", SMALL_FIELD_LOG_N);
         let mut pcs = RingSwitchedBasefold::<'_, F, K, MT>::new(
             SMALL_FIELD_LOG_N, INV_LOG_RATE, NUM_FRI_QUERIES);
 
