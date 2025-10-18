@@ -168,13 +168,13 @@ mod tests {
                 prover.rs_basefold_witness,
             ).unwrap();
 
-        // SpeedySpartanRingSwitchedBasefold::<F, K, MT, RingSwitchedBasefold<F, K, MT>>::verify_non_interactive(
-        //     preprocessed_circuit,
-        //     &mut verifier_transcript, 
-        //     NUM_FRI_QUERIES, 
-        //     &encoding_scheme_witness,
-        //     &encoding_scheme_address,
-        // ).unwrap();
+        SpeedySpartanRingSwitchedBasefold::<F, K, MT, RingSwitchedBasefold<F, K, MT>>::verify_non_interactive(
+            preprocessed_circuit,
+            &mut verifier_transcript, 
+            NUM_FRI_QUERIES, 
+            &encoding_scheme_witness,
+            &encoding_scheme_address,
+        ).unwrap();
     }
 
     fn example_subfield_circuit_valid_big<F: Field>() -> Circuit<F> {
