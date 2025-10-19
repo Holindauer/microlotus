@@ -3,12 +3,10 @@ use crate::{
     core::{utils::{tensor_expand, fold_mle_low_to_high, flatten_matrix, Error, inner_product}, transcript::{ProverTranscript, VerifierTranscript}}, 
     sumcheck::sumcheck::check_round_msg_consistency_quadratic,
 };
-use rand::{rngs::StdRng, RngCore, SeedableRng};
 
 pub struct SHOUTReadCheck<F: Field> {
     tilde_val: Vec<F>,
     tilde_ra: Vec<F>,
-    one_hot_matrix: Vec<Vec<F>>, // same as ra, remove 
     eval_point: Vec<F>,
     eval_claim: F,
     log_k: usize,
@@ -19,13 +17,12 @@ impl <F: Field> SHOUTReadCheck<F> {
 
     // Assume a commitment has already been made to ~ra
     pub fn new(
-        one_hot_matrix: Vec<Vec<F>>, 
+        tilde_ra: Vec<F>, 
+        one_hot_matrix: &Vec<Vec<F>>,
         tilde_val: Vec<F>,
         eval_claim: F,
         eval_point: Vec<F>,
     ) -> Self {
-
-        let tilde_ra = flatten_matrix(&one_hot_matrix);
 
         let (k, t) = (one_hot_matrix[0].len(), one_hot_matrix.len());
         let (log_k, log_t) = (k.ilog2() as usize, t.ilog2() as usize);
@@ -33,7 +30,7 @@ impl <F: Field> SHOUTReadCheck<F> {
         assert!(k.is_power_of_two());
         assert!(t.is_power_of_two());
 
-        Self { tilde_val, tilde_ra, one_hot_matrix, eval_point, eval_claim, log_k, log_t}
+        Self { tilde_val, tilde_ra, eval_point, eval_claim, log_k, log_t}
     }
 
     // invoked for first k variables in shout
@@ -231,14 +228,12 @@ mod tests {
 
     type F = FermatTower<FermatPrimeField>;
 
-    #[test]
-    fn test_shout_valid() {
+    fn run_shout_read_check(valid_claim: bool) {
         let mut rng = StdRng::seed_from_u64(0u64);
 
+        // setup polynomials for shout read check
         let circuit = example_plonkish_circuit_valid::<F>();
-
         let tilde_val = circuit.z;
-
         let one_hot_matrix = circuit.A;
         let tilde_ra = flatten_matrix(&one_hot_matrix);
 
@@ -248,6 +243,7 @@ mod tests {
         // verifier sends this eval point to the prover
         let eval_point = (0..log_t).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
 
+        // The prover comptues the evaluation of tilde_rv at the eval point
         let tilde_rv = (0..(1 << log_t)).map(
             |i| (0..(1 << log_k)).fold(F::ZERO, |acc, j| acc + one_hot_matrix[i][j] * tilde_val[j])
         ).collect::<Vec<F>>();
@@ -255,15 +251,18 @@ mod tests {
         let eq_eval_point = tensor_expand(&eval_point);
         let tilde_rv_at_eval_point = inner_product(&eq_eval_point, &tilde_rv);
 
-        let shout = SHOUTReadCheck::new(one_hot_matrix, tilde_val.clone(), tilde_rv_at_eval_point, eval_point.clone());
+        // init prover
+        let shout = match valid_claim {
+            true => SHOUTReadCheck::new(tilde_ra.clone(), &one_hot_matrix, tilde_val.clone(), tilde_rv_at_eval_point, eval_point.clone()),
+            false => SHOUTReadCheck::new(tilde_ra.clone(), &one_hot_matrix, tilde_val.clone(), tilde_rv_at_eval_point + F::ONE, eval_point.clone()),
+        };
 
+        // prove 
         let mut prover_transcript = ProverTranscript::<F>::new(0u64);
-        let (r_address, r_cycle) = 
-            shout.prove_non_interactive(&mut prover_transcript).unwrap();
+        let (r_address, r_cycle) = shout.prove_non_interactive(&mut prover_transcript).unwrap();
 
-        let mut verifier_transcript = prover_transcript.to_verifier();
-
-
+        // The prover is expected to prove these openings as well... But for this test we just 
+        // assume this is these are correct. This is done in the speedy spartan snark context
         let mut r_address_cycle = r_address.clone();
         r_address_cycle.extend(r_cycle.clone());
 
@@ -273,6 +272,8 @@ mod tests {
         let tilde_ra_at_r_address_cycle = inner_product(&tilde_ra, &eq_r_address_cycle);
         let tilde_val_at_r_address = inner_product(&tilde_val, &eq_r_address);
 
+        // verify
+        let mut verifier_transcript = prover_transcript.to_verifier();
         SHOUTReadCheck::verify_non_interactive(
             log_k, 
             log_t, 
@@ -283,59 +284,13 @@ mod tests {
             &mut verifier_transcript
         ).unwrap();
     }
+
+    #[test]
+    fn test_shout_valid() { run_shout_read_check(true); }
 
     #[test]
     #[should_panic]
-    fn test_shout_invalid() {
-        let mut rng = StdRng::seed_from_u64(0u64);
-
-        let circuit = example_plonkish_circuit_valid::<F>();
-
-        let tilde_val = circuit.z;
-
-        let one_hot_matrix = circuit.A;
-        let tilde_ra = flatten_matrix(&one_hot_matrix);
-
-        let (k, t) = (one_hot_matrix[0].len(), one_hot_matrix.len());
-        let (log_k, log_t) = (k.ilog2() as usize, t.ilog2() as usize);
-
-        // verifier sends this eval point to the prover
-        let eval_point = (0..log_t).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
-
-        let tilde_rv = (0..(1 << log_t)).map(
-            |i| (0..(1 << log_k)).fold(F::ZERO, |acc, j| acc + one_hot_matrix[i][j] * tilde_val[j])
-        ).collect::<Vec<F>>();
-
-        let eq_eval_point = tensor_expand(&eval_point);
-        let tilde_rv_at_eval_point = inner_product(&eq_eval_point, &tilde_rv);
-
-        let shout = SHOUTReadCheck::new(one_hot_matrix, tilde_val.clone(), tilde_rv_at_eval_point + F::ONE, eval_point.clone());
-
-        let mut prover_transcript = ProverTranscript::<F>::new(0u64);
-        let (r_address, r_cycle) = 
-            shout.prove_non_interactive(&mut prover_transcript).unwrap();
-
-        let mut verifier_transcript = prover_transcript.to_verifier();
-
-        let mut r_address_cycle = r_address.clone();
-        r_address_cycle.extend(r_cycle.clone());
-
-        let eq_r_address = tensor_expand(&r_address);
-        let eq_r_address_cycle = tensor_expand(&r_address_cycle);
-
-        let tilde_ra_at_r_address_cycle = inner_product(&tilde_ra, &eq_r_address_cycle);
-        let tilde_val_at_r_address = inner_product(&tilde_val, &eq_r_address);
-
-        SHOUTReadCheck::verify_non_interactive(
-            log_k, 
-            log_t, 
-            tilde_rv_at_eval_point, 
-            tilde_val_at_r_address,
-            tilde_ra_at_r_address_cycle,
-            eval_point,
-            &mut verifier_transcript
-        ).unwrap();
-    }
+    fn test_shout_invalid() { run_shout_read_check(false); }
 
     #[test]
     fn test_shout_algebra() {
