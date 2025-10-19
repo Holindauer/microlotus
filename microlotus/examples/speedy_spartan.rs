@@ -6,7 +6,8 @@ use microlotus::{
     pcs::basefold::Basefold,
 };
 
-type F = FermatTower<FermatPrimeField>;
+type F = FermatPrimeField;
+type K = FermatTower<F>;
 type MT = MerkleTreeKeccak;
 
 // FRI parameters
@@ -23,13 +24,13 @@ fn main() {
     let mut rng = StdRng::seed_from_u64(0u64);
 
     // IO gates
-    let (input_a, input_b) = (F::random(&mut rng), F::random(&mut rng));
-    let mut gates = vec![Gate::<F>::constant(input_a), Gate::<F>::constant(input_b)];
+    let (input_a, input_b) = (K::random(&mut rng), K::random(&mut rng));
+    let mut gates = vec![Gate::<K>::constant(input_a), Gate::<K>::constant(input_b)];
 
     // Add/Mul Gates
     for i in 0..N_GATES_EXCLUDING_IO {
-        if i % 2 == 0 { gates.push(Gate::<F>::mul(i, i)); } 
-        else { gates.push(Gate::<F>::add(i, i)); }
+        if i % 2 == 0 { gates.push(Gate::<K>::mul(i, i)); } 
+        else { gates.push(Gate::<K>::add(i, i)); }
     }
 
     let circuit = Circuit::new(gates);
@@ -44,8 +45,8 @@ fn main() {
         RandomFoldableCode::new(addr_poly_log_size, INV_LOG_RATE, &mut rng);
 
     // Preprocess/commit to circuit
-    let mut preprocessed_circuit: PreprocessedCircuit<F, MT, Basefold<F, MT>> = 
-        preprocess_circuit_basefold::<F, MT, Basefold<F, MT>>(
+    let mut preprocessed_circuit: PreprocessedCircuit<F, K, MT, Basefold<K, MT>> = 
+        preprocess_circuit_basefold::<F, K, MT, Basefold<K, MT>>(
             circuit.clone(), 
             INV_LOG_RATE, 
             NUM_FRI_QUERIES, 
@@ -58,7 +59,7 @@ fn main() {
 
     // Commit to witness
     let prover = 
-        SpeedySpartan::<F, MT, Basefold<F, MT>>::commit(
+        SpeedySpartan::<F, K, MT, Basefold<K, MT>>::commit(
             witness,
             INV_LOG_RATE, 
             &encoding_scheme_witness,
@@ -68,14 +69,14 @@ fn main() {
 
     // Prove
     let mut verifier_transcript = 
-        SpeedySpartan::<F, MT, Basefold<F, MT>>::prove_non_interactive(
+        SpeedySpartan::<F, K, MT, Basefold<K, MT>>::prove_non_interactive(
             preprocessed_circuit.clone(),
             &circuit.z,
             prover.basefold_witness,
         ).unwrap();
 
     // Verify
-    SpeedySpartan::<F, MT, Basefold<F, MT>>::verify_non_interactive(
+    SpeedySpartan::<F, K, MT, Basefold<K, MT>>::verify_non_interactive(
         preprocessed_circuit,
         &mut verifier_transcript, 
         NUM_FRI_QUERIES, 

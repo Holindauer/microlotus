@@ -1,20 +1,9 @@
 use crate::{
     field::{extension_field::ExtensionField, field::Field},
-    core::{
-        transcript::{ProverTranscript, VerifierTranscript},
-        utils::{inner_product, tensor_expand, Error},
-    },
-    iopp::{
-        random_foldable_code::RandomFoldableCode,
-        merkle_tree::MerkleTree,
-    },
+    core::{transcript::{ProverTranscript, VerifierTranscript}, utils::{inner_product, tensor_expand, Error}},
+    iopp::{random_foldable_code::RandomFoldableCode, merkle_tree::MerkleTree},
+    pcs::{tensor_algebra::TensorAlgebra, ring_switching::{ring_switch_eq_indicator, large_to_small_field_mle}, pcs::PCSProver, basefold::{verify_basefold_non_interactive_proof, check_fri_sumcheck_consistency, Basefold}},
     profile,
-    pcs::{
-        tensor_algebra::TensorAlgebra,
-        ring_switching::{ring_switch_eq_indicator, large_to_small_field_mle},
-        pcs::PCSProver,
-        basefold::{verify_basefold_non_interactive_proof, check_fri_sumcheck_consistency,Basefold},
-    },
 };
 use std::marker::PhantomData;
 
