@@ -178,7 +178,7 @@ pub fn example_circuit<F: Field>() -> PlonkishCircuit<F> {
 }
 
 #[allow(non_snake_case)]
-pub fn example_circuit_valid<F: Field>() -> PlonkishCircuit<F> {
+pub fn example_plonkish_circuit_valid<F: Field>() -> PlonkishCircuit<F> {
 
     let c = example_circuit::<F>();
     assert!(plonkish_satisfiability_check(
@@ -189,7 +189,7 @@ pub fn example_circuit_valid<F: Field>() -> PlonkishCircuit<F> {
 }
 
 #[allow(non_snake_case)]
-pub fn example_circuit_invalid<F: Field>() -> PlonkishCircuit<F> {
+pub fn example_plonkish_circuit_invalid<F: Field>() -> PlonkishCircuit<F> {
 
     // dubiously modify the witness to make it invalid
     let mut c = example_circuit::<F>();
@@ -211,10 +211,10 @@ mod tests {
 
     #[test]
     fn test_example_circuit_valid() {
-        let _circuit = example_circuit_valid::<F>();
+        let _circuit = example_plonkish_circuit_valid::<F>();
     }
     #[test]
     fn test_example_circuit_invalid() {
-        let _circuit = example_circuit_invalid::<F>();
+        let _circuit = example_plonkish_circuit_invalid::<F>();
     }
 }

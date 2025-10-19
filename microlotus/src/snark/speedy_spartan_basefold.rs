@@ -105,7 +105,7 @@ mod tests {
     use rand::{rngs::StdRng, SeedableRng};
     use crate::{
         field::{fermat::FermatPrimeField, fermat_tower::FermatTower},
-        snark::{plonkish_circuit::{example_circuit_valid, example_circuit_invalid, PlonkishCircuit}, preprocessor::{preprocess_circuit_basefold, PreprocessedCircuit}},
+        snark::{plonkish_circuit::{example_plonkish_circuit_valid, example_plonkish_circuit_invalid, PlonkishCircuit}, preprocessor::{preprocess_circuit_basefold, PreprocessedCircuit}},
         iopp::merkle_tree::MerkleTreeKeccak,
     };
 
@@ -163,12 +163,12 @@ mod tests {
 
     #[test]
     fn test_speedy_spartan_basefold_valid_proof() {
-        run_snark_proof_and_verify(example_circuit_valid::<K>());
+        run_snark_proof_and_verify(example_plonkish_circuit_valid::<K>());
     }
 
     #[test]
     #[should_panic]
     fn test_speedy_spartan_basefold_invalid_proof() {
-        run_snark_proof_and_verify(example_circuit_invalid::<K>());
+        run_snark_proof_and_verify(example_plonkish_circuit_invalid::<K>());
     }
 }
