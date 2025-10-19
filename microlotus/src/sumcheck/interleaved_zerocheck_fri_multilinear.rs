@@ -2,15 +2,8 @@ use crate::{
     profile, field::{field::Field, extension_field::ExtensionField}, 
     sumcheck::sumcheck::{SumcheckProver, FoldDirection, check_round_msg_consistency_quadratic},
     pcs::basefold::BasefoldProver, 
-    core::{
-        transcript::{ProverTranscript, VerifierTranscript},
-        utils::{eq_r_eval, tensor_expand, Error, fold_codeword_high_to_low},
-    },
-    iopp::{
-        random_foldable_code::RandomFoldableCode,
-        fri::{FRI, FRIProver, verify_fri_queries},
-        merkle_tree::{MerkleTree, KeccakDigest},
-    },
+    core::{transcript::{ProverTranscript, VerifierTranscript}, utils::{eq_r_eval, tensor_expand, Error, fold_codeword_high_to_low}},
+    iopp::{random_foldable_code::RandomFoldableCode, fri::{FRI, FRIProver, verify_fri_queries}, merkle_tree::{MerkleTree, KeccakDigest}},
     sumcheck::zerocheck::{ZerocheckProver},
 };
 
@@ -262,7 +255,7 @@ mod tests {
         field::{fermat::FermatPrimeField, fermat_tower::FermatTower},
         core::{utils::{tensor_expand, fold_mle_high_to_low}, test_utils::random_mle},
         iopp::merkle_tree::MerkleTreeKeccak,
-        pcs::ring_switching::lift_small_to_large_field,
+        pcs::ring_switching::lift_unpacked_mle_coeffs,
     };
     use rand::{rngs::StdRng, SeedableRng};
 
@@ -405,8 +398,7 @@ mod tests {
         assert_eq!(a_r_extracted, a_fold[0]);
         assert_eq!(b_r_extracted, b_fold[0]);
         assert_eq!(c_r_extracted, c_fold[0]);
-    }
-        
+    }   
 
     fn setup_zerocheck_valid(
         fold_direction: FoldDirection,
@@ -423,9 +415,9 @@ mod tests {
         };
         let c = a.clone();
 
-        let a_lifted = lift_small_to_large_field(&a);
-        let b_lifted = lift_small_to_large_field(&b);
-        let c_lifted = lift_small_to_large_field(&c);
+        let a_lifted = lift_unpacked_mle_coeffs(&a);
+        let b_lifted = lift_unpacked_mle_coeffs(&b);
+        let c_lifted = lift_unpacked_mle_coeffs(&c);
 
         // subfield composition is zero over all points in the domain
         let sum_composition = BatchedInterleavedZerocheckProver::<'_, F, K, MT>::sum_composition(&a, &b, &c);

@@ -2,7 +2,7 @@ use rand::{rngs::StdRng, SeedableRng};
 use microlotus::{
     field::{fermat::FermatPrimeField, fermat_tower::FermatTower, field::Field},
     iopp::{random_foldable_code::RandomFoldableCode, merkle_tree::MerkleTreeKeccak,},
-    snark::{speedy_spartan::{SpeedySpartan, SpeedySpartanProver, preprocess_circuit_basefold, PreprocessedCircuit}, circuit::{Circuit, Gate}},
+    snark::{speedy_spartan::SpeedySpartanProver, speedy_spartan_basefold::SpeedySpartanBasefold, circuit::{Circuit, Gate}, preprocessor::{preprocess_circuit_basefold, PreprocessedCircuit}},
     pcs::basefold::Basefold,
 };
 
@@ -39,7 +39,6 @@ fn main() {
     let witness_log_size = witness.len().ilog2() as usize;
     let addr_poly_log_size = (circuit.A.len().ilog2() as usize) + circuit.A[0].len().ilog2() as usize;
 
-
     // encoding scheme for preprocessing/circuit commitment
     let encoding_scheme_address = 
         RandomFoldableCode::new(addr_poly_log_size, INV_LOG_RATE, &mut rng);
@@ -59,7 +58,7 @@ fn main() {
 
     // Commit to witness
     let prover = 
-        SpeedySpartan::<F, K, MT, Basefold<K, MT>>::commit(
+        SpeedySpartanBasefold::<F, K, MT, Basefold<K, MT>>::commit(
             witness,
             INV_LOG_RATE, 
             &encoding_scheme_witness,
@@ -69,14 +68,14 @@ fn main() {
 
     // Prove
     let mut verifier_transcript = 
-        SpeedySpartan::<F, K, MT, Basefold<K, MT>>::prove_non_interactive(
+        SpeedySpartanBasefold::<F, K, MT, Basefold<K, MT>>::prove_non_interactive(
             preprocessed_circuit.clone(),
             &circuit.z,
             prover.basefold_witness,
         ).unwrap();
 
     // Verify
-    SpeedySpartan::<F, K, MT, Basefold<K, MT>>::verify_non_interactive(
+    SpeedySpartanBasefold::<F, K, MT, Basefold<K, MT>>::verify_non_interactive(
         preprocessed_circuit,
         &mut verifier_transcript, 
         NUM_FRI_QUERIES, 

@@ -2,7 +2,7 @@ use clap::Parser;
 use rand::{SeedableRng, rngs::StdRng};
 use microlotus::{
     field::{extension_field::ExtensionField, fermat::FermatPrimeField, fermat_tower::FermatTower, field::Field},    
-    pcs::{packed_basefold::{RingSwitchedPCS, verify_ring_switched_pcs_non_interactive}, ring_switching::{large_to_small_field_mle, lift_small_to_large_field}, pcs::PCSProver},
+    pcs::{ring_switched_basefold::{RingSwitchedBasefold, verify_ring_switched_pcs_non_interactive}, ring_switching::{unpack_mle, lift_unpacked_mle_coeffs}, pcs::PCSProver},
     core::{transcript::ProverTranscript, utils::{inner_product, tensor_expand}},
     iopp::{random_foldable_code::RandomFoldableCode, merkle_tree::MerkleTreeKeccak},
 };
@@ -48,7 +48,7 @@ fn main() {
         .collect::<Vec<K>>();
 
     let eval_point_tensor = tensor_expand(&eval_point);
-    let lifted_small_field_mle = lift_small_to_large_field(&large_to_small_field_mle(&packed_mle));
+    let lifted_small_field_mle = lift_unpacked_mle_coeffs(&unpack_mle(&packed_mle));
 
     // expected eval of the small field mle at the full eval point
     let eval_claim = inner_product(&eval_point_tensor, &lifted_small_field_mle);
@@ -59,15 +59,12 @@ fn main() {
 
 	let _guard = tracing_profile::init_tracing().unwrap();
 
-    let mut pcs = RingSwitchedPCS::<'_, F, K, MT>::new( // TODO: should this be outside of the commit span?
-        packed_mle.clone(),
-        eval_point,
-        eval_claim,
-        args.log_n,
-        args.inv_log_rate,
-        args.num_fri_queries,
-        &encoding_scheme,
-    );
+    let mut pcs = RingSwitchedBasefold::<'_, F, K, MT>::new( // TODO: should this be outside of the commit span?
+        args.log_n, args.inv_log_rate, args.num_fri_queries);
+
+    pcs.set_eval_claim(eval_claim);
+    pcs.set_eval_point(eval_point);
+    pcs.set_mle(packed_mle.clone());
 
     let mut transcript: ProverTranscript<K> = ProverTranscript::new(seed);
 
@@ -88,7 +85,15 @@ fn main() {
 
     // verify
     let _span = tracing::debug_span!("verify").entered();
+    let packed_mle_commit = 
+        RingSwitchedBasefold::<F, K, MT>::read_commitment(&mut verifier_transcript).unwrap();
+    
     verify_ring_switched_pcs_non_interactive::<F, K, MT>(
-        &mut verifier_transcript, &encoding_scheme, args.num_fri_queries).unwrap();
+        packed_mle_commit,
+        &mut verifier_transcript, 
+        &encoding_scheme, 
+        args.num_fri_queries
+    ).unwrap();
+
     drop(_span);
 }

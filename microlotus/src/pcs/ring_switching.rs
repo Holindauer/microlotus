@@ -4,10 +4,10 @@ use crate::{
     profile,
 };
 
-pub fn ring_switch_eq_indicator<K, L>(z_values: &[L], batching_scalars: &[L]) -> Vec<L>
+pub fn ring_switch_eq_indicator<F, K>(z_values: &[K], batching_scalars: &[K]) -> Vec<K>
 where
-    K: Field,
-    L: Field + ExtensionField<K>,
+    F: Field,
+    K: Field + ExtensionField<F>,
 {
     profile!("ring_switch_eq_indicator");
     
@@ -15,13 +15,13 @@ where
     let batching_scalars_tensor = tensor_expand(batching_scalars);
 
     let hypercube_vertices = 1 << z_values.len();
-    let mut rs_eq_mle = vec![L::ZERO; hypercube_vertices];
+    let mut rs_eq_mle = vec![K::ZERO; hypercube_vertices];
 
     for hypercube_vertex in 0..hypercube_vertices {
-        let basis_decomposition = L::basis_decompose(z_values_tensor[hypercube_vertex]);
+        let basis_decomposition = K::basis_decompose(z_values_tensor[hypercube_vertex]);
         for (index, small_field_elm) in basis_decomposition.enumerate() {
             rs_eq_mle[hypercube_vertex] +=
-                batching_scalars_tensor[index] * L::lift(small_field_elm);
+                batching_scalars_tensor[index] * K::lift(small_field_elm);
         }
     }
 
@@ -29,25 +29,148 @@ where
 }
 
 /// decomposes a packed multilinear extension into the concatenation of its subfield basis decompositions
-pub fn large_to_small_field_mle<K, L>(packed_mle: &[L]) -> Vec<K>
+pub fn unpack_mle<F, K>(packed_mle: &[K]) -> Vec<F>
 where
-    K: Field,
-    L: Field + ExtensionField<K>,
+    F: Field,
+    K: Field + ExtensionField<F>,
 {
     profile!("large_to_small_field_mle");
-    packed_mle
-        .iter()
-        .flat_map(|&elm| L::basis_decompose(elm))
-        .collect()
+    packed_mle.iter().flat_map(|&elm| K::basis_decompose(elm)).collect()
 }
 
 /// lifts each coefficient of a small field multilinear extension to the large field
 #[allow(dead_code)]
-pub fn lift_small_to_large_field<K, L>(small_field_mle: &[K]) -> Vec<L>
+pub fn lift_unpacked_mle_coeffs<F, K>(subfield_mle: &[F]) -> Vec<K>
 where
-    K: Field,
-    L: Field + ExtensionField<K>,
+    F: Field,
+    K: Field + ExtensionField<F>,
 {
     profile!("lift_small_to_large_field");
-    small_field_mle.iter().map(|&elm| L::lift(elm)).collect()
+    subfield_mle.iter().map(|&elm| K::lift(elm)).collect()
+}
+
+/// unlifts each coefficient of a large field multilinear extension back to the small field
+/// This is the inverse of lift_unpacked_mle_coeffs
+pub fn unlift_mle_coeffs<F, K>(lifted_mle: &[K]) -> Vec<F>
+where
+    F: Field,
+    K: Field + ExtensionField<F>,
+{
+    profile!("unlift_large_to_small_field");
+    lifted_mle.iter().map(|&elm| K::basis_decompose(elm).next().unwrap()).collect()
+}
+
+/// lifts each coefficient of a small field multilinear extension to the large field
+#[allow(dead_code)]
+pub fn lift_subfield_matrix_elements<F, K>(small_field_matrix: &Vec<Vec<F>>) -> Vec<Vec<K>>
+where
+    F: Field,
+    K: Field + ExtensionField<F>,
+{
+    profile!("lift_small_to_large_field");
+    small_field_matrix.iter().map(
+        |row| row.iter().map(|&elm| K::lift(elm)).collect()).collect()
+}
+
+pub fn pack_mle<F, K>(subfield_mle: &[F]) -> Vec<K>
+where
+    F: Field,
+    K: Field + ExtensionField<F>,
+{
+    profile!("pack_mle");
+    let chunk_size = 1 << K::LOG_DEGREE;
+    subfield_mle.chunks(chunk_size).map(|chunk| {
+        if chunk.len() == chunk_size {
+            K::recombine_bases(chunk.to_vec())
+        } else {
+            let mut padded_chunk = chunk.to_vec();
+            padded_chunk.resize(chunk_size, F::ZERO);
+            K::recombine_bases(padded_chunk)
+        }
+    }).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{field::{fermat::FermatPrimeField, fermat_tower::FermatTower}};
+    use rand::{SeedableRng, rngs::StdRng};
+
+    type F = FermatPrimeField;
+    type K = FermatTower<F>;
+
+    #[test]
+    fn test_pack_unpack_multiple_of_extension_degree() {
+        let mut rng = StdRng::seed_from_u64(0u64);
+        
+        let size = 1 << (K::LOG_DEGREE + 3);
+
+        let subfield_mle: Vec<F> = (0..size).map(|_| F::random(&mut rng)).collect();
+        let packed_mle = pack_mle::<F, K>(&subfield_mle);
+        let unpacked_mle = unpack_mle::<F, K>(&packed_mle);
+            
+        assert_eq!(subfield_mle, unpacked_mle);
+        assert_eq!(packed_mle.len(), size / (1 << K::LOG_DEGREE));
+    }
+
+    #[test]
+    fn test_pack_unpack_non_multiple_of_extension_degree() {
+        let mut rng = StdRng::seed_from_u64(0u64);
+        
+        let small_field_mle: Vec<F> = (0..20).map(|_| F::random(&mut rng)).collect();
+        
+        let packed_mle = pack_mle::<F, K>(&small_field_mle);
+        let unpacked_mle = unpack_mle::<F, K>(&packed_mle);
+        
+        let expected_length = ((small_field_mle.len() + (1 << K::LOG_DEGREE) - 1) / (1 << K::LOG_DEGREE)) * (1 << K::LOG_DEGREE);
+        let mut expected = small_field_mle.clone();
+        expected.resize(expected_length, F::ZERO);
+        
+        assert_eq!(expected, unpacked_mle);
+        assert_eq!(packed_mle.len(), 2);
+    }
+
+    #[test]
+    fn test_pack_unpack_empty() {
+        let empty_mle: Vec<F> = vec![];
+        let packed_mle = pack_mle::<F, K>(&empty_mle);
+        let unpacked_mle = unpack_mle::<F, K>(&packed_mle);
+        
+        assert_eq!(empty_mle, unpacked_mle);
+        assert_eq!(packed_mle.len(), 0);
+    }
+
+    #[test]
+    fn test_lift_subfield_matrix_elements() {
+        let mut rng = StdRng::seed_from_u64(0u64);
+        
+        let small_field_matrix: Vec<Vec<F>> = 
+            (0..4).map(|_| (0..4).map(|_| F::random(&mut rng)).collect()).collect();
+
+        let lifted_matrix = lift_subfield_matrix_elements::<F, K>(&small_field_matrix);
+        
+        assert_eq!(lifted_matrix.len(), 4);
+        assert_eq!(lifted_matrix[0].len(), 4);
+        
+        for (i, row) in small_field_matrix.iter().enumerate() {
+            for (j, &small_field_elm) in row.iter().enumerate() {
+                assert_eq!(lifted_matrix[i][j], K::lift(small_field_elm));
+            }
+        }
+    }
+
+    #[test]
+    fn test_lift_unlift_roundtrip() {
+        let mut rng = StdRng::seed_from_u64(0u64);
+        
+        let subfield_mle: Vec<F> = (0..(1 << 6)).map(|_| F::random(&mut rng)).collect();
+        
+        // Test lift -> unlift roundtrip
+        let lifted_mle = lift_unpacked_mle_coeffs::<F, K>(&subfield_mle);
+        let unlifted_mle = unlift_mle_coeffs::<F, K>(&lifted_mle);
+        
+        assert_eq!(subfield_mle, unlifted_mle);
+        assert_eq!(lifted_mle.len(), subfield_mle.len());
+        assert_eq!(unlifted_mle.len(), subfield_mle.len());
+    }
 }

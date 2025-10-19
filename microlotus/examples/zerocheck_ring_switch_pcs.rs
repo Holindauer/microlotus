@@ -5,7 +5,7 @@ use microlotus::{
     sumcheck::zerocheck::{ZerocheckProver, verify_zerocheck_non_interactive_proof},
     sumcheck::sumcheck::FoldDirection,
     core::{transcript::ProverTranscript, utils::tensor_expand, test_utils::random_mle},
-    pcs::{packed_basefold::{RingSwitchedPCS, verify_ring_switched_pcs_non_interactive}, ring_switching::{large_to_small_field_mle, lift_small_to_large_field}, pcs::PCSProver},
+    pcs::{ring_switched_basefold::{RingSwitchedBasefold, verify_ring_switched_pcs_non_interactive}, ring_switching::{unpack_mle, lift_unpacked_mle_coeffs}, pcs::PCSProver},
     iopp::{random_foldable_code::RandomFoldableCode, merkle_tree::MerkleTreeKeccak},
 };
 
@@ -45,14 +45,14 @@ fn main() {
     let c_packed: Vec<K> = a_packed.clone();
 
     // unpacked a * b - c = 0
-    let a_unpacked: Vec<F> = large_to_small_field_mle(&a_packed);
-    let b_unpacked: Vec<F> = large_to_small_field_mle(&b_packed);
-    let c_unpacked: Vec<F> = large_to_small_field_mle(&c_packed);
+    let a_unpacked: Vec<F> = unpack_mle(&a_packed);
+    let b_unpacked: Vec<F> = unpack_mle(&b_packed);
+    let c_unpacked: Vec<F> = unpack_mle(&c_packed);
 
     // lift to the extension field for the zerocheck
-    let a_unpacked_lifted: Vec<K> = lift_small_to_large_field(&a_unpacked);
-    let b_unpacked_lifted: Vec<K> = lift_small_to_large_field(&b_unpacked);
-    let c_unpacked_lifted: Vec<K> = lift_small_to_large_field(&c_unpacked);
+    let a_unpacked_lifted: Vec<K> = lift_unpacked_mle_coeffs(&a_unpacked);
+    let b_unpacked_lifted: Vec<K> = lift_unpacked_mle_coeffs(&b_unpacked);
+    let c_unpacked_lifted: Vec<K> = lift_unpacked_mle_coeffs(&c_unpacked);
 
     // subfield composition is zero over all points in the domain
     let sum_composition = ZerocheckProver::<F, K>::sum_composition(
@@ -107,40 +107,37 @@ fn main() {
     fold_challenges.reverse();
 
     // prove reductions...
-    let mut pcs_prover_a = RingSwitchedPCS::<'_, F, K, MT>::new(
-        a_packed.clone(),
-        fold_challenges.clone(),
-        final_msg[0],
+    let mut pcs_prover_a = RingSwitchedBasefold::<'_, F, K, MT>::new(
         args.n_vars,
         args.inv_log_rate,
         args.num_fri_queries,
-        &encoding_scheme,
     );
     pcs_prover_a.commit(&a_packed, &encoding_scheme, &mut prover_transcript).unwrap();
+    pcs_prover_a.set_eval_claim(final_msg[0]);
+    pcs_prover_a.set_eval_point(fold_challenges.clone());
+    pcs_prover_a.set_mle(a_packed);
     pcs_prover_a.prove_non_interactive(&mut prover_transcript).unwrap();
 
-    let mut pcs_prover_b = RingSwitchedPCS::<'_, F, K, MT>::new(
-        b_packed.clone(),
-        fold_challenges.clone(),
-        final_msg[1],
+    let mut pcs_prover_b = RingSwitchedBasefold::<'_, F, K, MT>::new(
         args.n_vars,
         args.inv_log_rate,
         args.num_fri_queries,
-        &encoding_scheme,
     );
     pcs_prover_b.commit(&b_packed, &encoding_scheme, &mut prover_transcript).unwrap();
+    pcs_prover_b.set_eval_claim(final_msg[1]);
+    pcs_prover_b.set_eval_point(fold_challenges.clone());
+    pcs_prover_b.set_mle(b_packed);
     pcs_prover_b.prove_non_interactive(&mut prover_transcript).unwrap();
 
-    let mut pcs_prover_c = RingSwitchedPCS::<'_, F, K, MT>::new(
-        c_packed.clone(),
-        fold_challenges,
-        final_msg[2],
+    let mut pcs_prover_c = RingSwitchedBasefold::<'_, F, K, MT>::new(
         args.n_vars,
         args.inv_log_rate,
         args.num_fri_queries,
-        &encoding_scheme,
     );
     pcs_prover_c.commit(&c_packed, &encoding_scheme, &mut prover_transcript).unwrap();
+    pcs_prover_c.set_eval_claim(final_msg[2]);
+    pcs_prover_c.set_eval_point(fold_challenges);
+    pcs_prover_c.set_mle(c_packed);
     pcs_prover_c.prove_non_interactive(&mut prover_transcript).unwrap();
 
     drop(_span);
@@ -158,19 +155,25 @@ fn main() {
         &mut verifier_transcript, args.n_vars).unwrap();
 
     // verify each pcs proof 
+    let a_packed_commit = RingSwitchedBasefold::<F, K, MT>::read_commitment(&mut verifier_transcript).unwrap();
     verify_ring_switched_pcs_non_interactive::<F, K, MT>(
+        a_packed_commit,
         &mut verifier_transcript, 
         &encoding_scheme, 
         args.num_fri_queries
     ).unwrap();
 
+    let b_packed_commit = RingSwitchedBasefold::<F, K, MT>::read_commitment(&mut verifier_transcript).unwrap();
     verify_ring_switched_pcs_non_interactive::<F, K, MT>(
+        b_packed_commit,
         &mut verifier_transcript, 
         &encoding_scheme, 
         args.num_fri_queries
     ).unwrap();
 
+    let c_packed_commit = RingSwitchedBasefold::<F, K, MT>::read_commitment(&mut verifier_transcript).unwrap();
     verify_ring_switched_pcs_non_interactive::<F, K, MT>(
+        c_packed_commit,
         &mut verifier_transcript, 
         &encoding_scheme, 
         args.num_fri_queries

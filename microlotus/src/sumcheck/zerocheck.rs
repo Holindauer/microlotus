@@ -249,7 +249,7 @@ mod tests {
     use crate::{
         field::{fermat::FermatPrimeField, fermat_tower::FermatTower},
         core::{utils::{inner_product, tensor_expand}, test_utils::random_mle},
-        pcs::ring_switching::lift_small_to_large_field,
+        pcs::ring_switching::lift_unpacked_mle_coeffs,
     }; 
     use rand::{rngs::StdRng, SeedableRng};
 
@@ -292,9 +292,9 @@ mod tests {
         assert_eq!(sum_composition, F::ZERO);
 
         // lift coefficients to the extension field for the zerocheck
-        let a_lifted = lift_small_to_large_field(&a);
-        let b_lifted = lift_small_to_large_field(&b);
-        let c_lifted = lift_small_to_large_field(&c);
+        let a_lifted = lift_unpacked_mle_coeffs(&a);
+        let b_lifted = lift_unpacked_mle_coeffs(&b);
+        let c_lifted = lift_unpacked_mle_coeffs(&c);
 
         let zerocheck_challenges = (0..N_VARS).map(|_| K::random(&mut rng)).collect::<Vec<K>>();
         let eq_zerocheck_challenge = tensor_expand(&zerocheck_challenges);
@@ -328,9 +328,9 @@ mod tests {
         assert_ne!(sum_composition, F::ZERO);
 
         // lift coefficients to the extension field for the zerocheck
-        let a_lifted = lift_small_to_large_field(&a);
-        let b_lifted = lift_small_to_large_field(&b);
-        let c_lifted = lift_small_to_large_field(&c);
+        let a_lifted = lift_unpacked_mle_coeffs(&a);
+        let b_lifted = lift_unpacked_mle_coeffs(&b);
+        let c_lifted = lift_unpacked_mle_coeffs(&c);
 
         let zerocheck_challenges = (0..N_VARS).map(|_| K::random(&mut rng)).collect::<Vec<K>>();
         let eq_zerocheck_challenge = tensor_expand(&zerocheck_challenges);

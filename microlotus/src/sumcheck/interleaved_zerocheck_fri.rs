@@ -213,7 +213,7 @@ mod tests {
         field::{fermat::FermatPrimeField, fermat_tower::FermatTower},
         core::{utils::tensor_expand, test_utils::random_mle},
         iopp::merkle_tree::MerkleTreeKeccak,
-        pcs::ring_switching::lift_small_to_large_field,
+        pcs::ring_switching::lift_unpacked_mle_coeffs,
     };
     use rand::{rngs::StdRng, SeedableRng};
 
@@ -240,9 +240,9 @@ mod tests {
         };
         let c = a.clone();
 
-        let a_lifted = lift_small_to_large_field(&a);
-        let b_lifted = lift_small_to_large_field(&b);
-        let c_lifted = lift_small_to_large_field(&c);
+        let a_lifted = lift_unpacked_mle_coeffs(&a);
+        let b_lifted = lift_unpacked_mle_coeffs(&b);
+        let c_lifted = lift_unpacked_mle_coeffs(&c);
 
         // subfield composition is zero over all points in the domain
         let sum_composition = InterleavedZerocheckFRIProver::<'_, F, K, MT>::sum_composition(&a, &b, &c);
