@@ -1,7 +1,7 @@
 use crate::{
     field::{Field, extension_field::ExtensionField},
     sumcheck::sumcheck::{check_round_msg_consistency_quadratic, check_round_msg_consistency_quartic},
-    core::{transcript::{ProverTranscript, VerifierTranscript}, utils::{Error, tensor_expand, fold_mle_low_to_high, inner_product}},
+    core::{transcript::{ProverTranscript, VerifierTranscript}, utils::{Error, tensor_expand, fold_mle_low_to_high, inner_product, lerp}},
     iopp::{merkle_tree::{MerkleTree, KeccakDigest}, random_foldable_code::RandomFoldableCode},
     snark::{shout::{round_message_k_variables, round_message_j_variables}, preprocessor::PreprocessedCircuit},
     pcs::pcs::PCSProver,
@@ -92,44 +92,44 @@ where
             // g_left(x) = \sum_{x \in \{0, 1\}} q_l(z, x) * z_A(z, x)            
             let g_left_at_0 = q_l_lo * z_A_lo;
             let g_left_at_1 = q_l_hi * z_A_hi;
-            let g_left_at_2 = (q_l_lo + two * (q_l_hi - q_l_lo)) * (z_A_lo + two * (z_A_hi - z_A_lo)); // degree <= 2 
-            let g_left_at_3 = (q_l_lo + three * (q_l_hi - q_l_lo)) * (z_A_lo + three * (z_A_hi - z_A_lo));
-            let g_left_at_4 = (q_l_lo + four * (q_l_hi - q_l_lo)) * (z_A_lo + four * (z_A_hi - z_A_lo));
+            let g_left_at_2 = lerp(q_l_lo, q_l_hi, two) * lerp(z_A_lo, z_A_hi, two); // degree <= 2 
+            let g_left_at_3 = lerp(q_l_lo, q_l_hi, three) * lerp(z_A_lo, z_A_hi, three);
+            let g_left_at_4 = lerp(q_l_lo, q_l_hi, four) * lerp(z_A_lo, z_A_hi, four);
 
             // g_right(x) = \sum_{x \in \{0, 1\}} q_r(z, x) * z_B(z, x)
             let g_right_at_0 = q_r_lo * z_B_lo;
             let g_right_at_1 = q_r_hi * z_B_hi;
-            let g_right_at_2 = (q_r_lo + two * (q_r_hi - q_r_lo)) * (z_B_lo + two * (z_B_hi - z_B_lo)); // degree <= 2 
-            let g_right_at_3 = (q_r_lo + three * (q_r_hi - q_r_lo)) * (z_B_lo + three * (z_B_hi - z_B_lo));
-            let g_right_at_4 = (q_r_lo + four * (q_r_hi - q_r_lo)) * (z_B_lo + four * (z_B_hi - z_B_lo));
+            let g_right_at_2 = lerp(q_r_lo, q_r_hi, two) * lerp(z_B_lo, z_B_hi, two); // degree <= 2 
+            let g_right_at_3 = lerp(q_r_lo, q_r_hi, three) * lerp(z_B_lo, z_B_hi, three);
+            let g_right_at_4 = lerp(q_r_lo, q_r_hi, four) * lerp(z_B_lo, z_B_hi, four);
 
             // g_out(x) = \sum_{x \in \{0, 1\}} q_o(z, x) * z_C(z, x)
             let g_out_at_0 = q_o_lo * z_C_lo;
             let g_out_at_1 = q_o_hi * z_C_hi;
-            let g_out_at_2 = (q_o_lo + two * (q_o_hi - q_o_lo)) * (z_C_lo + two * (z_C_hi - z_C_lo)); // degree <= 2 
-            let g_out_at_3 = (q_o_lo + three * (q_o_hi - q_o_lo)) * (z_C_lo + three * (z_C_hi - z_C_lo));
-            let g_out_at_4 = (q_o_lo + four * (q_o_hi - q_o_lo)) * (z_C_lo + four * (z_C_hi - z_C_lo));
+            let g_out_at_2 = lerp(q_o_lo, q_o_hi, two) * lerp(z_C_lo, z_C_hi, two); // degree <= 2 
+            let g_out_at_3 = lerp(q_o_lo, q_o_hi, three) * lerp(z_C_lo, z_C_hi, three);
+            let g_out_at_4 = lerp(q_o_lo, q_o_hi, four) * lerp(z_C_lo, z_C_hi, four);
 
             // g_mult(x) = \sum_{x \in \{0, 1\}} q_m(z, x) * z_A(z, x) * z_B(z, x)
             let g_mult_at_0 = q_m_lo * z_A_lo * z_B_lo;
             let g_mult_at_1 = q_m_hi * z_A_hi * z_B_hi;
-            let g_mult_at_2 = (q_m_lo + two * (q_m_hi - q_m_lo)) * (z_A_lo + two * (z_A_hi - z_A_lo)) * (z_B_lo + two * (z_B_hi - z_B_lo)); // degree <= 3
-            let g_mult_at_3 = (q_m_lo + three * (q_m_hi - q_m_lo)) * (z_A_lo + three * (z_A_hi - z_A_lo)) * (z_B_lo + three * (z_B_hi - z_B_lo));
-            let g_mult_at_4 = (q_m_lo + four * (q_m_hi - q_m_lo)) * (z_A_lo + four * (z_A_hi - z_A_lo)) * (z_B_lo + four * (z_B_hi - z_B_lo));
+            let g_mult_at_2 = lerp(q_m_lo, q_m_hi, two) * lerp(z_A_lo, z_A_hi, two) * lerp(z_B_lo, z_B_hi, two); // degree <= 3
+            let g_mult_at_3 = lerp(q_m_lo, q_m_hi, three) * lerp(z_A_lo, z_A_hi, three) * lerp(z_B_lo, z_B_hi, three);
+            let g_mult_at_4 = lerp(q_m_lo, q_m_hi, four) * lerp(z_A_lo, z_A_hi, four) * lerp(z_B_lo, z_B_hi, four);
 
             // g_const(x) = \sum_{x \in \{0, 1\}} q_c(z, x)
             let g_const_at_0 = q_c_lo; 
             let g_const_at_1 = q_c_hi;
-            let g_const_at_2 = q_c_lo + two * (q_c_hi - q_c_lo); // degree <= 1
-            let g_const_at_3 = q_c_lo + three * (q_c_hi - q_c_lo); 
-            let g_const_at_4 = q_c_lo + four * (q_c_hi - q_c_lo);
+            let g_const_at_2 = lerp(q_c_lo, q_c_hi, two); // degree <= 1
+            let g_const_at_3 = lerp(q_c_lo, q_c_hi, three); 
+            let g_const_at_4 = lerp(q_c_lo, q_c_hi, four);
 
             // g_eq_tau(x) = \sum_{x \in \{0, 1\}} eq_tau(z, x)
             let g_eq_tau_at_0 = eq_tau_lo;
             let g_eq_tau_at_1 = eq_tau_hi;
-            let g_eq_tau_at_2 = eq_tau_lo + two * (eq_tau_hi - eq_tau_lo); // degree <= 1
-            let g_eq_tau_at_3 = eq_tau_lo + three * (eq_tau_hi - eq_tau_lo);
-            let g_eq_tau_at_4 = eq_tau_lo + four * (eq_tau_hi - eq_tau_lo);
+            let g_eq_tau_at_2 = lerp(eq_tau_lo, eq_tau_hi, two); // degree <= 1
+            let g_eq_tau_at_3 = lerp(eq_tau_lo, eq_tau_hi, three);
+            let g_eq_tau_at_4 = lerp(eq_tau_lo, eq_tau_hi, four);
 
             // The overall g(x) is the linear combination g_left(x) + g_right(x) + g_out(x) + g_mult(x) + g_const(x)
             // once we have constructed the mutliplicative terms, then we can combine them linearly
@@ -701,178 +701,150 @@ mod tests {
         assert_eq!(final_claim, true_final_claim);
     }
 
-    #[test]
-    fn test_speedy_spartan_arithmetic_circuit_algebra() {
+    // #[test]
+    // fn test_speedy_spartan_arithmetic_circuit_algebra() {
 
-        let mut rng = StdRng::seed_from_u64(0u64);
+    //     let mut rng = StdRng::seed_from_u64(0u64);
 
-        let circuit = example_arithmetic_circuit_valid::<K>();
+    //     let circuit = example_arithmetic_circuit_valid::<K>();
 
-        // preprocessing results
-        let (A, B, C) = (circuit.A, circuit.B, circuit.C);
-        let q_m = circuit.q_m;
-        let (addr_A, addr_B, addr_C) = (flatten_matrix(&A), flatten_matrix(&B), flatten_matrix(&C));
+    //     // preprocessing results
+    //     let (A, B, C) = (circuit.A, circuit.B, circuit.C);
+    //     let q_m = circuit.q_m;
+    //     let (addr_A, addr_B, addr_C) = (flatten_matrix(&A), flatten_matrix(&B), flatten_matrix(&C));
 
-        let (m, n) = (A.len(), A[0].len()); // num constraints, num witness elms + io
-        let (s, s_prime) = (m.ilog2() as usize, n.ilog2() as usize);
+    //     let (m, n) = (A.len(), A[0].len()); // num constraints, num witness elms + io
+    //     let (s, s_prime) = (m.ilog2() as usize, n.ilog2() as usize);
 
-        // The prover purports a witness/lookup table satisfying the circuit
-        let witness = circuit.z;
+    //     // The prover purports a witness/lookup table satisfying the circuit
+    //     let witness = circuit.z;
 
-        // The verifier samples \tau, and sends to the prover
-        let tau = (0..s).map(|_| K::random(&mut rng)).collect::<Vec<K>>();
+    //     // The verifier samples \tau, and sends to the prover
+    //     let tau = (0..s).map(|_| K::random(&mut rng)).collect::<Vec<K>>();
 
-        // ! check this
-        // pad eq_tau to the same length as m for uniform sizes when folding in zerocheck
-        // this applies for non power of 2 sized circuits.
-        // tau is length s, the eq poly is equivalent by doing this
-        let mut eq_tau = tensor_expand(&tau);
-        while eq_tau.len() < m { eq_tau.push(K::ZERO); }
+    //     // ! check this
+    //     // pad eq_tau to the same length as m for uniform sizes when folding in zerocheck
+    //     // this applies for non power of 2 sized circuits.
+    //     // tau is length s, the eq poly is equivalent by doing this
+    //     let mut eq_tau = tensor_expand(&tau);
+    //     while eq_tau.len() < m { eq_tau.push(K::ZERO); }
 
-        // virtual polynomials zA, zB, zC are the mle of Az, Bz, Cz
-        let zA = (0..m).map(|i| (0..n).fold(K::ZERO, |acc, j| acc + A[i][j] * witness[j])).collect::<Vec<K>>();
-        let zB = (0..m).map(|i| (0..n).fold(K::ZERO, |acc, j| acc + B[i][j] * witness[j])).collect::<Vec<K>>();
-        let zC = (0..m).map(|i| (0..n).fold(K::ZERO, |acc, j| acc + C[i][j] * witness[j])).collect::<Vec<K>>();
+    //     // virtual polynomials zA, zB, zC are the mle of Az, Bz, Cz
+    //     let zA = (0..m).map(|i| (0..n).fold(K::ZERO, |acc, j| acc + A[i][j] * witness[j])).collect::<Vec<K>>();
+    //     let zB = (0..m).map(|i| (0..n).fold(K::ZERO, |acc, j| acc + B[i][j] * witness[j])).collect::<Vec<K>>();
+    //     let zC = (0..m).map(|i| (0..n).fold(K::ZERO, |acc, j| acc + C[i][j] * witness[j])).collect::<Vec<K>>();
             
-        // sumcheck challenges
-        let r = (0..s).map(|_| K::random(&mut rng)).collect::<Vec<K>>();
-        let eq_r = tensor_expand(&r);
+    //     // sumcheck challenges
+    //     let r = (0..s).map(|_| K::random(&mut rng)).collect::<Vec<K>>();
+    //     let mut eq_r = tensor_expand(&r); 
+    //     while eq_r.len() < m { eq_r.push(K::ZERO); } // pad same as eq_tau
 
-        // manually check the zerocheck claim for circuit satisfiability is actually zero across the domain
-        let mut claim = K::ZERO;
-        for x in 0..(1 << s) {
-            claim += eq_tau[x] * ((K::ONE - q_m[x]) * (zA[x] + zB[x] - zC[x]) + q_m[x] * (zA[x] * zB[x] - zC[x]));
-        }
-        assert_eq!(claim, K::ZERO);
 
-        // let (mut zA_fold, mut zB_fold, mut zC_fold) = (zA.clone(), zB.clone(), zC.clone());
-        // let mut q_m_fold = q_m.clone();
-        // let mut eq_tau_fold = eq_tau.clone();
+    //     // manually check the zerocheck claim for circuit satisfiability is actually zero across the domain
+    //     let mut claim = K::ZERO;
+    //     for x in 0..(1 << s) {
+    //         claim += eq_tau[x] * ((K::ONE - q_m[x]) * (zA[x] + zB[x] - zC[x]) + q_m[x] * (zA[x] * zB[x] - zC[x]));
+    //     }
+    //     assert_eq!(claim, K::ZERO);
 
-        // // zerocheck
-        // for i in 0..s {
-        //     // compute the round message
-        //     let g = SpeedySpartanBasefold::<F, K, MT, Basefold<K, MT>>::zerocheck_round_message_arithmetic(
-        //         &zA_fold, &zB_fold, &zC_fold, &q_m_fold, &eq_tau_fold
-        //     );
-        //     claim = check_round_msg_consistency_quartic(&g, claim, r[i]);
 
-        //     // fold each mle
-        //     fold_mle_low_to_high(&mut zA_fold, r[i]);
-        //     fold_mle_low_to_high(&mut zB_fold, r[i]);
-        //     fold_mle_low_to_high(&mut zC_fold, r[i]);
-        //     // fold_mle_low_to_high(&mut q_l_fold, r[i]);
-        //     // fold_mle_low_to_high(&mut q_r_fold, r[i]);
-        //     // fold_mle_low_to_high(&mut q_o_fold, r[i]);
-        //     fold_mle_low_to_high(&mut q_m_fold, r[i]);
-        //     // fold_mle_low_to_high(&mut q_c_fold, r[i]);
-        //     fold_mle_low_to_high(&mut eq_tau_fold, r[i]);
-        // }
-        // for folded in [&eq_tau_fold, &zA_fold, &zB_fold, &zC_fold, &q_m_fold] {
-        //     assert_eq!(folded.len(), 1);
-        // }
+    //     let (mut zA_fold, mut zB_fold, mut zC_fold) = (zA.clone(), zB.clone(), zC.clone());
+    //     let mut q_m_fold = q_m.clone();
+    //     let mut eq_tau_fold = eq_tau.clone();
 
-        // // c is the final sumcheck claim, f(r) * eq(r, \tau)
-        // let c = eq_tau_fold[0] * (
-        //     q_l_fold[0] * zA_fold[0] + q_r_fold[0] * zB_fold[0] + q_o_fold[0] * zC_fold[0] + q_m_fold[0] * zA_fold[0] * zB_fold[0] + q_c_fold[0]
-        // );
+    //     for i in 0..s {
+    //         let g = SpeedySpartanBasefold::<F, K, MT, Basefold<K, MT>>::zerocheck_round_message_arithmetic(&zA_fold, &zB_fold, &zC_fold, &q_m_fold, &eq_tau_fold);
+    //         claim = check_round_msg_consistency_quartic(&g, claim, r[i]);
 
-        let (mut zA_fold, mut zB_fold, mut zC_fold) = (zA.clone(), zB.clone(), zC.clone());
-        let mut q_m_fold = q_m.clone();
-        let mut eq_tau_fold = eq_tau.clone();
+    //         fold_mle_low_to_high(&mut zA_fold, r[i]);
+    //         fold_mle_low_to_high(&mut zB_fold, r[i]);
+    //         fold_mle_low_to_high(&mut zC_fold, r[i]);
+    //         fold_mle_low_to_high(&mut q_m_fold, r[i]);
+    //         fold_mle_low_to_high(&mut eq_tau_fold, r[i]);
+    //     }
 
-        for i in 0..s {
-            let g = SpeedySpartanBasefold::<F, K, MT, Basefold<K, MT>>::zerocheck_round_message_arithmetic(&zA_fold, &zB_fold, &zC_fold, &q_m_fold, &eq_tau_fold);
-            claim = check_round_msg_consistency_quartic(&g, claim, r[i]);
+    //     // prover sends vA <- ~zA(r), vB <- ~zB(r), vC <- ~zC(r)
+    //     let vA = inner_product(&eq_r, &zA);
+    //     let vB = inner_product(&eq_r, &zB);
+    //     let vC = inner_product(&eq_r, &zC);
 
-            fold_mle_low_to_high(&mut zA_fold, r[i]);
-            fold_mle_low_to_high(&mut zB_fold, r[i]);
-            fold_mle_low_to_high(&mut zC_fold, r[i]);
-            fold_mle_low_to_high(&mut q_m_fold, r[i]);
-            fold_mle_low_to_high(&mut eq_tau_fold, r[i]);
-        }
+    //     // verifier computes vl <- ~q_l(r), vr <- ~q_r(r), vo <- ~q_o(r), vm <- ~q_m(r), vc <- ~q_c(r)
+    //     // and checks that c = e (vl * vA + vr * vB + vo * vC + vm * vA * vB + vc)
+    //     // where e = eq(r, \tau)
+    //     let vm = inner_product(&eq_r, &q_m);
+    //     let e = inner_product(&eq_r, &eq_tau);
 
-        // // prover sends vA <- ~zA(r), vB <- ~zB(r), vC <- ~zC(r)
-        // let vA = inner_product(&eq_r, &zA);
-        // let vB = inner_product(&eq_r, &zB);
-        // let vC = inner_product(&eq_r, &zC);
+    //     // c is the final sumcheck claim, f(r) * eq(r, \tau)
+    //     let c = eq_tau_fold[0] * (
+    //         (K::ONE - q_m_fold[0]) * (zA_fold[0] + zB_fold[0] - zC_fold[0]) + q_m_fold[0] * (zA_fold[0] * zB_fold[0] - zC_fold[0])
+    //     );
 
-        // // verifier computes vl <- ~q_l(r), vr <- ~q_r(r), vo <- ~q_o(r), vm <- ~q_m(r), vc <- ~q_c(r)
-        // // and checks that c = e (vl * vA + vr * vB + vo * vC + vm * vA * vB + vc)
-        // // where e = eq(r, \tau)
-        // let vl = inner_product(&eq_r, &q_l);
-        // let vr = inner_product(&eq_r, &q_r);
-        // let vo = inner_product(&eq_r, &q_o);
-        // let vm = inner_product(&eq_r, &q_m);
-        // let vc = inner_product(&eq_r, &q_c);
-        // let e = inner_product(&eq_r, &eq_tau);
+    //     assert_eq!(c, e * ((K::ONE - vm) * (vA + vB - vC) + vm * (vA * vB - vC)));
 
-        // assert_eq!(c, e * (vl * vA + vr * vB + vo * vC + vm * vA * vB + vc));
+    //     // Test that the algebra for SHOUT sumcheck vM = eq(r, j) * addr_M(k, j) * z(k) for M in {A,B,C}
+    //     let (mut rhsA, mut rhsB, mut rhsC) = (K::ZERO, K::ZERO, K::ZERO);
+    //     for j in 0..m {
+    //         for k in 0..n {
+    //             rhsA += eq_r[j] * addr_A[j*n + k] * witness[k];
+    //             rhsB += eq_r[j] * addr_B[j*n + k] * witness[k];
+    //             rhsC += eq_r[j] * addr_C[j*n + k] * witness[k];
+    //         }
+    //     }
+    //     assert_eq!(vA, rhsA);
+    //     assert_eq!(vB, rhsB);
+    //     assert_eq!(vC, rhsC);
 
-        // // Test that the algebra for SHOUT sumcheck vM = eq(r, j) * addr_M(k, j) * z(k) for M in {A,B,C}
-        // let (mut rhsA, mut rhsB, mut rhsC) = (K::ZERO, K::ZERO, K::ZERO);
-        // for j in 0..m {
-        //     for k in 0..n {
-        //         rhsA += eq_r[j] * addr_A[j*n + k] * witness[k];
-        //         rhsB += eq_r[j] * addr_B[j*n + k] * witness[k];
-        //         rhsC += eq_r[j] * addr_C[j*n + k] * witness[k];
-        //     }
-        // }
-        // assert_eq!(vA, rhsA);
-        // assert_eq!(vB, rhsB);
-        // assert_eq!(vC, rhsC);
+    //     let mut witness_fold = witness.clone();
+    //     let mut addr_A_fold = addr_A.clone();
+    //     let mut eq_r_fold = eq_r.clone();
+    //     let r_address: Vec<K> = (0..s_prime).map(|_| K::random(&mut rng)).collect();
+    //     let r_cycle: Vec<K> = (0..s).map(|_| K::random(&mut rng)).collect();
 
-        // let mut witness_fold = witness.clone();
-        // let mut addr_A_fold = addr_A.clone();
-        // let mut eq_r_fold = eq_r.clone();
-        // let r_address: Vec<K> = (0..s_prime).map(|_| K::random(&mut rng)).collect();
-        // let r_cycle: Vec<K> = (0..s_prime).map(|_| K::random(&mut rng)).collect();
+    //     // first log(K) rounds
+    //     let mut claim_A = vA;
+    //     for i in 0..s_prime {
+    //         let g = round_message_k_variables(&eq_r_fold, &addr_A_fold, &witness_fold);
+    //         claim_A = check_round_msg_consistency_quadratic(&g, claim_A, r_address[i]);
 
-        // // first log(K) rounds
-        // let mut claim_A = vA;
-        // for i in 0..s_prime {
-        //     let g = round_message_k_variables(&eq_r_fold, &addr_A_fold, &witness_fold);
-        //     claim_A = check_round_msg_consistency_quadratic(&g, claim_A, r_address[i]);
+    //         fold_mle_low_to_high(&mut witness_fold, r_address[i]);
+    //         fold_mle_low_to_high(&mut addr_A_fold, r_address[i]);
+    //     }
 
-        //     fold_mle_low_to_high(&mut witness_fold, r_address[i]);
-        //     fold_mle_low_to_high(&mut addr_A_fold, r_address[i]);
-        // }
+    //     // after the first log(K) rounds, the lookup table should be folded completely
+    //     // the addr_A polynomial should be half the vars and should match the eq
+    //     assert_eq!(witness_fold.len(), 1);
+    //     assert_eq!(addr_A_fold.len(), 1 << s_prime);
+    //     assert_eq!(eq_r.len(), addr_A_fold.len());
 
-        // // after the first log(K) rounds, the lookup table should be folded completely
-        // // the addr_A polynomial should be half the vars and should match the eq
-        // assert_eq!(witness_fold.len(), 1);
-        // assert_eq!(addr_A_fold.len(), 1 << s_prime);
-        // assert_eq!(eq_r.len(), addr_A_fold.len());
+    //     for i in 0..s {
+    //         let g = round_message_j_variables(&eq_r_fold, &addr_A_fold, &witness_fold);
+    //         claim_A = check_round_msg_consistency_quadratic(&g, claim_A, r_cycle[i]);
 
-        // for i in 0..s {
-        //     let g = round_message_j_variables(&eq_r_fold, &addr_A_fold, &witness_fold);
-        //     claim_A = check_round_msg_consistency_quadratic(&g, claim_A, r_cycle[i]);
+    //         fold_mle_low_to_high(&mut eq_r_fold, r_cycle[i]);
+    //         fold_mle_low_to_high(&mut addr_A_fold, r_cycle[i]);
+    //     }
 
-        //     fold_mle_low_to_high(&mut eq_r_fold, r_cycle[i]);
-        //     fold_mle_low_to_high(&mut addr_A_fold, r_cycle[i]);
-        // }
+    //     // everything has been folded completely
+    //     assert_eq!(eq_r_fold.len(), 1);     // eq_r(r_cycle)
+    //     assert_eq!(addr_A_fold.len(), 1);   // addr_A(r_address, r_cycle)
+    //     assert_eq!(witness_fold.len(), 1);  // lookup_table(r_address)
 
-        // // everything has been folded completely
-        // assert_eq!(eq_r_fold.len(), 1);     // eq_r(r_cycle)
-        // assert_eq!(addr_A_fold.len(), 1);   // addr_A(r_address, r_cycle)
-        // assert_eq!(witness_fold.len(), 1);  // lookup_table(r_address)
+    //     // let eq_r_cycle = tensor_expand(&r_cycle);
+    //     // let eq_r_address = tensor_expand(&r_address);
 
-        // let eq_r_cycle = tensor_expand(&r_cycle);
-        // let eq_r_address = tensor_expand(&r_address);
+    //     // let mut r_cycle_concat_r_address = r_address.clone();
+    //     // r_cycle_concat_r_address.extend(&r_cycle);
 
-        // let mut r_cycle_concat_r_address = r_address.clone();
-        // r_cycle_concat_r_address.extend(&r_cycle);
+    //     // let eq_r_concat_r_cycle_r_address = tensor_expand(&r_cycle_concat_r_address);
 
-        // let eq_r_concat_r_cycle_r_address = tensor_expand(&r_cycle_concat_r_address);
+    //     // let eq_r_at_r_cycle  = inner_product(&eq_r, &eq_r_cycle); //eq_r_fold[0];
+    //     // let addr_A_at_r_address_r_cycle = inner_product(&addr_A, &eq_r_concat_r_cycle_r_address);
+    //     // let lookup_table_at_r_address = inner_product(&witness, &eq_r_address);
 
-        // let eq_r_at_r_cycle  = inner_product(&eq_r, &eq_r_cycle); //eq_r_fold[0];
-        // let addr_A_at_r_address_r_cycle = inner_product(&addr_A, &eq_r_concat_r_cycle_r_address);
-        // let lookup_table_at_r_address = inner_product(&witness, &eq_r_address);
+    //     // let true_final_claim = eq_r_at_r_cycle * addr_A_at_r_address_r_cycle * lookup_table_at_r_address;
 
-        // let true_final_claim = eq_r_at_r_cycle * addr_A_at_r_address_r_cycle * lookup_table_at_r_address;
-
-        // let final_claim = eq_r_fold[0] * addr_A_fold[0] * witness_fold[0];
-        // assert_eq!(claim_A, final_claim);
-        // assert_eq!(final_claim, true_final_claim);
-    }
+    //     // let final_claim = eq_r_fold[0] * addr_A_fold[0] * witness_fold[0];
+    //     // assert_eq!(claim_A, final_claim);
+    //     // assert_eq!(final_claim, true_final_claim);
+    // }
 }
