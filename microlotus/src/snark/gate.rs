@@ -1,0 +1,41 @@
+use crate::field::field::Field;
+
+#[derive(Debug, PartialEq, Clone, Copy)]
+pub enum Op { Add, Mul, IO }
+
+#[derive(Debug, Clone, Copy)]
+pub struct Gate<F: Field> {
+    pub op: Op,
+    pub left_address: Option<usize>,
+    pub right_address: Option<usize>,
+    pub value: Option<F>,
+}
+
+impl<F: Field> Gate<F> {
+    pub fn add(left_address: usize, right_address: usize) -> Self {
+        Self { 
+            op: Op::Add, 
+            left_address: Some(left_address), 
+            right_address: Some(right_address), 
+            value: None 
+        }
+    }
+
+    pub fn mul(left_address: usize, right_address: usize) -> Self {
+        Self { 
+            op: Op::Mul, 
+            left_address: Some(left_address), 
+            right_address: Some(right_address), 
+            value: None 
+        }
+    }
+
+    pub fn io(value: F) -> Self {
+        Self { 
+            op: Op::IO, 
+            left_address: None, 
+            right_address: None, 
+            value: Some(value) 
+        }
+    }
+}

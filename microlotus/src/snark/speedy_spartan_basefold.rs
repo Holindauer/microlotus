@@ -105,7 +105,7 @@ mod tests {
     use rand::{rngs::StdRng, SeedableRng};
     use crate::{
         field::{fermat::FermatPrimeField, fermat_tower::FermatTower},
-        snark::{circuit::{example_circuit_valid, example_circuit_invalid, Circuit}, preprocessor::{preprocess_circuit_basefold, PreprocessedCircuit}},
+        snark::{plonkish_circuit::{example_circuit_valid, example_circuit_invalid, PlonkishCircuit}, preprocessor::{preprocess_circuit_basefold, PreprocessedCircuit}},
         iopp::merkle_tree::MerkleTreeKeccak,
     };
 
@@ -117,7 +117,7 @@ mod tests {
     const INV_LOG_RATE: usize = 1;
     const NUM_FRI_QUERIES: usize = 10;
 
-    fn run_snark_proof_and_verify(circuit: Circuit<K>) {
+    fn run_snark_proof_and_verify(circuit: PlonkishCircuit<K>) {
         let mut rng = StdRng::seed_from_u64(0u64);
 
         let fri_log_size = (circuit.A.len().ilog2() as usize) * 2; // Do we need 2 rfc instances here for both w and addr_M ?

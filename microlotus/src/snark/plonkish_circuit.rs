@@ -1,50 +1,11 @@
-use crate::field::field::Field;
+use crate::{field::field::Field, snark::gate::{Gate, Op}};
 use rand::{rngs::StdRng, SeedableRng};
 
-#[derive(Debug, PartialEq, Clone, Copy)]
-pub enum Op { Add, Mul, Const }
-
-#[derive(Debug, Clone, Copy)]
-pub struct Gate<F: Field> {
-    pub op: Op,
-    pub left_address: Option<usize>,
-    pub right_address: Option<usize>,
-    pub value: Option<F>,
-}
-
-impl<F: Field> Gate<F> {
-    pub fn add(left_address: usize, right_address: usize) -> Self {
-        Self { 
-            op: Op::Add, 
-            left_address: Some(left_address), 
-            right_address: Some(right_address), 
-            value: None 
-        }
-    }
-
-    pub fn mul(left_address: usize, right_address: usize) -> Self {
-        Self { 
-            op: Op::Mul, 
-            left_address: Some(left_address), 
-            right_address: Some(right_address), 
-            value: None 
-        }
-    }
-
-    pub fn constant(value: F) -> Self {
-        Self { 
-            op: Op::Const, 
-            left_address: None, 
-            right_address: None, 
-            value: Some(value) 
-        }
-    }
-}
-
-// QAP circuit for speedy spartan
+/// plonksih QAP circuit arithmetization for speedy spartan
+/// arithmetization corresponds to equation 82 of https://eprint.iacr.org/2025/105.pdf
 #[derive(Debug, Clone)]
 #[allow(non_snake_case)]
-pub struct Circuit<F: Field> {
+pub struct PlonkishCircuit<F: Field> {
     pub z: Vec<F>,
     pub A: Vec<Vec<F>>,
     pub B: Vec<Vec<F>>,
@@ -58,7 +19,7 @@ pub struct Circuit<F: Field> {
 }
 
 /// Circuit builder for quadratic arithmetic programs
-impl<F: Field> Circuit<F> {
+impl<F: Field> PlonkishCircuit<F> {
     #[allow(non_snake_case)]
     pub fn new(gates: Vec<Gate<F>>) -> Self {
         let m = gates.len();
@@ -83,7 +44,8 @@ impl<F: Field> Circuit<F> {
         // and fill (A,B,C) one-hots + q_* per row.
         for (i, g) in gates.clone().iter().enumerate() {
             match g.op {
-                Op::Const => {
+                // IO is treated as a constant gate
+                Op::IO => {
                     let val = g.value.expect("const gate must have a value");
                     // enforce: z_c - val = 0  by weights q_o=1, q_c=-val, c_i = i
                     q_o[i] = F::ONE;
@@ -174,15 +136,13 @@ pub fn plonkish_satisfiability_check<F: Field>(
 
         let out = q_l[i] * az + q_r[i] * bz + q_o[i] * cz + q_m[i] * az * bz + q_c[i];
 
-        if out != F::ZERO { 
-            return false; 
-        }
+        if out != F::ZERO { return false; }
     }
 
     true
 }
 
-pub fn example_circuit<F: Field>() -> Circuit<F> {
+pub fn example_circuit<F: Field>() -> PlonkishCircuit<F> {
     let mut rng = StdRng::seed_from_u64(0);
 
     let x = F::random(&mut rng); // addr 1
@@ -199,8 +159,8 @@ pub fn example_circuit<F: Field>() -> Circuit<F> {
     let g8 = g7 * g7;
 
     let gates = vec![
-        Gate::<F>::constant(x), // g1 = x
-        Gate::<F>::constant(y), // g2 = y
+        Gate::<F>::io(x), // g1 = x
+        Gate::<F>::io(y), // g2 = y
         Gate::<F>::mul(0, 1),   // g3 = g1 * g2
         Gate::<F>::add(2, 0),   // g4 = g3 + x
         Gate::<F>::add(3, 1),   // g5 = g4 + y
@@ -209,7 +169,7 @@ pub fn example_circuit<F: Field>() -> Circuit<F> {
         Gate::<F>::mul(6, 6),   // g8 = g7 * g7
     ];
 
-    let circuit = Circuit::new(gates);
+    let circuit = PlonkishCircuit::new(gates);
 
     // check final value in z vector is the correct circuit output
     assert!(circuit.z.last().unwrap() == &g8);
@@ -218,7 +178,7 @@ pub fn example_circuit<F: Field>() -> Circuit<F> {
 }
 
 #[allow(non_snake_case)]
-pub fn example_circuit_valid<F: Field>() -> Circuit<F> {
+pub fn example_circuit_valid<F: Field>() -> PlonkishCircuit<F> {
 
     let c = example_circuit::<F>();
     assert!(plonkish_satisfiability_check(
@@ -229,7 +189,7 @@ pub fn example_circuit_valid<F: Field>() -> Circuit<F> {
 }
 
 #[allow(non_snake_case)]
-pub fn example_circuit_invalid<F: Field>() -> Circuit<F> {
+pub fn example_circuit_invalid<F: Field>() -> PlonkishCircuit<F> {
 
     // dubiously modify the witness to make it invalid
     let mut c = example_circuit::<F>();

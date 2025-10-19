@@ -2,7 +2,7 @@ use rand::{rngs::StdRng, SeedableRng};
 use microlotus::{
     field::{fermat::FermatPrimeField, fermat_tower::FermatTower, field::Field},
     iopp::{random_foldable_code::RandomFoldableCode, merkle_tree::MerkleTreeKeccak,},
-    snark::{speedy_spartan::SpeedySpartanProver, speedy_spartan_basefold::SpeedySpartanBasefold, circuit::{Circuit, Gate}, preprocessor::{preprocess_circuit_basefold, PreprocessedCircuit}},
+    snark::{speedy_spartan::SpeedySpartanProver, speedy_spartan_basefold::SpeedySpartanBasefold, plonkish_circuit::PlonkishCircuit, preprocessor::{preprocess_circuit_basefold, PreprocessedCircuit}, gate::Gate},
     pcs::basefold::Basefold,
 };
 
@@ -25,7 +25,7 @@ fn main() {
 
     // IO gates
     let (input_a, input_b) = (K::random(&mut rng), K::random(&mut rng));
-    let mut gates = vec![Gate::<K>::constant(input_a), Gate::<K>::constant(input_b)];
+    let mut gates = vec![Gate::<K>::io(input_a), Gate::<K>::io(input_b)];
 
     // Add/Mul Gates
     for i in 0..N_GATES_EXCLUDING_IO {
@@ -33,7 +33,7 @@ fn main() {
         else { gates.push(Gate::<K>::add(i, i)); }
     }
 
-    let circuit = Circuit::new(gates);
+    let circuit = PlonkishCircuit::new(gates);
     let witness = circuit.z.clone();
 
     let witness_log_size = witness.len().ilog2() as usize;
