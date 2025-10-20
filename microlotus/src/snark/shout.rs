@@ -432,6 +432,13 @@ mod tests {
         let tilde_ra_C_at_claim = inner_product(&tilde_ra_C, &eq_r_addres_cycle);
         let z_at_claim = inner_product(&tilde_val, &eq_r_address);
 
+        // batched final assertion
+        assert_eq!(claim_batched, eq_r_at_r_cycle * (
+            batching_scalars[0] * tilde_ra_A_at_claim + 
+            batching_scalars[1] * tilde_ra_B_at_claim + 
+            batching_scalars[2] * tilde_ra_C_at_claim
+        ) * z_at_claim);
+
         assert_eq!(claim_A, eq_r_at_r_cycle * tilde_ra_A_at_claim * z_at_claim);
         assert_eq!(claim_B, eq_r_at_r_cycle * tilde_ra_B_at_claim * z_at_claim);
         assert_eq!(claim_C, eq_r_at_r_cycle * tilde_ra_C_at_claim * z_at_claim);
