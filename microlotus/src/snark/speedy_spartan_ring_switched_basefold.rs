@@ -167,11 +167,17 @@ mod tests {
                 NUM_FRI_QUERIES
             );
 
+        let rs_basefold_witness_a = prover.rs_basefold_witness;
+        let rs_basefold_witness_b = rs_basefold_witness_a.clone();
+        let rs_basefold_witness_c = rs_basefold_witness_a.clone();
+        
         let mut verifier_transcript = 
             SpeedySpartanRingSwitchedBasefold::<F, K, MT, RingSwitchedBasefold<F, K, MT>>::prove_non_interactive(
                 preprocessed_circuit.clone(),
                 &witness_lifted,
-                prover.rs_basefold_witness,
+                rs_basefold_witness_a,
+                rs_basefold_witness_b,
+                rs_basefold_witness_c,
             ).unwrap();
 
         SpeedySpartanRingSwitchedBasefold::<F, K, MT, RingSwitchedBasefold<F, K, MT>>::verify_non_interactive(

@@ -40,7 +40,7 @@ where
     ) -> Self {
         profile!("SpeedySpartanBasefold::commit");
 
-        // commit to witness
+        // commit to witness - single commitment only
         let mut basefold_witness = Basefold::<'_, K, MT>::new(
             witness.len().ilog2() as usize, inv_log_rate, num_fri_queries);
 
@@ -145,11 +145,19 @@ mod tests {
                 NUM_FRI_QUERIES
             );
 
+        // For the test, we need to create separate instances since we can't move the same value multiple times
+        // In a real implementation, we would restructure to avoid this issue
+        let basefold_witness_a = prover.basefold_witness;
+        let basefold_witness_b = basefold_witness_a.clone();
+        let basefold_witness_c = basefold_witness_a.clone();
+        
         let mut verifier_transcript = 
             SpeedySpartanBasefold::<F, K, MT, Basefold<K, MT>>::prove_non_interactive(
                 preprocessed_circuit.clone(),
                 &circuit.z,
-                prover.basefold_witness,
+                basefold_witness_a,
+                basefold_witness_b,
+                basefold_witness_c,
             ).unwrap();
 
         SpeedySpartanBasefold::<F, K, MT, Basefold<K, MT>>::verify_non_interactive(

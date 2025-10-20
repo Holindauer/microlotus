@@ -1,9 +1,8 @@
 use crate::{
     field::Field, profile, 
-    core::{utils::{tensor_expand, fold_mle_low_to_high, flatten_matrix, Error, inner_product}, transcript::{ProverTranscript, VerifierTranscript}}, 
+    core::{utils::{tensor_expand, fold_mle_low_to_high, Error, inner_product}, transcript::{ProverTranscript, VerifierTranscript}}, 
     sumcheck::sumcheck::check_round_msg_consistency_quadratic,
 };
-
 pub struct SHOUTReadCheck<F: Field> {
     tilde_val: Vec<F>,
     tilde_ra: Vec<F>,
@@ -117,14 +116,14 @@ impl <F: Field> SHOUTReadCheck<F> {
     /// protocol, this reduces to the following eval claim:
     /// eq(r, r_address, r_cycle) * tilde_ra(r_address, r_cycle) * tilde_val(r_address)
     /// the prover is expected to prove these openings as well.
-    pub fn prove_non_interactive(self, transcript: &mut ProverTranscript<F>) -> Result<(Vec<F>, Vec<F>), Error> {
+    pub fn prove_non_interactive(self, transcript: &mut ProverTranscript<F>) -> Result<(Vec<F>, Vec<F>, F, F), Error> {
 
         // evaluation point
         // let r = self.eval_point.clone();
         let mut eq_r_fold = tensor_expand(&self.eval_point);
 
         // Next, engage in SHOUT protocol for read checking
-        let mut lookup_table_fold = self.tilde_val.clone();
+        let mut tilde_val_fold = self.tilde_val.clone();
         let mut tilde_ra_fold = self.tilde_ra.clone();
 
         let mut r_address = Vec::with_capacity(self.log_k);
@@ -134,7 +133,7 @@ impl <F: Field> SHOUTReadCheck<F> {
         let mut claim = self.eval_claim;
         for i in 0..self.log_k {
             // write round msgs to transcript
-            let g = SHOUTReadCheck::round_message_k_variables(&eq_r_fold, &tilde_ra_fold, &lookup_table_fold);
+            let g = SHOUTReadCheck::round_message_k_variables(&eq_r_fold, &tilde_ra_fold, &tilde_val_fold);
             transcript.write_field_vec(&g);
 
             // sample challenge
@@ -143,12 +142,12 @@ impl <F: Field> SHOUTReadCheck<F> {
             // check round msg consistency
             claim = check_round_msg_consistency_quadratic(&g, claim, r_address[i]);
 
-            fold_mle_low_to_high(&mut lookup_table_fold, r_address[i]);
+            fold_mle_low_to_high(&mut tilde_val_fold, r_address[i]);
             fold_mle_low_to_high(&mut tilde_ra_fold, r_address[i]);
         }
         for i in 0..self.log_t {
             // write round msgs to transcript
-            let g = SHOUTReadCheck::round_message_j_variables(&eq_r_fold, &tilde_ra_fold, &lookup_table_fold);
+            let g = SHOUTReadCheck::round_message_j_variables(&eq_r_fold, &tilde_ra_fold, &tilde_val_fold);
             transcript.write_field_vec(&g);
 
             // sample challenge
@@ -161,7 +160,7 @@ impl <F: Field> SHOUTReadCheck<F> {
             fold_mle_low_to_high(&mut tilde_ra_fold, r_cycle[i]);
         }
 
-        Ok((r_address, r_cycle))
+        Ok((r_address, r_cycle, tilde_ra_fold[0], tilde_val_fold[0]))
     }
 
     /// The verifier has provided the prover with an evaluation point. The prover computes the evaluation
@@ -169,16 +168,17 @@ impl <F: Field> SHOUTReadCheck<F> {
     /// the prover has correctly sum checked the SHOUT read checking argument. After this sumcheck, the 
     /// verifier must also check that the prover has correctly opened the polynomials and they match the 
     /// sumcheck final claim by asserting the final sumcheck claim matches the openings
+    /// 
+    /// Returns the final sumcheck claim which the verifier must further check against openings that 
+    /// it matches:
+    /// 
     /// eq(r, r_address, r_cycle) * tilde_ra(r_address, r_cycle) * tilde_val(r_address)
     pub fn verify_non_interactive(
         log_k: usize,
         log_t: usize,
         tilde_rv_at_eval_point: F,
-        tilde_val_at_r_address: F,
-        tilde_ra_at_r_address_cycle: F,
-        eval_point: Vec<F>,
         transcript: &mut VerifierTranscript<F>
-    ) -> Result<(), Error> {
+    ) -> Result<(F, Vec<F>, Vec<F>), Error> {
 
         // read the round msgs and challenges from the shout proof
         let mut round_msgs_k_rounds = Vec::with_capacity(log_k);
@@ -206,13 +206,7 @@ impl <F: Field> SHOUTReadCheck<F> {
             claim = check_round_msg_consistency_quadratic(&round_msgs_j_rounds[i], claim, r_cycle[i]);
         }
     
-        let eq_r = tensor_expand(&eval_point);
-        let eq_r_cycle = tensor_expand(&r_cycle);
-        let eq_r_at_r_cycle = inner_product(&eq_r, &eq_r_cycle);
-
-        assert_eq!(claim, eq_r_at_r_cycle * tilde_ra_at_r_address_cycle * tilde_val_at_r_address);
-
-        Ok(())
+        Ok((claim, r_address, r_cycle))
     }
 }
 
@@ -259,7 +253,7 @@ mod tests {
 
         // prove 
         let mut prover_transcript = ProverTranscript::<F>::new(0u64);
-        let (r_address, r_cycle) = shout.prove_non_interactive(&mut prover_transcript).unwrap();
+        let (r_address, r_cycle, returned_tilde_ra_at_r_address_cycle, returned_tilde_val_at_r_address) = shout.prove_non_interactive(&mut prover_transcript).unwrap();
 
         // The prover is expected to prove these openings as well... But for this test we just 
         // assume this is these are correct. This is done in the speedy spartan snark context
@@ -269,20 +263,26 @@ mod tests {
         let eq_r_address = tensor_expand(&r_address);
         let eq_r_address_cycle = tensor_expand(&r_address_cycle);
 
-        let tilde_ra_at_r_address_cycle = inner_product(&tilde_ra, &eq_r_address_cycle);
-        let tilde_val_at_r_address = inner_product(&tilde_val, &eq_r_address);
+        let expected_tilde_ra_at_r_address_cycle = inner_product(&tilde_ra, &eq_r_address_cycle);
+        let expected_tilde_val_at_r_address = inner_product(&tilde_val, &eq_r_address);
 
+        assert_eq!(returned_tilde_ra_at_r_address_cycle, expected_tilde_ra_at_r_address_cycle);
+        assert_eq!(returned_tilde_val_at_r_address, expected_tilde_val_at_r_address);
+        
         // verify
         let mut verifier_transcript = prover_transcript.to_verifier();
-        SHOUTReadCheck::verify_non_interactive(
+       let (claim, r_address, r_cycle) = SHOUTReadCheck::verify_non_interactive(
             log_k, 
             log_t, 
             tilde_rv_at_eval_point, 
-            tilde_val_at_r_address,
-            tilde_ra_at_r_address_cycle,
-            eval_point,
             &mut verifier_transcript
         ).unwrap();
+
+        let eq_r = tensor_expand(&eval_point);
+        let eq_r_cycle = tensor_expand(&r_cycle);
+        let eq_r_at_r_cycle = inner_product(&eq_r, &eq_r_cycle);
+
+        assert_eq!(claim, eq_r_at_r_cycle * expected_tilde_ra_at_r_address_cycle * expected_tilde_val_at_r_address);
     }
 
     #[test]
