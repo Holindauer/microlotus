@@ -45,5 +45,9 @@ name = "interleaved_zerocheck_fri_multilinear"
 path = "examples/interleaved_zerocheck_fri_multilinear.rs"
 
 [[example]]
-name = "speedy_spartan"
-path = "examples/speedy_spartan.rs"
+name = "speedy_spartan_basefold"
+path = "examples/speedy_spartan_basefold.rs"
+
+[[example]]
+name = "speedy_spartan_ring_switch_basefold"
+path = "examples/speedy_spartan_ring_switch_basefold.rs"
