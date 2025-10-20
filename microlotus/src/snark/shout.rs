@@ -218,6 +218,7 @@ mod tests {
         snark::plonkish_circuit::example_plonkish_circuit_valid,
         field::{fermat::FermatPrimeField, fermat_tower::FermatTower, field::Field},
         core::utils::{tensor_expand, inner_product, flatten_matrix},
+        iopp::{fri::{FRI, FRIProver}, random_foldable_code::RandomFoldableCode},
     };
 
     type F = FermatTower<FermatPrimeField>;
@@ -296,6 +297,13 @@ mod tests {
         run_shout_read_check(false); 
     }
 
+    const INV_LOG_RATE: usize = 1;
+
+
+
+    /// A sumcheck can be batched by sampling batching scalars and using these to take a linear combination
+    /// of the polynomials involved in the sum. 
+    #[allow(non_snake_case)]
     #[test]
     fn test_batched_shout_algebra() {
         let mut rng = StdRng::seed_from_u64(0u64);
@@ -303,19 +311,46 @@ mod tests {
         let circuit = example_plonkish_circuit_valid::<F>();
 
         let tilde_val = circuit.z;
-
-        let batching_scalars = (0..3).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
+        // let encoding_scheme_val: RandomFoldableCode<F> = RandomFoldableCode::new(log_k, INV_LOG_RATE, &mut rng);
 
         let (A, B, C) = (circuit.A, circuit.B, circuit.C);
+
+        let (k, t) = (A[0].len(), A.len());
+        let (log_k, log_t) = (k.ilog2() as usize, t.ilog2() as usize);
+        assert!(k.is_power_of_two());
+        assert!(t.is_power_of_two());
+
+
         let tilde_ra_A = flatten_matrix(&A);
         let tilde_ra_B = flatten_matrix(&B);
         let tilde_ra_C = flatten_matrix(&C);
 
-        let (k, t) = (A[0].len(), A.len());
-        let (log_k, log_t) = (k.ilog2() as usize, t.ilog2() as usize);
 
-        assert!(k.is_power_of_two());
-        assert!(t.is_power_of_two());
+        let encoding_scheme_ra: RandomFoldableCode<F> = RandomFoldableCode::new(log_k + log_t, INV_LOG_RATE, &mut rng);
+
+        let batching_scalars = (0..3).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
+
+        let tilde_ra_batched = (0..tilde_ra_A.len()).map(|i| {
+            batching_scalars[0] * tilde_ra_A[i] + 
+            batching_scalars[1] * tilde_ra_B[i] + 
+            batching_scalars[2] * tilde_ra_C[i]
+        }).collect::<Vec<F>>();
+
+        let tilde_ra_batched_encoded = encoding_scheme_ra.encode(&tilde_ra_batched);
+
+        let tilde_ra_A_encoded = encoding_scheme_ra.encode(&tilde_ra_A);
+        let tilde_ra_B_encoded = encoding_scheme_ra.encode(&tilde_ra_B);
+        let tilde_ra_C_encoded = encoding_scheme_ra.encode(&tilde_ra_C);
+
+        // test code linearity
+        for i in 0..tilde_ra_batched_encoded.len() {
+            assert_eq!(
+                tilde_ra_batched_encoded[i], 
+                batching_scalars[0] * tilde_ra_A_encoded[i] + 
+                batching_scalars[1] * tilde_ra_B_encoded[i] + 
+                batching_scalars[2] * tilde_ra_C_encoded[i]
+            );
+        }
 
         let tilde_rv_A = (0..t).map(
             |i| (0..k).fold(F::ZERO, |acc, j| acc + A[i][j] * tilde_val[j])
@@ -333,6 +368,7 @@ mod tests {
         let r = (0..log_t).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
         let mut eq_r_fold = tensor_expand(&r);
 
+        // evaluate rv polynomials at the eval point
         let tilde_rv_A_at_r = inner_product(&eq_r_fold, &tilde_rv_A);
         let tilde_rv_B_at_r = inner_product(&eq_r_fold, &tilde_rv_B);
         let tilde_rv_C_at_r = inner_product(&eq_r_fold, &tilde_rv_C);
@@ -347,10 +383,6 @@ mod tests {
         let mut r_cycle = Vec::with_capacity(log_t);
 
         // first log(K) rounds
-        let mut claim_A = tilde_rv_A_at_r;
-        let mut claim_B = tilde_rv_B_at_r;
-        let mut claim_C = tilde_rv_C_at_r;
-
         let mut claim_batched = 
             batching_scalars[0] * tilde_rv_A_at_r + 
             batching_scalars[1] * tilde_rv_B_at_r + 
@@ -361,7 +393,6 @@ mod tests {
             let g_A = SHOUTReadCheck::round_message_k_variables(&eq_r_fold, &tilde_ra_fold_A, &lookup_table_fold);
             let g_B = SHOUTReadCheck::round_message_k_variables(&eq_r_fold, &tilde_ra_fold_B, &lookup_table_fold);
             let g_C = SHOUTReadCheck::round_message_k_variables(&eq_r_fold, &tilde_ra_fold_C, &lookup_table_fold);
-            // transcript.write_field_vec(&g_A);
 
             let g_batched = [
                 batching_scalars[0]*g_A[0] + batching_scalars[1]*g_B[0] + batching_scalars[2]*g_C[0],
@@ -370,15 +401,9 @@ mod tests {
             ];
 
             // sample challenge
-            // r_address.push(transcript.sample_field_vector(1)[0]);
-            let r = F::random(&mut rng);
-            r_address.push(r);
+            r_address.push(F::random(&mut rng));
 
             // check round msg consistency
-            claim_A = check_round_msg_consistency_quadratic(&g_A, claim_A, r_address[i]);
-            claim_B = check_round_msg_consistency_quadratic(&g_B, claim_B, r_address[i]);
-            claim_C = check_round_msg_consistency_quadratic(&g_C, claim_C, r_address[i]);
-
             claim_batched = check_round_msg_consistency_quadratic(&g_batched, claim_batched, r_address[i]);
 
             fold_mle_low_to_high(&mut lookup_table_fold, r_address[i]);
@@ -391,7 +416,6 @@ mod tests {
             let g_A = SHOUTReadCheck::round_message_j_variables(&eq_r_fold, &tilde_ra_fold_A, &lookup_table_fold);
             let g_B = SHOUTReadCheck::round_message_j_variables(&eq_r_fold, &tilde_ra_fold_B, &lookup_table_fold);
             let g_C = SHOUTReadCheck::round_message_j_variables(&eq_r_fold, &tilde_ra_fold_C, &lookup_table_fold);
-            // transcript.write_field_vec(&g_A);
 
             let g_batched = [
                 batching_scalars[0]*g_A[0] + batching_scalars[1]*g_B[0] + batching_scalars[2]*g_C[0],
@@ -400,15 +424,9 @@ mod tests {
             ];
 
             // sample challenge
-            // r_cycle.push(transcript.sample_field_vector(1)[0]);
-            let r = F::random(&mut rng);
-            r_cycle.push(r);
+            r_cycle.push(F::random(&mut rng));
 
             // check round msg consistency
-            claim_A = check_round_msg_consistency_quadratic(&g_A, claim_A, r_cycle[i]);
-            claim_B = check_round_msg_consistency_quadratic(&g_B, claim_B, r_cycle[i]);
-            claim_C = check_round_msg_consistency_quadratic(&g_C, claim_C, r_cycle[i]);
-
             claim_batched = check_round_msg_consistency_quadratic(&g_batched, claim_batched, r_cycle[i]);
 
             fold_mle_low_to_high(&mut eq_r_fold, r_cycle[i]);
@@ -438,10 +456,6 @@ mod tests {
             batching_scalars[1] * tilde_ra_B_at_claim + 
             batching_scalars[2] * tilde_ra_C_at_claim
         ) * z_at_claim);
-
-        assert_eq!(claim_A, eq_r_at_r_cycle * tilde_ra_A_at_claim * z_at_claim);
-        assert_eq!(claim_B, eq_r_at_r_cycle * tilde_ra_B_at_claim * z_at_claim);
-        assert_eq!(claim_C, eq_r_at_r_cycle * tilde_ra_C_at_claim * z_at_claim);
     }
 
     #[test]
