@@ -200,11 +200,10 @@ mod tests {
         snark::plonkish_circuit::example_plonkish_circuit_valid,
         field::{fermat::FermatPrimeField, fermat_tower::FermatTower, field::Field},
         core::utils::{tensor_expand, inner_product, flatten_matrix},
-        iopp::{fri::{FRI, FRIProver}, random_foldable_code::RandomFoldableCode},
+        iopp::{random_foldable_code::RandomFoldableCode},
     };
 
     type F = FermatTower<FermatPrimeField>;
-
     const INV_LOG_RATE: usize = 1;
 
     #[allow(non_snake_case)]
