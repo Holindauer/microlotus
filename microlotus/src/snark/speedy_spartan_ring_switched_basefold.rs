@@ -115,7 +115,7 @@ mod tests {
         field::{fermat::FermatPrimeField, fermat_tower::FermatTower},
         iopp::merkle_tree::MerkleTreeKeccak,
         pcs::ring_switching::{lift_unpacked_mle_coeffs, pack_mle},
-        snark::{circuit::{Circuit, Gate}, preprocessor::{preprocess_circuit_ring_switched_basefold, PreprocessedCircuit}},
+        snark::{plonkish_circuit::PlonkishCircuit, gate::Gate, preprocessor::{preprocess_circuit_ring_switched_basefold, PreprocessedCircuit}},
     };
 
     type F = FermatPrimeField;
@@ -132,7 +132,7 @@ mod tests {
     const N_GATES_EXCLUDING_IO: usize = N_GATES - NUM_IO_GATES;
 
     // TODO make generic for pcs
-    fn run_snark_proof_and_verify(circuit: Circuit<F>) {
+    fn run_snark_proof_and_verify(circuit: PlonkishCircuit<F>) {
         let mut rng = StdRng::seed_from_u64(0u64);
 
         // Calculate the packed dimensions for address poly
@@ -183,12 +183,12 @@ mod tests {
         ).unwrap();
     }
 
-    fn example_subfield_circuit_valid_big<F: Field>() -> Circuit<F> {
+    fn example_subfield_circuit_valid_big<F: Field>() -> PlonkishCircuit<F> {
         let mut rng = StdRng::seed_from_u64(0u64);
 
         // IO gates
         let (input_a, input_b) = (F::random(&mut rng), F::random(&mut rng));
-        let mut gates = vec![Gate::<F>::constant(input_a), Gate::<F>::constant(input_b)];
+        let mut gates = vec![Gate::<F>::io(input_a), Gate::<F>::io(input_b)];
     
         // Add/Mul Gates
         for i in 0..N_GATES_EXCLUDING_IO {
@@ -196,10 +196,10 @@ mod tests {
             else { gates.push(Gate::<F>::add(i, i)); }
         }
     
-        Circuit::new(gates)
+        PlonkishCircuit::new(gates)
     }
 
-    fn example_subfield_circuit_invalid_big<F: Field>() -> Circuit<F> {
+    fn example_subfield_circuit_invalid_big<F: Field>() -> PlonkishCircuit<F> {
         let mut circuit = example_subfield_circuit_valid_big::<F>();
         circuit.z[0] += F::ONE;
         circuit

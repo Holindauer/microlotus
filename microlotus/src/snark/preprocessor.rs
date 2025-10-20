@@ -2,7 +2,7 @@ use crate::{
     field::{Field, extension_field::ExtensionField},
     core::{transcript::ProverTranscript, utils::{flatten_matrix, Error}},
     iopp::{merkle_tree::MerkleTree, random_foldable_code::RandomFoldableCode},
-    snark::{circuit::Circuit},
+    snark::{plonkish_circuit::PlonkishCircuit},
     pcs::{basefold::Basefold, ring_switched_basefold::RingSwitchedBasefold, pcs::PCSProver, ring_switching::{pack_mle, lift_unpacked_mle_coeffs, lift_subfield_matrix_elements}},
 };
 use std::{marker::PhantomData, usize};
@@ -46,7 +46,7 @@ where
 /// start of the online proof generation phase.
 #[allow(non_snake_case)]
 pub fn preprocess_circuit_basefold<'a, F, K, MT, PCS>(
-    circuit: Circuit<K>,
+    circuit: PlonkishCircuit<K>,
     inv_log_rate: usize,
     num_fri_queries: usize,
     random_foldable_code: &'a RandomFoldableCode<K>
@@ -90,7 +90,7 @@ where
 /// The arithmetized circuit polynomails are in unpacked lifted representation.
 #[allow(non_snake_case)]
 pub fn preprocess_circuit_ring_switched_basefold<'a, F, K, MT, PCS>(
-    circuit: Circuit<F>,
+    circuit: PlonkishCircuit<F>,
     inv_log_rate: usize,
     num_fri_queries: usize,
     random_foldable_code: &'a RandomFoldableCode<K>
