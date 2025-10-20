@@ -24,9 +24,11 @@ impl <F: Field> SHOUTReadCheckBatched<F> {
         tilde_ra_A: Vec<F>, 
         tilde_ra_B: Vec<F>,
         tilde_ra_C: Vec<F>,
-        one_hot_matrix_A: &Vec<Vec<F>>,
-        one_hot_matrix_B: &Vec<Vec<F>>,
-        one_hot_matrix_C: &Vec<Vec<F>>,
+        log_k: usize,
+        log_t: usize,
+        // one_hot_matrix_A: &Vec<Vec<F>>,
+        // one_hot_matrix_B: &Vec<Vec<F>>,
+        // one_hot_matrix_C: &Vec<Vec<F>>,
         tilde_val: Vec<F>,
         eval_claim_A: F,
         eval_claim_B: F,
@@ -34,11 +36,11 @@ impl <F: Field> SHOUTReadCheckBatched<F> {
         eval_point: Vec<F>,
     ) -> Self {
 
-        let (k, t) = (one_hot_matrix_A[0].len(), one_hot_matrix_A.len());
-        let (log_k, log_t) = (k.ilog2() as usize, t.ilog2() as usize);
+        // let (k, t) = (one_hot_matrix_A[0].len(), one_hot_matrix_A.len());
+        // let (log_k, log_t) = (k.ilog2() as usize, t.ilog2() as usize);
 
-        assert!(k.is_power_of_two());
-        assert!(t.is_power_of_two());
+        // assert!(k.is_power_of_two());
+        // assert!(t.is_power_of_two());
 
         Self { 
             tilde_val, 
@@ -200,11 +202,10 @@ mod tests {
         snark::plonkish_circuit::example_plonkish_circuit_valid,
         field::{fermat::FermatPrimeField, fermat_tower::FermatTower, field::Field},
         core::utils::{tensor_expand, inner_product, flatten_matrix},
-        iopp::{fri::{FRI, FRIProver}, random_foldable_code::RandomFoldableCode},
+        iopp::{random_foldable_code::RandomFoldableCode},
     };
 
     type F = FermatTower<FermatPrimeField>;
-
     const INV_LOG_RATE: usize = 1;
 
     #[allow(non_snake_case)]
@@ -246,9 +247,8 @@ mod tests {
             tilde_ra_A.clone(), 
             tilde_ra_B.clone(), 
             tilde_ra_C.clone(), 
-            &A, 
-            &B, 
-            &C, 
+            log_k,
+            log_t,
             tilde_val.clone(), 
             tilde_rv_A_at_eval_point, 
             tilde_rv_B_at_eval_point, 
