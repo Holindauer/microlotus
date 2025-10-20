@@ -13,6 +13,9 @@ macro_rules! profile {
     };
 }
 
+#[inline(always)]
+pub fn lerp<F: Field>(lo: F, hi: F, t: F) -> F { lo + t * (hi - lo) }
+
 pub fn serialize_field_elements<F: Field>(field_elements: &[F]) -> Vec<Vec<u8>> {
     field_elements.iter().map(|x| x.to_bytes()).collect()
 }

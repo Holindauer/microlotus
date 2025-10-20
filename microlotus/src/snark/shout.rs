@@ -1,92 +1,382 @@
-use crate::{field::Field, profile};
-
-// invoked for first k variables in shout
-#[allow(non_snake_case)]
-pub fn round_message_k_variables<F: Field>(eq_r: &[F], addr_M: &[F], z: &[F]) -> [F; 3] {
-    profile!("shout::round_message_k_variables");
-
-    let n = z.len();
-    let m = addr_M.len() / n;
-    debug_assert!(n.is_power_of_two() && m * n == addr_M.len());
-
-    let n_half = n >> 1;
-    let (mut g0, mut g1, mut g2) = (F::ZERO, F::ZERO, F::ZERO);
-    let two = F::ONE + F::ONE;
-    for j in 0..m {
-        let e = eq_r[j];  // The eq_r j vars fixed over initial rounds
-        let row = &addr_M[j * n .. (j + 1) * n];
-
-        for i in 0..n_half {
-            let k_lo = 2*i;
-            let k_hi = k_lo + 1;
-
-            let (a0, a1) = (row[k_lo], row[k_hi]);
-            let (z0, z1) = (z[k_lo], z[k_hi]);
-
-            // g(0), g(1)
-            g0 += e * a0 * z0;
-            g1 += e * a1 * z1;
-
-            // g(2) = e * (a0 + 2*da) * (z0 + 2*dz)
-            g2 += e * (a0 + two * (a1 - a0)) * (z0 + two * (z1 - z0));
-        }
-    }
-
-    [g0, g1, g2]
+use crate::{
+    field::Field, profile, 
+    core::{utils::{tensor_expand, fold_mle_low_to_high, Error, inner_product}, transcript::{ProverTranscript, VerifierTranscript}}, 
+    sumcheck::sumcheck::check_round_msg_consistency_quadratic,
+};
+pub struct SHOUTReadCheck<F: Field> {
+    tilde_val: Vec<F>,
+    tilde_ra: Vec<F>,
+    eval_point: Vec<F>,
+    eval_claim: F,
+    log_k: usize,
+    log_t: usize,
 }
 
-// invoked for the remaining j variables in shout
-#[allow(non_snake_case)]
-pub fn round_message_j_variables<F: Field>(eq_r: &[F], addr_M: &[F], z: &[F]) -> [F; 3] {
-    profile!("shout::round_message_j_variables");
+impl <F: Field> SHOUTReadCheck<F> {
 
-    let n = z.len();
-    let m = addr_M.len() / n;
-    debug_assert!(m.is_power_of_two() && m * n == addr_M.len());
+    // Assume a commitment has already been made to ~ra
+    pub fn new(
+        tilde_ra: Vec<F>, 
+        one_hot_matrix: &Vec<Vec<F>>,
+        tilde_val: Vec<F>,
+        eval_claim: F,
+        eval_point: Vec<F>,
+    ) -> Self {
 
-    let m_half = m >> 1;
+        let (k, t) = (one_hot_matrix[0].len(), one_hot_matrix.len());
+        let (log_k, log_t) = (k.ilog2() as usize, t.ilog2() as usize);
 
-    let mut g0 = F::ZERO;
-    let mut g1 = F::ZERO;
-    let mut g2 = F::ZERO;
-    let two = F::ONE + F::ONE;
+        assert!(k.is_power_of_two());
+        assert!(t.is_power_of_two());
 
-    for i in 0..m_half {
-        let j_lo = 2*i;
-        let j_hi = j_lo + 1;
-
-        let e0 = eq_r[j_lo];
-        let e1 = eq_r[j_hi];
-        let diff_e = e1 - e0;
-
-        let row0 = &addr_M[j_lo * n .. (j_lo + 1) * n];
-        let row1 = &addr_M[j_hi * n .. (j_hi + 1) * n];
-
-        for k in 0..n {
-            let (a0, a1) = (row0[k], row1[k]);
- 
-            // g(0), g(1)
-            g0 += e0 * a0 * z[k];
-            g1 += e1 * a1 * z[k];
-
-            // g(2) = (e0 + 2*de) * (a0 + 2*da) * zk
-            g2 += (e0 + two * diff_e) * (a0 + two * (a1 - a0)) * z[k];
-        }
+        Self { tilde_val, tilde_ra, eval_point, eval_claim, log_k, log_t}
     }
 
-    [g0, g1, g2]
+    // invoked for first k variables in shout
+    #[allow(non_snake_case)]
+    pub fn round_message_k_variables(eq_r: &[F], addr_M: &[F], z: &[F]) -> [F; 3] {
+        profile!("shout::round_message_k_variables");
+
+        let n = z.len();
+        let m = addr_M.len() / n;
+        debug_assert!(n.is_power_of_two() && m * n == addr_M.len());
+
+        let n_half = n >> 1;
+        let (mut g0, mut g1, mut g2) = (F::ZERO, F::ZERO, F::ZERO);
+        let two = F::ONE + F::ONE;
+        for j in 0..m {
+            let e = eq_r[j];  // The eq_r j vars fixed over initial rounds
+            let row = &addr_M[j * n .. (j + 1) * n];
+
+            for i in 0..n_half {
+                let k_lo = 2*i;
+                let k_hi = k_lo + 1;
+
+                let (a0, a1) = (row[k_lo], row[k_hi]);
+                let (z0, z1) = (z[k_lo], z[k_hi]);
+
+                // g(0), g(1)
+                g0 += e * a0 * z0;
+                g1 += e * a1 * z1;
+
+                // g(2) = e * (a0 + 2*da) * (z0 + 2*dz)
+                g2 += e * (a0 + two * (a1 - a0)) * (z0 + two * (z1 - z0));
+            }
+        }
+
+        [g0, g1, g2]
+    }
+
+    // invoked for the remaining j variables in shout
+    #[allow(non_snake_case)]
+    pub fn round_message_j_variables(eq_r: &[F], addr_M: &[F], z: &[F]) -> [F; 3] {
+        profile!("shout::round_message_j_variables");
+
+        let n = z.len();
+        let m = addr_M.len() / n;
+        debug_assert!(m.is_power_of_two() && m * n == addr_M.len());
+
+        let m_half = m >> 1;
+
+        let mut g0 = F::ZERO;
+        let mut g1 = F::ZERO;
+        let mut g2 = F::ZERO;
+        let two = F::ONE + F::ONE;
+
+        for i in 0..m_half {
+            let j_lo = 2*i;
+            let j_hi = j_lo + 1;
+
+            let e0 = eq_r[j_lo];
+            let e1 = eq_r[j_hi];
+            let diff_e = e1 - e0;
+
+            let row0 = &addr_M[j_lo * n .. (j_lo + 1) * n];
+            let row1 = &addr_M[j_hi * n .. (j_hi + 1) * n];
+
+            for k in 0..n {
+                let (a0, a1) = (row0[k], row1[k]);
+    
+                // g(0), g(1)
+                g0 += e0 * a0 * z[k];
+                g1 += e1 * a1 * z[k];
+
+                // g(2) = (e0 + 2*de) * (a0 + 2*da) * zk
+                g2 += (e0 + two * diff_e) * (a0 + two * (a1 - a0)) * z[k];
+            }
+        }
+
+        [g0, g1, g2]
+    }
+
+
+    /// The prover comes to the protocol with an evaluation point provided by the verifier 
+    /// by some means. The prove computes an evaluation of tilde_rv at the eval point, which
+    /// forms the sumcheck claim. Then the prover engages in the SHOUT read checking sumcheck
+    /// protocol, this reduces to the following eval claim:
+    /// eq(r, r_address, r_cycle) * tilde_ra(r_address, r_cycle) * tilde_val(r_address)
+    /// the prover is expected to prove these openings as well.
+    pub fn prove_non_interactive(self, transcript: &mut ProverTranscript<F>) -> Result<(Vec<F>, Vec<F>, F, F), Error> {
+
+        // evaluation point
+        // let r = self.eval_point.clone();
+        let mut eq_r_fold = tensor_expand(&self.eval_point);
+
+        // Next, engage in SHOUT protocol for read checking
+        let mut tilde_val_fold = self.tilde_val.clone();
+        let mut tilde_ra_fold = self.tilde_ra.clone();
+
+        let mut r_address = Vec::with_capacity(self.log_k);
+        let mut r_cycle = Vec::with_capacity(self.log_t);
+
+        // first log(K) rounds
+        let mut claim = self.eval_claim;
+        for i in 0..self.log_k {
+            // write round msgs to transcript
+            let g = SHOUTReadCheck::round_message_k_variables(&eq_r_fold, &tilde_ra_fold, &tilde_val_fold);
+            transcript.write_field_vec(&g);
+
+            // sample challenge
+            r_address.push(transcript.sample_field_vector(1)[0]);
+
+            // check round msg consistency
+            claim = check_round_msg_consistency_quadratic(&g, claim, r_address[i]);
+
+            fold_mle_low_to_high(&mut tilde_val_fold, r_address[i]);
+            fold_mle_low_to_high(&mut tilde_ra_fold, r_address[i]);
+        }
+        for i in 0..self.log_t {
+            // write round msgs to transcript
+            let g = SHOUTReadCheck::round_message_j_variables(&eq_r_fold, &tilde_ra_fold, &tilde_val_fold);
+            transcript.write_field_vec(&g);
+
+            // sample challenge
+            r_cycle.push(transcript.sample_field_vector(1)[0]);
+
+            // check round msg consistency
+            claim = check_round_msg_consistency_quadratic(&g, claim, r_cycle[i]);
+
+            fold_mle_low_to_high(&mut eq_r_fold, r_cycle[i]);
+            fold_mle_low_to_high(&mut tilde_ra_fold, r_cycle[i]);
+        }
+
+        Ok((r_address, r_cycle, tilde_ra_fold[0], tilde_val_fold[0]))
+    }
+
+    /// The verifier has provided the prover with an evaluation point. The prover computes the evaluation
+    /// of tilde_rv at this point, which forms the overall sumcheck claim. The verifier then checks that 
+    /// the prover has correctly sum checked the SHOUT read checking argument. After this sumcheck, the 
+    /// verifier must also check that the prover has correctly opened the polynomials and they match the 
+    /// sumcheck final claim by asserting the final sumcheck claim matches the openings
+    /// 
+    /// Returns the final sumcheck claim which the verifier must further check against openings that 
+    /// it matches:
+    /// 
+    /// eq(r, r_address, r_cycle) * tilde_ra(r_address, r_cycle) * tilde_val(r_address)
+    pub fn verify_non_interactive(
+        log_k: usize,
+        log_t: usize,
+        tilde_rv_at_eval_point: F,
+        transcript: &mut VerifierTranscript<F>
+    ) -> Result<(F, Vec<F>, Vec<F>), Error> {
+
+        // read the round msgs and challenges from the shout proof
+        let mut round_msgs_k_rounds = Vec::with_capacity(log_k);
+        let mut round_msgs_j_rounds = Vec::with_capacity(log_t);
+        let mut r_address = Vec::with_capacity(log_k);
+        let mut r_cycle = Vec::with_capacity(log_t);
+    
+        // inital log(K) rounds
+        for _ in 0..log_k {
+            round_msgs_k_rounds.push(transcript.read_field_vec());
+            r_address.push(transcript.sample_field_vector(1)[0]);
+        }
+        // next log(T) rounds
+        for _ in 0..log_t {
+            round_msgs_j_rounds.push(transcript.read_field_vec());
+            r_cycle.push(transcript.sample_field_vector(1)[0]);
+        }
+        
+        // Next verify the SHOUT proof 
+        let mut claim = tilde_rv_at_eval_point;
+        for i in 0..log_k {
+            claim = check_round_msg_consistency_quadratic(&round_msgs_k_rounds[i], claim, r_address[i]);
+        }
+        for i in 0..log_t { 
+            claim = check_round_msg_consistency_quadratic(&round_msgs_j_rounds[i], claim, r_cycle[i]);
+        }
+    
+        Ok((claim, r_address, r_cycle))
+    }
 }
 
 #[cfg(test)]
 mod tests {
+    use super::*;
     use rand::{rngs::StdRng, SeedableRng};
     use crate::{
-        snark::plonkish_circuit::example_circuit_valid,
+        snark::plonkish_circuit::example_plonkish_circuit_valid,
         field::{fermat::FermatPrimeField, fermat_tower::FermatTower, field::Field},
         core::utils::{tensor_expand, inner_product, flatten_matrix},
     };
 
     type F = FermatTower<FermatPrimeField>;
+
+    fn run_shout_read_check(valid_claim: bool) {
+        let mut rng = StdRng::seed_from_u64(0u64);
+
+        // setup polynomials for shout read check
+        let circuit = example_plonkish_circuit_valid::<F>();
+        let tilde_val = circuit.z;
+        let one_hot_matrix = circuit.A;
+        let tilde_ra = flatten_matrix(&one_hot_matrix);
+
+        let (k, t) = (one_hot_matrix[0].len(), one_hot_matrix.len());
+        let (log_k, log_t) = (k.ilog2() as usize, t.ilog2() as usize);
+
+        // verifier sends this eval point to the prover
+        let eval_point = (0..log_t).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
+
+        // The prover comptues the evaluation of tilde_rv at the eval point
+        let tilde_rv = (0..(1 << log_t)).map(
+            |i| (0..(1 << log_k)).fold(F::ZERO, |acc, j| acc + one_hot_matrix[i][j] * tilde_val[j])
+        ).collect::<Vec<F>>();
+
+        let eq_eval_point = tensor_expand(&eval_point);
+        let tilde_rv_at_eval_point = inner_product(&eq_eval_point, &tilde_rv);
+
+        // init prover
+        let shout = match valid_claim {
+            true => SHOUTReadCheck::new(tilde_ra.clone(), &one_hot_matrix, tilde_val.clone(), tilde_rv_at_eval_point, eval_point.clone()),
+            false => SHOUTReadCheck::new(tilde_ra.clone(), &one_hot_matrix, tilde_val.clone(), tilde_rv_at_eval_point + F::ONE, eval_point.clone()),
+        };
+
+        // prove 
+        let mut prover_transcript = ProverTranscript::<F>::new(0u64);
+        let (r_address, r_cycle, returned_tilde_ra_at_r_address_cycle, returned_tilde_val_at_r_address) = shout.prove_non_interactive(&mut prover_transcript).unwrap();
+
+        // The prover is expected to prove these openings as well... But for this test we just 
+        // assume this is these are correct. This is done in the speedy spartan snark context
+        let mut r_address_cycle = r_address.clone();
+        r_address_cycle.extend(r_cycle.clone());
+
+        let eq_r_address = tensor_expand(&r_address);
+        let eq_r_address_cycle = tensor_expand(&r_address_cycle);
+
+        let expected_tilde_ra_at_r_address_cycle = inner_product(&tilde_ra, &eq_r_address_cycle);
+        let expected_tilde_val_at_r_address = inner_product(&tilde_val, &eq_r_address);
+
+        assert_eq!(returned_tilde_ra_at_r_address_cycle, expected_tilde_ra_at_r_address_cycle);
+        assert_eq!(returned_tilde_val_at_r_address, expected_tilde_val_at_r_address);
+        
+        // verify
+        let mut verifier_transcript = prover_transcript.to_verifier();
+       let (claim, r_address, r_cycle) = SHOUTReadCheck::verify_non_interactive(
+            log_k, 
+            log_t, 
+            tilde_rv_at_eval_point, 
+            &mut verifier_transcript
+        ).unwrap();
+
+        let eq_r = tensor_expand(&eval_point);
+        let eq_r_cycle = tensor_expand(&r_cycle);
+        let eq_r_at_r_cycle = inner_product(&eq_r, &eq_r_cycle);
+
+        assert_eq!(claim, eq_r_at_r_cycle * expected_tilde_ra_at_r_address_cycle * expected_tilde_val_at_r_address);
+    }
+
+    #[test]
+    fn test_shout_valid() { run_shout_read_check(true); }
+
+    #[test]
+    #[should_panic]
+    fn test_shout_invalid() { run_shout_read_check(false); }
+
+    #[test]
+    fn test_shout_algebra() {
+        let mut rng = StdRng::seed_from_u64(0u64);
+
+        let circuit = example_plonkish_circuit_valid::<F>();
+
+        let tilde_val = circuit.z;
+
+        let one_hot_matrix = circuit.A;
+        let tilde_ra = flatten_matrix(&one_hot_matrix);
+
+        let (k, t) = (one_hot_matrix[0].len(), one_hot_matrix.len());
+        let (log_k, log_t) = (k.ilog2() as usize, t.ilog2() as usize);
+
+        assert!(k.is_power_of_two());
+        assert!(t.is_power_of_two());
+
+        let tilde_rv = (0..t).map(
+            |i| (0..k).fold(F::ZERO, |acc, j| acc + one_hot_matrix[i][j] * tilde_val[j])
+        ).collect::<Vec<F>>();
+
+        // evaluation point
+        let r = (0..log_t).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
+        let mut eq_r_fold = tensor_expand(&r);
+
+        let tilde_rv_at_r = inner_product(&eq_r_fold, &tilde_rv);
+
+        // Next, engage in SHOUT protocol for read checking
+        let mut lookup_table_fold = tilde_val.clone();
+        let mut tilde_ra_fold = tilde_ra.clone();
+
+        let mut r_address = Vec::with_capacity(log_k);
+        let mut r_cycle = Vec::with_capacity(log_t);
+
+        // first log(K) rounds
+        let mut claim = tilde_rv_at_r;
+        for i in 0..log_k {
+            // write round msgs to transcript
+            let g = SHOUTReadCheck::round_message_k_variables(&eq_r_fold, &tilde_ra_fold, &lookup_table_fold);
+            // transcript.write_field_vec(&g_A);
+
+            // sample challenge
+            // r_address.push(transcript.sample_field_vector(1)[0]);
+            let r = F::random(&mut rng);
+            r_address.push(r);
+
+            // check round msg consistency
+            claim = check_round_msg_consistency_quadratic(&g, claim, r_address[i]);
+
+            fold_mle_low_to_high(&mut lookup_table_fold, r_address[i]);
+            fold_mle_low_to_high(&mut tilde_ra_fold, r_address[i]);
+        }
+        for i in 0..log_t {
+            // write round msgs to transcript
+            let g = SHOUTReadCheck::round_message_j_variables(&eq_r_fold, &tilde_ra_fold, &lookup_table_fold);
+            // transcript.write_field_vec(&g_A);
+
+            // sample challenge
+            // r_cycle.push(transcript.sample_field_vector(1)[0]);
+            let r = F::random(&mut rng);
+            r_cycle.push(r);
+
+            // check round msg consistency
+            claim = check_round_msg_consistency_quadratic(&g, claim, r_cycle[i]);
+
+            fold_mle_low_to_high(&mut eq_r_fold, r_cycle[i]);
+            fold_mle_low_to_high(&mut tilde_ra_fold, r_cycle[i]);
+        }
+
+        // concatenate r_address and r_cycle
+        let mut r_addres_cycle = r_address.clone();
+        r_addres_cycle.extend(r_cycle.clone());
+
+        let eq_r = tensor_expand(&r);
+        let eq_r_addres_cycle = tensor_expand(&r_addres_cycle);
+        let eq_r_cycle = tensor_expand(&r_cycle);
+        let eq_r_address = tensor_expand(&r_address);
+
+        let eq_r_at_r_cycle = inner_product(&eq_r, &eq_r_cycle);
+        let tilde_ra_at_claim = inner_product(&tilde_ra, &eq_r_addres_cycle);
+        let z_at_claim = inner_product(&tilde_val, &eq_r_address);
+
+        assert_eq!(claim, eq_r_at_r_cycle * tilde_ra_at_claim * z_at_claim);
+
+    }
 
     // d=1
     #[allow(non_snake_case)]
@@ -94,7 +384,7 @@ mod tests {
     fn test_address_polynomials() {
         let mut rng = StdRng::seed_from_u64(0u64);
 
-        let circuit = example_circuit_valid::<F>();
+        let circuit = example_plonkish_circuit_valid::<F>();
 
         let lookup_table = circuit.z;
 
