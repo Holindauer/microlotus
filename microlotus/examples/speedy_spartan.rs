@@ -2,7 +2,7 @@ use rand::{rngs::StdRng, SeedableRng};
 use microlotus::{
     field::{fermat::FermatPrimeField, fermat_tower::FermatTower, field::Field},
     iopp::{random_foldable_code::RandomFoldableCode, merkle_tree::MerkleTreeKeccak,},
-    snark::{speedy_spartan::SpeedySpartanProver, speedy_spartan_basefold::SpeedySpartanBasefold, plonkish_circuit::PlonkishCircuit, preprocessor::{preprocess_circuit_basefold, PreprocessedCircuit}, gate::Gate},
+    snark::{speedy_spartan::SpeedySpartanProver, speedy_spartan_basefold::SpeedySpartanBasefold, plonkish_circuit::PlonkishCircuit, preprocessor::{preprocess_plonkish_circuit_basefold, PreprocessedPlonkishCircuit}, gate::Gate},
     pcs::basefold::Basefold,
 };
 

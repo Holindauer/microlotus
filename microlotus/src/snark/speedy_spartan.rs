@@ -3,7 +3,7 @@ use crate::{
     sumcheck::sumcheck::check_round_msg_consistency_quartic,
     core::{transcript::{ProverTranscript, VerifierTranscript}, utils::{Error, tensor_expand, fold_mle_low_to_high, inner_product, lerp}},
     iopp::{merkle_tree::{MerkleTree, KeccakDigest}, random_foldable_code::RandomFoldableCode},
-    snark::{shout_batched::SHOUTReadCheckBatched, preprocessor::PreprocessedCircuit},
+    snark::{shout_batched::SHOUTReadCheckBatched, preprocessor::{PreprocessedPlonkishCircuit, PreprocessedArithmeticCircuit}},
     pcs::pcs::PCSProver,
     profile,
 };
@@ -189,7 +189,7 @@ where
     
     #[allow(non_snake_case)]
     fn prove_non_interactive(
-        preprocessed_circuit: PreprocessedCircuit<'a, F, K, MT, PCS>,
+        preprocessed_circuit: PreprocessedPlonkishCircuit<'a, F, K, MT, PCS>,
         witness: &Vec<K>,
         pcs_witness: PCS,
     ) -> Result<VerifierTranscript<K>, Error> {
@@ -285,7 +285,7 @@ where
     
     #[allow(non_snake_case)]
     fn verify_non_interactive(
-        preprocessed_circuit: PreprocessedCircuit<'a, F, K, MT, PCS>,
+        preprocessed_circuit: PreprocessedPlonkishCircuit<'a, F, K, MT, PCS>,
         transcript: &mut VerifierTranscript<K>,
         num_fri_queries: usize,
         encoding_scheme_witness: &RandomFoldableCode<K>,
@@ -335,6 +335,172 @@ where
     
         // verify the zerocheck claim is consistent with the circuit wiring
         assert_eq!(c, e * (vl * vA + vr * vB + vo * vC + vm * vA * vB + vc));
+
+        // Perform shout read checking for each matrix M
+        let (claim, r_address, r_cycle, batching_scalars) = 
+            SHOUTReadCheckBatched::verify_non_interactive(s_prime, s, vA, vB, vC, transcript)?;
+
+        let mut r_cycle_address = r_address.clone();
+        r_cycle_address.extend(&r_cycle);
+
+        // Verify the openings for each matrix M
+        let addr_A_opening = Self::verify_opening(
+            &r_cycle_address, s + s_prime, num_fri_queries, encoding_scheme_address, transcript, addr_A_commit)?;
+        let addr_B_opening = Self::verify_opening(
+            &r_cycle_address, s + s_prime, num_fri_queries, encoding_scheme_address, transcript, addr_B_commit)?;
+        let addr_C_opening = Self::verify_opening(
+            &r_cycle_address, s + s_prime, num_fri_queries, encoding_scheme_address, transcript, addr_C_commit)?;
+        let z_opening = Self::verify_opening(
+            &r_address, s_prime, num_fri_queries, encoding_scheme_witness, transcript, witness_commit)?;
+
+        let eq_r_cycle = tensor_expand(&r_cycle);
+        let eq_r_at_r_cycle = inner_product(&eq_r, &eq_r_cycle);
+        
+        assert_eq!(
+            claim, 
+            eq_r_at_r_cycle * (
+                batching_scalars[0] * addr_A_opening +
+                batching_scalars[1] * addr_B_opening +
+                batching_scalars[2] * addr_C_opening
+            ) * z_opening
+        );
+    
+        Ok(())
+    }
+
+    #[allow(non_snake_case)]
+    fn prove_non_interactive_arithmetic(
+        preprocessed_circuit: PreprocessedArithmeticCircuit<'a, F, K, MT, PCS>,
+        witness: &Vec<K>,
+        pcs_witness: PCS,
+    ) -> Result<VerifierTranscript<K>, Error> {
+        profile!("SpeedySpartanProver::prove_non_interactive");
+
+        let mut transcript = preprocessed_circuit.transcript;
+
+        let (A, B, C) = (preprocessed_circuit.A, preprocessed_circuit.B, preprocessed_circuit.C);
+        let pcs_A = preprocessed_circuit.pcs_addr_A;
+        let pcs_B = preprocessed_circuit.pcs_addr_B;
+        let pcs_C = preprocessed_circuit.pcs_addr_C;
+
+        let (m, n) = (A.len(), A[0].len()); // num constraints, num witness elms + io
+        let (s, s_prime) = (m.ilog2() as usize, n.ilog2() as usize);
+
+        // verifier samples tau challenge for circuit satisfiability zerocheck
+        let tau = transcript.sample_field_vector(s);
+
+        // zA, zB, zC are virtual mles representing the matrix vector products Az, Bz, Cz
+        let mut zA = (0..m).map(|i| (0..n).fold(K::ZERO, |acc, j| acc + A[i][j] * witness[j])).collect::<Vec<K>>();
+        let mut zB = (0..m).map(|i| (0..n).fold(K::ZERO, |acc, j| acc + B[i][j] * witness[j])).collect::<Vec<K>>();
+        let mut zC = (0..m).map(|i| (0..n).fold(K::ZERO, |acc, j| acc + C[i][j] * witness[j])).collect::<Vec<K>>();
+
+        let mut eq_tau_fold = tensor_expand(&tau);
+        let mut q_m_fold = preprocessed_circuit.q_m;
+
+        // Invoking the zerocheck protocol on f(x) eq_tau(x) = c demonstrates that the circuit is valid at every gate. 
+        let mut r = Vec::with_capacity(s);
+        let mut claim = K::ZERO;
+        for i in 0..s {
+            // compute the round message and write to transcript
+            let g = Self::zerocheck_round_message_arithmetic(&zA, &zB, &zC, &q_m_fold, &eq_tau_fold);
+            transcript.write_field_vec(&g);
+            
+            // sample challenge
+            r.push(transcript.sample_field_vector(1)[0]);
+
+            // check round message consistency and set the expected claim for the next round
+            claim = check_round_msg_consistency_quartic(&g, claim, r[i]);
+
+            // fold each mle
+            fold_mle_low_to_high(&mut zA, r[i]);
+            fold_mle_low_to_high(&mut zB, r[i]);
+            fold_mle_low_to_high(&mut zC, r[i]);
+            fold_mle_low_to_high(&mut q_m_fold, r[i]);
+            fold_mle_low_to_high(&mut eq_tau_fold, r[i]);
+        }
+
+        // write vA, vB, vC to transcript
+        transcript.write_field_elm(zA[0]); // vA <- ~zA(r)
+        transcript.write_field_elm(zB[0]); // vB <- ~zB(r)
+        transcript.write_field_elm(zC[0]); // vC <- ~zC(r)
+
+        let (addr_A, addr_B, addr_C) = (
+            preprocessed_circuit.addr_A, preprocessed_circuit.addr_B, preprocessed_circuit.addr_C);
+
+        // Next, engage in SHOUT protocol for read checking
+        let shout_batched = SHOUTReadCheckBatched::new(
+            addr_A.clone(), addr_B.clone(), addr_C.clone(), s_prime, s, witness.clone(), zA[0], zB[0], zC[0], r
+        );
+
+        let (
+            r_address, 
+            r_cycle, 
+            addr_A_at_r_address_cycle, 
+            addr_B_at_r_address_cycle, 
+            addr_C_at_r_address_cycle, 
+            witness_at_r_address
+        ) = shout_batched.prove_non_interactive(&mut transcript)?;
+        
+        let mut r_addr_cycle = r_address.clone();
+        r_addr_cycle.extend(r_cycle.clone());
+
+        // TODO can the addr_M openings somehow be batched?
+        Self::prove_opening(addr_A_at_r_address_cycle, addr_A, &r_addr_cycle, pcs_A, &mut transcript)?;
+        Self::prove_opening(addr_B_at_r_address_cycle, addr_B, &r_addr_cycle, pcs_B, &mut transcript)?;
+        Self::prove_opening(addr_C_at_r_address_cycle, addr_C, &r_addr_cycle, pcs_C, &mut transcript)?;
+        Self::prove_opening(witness_at_r_address, witness.to_vec(), &r_address, pcs_witness, &mut transcript)?;
+
+        Ok(transcript.to_verifier())
+    }
+
+    #[allow(non_snake_case)]
+    fn verify_non_interactive_arithmetic(
+        preprocessed_circuit: PreprocessedArithmeticCircuit<'a, F, K, MT, PCS>,
+        transcript: &mut VerifierTranscript<K>,
+        num_fri_queries: usize,
+        encoding_scheme_witness: &RandomFoldableCode<K>,
+        encoding_scheme_address: &RandomFoldableCode<K>,
+    ) -> Result<(), Error> {
+        profile!("speedy_spartan::verify_non_interactive");
+    
+        let (m, n) = (preprocessed_circuit.A.len(), preprocessed_circuit.A[0].len());  // num constraints, num witness elms + io
+        let (s, s_prime) = (m.ilog2() as usize, n.ilog2() as usize);
+    
+        // read the commitments made during the preprocessing phase
+        let addr_A_commit = PCS::read_commitment(transcript)?;
+        let addr_B_commit = PCS::read_commitment(transcript)?;
+        let addr_C_commit = PCS::read_commitment(transcript)?;
+
+        // read the witness committed to by the prover
+        let witness_commit = PCS::read_commitment(transcript)?;
+    
+        // read sampled tau from transcript
+        let tau = transcript.sample_field_vector(s);
+        let eq_tau = tensor_expand(&tau);
+    
+        // retrieve round msgs and challenges from transcript for initial sumcheck
+        let mut r = Vec::with_capacity(s);
+    
+        // verify the zerocheck proof from the transcript
+        let mut c = K::ZERO;
+        for i in 0..s {
+            let round_msg = transcript.read_field_vec();
+            r.push(transcript.sample_field_vector(1)[0]);
+            c = check_round_msg_consistency_quartic(&round_msg, c, r[i]);
+        }
+    
+        // read vA, vB, vC from transcript
+        let vA = transcript.read_field_elm();
+        let vB = transcript.read_field_elm();
+        let vC = transcript.read_field_elm();
+    
+        // query the q wiring polynomials and eq_tau at r
+        let eq_r = tensor_expand(&r);
+        let vm = inner_product(&eq_r, &preprocessed_circuit.q_m);
+        let e = inner_product(&eq_r, &eq_tau);
+    
+        // verify the zerocheck claim is consistent with the circuit wiring
+        assert_eq!(c, e * ((K::ONE - vm) * (vA + vB - vC) + vm * (vA * vB - vC)));
 
         // Perform shout read checking for each matrix M
         let (claim, r_address, r_cycle, batching_scalars) = 

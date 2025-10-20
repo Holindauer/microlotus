@@ -115,7 +115,7 @@ mod tests {
         field::{fermat::FermatPrimeField, fermat_tower::FermatTower},
         iopp::merkle_tree::MerkleTreeKeccak,
         pcs::ring_switching::{lift_unpacked_mle_coeffs, pack_mle},
-        snark::{plonkish_circuit::PlonkishCircuit, gate::Gate, preprocessor::{preprocess_circuit_ring_switched_basefold, PreprocessedCircuit}},
+        snark::{plonkish_circuit::PlonkishCircuit, gate::Gate, preprocessor::{preprocess_plonkish_circuit_ring_switched_basefold, PreprocessedPlonkishCircuit}},
     };
 
     type F = FermatPrimeField;
@@ -146,8 +146,8 @@ mod tests {
         let witness_packed_log_n = (circuit.z.len() / (1 << K::LOG_DEGREE)).ilog2() as usize;
         let encoding_scheme_witness = RandomFoldableCode::new(witness_packed_log_n, INV_LOG_RATE, &mut rng);
 
-        let mut preprocessed_circuit: PreprocessedCircuit<F, K, MT, RingSwitchedBasefold<F, K, MT>> = 
-            preprocess_circuit_ring_switched_basefold::<F, K, MT, RingSwitchedBasefold<F, K, MT>>(
+        let mut preprocessed_circuit: PreprocessedPlonkishCircuit<F, K, MT, RingSwitchedBasefold<F, K, MT>> = 
+            preprocess_plonkish_circuit_ring_switched_basefold::<F, K, MT, RingSwitchedBasefold<F, K, MT>>(
                 circuit.clone(), 
                 INV_LOG_RATE, 
                 NUM_FRI_QUERIES, 
