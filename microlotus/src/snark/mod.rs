@@ -4,5 +4,6 @@ pub mod speedy_spartan_ring_switched_basefold;
 pub mod plonkish_circuit;
 pub mod arithmetic_circuit;
 pub mod shout;
+pub mod shout_batched;
 pub mod preprocessor;
 pub mod gate;

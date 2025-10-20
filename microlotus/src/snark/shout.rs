@@ -297,167 +297,6 @@ mod tests {
         run_shout_read_check(false); 
     }
 
-    const INV_LOG_RATE: usize = 1;
-
-
-
-    /// A sumcheck can be batched by sampling batching scalars and using these to take a linear combination
-    /// of the polynomials involved in the sum. 
-    #[allow(non_snake_case)]
-    #[test]
-    fn test_batched_shout_algebra() {
-        let mut rng = StdRng::seed_from_u64(0u64);
-
-        let circuit = example_plonkish_circuit_valid::<F>();
-
-        let tilde_val = circuit.z;
-        // let encoding_scheme_val: RandomFoldableCode<F> = RandomFoldableCode::new(log_k, INV_LOG_RATE, &mut rng);
-
-        let (A, B, C) = (circuit.A, circuit.B, circuit.C);
-
-        let (k, t) = (A[0].len(), A.len());
-        let (log_k, log_t) = (k.ilog2() as usize, t.ilog2() as usize);
-        assert!(k.is_power_of_two());
-        assert!(t.is_power_of_two());
-
-
-        let tilde_ra_A = flatten_matrix(&A);
-        let tilde_ra_B = flatten_matrix(&B);
-        let tilde_ra_C = flatten_matrix(&C);
-
-
-        let encoding_scheme_ra: RandomFoldableCode<F> = RandomFoldableCode::new(log_k + log_t, INV_LOG_RATE, &mut rng);
-
-        let batching_scalars = (0..3).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
-
-        let tilde_ra_batched = (0..tilde_ra_A.len()).map(|i| {
-            batching_scalars[0] * tilde_ra_A[i] + 
-            batching_scalars[1] * tilde_ra_B[i] + 
-            batching_scalars[2] * tilde_ra_C[i]
-        }).collect::<Vec<F>>();
-
-        let tilde_ra_batched_encoded = encoding_scheme_ra.encode(&tilde_ra_batched);
-
-        let tilde_ra_A_encoded = encoding_scheme_ra.encode(&tilde_ra_A);
-        let tilde_ra_B_encoded = encoding_scheme_ra.encode(&tilde_ra_B);
-        let tilde_ra_C_encoded = encoding_scheme_ra.encode(&tilde_ra_C);
-
-        // test code linearity
-        for i in 0..tilde_ra_batched_encoded.len() {
-            assert_eq!(
-                tilde_ra_batched_encoded[i], 
-                batching_scalars[0] * tilde_ra_A_encoded[i] + 
-                batching_scalars[1] * tilde_ra_B_encoded[i] + 
-                batching_scalars[2] * tilde_ra_C_encoded[i]
-            );
-        }
-
-        let tilde_rv_A = (0..t).map(
-            |i| (0..k).fold(F::ZERO, |acc, j| acc + A[i][j] * tilde_val[j])
-        ).collect::<Vec<F>>();
-
-        let tilde_rv_B = (0..t).map(
-            |i| (0..k).fold(F::ZERO, |acc, j| acc + B[i][j] * tilde_val[j])
-        ).collect::<Vec<F>>();
-
-        let tilde_rv_C = (0..t).map(
-            |i| (0..k).fold(F::ZERO, |acc, j| acc + C[i][j] * tilde_val[j])
-        ).collect::<Vec<F>>();
-
-        // evaluation point
-        let r = (0..log_t).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
-        let mut eq_r_fold = tensor_expand(&r);
-
-        // evaluate rv polynomials at the eval point
-        let tilde_rv_A_at_r = inner_product(&eq_r_fold, &tilde_rv_A);
-        let tilde_rv_B_at_r = inner_product(&eq_r_fold, &tilde_rv_B);
-        let tilde_rv_C_at_r = inner_product(&eq_r_fold, &tilde_rv_C);
-
-        // Next, engage in SHOUT protocol for read checking
-        let mut lookup_table_fold = tilde_val.clone();
-        let mut tilde_ra_fold_A = tilde_ra_A.clone();
-        let mut tilde_ra_fold_B = tilde_ra_B.clone();
-        let mut tilde_ra_fold_C = tilde_ra_C.clone();
-
-        let mut r_address = Vec::with_capacity(log_k);
-        let mut r_cycle = Vec::with_capacity(log_t);
-
-        // first log(K) rounds
-        let mut claim_batched = 
-            batching_scalars[0] * tilde_rv_A_at_r + 
-            batching_scalars[1] * tilde_rv_B_at_r + 
-            batching_scalars[2] * tilde_rv_C_at_r;
-
-        for i in 0..log_k {
-            // write round msgs to transcript
-            let g_A = SHOUTReadCheck::round_message_k_variables(&eq_r_fold, &tilde_ra_fold_A, &lookup_table_fold);
-            let g_B = SHOUTReadCheck::round_message_k_variables(&eq_r_fold, &tilde_ra_fold_B, &lookup_table_fold);
-            let g_C = SHOUTReadCheck::round_message_k_variables(&eq_r_fold, &tilde_ra_fold_C, &lookup_table_fold);
-
-            let g_batched = [
-                batching_scalars[0]*g_A[0] + batching_scalars[1]*g_B[0] + batching_scalars[2]*g_C[0],
-                batching_scalars[0]*g_A[1] + batching_scalars[1]*g_B[1] + batching_scalars[2]*g_C[1],
-                batching_scalars[0]*g_A[2] + batching_scalars[1]*g_B[2] + batching_scalars[2]*g_C[2],
-            ];
-
-            // sample challenge
-            r_address.push(F::random(&mut rng));
-
-            // check round msg consistency
-            claim_batched = check_round_msg_consistency_quadratic(&g_batched, claim_batched, r_address[i]);
-
-            fold_mle_low_to_high(&mut lookup_table_fold, r_address[i]);
-            fold_mle_low_to_high(&mut tilde_ra_fold_A, r_address[i]);
-            fold_mle_low_to_high(&mut tilde_ra_fold_B, r_address[i]);
-            fold_mle_low_to_high(&mut tilde_ra_fold_C, r_address[i]);
-        }
-        for i in 0..log_t {
-            // write round msgs to transcript
-            let g_A = SHOUTReadCheck::round_message_j_variables(&eq_r_fold, &tilde_ra_fold_A, &lookup_table_fold);
-            let g_B = SHOUTReadCheck::round_message_j_variables(&eq_r_fold, &tilde_ra_fold_B, &lookup_table_fold);
-            let g_C = SHOUTReadCheck::round_message_j_variables(&eq_r_fold, &tilde_ra_fold_C, &lookup_table_fold);
-
-            let g_batched = [
-                batching_scalars[0]*g_A[0] + batching_scalars[1]*g_B[0] + batching_scalars[2]*g_C[0],
-                batching_scalars[0]*g_A[1] + batching_scalars[1]*g_B[1] + batching_scalars[2]*g_C[1],
-                batching_scalars[0]*g_A[2] + batching_scalars[1]*g_B[2] + batching_scalars[2]*g_C[2],
-            ];
-
-            // sample challenge
-            r_cycle.push(F::random(&mut rng));
-
-            // check round msg consistency
-            claim_batched = check_round_msg_consistency_quadratic(&g_batched, claim_batched, r_cycle[i]);
-
-            fold_mle_low_to_high(&mut eq_r_fold, r_cycle[i]);
-            fold_mle_low_to_high(&mut tilde_ra_fold_A, r_cycle[i]);
-            fold_mle_low_to_high(&mut tilde_ra_fold_B, r_cycle[i]);
-            fold_mle_low_to_high(&mut tilde_ra_fold_C, r_cycle[i]);
-        }
-
-        // concatenate r_address and r_cycle
-        let mut r_addres_cycle = r_address.clone();
-        r_addres_cycle.extend(r_cycle.clone());
-
-        let eq_r = tensor_expand(&r);
-        let eq_r_addres_cycle = tensor_expand(&r_addres_cycle);
-        let eq_r_cycle = tensor_expand(&r_cycle);
-        let eq_r_address = tensor_expand(&r_address);
-
-        let eq_r_at_r_cycle = inner_product(&eq_r, &eq_r_cycle);
-        let tilde_ra_A_at_claim = inner_product(&tilde_ra_A, &eq_r_addres_cycle);
-        let tilde_ra_B_at_claim = inner_product(&tilde_ra_B, &eq_r_addres_cycle);
-        let tilde_ra_C_at_claim = inner_product(&tilde_ra_C, &eq_r_addres_cycle);
-        let z_at_claim = inner_product(&tilde_val, &eq_r_address);
-
-        // batched final assertion
-        assert_eq!(claim_batched, eq_r_at_r_cycle * (
-            batching_scalars[0] * tilde_ra_A_at_claim + 
-            batching_scalars[1] * tilde_ra_B_at_claim + 
-            batching_scalars[2] * tilde_ra_C_at_claim
-        ) * z_at_claim);
-    }
-
     #[test]
     fn test_shout_algebra() {
         let mut rng = StdRng::seed_from_u64(0u64);
@@ -497,12 +336,9 @@ mod tests {
         for i in 0..log_k {
             // write round msgs to transcript
             let g = SHOUTReadCheck::round_message_k_variables(&eq_r_fold, &tilde_ra_fold, &lookup_table_fold);
-            // transcript.write_field_vec(&g_A);
 
             // sample challenge
-            // r_address.push(transcript.sample_field_vector(1)[0]);
-            let r = F::random(&mut rng);
-            r_address.push(r);
+            r_address.push(F::random(&mut rng));
 
             // check round msg consistency
             claim = check_round_msg_consistency_quadratic(&g, claim, r_address[i]);
@@ -513,12 +349,9 @@ mod tests {
         for i in 0..log_t {
             // write round msgs to transcript
             let g = SHOUTReadCheck::round_message_j_variables(&eq_r_fold, &tilde_ra_fold, &lookup_table_fold);
-            // transcript.write_field_vec(&g_A);
 
             // sample challenge
-            // r_cycle.push(transcript.sample_field_vector(1)[0]);
-            let r = F::random(&mut rng);
-            r_cycle.push(r);
+            r_cycle.push(F::random(&mut rng));
 
             // check round msg consistency
             claim = check_round_msg_consistency_quadratic(&g, claim, r_cycle[i]);
