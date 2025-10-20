@@ -1,6 +1,6 @@
 use crate::{
     field::Field, profile, 
-    core::{utils::{tensor_expand, fold_mle_low_to_high, Error, inner_product}, transcript::{ProverTranscript, VerifierTranscript}}, 
+    core::{utils::{tensor_expand, fold_mle_low_to_high, Error}, transcript::{ProverTranscript, VerifierTranscript}}, 
     sumcheck::sumcheck::check_round_msg_consistency_quadratic,
 };
 pub struct SHOUTReadCheck<F: Field> {
@@ -200,11 +200,9 @@ impl <F: Field> SHOUTReadCheck<F> {
         // Next verify the SHOUT proof 
         let mut claim = tilde_rv_at_eval_point;
         for i in 0..log_k {
-            claim = check_round_msg_consistency_quadratic(&round_msgs_k_rounds[i], claim, r_address[i]);
-        }
+            claim = check_round_msg_consistency_quadratic(&round_msgs_k_rounds[i], claim, r_address[i]); }
         for i in 0..log_t { 
-            claim = check_round_msg_consistency_quadratic(&round_msgs_j_rounds[i], claim, r_cycle[i]);
-        }
+            claim = check_round_msg_consistency_quadratic(&round_msgs_j_rounds[i], claim, r_cycle[i]); }
     
         Ok((claim, r_address, r_cycle))
     }
@@ -218,7 +216,6 @@ mod tests {
         snark::plonkish_circuit::example_plonkish_circuit_valid,
         field::{fermat::FermatPrimeField, fermat_tower::FermatTower, field::Field},
         core::utils::{tensor_expand, inner_product, flatten_matrix},
-        iopp::{fri::{FRI, FRIProver}, random_foldable_code::RandomFoldableCode},
     };
 
     type F = FermatTower<FermatPrimeField>;
@@ -272,7 +269,7 @@ mod tests {
         
         // verify
         let mut verifier_transcript = prover_transcript.to_verifier();
-       let (claim, r_address, r_cycle) = SHOUTReadCheck::verify_non_interactive(
+       let (claim, _r_address, r_cycle) = SHOUTReadCheck::verify_non_interactive(
             log_k, 
             log_t, 
             tilde_rv_at_eval_point, 
