@@ -3,7 +3,7 @@ use crate::{
     sumcheck::sumcheck::check_round_msg_consistency_quartic,
     core::{transcript::{ProverTranscript, VerifierTranscript}, utils::{Error, tensor_expand, fold_mle_low_to_high, inner_product, lerp}},
     iopp::{merkle_tree::{MerkleTree, KeccakDigest}, random_foldable_code::RandomFoldableCode},
-    snark::{shout::SHOUTReadCheck, shout_batched::SHOUTReadCheckBatched, preprocessor::PreprocessedCircuit},
+    snark::{shout_batched::SHOUTReadCheckBatched, preprocessor::PreprocessedCircuit},
     pcs::pcs::PCSProver,
     profile,
 };
@@ -203,15 +203,15 @@ where
         let pcs_C = preprocessed_circuit.pcs_addr_C;
 
         let (m, n) = (A.len(), A[0].len()); // num constraints, num witness elms + io
-        let (s, _s_prime) = (m.ilog2() as usize, n.ilog2() as usize);
+        let (s, s_prime) = (m.ilog2() as usize, n.ilog2() as usize);
 
         // verifier samples tau challenge for circuit satisfiability zerocheck
         let tau = transcript.sample_field_vector(s);
 
         // zA, zB, zC are virtual mles representing the matrix vector products Az, Bz, Cz
-        let mut zA_fold = (0..m).map(|i| (0..n).fold(K::ZERO, |acc, j| acc + A[i][j] * witness[j])).collect::<Vec<K>>();
-        let mut zB_fold = (0..m).map(|i| (0..n).fold(K::ZERO, |acc, j| acc + B[i][j] * witness[j])).collect::<Vec<K>>();
-        let mut zC_fold = (0..m).map(|i| (0..n).fold(K::ZERO, |acc, j| acc + C[i][j] * witness[j])).collect::<Vec<K>>();
+        let mut zA = (0..m).map(|i| (0..n).fold(K::ZERO, |acc, j| acc + A[i][j] * witness[j])).collect::<Vec<K>>();
+        let mut zB = (0..m).map(|i| (0..n).fold(K::ZERO, |acc, j| acc + B[i][j] * witness[j])).collect::<Vec<K>>();
+        let mut zC = (0..m).map(|i| (0..n).fold(K::ZERO, |acc, j| acc + C[i][j] * witness[j])).collect::<Vec<K>>();
 
         let mut eq_tau_fold = tensor_expand(&tau);
         let (mut q_l_fold, mut q_r_fold, mut q_o_fold, mut q_m_fold, mut q_c_fold) = (
@@ -228,7 +228,7 @@ where
         for i in 0..s {
             // compute the round message and write to transcript
             let g = Self::zerocheck_round_message_plonkish(
-                &zA_fold, &zB_fold, &zC_fold, &q_l_fold, &q_r_fold, &q_o_fold, &q_m_fold, &q_c_fold, &eq_tau_fold);
+                &zA, &zB, &zC, &q_l_fold, &q_r_fold, &q_o_fold, &q_m_fold, &q_c_fold, &eq_tau_fold);
             transcript.write_field_vec(&g);
             
             // sample challenge
@@ -238,9 +238,9 @@ where
             claim = check_round_msg_consistency_quartic(&g, claim, r[i]);
 
             // fold each mle
-            fold_mle_low_to_high(&mut zA_fold, r[i]);
-            fold_mle_low_to_high(&mut zB_fold, r[i]);
-            fold_mle_low_to_high(&mut zC_fold, r[i]);
+            fold_mle_low_to_high(&mut zA, r[i]);
+            fold_mle_low_to_high(&mut zB, r[i]);
+            fold_mle_low_to_high(&mut zC, r[i]);
             fold_mle_low_to_high(&mut q_l_fold, r[i]);
             fold_mle_low_to_high(&mut q_r_fold, r[i]);
             fold_mle_low_to_high(&mut q_o_fold, r[i]);
@@ -250,26 +250,16 @@ where
         }
 
         // write vA, vB, vC to transcript
-        transcript.write_field_elm(zA_fold[0]); // vA <- ~zA(r)
-        transcript.write_field_elm(zB_fold[0]); // vB <- ~zB(r)
-        transcript.write_field_elm(zC_fold[0]); // vC <- ~zC(r)
+        transcript.write_field_elm(zA[0]); // vA <- ~zA(r)
+        transcript.write_field_elm(zB[0]); // vB <- ~zB(r)
+        transcript.write_field_elm(zC[0]); // vC <- ~zC(r)
 
         let (addr_A, addr_B, addr_C) = (
             preprocessed_circuit.addr_A, preprocessed_circuit.addr_B, preprocessed_circuit.addr_C);
 
         // Next, engage in SHOUT protocol for read checking
         let shout_batched = SHOUTReadCheckBatched::new(
-            addr_A.clone(), 
-            addr_B.clone(), 
-            addr_C.clone(), 
-            &A, 
-            &B, 
-            &C, 
-            witness.clone(), 
-            zA_fold[0], 
-            zB_fold[0], 
-            zC_fold[0], 
-            r.clone()
+            addr_A.clone(), addr_B.clone(), addr_C.clone(), s_prime, s, witness.clone(), zA[0], zB[0], zC[0], r
         );
 
         let (
@@ -288,7 +278,7 @@ where
         Self::prove_opening(addr_A_at_r_address_cycle, addr_A, &r_addr_cycle, pcs_A, &mut transcript)?;
         Self::prove_opening(addr_B_at_r_address_cycle, addr_B, &r_addr_cycle, pcs_B, &mut transcript)?;
         Self::prove_opening(addr_C_at_r_address_cycle, addr_C, &r_addr_cycle, pcs_C, &mut transcript)?;
-        Self::prove_opening(witness_at_r_address, witness.clone(), &r_address, pcs_witness, &mut transcript)?;
+        Self::prove_opening(witness_at_r_address, witness.to_vec(), &r_address, pcs_witness, &mut transcript)?;
 
         Ok(transcript.to_verifier())
     }
@@ -392,7 +382,6 @@ mod tests {
         pcs::basefold::Basefold,
     };
 
-    // type F = FermatTower<FermatPrimeField>;
     type F = FermatPrimeField;
     type K = FermatTower<F>;
     type MT = MerkleTreeKeccak;
