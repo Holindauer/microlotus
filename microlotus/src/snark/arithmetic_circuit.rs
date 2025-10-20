@@ -1,4 +1,4 @@
-use crate::{field::field::Field, snark::gate::{Gate, Op}};
+use crate::{field::field::Field, snark::{gate::{Gate, Op}}};
 use rand::{rngs::StdRng, SeedableRng};
 
 /// QAP arithmetic circuit 

@@ -115,7 +115,11 @@ mod tests {
         field::{fermat::FermatPrimeField, fermat_tower::FermatTower},
         iopp::merkle_tree::MerkleTreeKeccak,
         pcs::ring_switching::{lift_unpacked_mle_coeffs, pack_mle},
-        snark::{plonkish_circuit::PlonkishCircuit, gate::Gate, preprocessor::{preprocess_plonkish_circuit_ring_switched_basefold, PreprocessedPlonkishCircuit}},
+        snark::{
+            plonkish_circuit::PlonkishCircuit, 
+            gate::Gate, 
+            preprocessor::{preprocess_plonkish_circuit_ring_switched_basefold, PreprocessedPlonkishCircuit}, 
+        },
     };
 
     type F = FermatPrimeField;
@@ -168,13 +172,13 @@ mod tests {
             );
 
         let mut verifier_transcript = 
-            SpeedySpartanRingSwitchedBasefold::<F, K, MT, RingSwitchedBasefold<F, K, MT>>::prove_non_interactive(
+            SpeedySpartanRingSwitchedBasefold::<F, K, MT, RingSwitchedBasefold<F, K, MT>>::prove_non_interactive_plonkish(
                 preprocessed_circuit.clone(),
                 &witness_lifted,
                 prover.rs_basefold_witness,
             ).unwrap();
 
-        SpeedySpartanRingSwitchedBasefold::<F, K, MT, RingSwitchedBasefold<F, K, MT>>::verify_non_interactive(
+        SpeedySpartanRingSwitchedBasefold::<F, K, MT, RingSwitchedBasefold<F, K, MT>>::verify_non_interactive_plonkish(
             preprocessed_circuit,
             &mut verifier_transcript, 
             NUM_FRI_QUERIES, 

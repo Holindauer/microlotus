@@ -108,12 +108,11 @@ mod tests {
         snark::{
             plonkish_circuit::{example_plonkish_circuit_valid, example_plonkish_circuit_invalid, PlonkishCircuit}, 
             preprocessor::{preprocess_plonkish_circuit_basefold, PreprocessedPlonkishCircuit, preprocess_arithmetic_circuit_basefold, PreprocessedArithmeticCircuit}, 
-            arithmetic_circuit::{ArithmeticCircuit, example_arithmetic_circuit_valid, example_arithmetic_circuit_invalid}
+            arithmetic_circuit::{ArithmeticCircuit, example_arithmetic_circuit_valid, example_arithmetic_circuit_invalid},
         },
         iopp::merkle_tree::MerkleTreeKeccak,
     };
 
-    // type F = FermatTower<FermatPrimeField>;
     type F = FermatPrimeField;
     type K = FermatTower<F>;
     type MT = MerkleTreeKeccak;
@@ -150,13 +149,11 @@ mod tests {
             );
 
         let mut verifier_transcript = 
-            SpeedySpartanBasefold::<F, K, MT, Basefold<K, MT>>::prove_non_interactive(
-                preprocessed_circuit.clone(),
-                &circuit.z,
-                prover.basefold_witness,
+            SpeedySpartanBasefold::<F, K, MT, Basefold<K, MT>>::prove_non_interactive_plonkish(
+                preprocessed_circuit.clone(), &circuit.z, prover.basefold_witness,
             ).unwrap();
 
-        SpeedySpartanBasefold::<F, K, MT, Basefold<K, MT>>::verify_non_interactive(
+        SpeedySpartanBasefold::<F, K, MT, Basefold<K, MT>>::verify_non_interactive_plonkish(
             preprocessed_circuit,
             &mut verifier_transcript, 
             NUM_FRI_QUERIES, 
@@ -196,9 +193,7 @@ mod tests {
 
         let mut verifier_transcript = 
             SpeedySpartanBasefold::<F, K, MT, Basefold<K, MT>>::prove_non_interactive_arithmetic(
-                preprocessed_circuit.clone(),
-                &circuit.z,
-                prover.basefold_witness,
+                preprocessed_circuit.clone(), &circuit.z, prover.basefold_witness,
             ).unwrap();
 
         SpeedySpartanBasefold::<F, K, MT, Basefold<K, MT>>::verify_non_interactive_arithmetic(

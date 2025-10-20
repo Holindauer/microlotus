@@ -143,10 +143,7 @@ where
         vec![g0, g1, g2, g3, g4]
     }
 
-    fn zerocheck_round_message_arithmetic(
-        z_A: &[K], z_B: &[K], z_C: &[K],
-        q_m: &[K], eq_tau: &[K],
-    ) -> Vec<K> {
+    fn zerocheck_round_message_arithmetic(z_A: &[K], z_B: &[K], z_C: &[K], q_m: &[K], eq_tau: &[K]) -> Vec<K> {
         let n_half = z_A.len() >> 1;
         let (mut g0, mut g1, mut g2, mut g3, mut g4) = (K::ZERO, K::ZERO, K::ZERO, K::ZERO, K::ZERO);
     
@@ -188,7 +185,7 @@ where
     }
     
     #[allow(non_snake_case)]
-    fn prove_non_interactive(
+    fn prove_non_interactive_plonkish(
         preprocessed_circuit: PreprocessedPlonkishCircuit<'a, F, K, MT, PCS>,
         witness: &Vec<K>,
         pcs_witness: PCS,
@@ -284,7 +281,7 @@ where
     }
     
     #[allow(non_snake_case)]
-    fn verify_non_interactive(
+    fn verify_non_interactive_plonkish(
         preprocessed_circuit: PreprocessedPlonkishCircuit<'a, F, K, MT, PCS>,
         transcript: &mut VerifierTranscript<K>,
         num_fri_queries: usize,

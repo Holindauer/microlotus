@@ -1,4 +1,4 @@
-use crate::{field::field::Field, snark::gate::{Gate, Op}};
+use crate::{field::field::Field, snark::{gate::{Gate, Op}}};
 use rand::{rngs::StdRng, SeedableRng};
 
 /// plonksih QAP circuit arithmetization for speedy spartan
@@ -182,8 +182,7 @@ pub fn example_plonkish_circuit_valid<F: Field>() -> PlonkishCircuit<F> {
 
     let c = example_circuit::<F>();
     assert!(plonkish_satisfiability_check(
-        &c.A, &c.B, &c.C, &c.z, &c.q_m, &c.q_l, &c.q_r, &c.q_o, &c.q_c)
-    );
+        &c.A, &c.B, &c.C, &c.z, &c.q_m, &c.q_l, &c.q_r, &c.q_o, &c.q_c));
 
     c
 }
@@ -196,8 +195,7 @@ pub fn example_plonkish_circuit_invalid<F: Field>() -> PlonkishCircuit<F> {
     c.z[0] = F::ZERO;
 
     assert!(!plonkish_satisfiability_check(
-        &c.A, &c.B, &c.C, &c.z, &c.q_m, &c.q_l, &c.q_r, &c.q_o, &c.q_c)
-    );
+        &c.A, &c.B, &c.C, &c.z, &c.q_m, &c.q_l, &c.q_r, &c.q_o, &c.q_c));
 
     c
 }
