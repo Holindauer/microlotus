@@ -218,6 +218,7 @@ mod tests {
         snark::plonkish_circuit::example_plonkish_circuit_valid,
         field::{fermat::FermatPrimeField, fermat_tower::FermatTower, field::Field},
         core::utils::{tensor_expand, inner_product, flatten_matrix},
+        iopp::{fri::{FRI, FRIProver}, random_foldable_code::RandomFoldableCode},
     };
 
     type F = FermatTower<FermatPrimeField>;
@@ -286,11 +287,15 @@ mod tests {
     }
 
     #[test]
-    fn test_shout_valid() { run_shout_read_check(true); }
+    fn test_shout_valid() { 
+        run_shout_read_check(true); 
+    }
 
     #[test]
     #[should_panic]
-    fn test_shout_invalid() { run_shout_read_check(false); }
+    fn test_shout_invalid() { 
+        run_shout_read_check(false); 
+    }
 
     #[test]
     fn test_shout_algebra() {
@@ -331,12 +336,9 @@ mod tests {
         for i in 0..log_k {
             // write round msgs to transcript
             let g = SHOUTReadCheck::round_message_k_variables(&eq_r_fold, &tilde_ra_fold, &lookup_table_fold);
-            // transcript.write_field_vec(&g_A);
 
             // sample challenge
-            // r_address.push(transcript.sample_field_vector(1)[0]);
-            let r = F::random(&mut rng);
-            r_address.push(r);
+            r_address.push(F::random(&mut rng));
 
             // check round msg consistency
             claim = check_round_msg_consistency_quadratic(&g, claim, r_address[i]);
@@ -347,12 +349,9 @@ mod tests {
         for i in 0..log_t {
             // write round msgs to transcript
             let g = SHOUTReadCheck::round_message_j_variables(&eq_r_fold, &tilde_ra_fold, &lookup_table_fold);
-            // transcript.write_field_vec(&g_A);
 
             // sample challenge
-            // r_cycle.push(transcript.sample_field_vector(1)[0]);
-            let r = F::random(&mut rng);
-            r_cycle.push(r);
+            r_cycle.push(F::random(&mut rng));
 
             // check round msg consistency
             claim = check_round_msg_consistency_quadratic(&g, claim, r_cycle[i]);
@@ -375,7 +374,6 @@ mod tests {
         let z_at_claim = inner_product(&tilde_val, &eq_r_address);
 
         assert_eq!(claim, eq_r_at_r_cycle * tilde_ra_at_claim * z_at_claim);
-
     }
 
     // d=1
