@@ -11,7 +11,7 @@ pub struct ArithmeticCircuit<F: Field> {
     pub B: Vec<Vec<F>>,
     pub C: Vec<Vec<F>>,
     pub q_m: Vec<F>,
-    pub gates: Vec<Gate<F>>, // single vector; first gates are IO (first must be IO(1))
+    pub gates: Vec<Gate<F>>,
 }
 
 impl<F: Field> ArithmeticCircuit<F> {
@@ -143,13 +143,13 @@ pub fn example_circuit<F: Field>() -> ArithmeticCircuit<F> {
     circuit
 }
 
-pub fn example_circuit_valid<F: Field>() -> ArithmeticCircuit<F> {
+pub fn example_arithmetic_circuit_valid<F: Field>() -> ArithmeticCircuit<F> {
     let c = example_circuit::<F>();
     assert!(arithmetic_circuit_satisfiability_check(&c.A, &c.B, &c.C, &c.z, &c.q_m));
     c
 }
 
-pub fn example_circuit_invalid<F: Field>() -> ArithmeticCircuit<F> {
+pub fn example_arithmetic_circuit_invalid<F: Field>() -> ArithmeticCircuit<F> {
     let mut c = example_circuit::<F>();
     c.z[1] = F::ZERO; // corrupt an IO gate
     assert!(!arithmetic_circuit_satisfiability_check(&c.A, &c.B, &c.C, &c.z, &c.q_m));
@@ -164,12 +164,12 @@ mod tests {
 
     #[test]
     fn test_example_circuit_valid() {
-        let _c = example_circuit_valid::<F>();
+        let _c = example_arithmetic_circuit_valid::<F>();
     }
 
     #[test]
     fn test_example_circuit_invalid() {
-        let _c = example_circuit_invalid::<F>();
+        let _c = example_arithmetic_circuit_invalid::<F>();
     }
 
     #[test]
