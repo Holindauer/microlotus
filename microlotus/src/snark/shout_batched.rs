@@ -1,9 +1,11 @@
 use crate::{
-    field::Field, profile, 
+    field::Field, 
     core::{utils::{tensor_expand, fold_mle_low_to_high, Error}, transcript::{ProverTranscript, VerifierTranscript}}, 
     sumcheck::sumcheck::check_round_msg_consistency_quadratic,
     snark::shout::SHOUTReadCheck,
 };
+
+#[allow(non_snake_case)]
 pub struct SHOUTReadCheckBatched<F: Field> {
     tilde_val: Vec<F>,
     tilde_ra_A: Vec<F>,
@@ -17,42 +19,25 @@ pub struct SHOUTReadCheckBatched<F: Field> {
     log_t: usize,
 }
 
+#[allow(non_snake_case)]
 impl <F: Field> SHOUTReadCheckBatched<F> {
-
-    // Assume a commitment has already been made to ~ra
+    // Assume a commitment has already been made to ~ra_M
     pub fn new(
         tilde_ra_A: Vec<F>, 
         tilde_ra_B: Vec<F>,
         tilde_ra_C: Vec<F>,
         log_k: usize,
         log_t: usize,
-        // one_hot_matrix_A: &Vec<Vec<F>>,
-        // one_hot_matrix_B: &Vec<Vec<F>>,
-        // one_hot_matrix_C: &Vec<Vec<F>>,
         tilde_val: Vec<F>,
         eval_claim_A: F,
         eval_claim_B: F,
         eval_claim_C: F,
         eval_point: Vec<F>,
     ) -> Self {
-
-        // let (k, t) = (one_hot_matrix_A[0].len(), one_hot_matrix_A.len());
-        // let (log_k, log_t) = (k.ilog2() as usize, t.ilog2() as usize);
-
-        // assert!(k.is_power_of_two());
-        // assert!(t.is_power_of_two());
-
         Self { 
-            tilde_val, 
-            tilde_ra_A, 
-            tilde_ra_B, 
-            tilde_ra_C, 
-            eval_point, 
-            eval_claim_A, 
-            eval_claim_B, 
-            eval_claim_C, 
-            log_k, 
-            log_t
+            tilde_val, tilde_ra_A, tilde_ra_B, tilde_ra_C, 
+            eval_point, eval_claim_A, eval_claim_B, eval_claim_C, 
+            log_k, log_t 
         }
     }
 
