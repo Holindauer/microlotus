@@ -213,9 +213,9 @@ mod tests {
     use super::*;
     use rand::{rngs::StdRng, SeedableRng};
     use crate::{
-        snark::plonkish_circuit::example_plonkish_circuit_valid,
+        snark::{plonkish_circuit::example_plonkish_circuit_valid, arithmetic_circuit::example_arithmetic_circuit_valid},
         field::{fermat::FermatPrimeField, fermat_tower::FermatTower, field::Field},
-        core::utils::{tensor_expand, inner_product, flatten_matrix},
+        core::utils::{tensor_expand, inner_product, flatten_matrix, unit_vector, n_ary_kronecker_product, d_dimensional_one_hot},
     };
 
     type F = FermatTower<FermatPrimeField>;
