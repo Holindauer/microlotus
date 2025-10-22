@@ -12,6 +12,9 @@ pub struct Circuit<F: Field> {
     pub C: Vec<Vec<F>>,
     pub q_m: Vec<F>,
     pub gates: Vec<Gate<F>>,
+    pub raw_addresses_A: Vec<usize>,
+    pub raw_addresses_B: Vec<usize>,
+    pub raw_addresses_C: Vec<usize>,
 }
 
 impl<F: Field> Circuit<F> {
@@ -36,6 +39,10 @@ impl<F: Field> Circuit<F> {
         let mut C = vec![vec![F::ZERO; n]; m];
         let mut q_m = vec![F::ZERO; m];
 
+        let mut raw_addresses_A = vec![];
+        let mut raw_addresses_B = vec![];
+        let mut raw_addresses_C = vec![];
+
         let mut z: Vec<F> = Vec::with_capacity(n);
 
         // Evaluate rows in order; inputs must be prior outputs
@@ -50,6 +57,11 @@ impl<F: Field> Circuit<F> {
                     B[i][one_idx] = F::ONE;
                     C[i][i] = F::ONE;
                     z.push(val);
+
+                    // raw addresses
+                    raw_addresses_A.push(i);
+                    raw_addresses_B.push(one_idx);
+                    raw_addresses_C.push(i);
                 }
                 Op::Add => {
                     let l = g.left_address.expect("Add gate missing left_address");
@@ -61,6 +73,10 @@ impl<F: Field> Circuit<F> {
                     A[i][l] = F::ONE;
                     B[i][r] = F::ONE;
                     C[i][i] = F::ONE;
+                    
+                    raw_addresses_A.push(l);
+                    raw_addresses_B.push(r);
+                    raw_addresses_C.push(i);
 
                     z.push(z[l] + z[r]);
                 }
@@ -75,15 +91,18 @@ impl<F: Field> Circuit<F> {
                     B[i][r] = F::ONE;
                     C[i][i] = F::ONE;
 
+                    raw_addresses_A.push(l);
+                    raw_addresses_B.push(r);
+                    raw_addresses_C.push(i);
+
                     z.push(z[l] * z[r]);
                 }
-                _ => unreachable!("only IO/Add/Mul supported here"),
             }
         }
 
         assert_eq!(z.len(), n, "z length must equal number of gates");
 
-        Self { z, A, B, C, q_m, gates }
+        Self { z, A, B, C, q_m, gates, raw_addresses_A, raw_addresses_B, raw_addresses_C }
     }
 }
 

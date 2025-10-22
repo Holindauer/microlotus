@@ -33,6 +33,15 @@ pub fn kronecker_product<F: Field>(a: &[F], b: &[F]) -> Vec<F> {
     out
 }
 
+/// n-ary kronecker product of vectors
+pub fn n_ary_kronecker_product<F: Field>(slices: &Vec<Vec<F>>) -> Vec<F> {
+    let mut acc: Vec<F> = slices[0].to_vec();
+    for s in &slices[1..] {
+        acc = kronecker_product(&acc, s);
+    }
+    acc
+}
+
 pub fn d_dimensional_one_hot<F: Field>(k_total: usize, d: usize, index: usize) -> Vec<Vec<F>> {
     assert!(k_total.is_power_of_two());
     assert!(d > 0);
@@ -73,15 +82,6 @@ pub fn d_dim_one_hot_matrix<F: Field>(indices: &[usize], k: usize, d: usize) -> 
     }
 
     matrix
-}
-
-/// n-ary kronecker product of vectors
-pub fn n_ary_kronecker_product<F: Field>(slices: &Vec<Vec<F>>) -> Vec<F> {
-    let mut acc: Vec<F> = slices[0].to_vec();
-    for s in &slices[1..] {
-        acc = kronecker_product(&acc, s);
-    }
-    acc
 }
 
 pub fn serialize_field_elements<F: Field>(field_elements: &[F]) -> Vec<Vec<u8>> {
