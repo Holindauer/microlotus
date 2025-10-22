@@ -5,7 +5,7 @@ use rand::{rngs::StdRng, SeedableRng};
 /// f(x) = (1 - ~q_m(x)) * (~z_A(x) + ~z_B(x) - ~z_C(x)) + ~q_m(x) * ( ~z_A(x) * ~z_B(x) - ~z_C(x) )
 #[derive(Debug, Clone)]
 #[allow(non_snake_case)]
-pub struct ArithmeticCircuit<F: Field> {
+pub struct Circuit<F: Field> {
     pub z: Vec<F>,
     pub A: Vec<Vec<F>>,
     pub B: Vec<Vec<F>>,
@@ -14,7 +14,7 @@ pub struct ArithmeticCircuit<F: Field> {
     pub gates: Vec<Gate<F>>,
 }
 
-impl<F: Field> ArithmeticCircuit<F> {
+impl<F: Field> Circuit<F> {
     #[allow(non_snake_case)]
     pub fn new(gates: Vec<Gate<F>>) -> Self {
         assert!(!gates.is_empty(), "gates must be non-empty");
@@ -88,7 +88,7 @@ impl<F: Field> ArithmeticCircuit<F> {
 }
 
 #[allow(non_snake_case)]
-pub fn arithmetic_circuit_satisfiability_check<F: Field>(
+pub fn circuit_satisfiability_check<F: Field>(
     A: &Vec<Vec<F>>,
     B: &Vec<Vec<F>>,
     C: &Vec<Vec<F>>,
@@ -110,7 +110,7 @@ pub fn arithmetic_circuit_satisfiability_check<F: Field>(
     true
 }
 
-pub fn example_circuit<F: Field>() -> ArithmeticCircuit<F> {
+pub fn example_circuit<F: Field>() -> Circuit<F> {
     let mut rng = StdRng::seed_from_u64(0);
 
     // note: first IO gate must be fixed at 1 to enable symbolic execution of constant gates
@@ -135,7 +135,7 @@ pub fn example_circuit<F: Field>() -> ArithmeticCircuit<F> {
 
     assert!(gates.len().is_power_of_two());
 
-    let circuit = ArithmeticCircuit::new(gates);
+    let circuit = Circuit::new(gates);
 
     assert!(circuit.A.len().is_power_of_two());
     assert!(circuit.z.len().is_power_of_two());
@@ -143,16 +143,16 @@ pub fn example_circuit<F: Field>() -> ArithmeticCircuit<F> {
     circuit
 }
 
-pub fn example_arithmetic_circuit_valid<F: Field>() -> ArithmeticCircuit<F> {
+pub fn example_circuit_valid<F: Field>() -> Circuit<F> {
     let c = example_circuit::<F>();
-    assert!(arithmetic_circuit_satisfiability_check(&c.A, &c.B, &c.C, &c.z, &c.q_m));
+    assert!(circuit_satisfiability_check(&c.A, &c.B, &c.C, &c.z, &c.q_m));
     c
 }
 
-pub fn example_arithmetic_circuit_invalid<F: Field>() -> ArithmeticCircuit<F> {
+pub fn example_circuit_invalid<F: Field>() -> Circuit<F> {
     let mut c = example_circuit::<F>();
     c.z[1] = F::ZERO; // corrupt an IO gate
-    assert!(!arithmetic_circuit_satisfiability_check(&c.A, &c.B, &c.C, &c.z, &c.q_m));
+    assert!(!circuit_satisfiability_check(&c.A, &c.B, &c.C, &c.z, &c.q_m));
     c
 }
 
@@ -164,12 +164,12 @@ mod tests {
 
     #[test]
     fn test_example_circuit_valid() {
-        let _c = example_arithmetic_circuit_valid::<F>();
+        let _c = example_circuit_valid::<F>();
     }
 
     #[test]
     fn test_example_circuit_invalid() {
-        let _c = example_arithmetic_circuit_invalid::<F>();
+        let _c = example_circuit_invalid::<F>();
     }
 
     #[test]

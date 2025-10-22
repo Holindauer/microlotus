@@ -116,9 +116,8 @@ mod tests {
         iopp::merkle_tree::MerkleTreeKeccak,
         pcs::ring_switching::{lift_unpacked_mle_coeffs, pack_mle},
         snark::{
-            plonkish_circuit::PlonkishCircuit, 
-            gate::Gate, 
-            preprocessor::{preprocess_plonkish_circuit_ring_switched_basefold, PreprocessedPlonkishCircuit}, 
+            preprocessor::{preprocess_circuit_ring_switched_basefold, PreprocessedCircuit},
+            circuit::Circuit, gate::Gate, 
         },
     };
 
@@ -136,7 +135,7 @@ mod tests {
     const N_GATES_EXCLUDING_IO: usize = N_GATES - NUM_IO_GATES;
 
     // TODO make generic for pcs
-    fn run_snark_proof_and_verify(circuit: PlonkishCircuit<F>) {
+    fn run_snark_proof_and_verify(circuit: Circuit<F>) {
         let mut rng = StdRng::seed_from_u64(0u64);
 
         // Calculate the packed dimensions for address poly
@@ -150,8 +149,8 @@ mod tests {
         let witness_packed_log_n = (circuit.z.len() / (1 << K::LOG_DEGREE)).ilog2() as usize;
         let encoding_scheme_witness = RandomFoldableCode::new(witness_packed_log_n, INV_LOG_RATE, &mut rng);
 
-        let mut preprocessed_circuit: PreprocessedPlonkishCircuit<F, K, MT, RingSwitchedBasefold<F, K, MT>> = 
-            preprocess_plonkish_circuit_ring_switched_basefold::<F, K, MT, RingSwitchedBasefold<F, K, MT>>(
+        let mut preprocessed_circuit: PreprocessedCircuit<F, K, MT, RingSwitchedBasefold<F, K, MT>> = 
+            preprocess_circuit_ring_switched_basefold::<F, K, MT, RingSwitchedBasefold<F, K, MT>>(
                 circuit.clone(), 
                 INV_LOG_RATE, 
                 NUM_FRI_QUERIES, 
@@ -172,13 +171,13 @@ mod tests {
             );
 
         let mut verifier_transcript = 
-            SpeedySpartanRingSwitchedBasefold::<F, K, MT, RingSwitchedBasefold<F, K, MT>>::prove_non_interactive_plonkish(
+            SpeedySpartanRingSwitchedBasefold::<F, K, MT, RingSwitchedBasefold<F, K, MT>>::prove_non_interactive_arithmetic(
                 preprocessed_circuit.clone(),
                 &witness_lifted,
                 prover.rs_basefold_witness,
             ).unwrap();
 
-        SpeedySpartanRingSwitchedBasefold::<F, K, MT, RingSwitchedBasefold<F, K, MT>>::verify_non_interactive_plonkish(
+        SpeedySpartanRingSwitchedBasefold::<F, K, MT, RingSwitchedBasefold<F, K, MT>>::verify_non_interactive_arithmetic(
             preprocessed_circuit,
             &mut verifier_transcript, 
             NUM_FRI_QUERIES, 
@@ -187,11 +186,11 @@ mod tests {
         ).unwrap();
     }
 
-    fn example_subfield_circuit_valid_big<F: Field>() -> PlonkishCircuit<F> {
+    fn example_subfield_circuit_valid_big<F: Field>() -> Circuit<F> {
         let mut rng = StdRng::seed_from_u64(0u64);
 
         // IO gates
-        let (input_a, input_b) = (F::random(&mut rng), F::random(&mut rng));
+        let (input_a, input_b) = (F::ONE, F::random(&mut rng));
         let mut gates = vec![Gate::<F>::io(input_a), Gate::<F>::io(input_b)];
     
         // Add/Mul Gates
@@ -200,12 +199,12 @@ mod tests {
             else { gates.push(Gate::<F>::add(i, i)); }
         }
     
-        PlonkishCircuit::new(gates)
+        Circuit::new(gates)
     }
 
-    fn example_subfield_circuit_invalid_big<F: Field>() -> PlonkishCircuit<F> {
+    fn example_subfield_circuit_invalid_big<F: Field>() -> Circuit<F> {
         let mut circuit = example_subfield_circuit_valid_big::<F>();
-        circuit.z[0] += F::ONE;
+        circuit.z[2] += F::ONE;
         circuit
     }
 

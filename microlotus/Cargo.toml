@@ -44,20 +44,10 @@ path = "examples/interleaved_sumcheck_fri_linear.rs"
 name = "interleaved_zerocheck_fri_multilinear"
 path = "examples/interleaved_zerocheck_fri_multilinear.rs"
 
-
+[[example]]
+name = "speedy_spartan_basefold"
+path = "examples/speedy_spartan_basefold.rs"
 
 [[example]]
-name = "speedy_spartan_plonkish_basefold"
-path = "examples/speedy_spartan_plonkish_basefold.rs"
-
-[[example]]
-name = "speedy_spartan_plonkish_ring_switch_basefold"
-path = "examples/speedy_spartan_plonkish_ring_switch_basefold.rs"
-
-[[example]]
-name = "speedy_spartan_arithmetic_basefold"
-path = "examples/speedy_spartan_arithmetic_basefold.rs"
-
-[[example]]
-name = "speedy_spartan_arithmetic_ring_switch_basefold"
-path = "examples/speedy_spartan_arithmetic_ring_switch_basefold.rs"
+name = "speedy_spartan_ring_switch_basefold"
+path = "examples/speedy_spartan_ring_switch_basefold.rs"

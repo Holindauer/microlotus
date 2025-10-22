@@ -6,9 +6,10 @@ use microlotus::{
     snark::{
         speedy_spartan::SpeedySpartanProver, 
         speedy_spartan_basefold::SpeedySpartanBasefold, 
-        plonkish_circuit::PlonkishCircuit, 
-        preprocessor::{preprocess_plonkish_circuit_basefold, PreprocessedPlonkishCircuit}, 
-        gate::Gate},
+        circuit::Circuit, 
+        preprocessor::{preprocess_circuit_basefold, PreprocessedCircuit}, 
+        gate::Gate
+    },
     pcs::basefold::Basefold,
 };
 
@@ -40,8 +41,7 @@ fn main() {
     let mut rng = StdRng::seed_from_u64(0u64);
 
     // IO gates
-    let (input_a, input_b) = (K::random(&mut rng), K::random(&mut rng));
-    let mut gates = vec![Gate::<K>::io(input_a), Gate::<K>::io(input_b)];
+    let mut gates = vec![Gate::<K>::io(K::ONE), Gate::<K>::io(K::random(&mut rng))];
 
     // Add/Mul Gates
     for i in 0..n_gates_excluding_io {
@@ -49,7 +49,7 @@ fn main() {
         else { gates.push(Gate::<K>::add(i, i)); }
     }
 
-    let circuit = PlonkishCircuit::new(gates);
+    let circuit = Circuit::new(gates);
     let witness = circuit.z.clone();
 
     let witness_log_size = witness.len().ilog2() as usize;
@@ -64,8 +64,8 @@ fn main() {
     let _span = tracing::debug_span!("preprocess").entered();
 
     // Preprocess/commit to circuit
-    let mut preprocessed_circuit: PreprocessedPlonkishCircuit<F, K, MT, Basefold<K, MT>> = 
-        preprocess_plonkish_circuit_basefold::<F, K, MT, Basefold<K, MT>>(
+    let mut preprocessed_circuit: PreprocessedCircuit<F, K, MT, Basefold<K, MT>> = 
+        preprocess_circuit_basefold::<F, K, MT, Basefold<K, MT>>(
             circuit.clone(), 
             args.inv_log_rate, 
             args.num_fri_queries, 
@@ -96,7 +96,7 @@ fn main() {
 
     // Prove
     let mut verifier_transcript = 
-        SpeedySpartanBasefold::<F, K, MT, Basefold<K, MT>>::prove_non_interactive_plonkish(
+        SpeedySpartanBasefold::<F, K, MT, Basefold<K, MT>>::prove_non_interactive_arithmetic(
             preprocessed_circuit.clone(),
             &circuit.z,
             prover.basefold_witness,
@@ -109,7 +109,7 @@ fn main() {
     let _span = tracing::debug_span!("verify").entered();
 
     // Verify
-    SpeedySpartanBasefold::<F, K, MT, Basefold<K, MT>>::verify_non_interactive_plonkish(
+    SpeedySpartanBasefold::<F, K, MT, Basefold<K, MT>>::verify_non_interactive_arithmetic(
         preprocessed_circuit,
         &mut verifier_transcript, 
         args.num_fri_queries, 

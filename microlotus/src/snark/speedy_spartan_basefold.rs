@@ -106,9 +106,8 @@ mod tests {
     use crate::{
         field::{fermat::FermatPrimeField, fermat_tower::FermatTower},
         snark::{
-            plonkish_circuit::{example_plonkish_circuit_valid, example_plonkish_circuit_invalid, PlonkishCircuit}, 
-            preprocessor::{preprocess_plonkish_circuit_basefold, PreprocessedPlonkishCircuit, preprocess_arithmetic_circuit_basefold, PreprocessedArithmeticCircuit}, 
-            arithmetic_circuit::{ArithmeticCircuit, example_arithmetic_circuit_valid, example_arithmetic_circuit_invalid},
+            preprocessor::{preprocess_circuit_basefold, PreprocessedCircuit}, 
+            circuit::{Circuit, example_circuit_valid, example_circuit_invalid},
         },
         iopp::merkle_tree::MerkleTreeKeccak,
     };
@@ -120,7 +119,7 @@ mod tests {
     const INV_LOG_RATE: usize = 1;
     const NUM_FRI_QUERIES: usize = 10;
 
-    fn run_snark_proof_and_verify_plonkish(circuit: PlonkishCircuit<K>) {
+    fn run_snark_proof_and_verify_arithmetic(circuit: Circuit<K>) {
         let mut rng = StdRng::seed_from_u64(0u64);
 
         let fri_log_size = (circuit.A.len().ilog2() as usize) * 2; // Do we need 2 rfc instances here for both w and addr_M ?
@@ -131,51 +130,8 @@ mod tests {
         let encoding_scheme_address = RandomFoldableCode::new(fri_log_size, INV_LOG_RATE, &mut rng);
         let encoding_scheme_witness = RandomFoldableCode::new(fri_log_size / 2, INV_LOG_RATE, &mut rng);
 
-        let mut preprocessed_circuit: PreprocessedPlonkishCircuit<F, K, MT, Basefold<K, MT>> = 
-            preprocess_plonkish_circuit_basefold::<F, K, MT, Basefold<K, MT>>(
-                circuit.clone(), 
-                INV_LOG_RATE, 
-                NUM_FRI_QUERIES, 
-                &encoding_scheme_address
-            ).unwrap();
-
-        let prover = 
-            SpeedySpartanBasefold::<F, K, MT, Basefold<K, MT>>::commit(
-                circuit.z.clone(),
-                INV_LOG_RATE, 
-                &encoding_scheme_witness,
-                &mut preprocessed_circuit.transcript,
-                NUM_FRI_QUERIES
-            );
-
-        let mut verifier_transcript = 
-            SpeedySpartanBasefold::<F, K, MT, Basefold<K, MT>>::prove_non_interactive_plonkish(
-                preprocessed_circuit.clone(), &circuit.z, prover.basefold_witness,
-            ).unwrap();
-
-        SpeedySpartanBasefold::<F, K, MT, Basefold<K, MT>>::verify_non_interactive_plonkish(
-            preprocessed_circuit,
-            &mut verifier_transcript, 
-            NUM_FRI_QUERIES, 
-            &encoding_scheme_witness,
-            &encoding_scheme_address,
-        ).unwrap();
-    }
-
-
-    fn run_snark_proof_and_verify_arithmetic(circuit: ArithmeticCircuit<K>) {
-        let mut rng = StdRng::seed_from_u64(0u64);
-
-        let fri_log_size = (circuit.A.len().ilog2() as usize) * 2; // Do we need 2 rfc instances here for both w and addr_M ?
-
-        // TODO, the current rfc encode function assumes the input is always the max log size, this is why two rfc instances 
-        // are used here. But this can be fixed by reinterpretting the recursion level dynamically within the encoding function 
-        // so that we can just use one rfc instance.
-        let encoding_scheme_address = RandomFoldableCode::new(fri_log_size, INV_LOG_RATE, &mut rng);
-        let encoding_scheme_witness = RandomFoldableCode::new(fri_log_size / 2, INV_LOG_RATE, &mut rng);
-
-        let mut preprocessed_circuit: PreprocessedArithmeticCircuit<F, K, MT, Basefold<K, MT>> = 
-            preprocess_arithmetic_circuit_basefold::<F, K, MT, Basefold<K, MT>>(
+        let mut preprocessed_circuit: PreprocessedCircuit<F, K, MT, Basefold<K, MT>> = 
+            preprocess_circuit_basefold::<F, K, MT, Basefold<K, MT>>(
                 circuit.clone(), 
                 INV_LOG_RATE, 
                 NUM_FRI_QUERIES, 
@@ -206,24 +162,13 @@ mod tests {
     }
 
     #[test]
-    fn test_speedy_spartan_plonkish_basefold_valid_proof() {
-        run_snark_proof_and_verify_plonkish(example_plonkish_circuit_valid::<K>());
-    }
-
-    #[test]
-    #[should_panic]
-    fn test_speedy_spartan_plonkish_basefold_invalid_proof() {
-        run_snark_proof_and_verify_plonkish(example_plonkish_circuit_invalid::<K>());
-    }
-
-    #[test]
     fn test_speedy_spartan_arithmetic_basefold_valid_proof() {
-        run_snark_proof_and_verify_arithmetic(example_arithmetic_circuit_valid::<K>());
+        run_snark_proof_and_verify_arithmetic(example_circuit_valid::<K>());
     }
 
     #[test]
     #[should_panic]
     fn test_speedy_spartan_arithmetic_basefold_invalid_proof() {
-        run_snark_proof_and_verify_arithmetic(example_arithmetic_circuit_invalid::<K>());
+        run_snark_proof_and_verify_arithmetic(example_circuit_invalid::<K>());
     }
 }
