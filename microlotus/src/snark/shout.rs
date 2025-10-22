@@ -213,9 +213,9 @@ mod tests {
     use super::*;
     use rand::{rngs::StdRng, SeedableRng};
     use crate::{
-        snark::plonkish_circuit::example_plonkish_circuit_valid,
+        snark::{plonkish_circuit::example_plonkish_circuit_valid, arithmetic_circuit::example_arithmetic_circuit_valid},
         field::{fermat::FermatPrimeField, fermat_tower::FermatTower, field::Field},
-        core::utils::{tensor_expand, inner_product, flatten_matrix},
+        core::utils::{tensor_expand, inner_product, flatten_matrix, unit_vector, n_ary_kronecker_product, d_dimensional_one_hot},
     };
 
     type F = FermatTower<FermatPrimeField>;
@@ -293,78 +293,6 @@ mod tests {
     fn test_shout_invalid() { 
         run_shout_read_check(false); 
     }
-
-    /// Kronecker/tensor product of two vectors.
-    pub fn kronecker_product<F: Field>(a: &[F], b: &[F]) -> Vec<F> {
-        let mut out = Vec::with_capacity(a.len() * b.len());
-        for &ai in a {
-            for &bj in b { out.push(ai * bj); }
-        }
-        out
-    }
-
-    /// n-ary kronecker product of vectors
-    pub fn n_ary_kronecker_product<F: Field>(slices: &Vec<Vec<F>>) -> Vec<F> {
-        let mut acc: Vec<F> = slices[0].to_vec();
-        for s in &slices[1..] {
-            acc = kronecker_product(&acc, s);
-        }
-        acc
-    }
-
-    pub fn unit_vector<F: Field>(k: usize, index: usize) -> Vec<F> {
-        let mut out = vec![F::ZERO; k];
-        out[index] = F::ONE;
-        out
-    }
-
-    pub fn d_dimensional_one_hot<F: Field>(k_total: usize, d: usize, index: usize) -> Vec<Vec<F>> {
-        assert!(k_total.is_power_of_two());
-        assert!(d > 0);
-        assert!(index < k_total);
-    
-        let bits_total = k_total.ilog2() as usize;
-        assert!(bits_total % d == 0);
-    
-        let bits_per_slice = bits_total / d;
-        let radix = 1usize << bits_per_slice;
-        let mask = radix - 1;
-    
-        // extract the base-radix digits
-        let mut out = Vec::with_capacity(d);
-        for i in 0..d {
-            let digit = (index >> (bits_per_slice * (d - 1 - i))) & mask;
-            out.push(unit_vector(radix, digit));
-        }
-        out
-    }
-
-    #[test]
-    fn test_d_dimensional_one_hot_encoding() {
-        let (d, k, z) = (3, 8, 5);
-        let d_dimensional_one_hot = d_dimensional_one_hot::<F>(k, d, z);
-        let one_d_one_hot = n_ary_kronecker_product(&d_dimensional_one_hot);
-        assert_eq!(one_d_one_hot, unit_vector(k, z));
-    }
-
-    #[test]
-    fn test_d_dimensional_one_hot_encoding_2() {
-        let (d, k, z) = (4, 16, 5);
-        let d_dimensional_one_hot = d_dimensional_one_hot::<F>(k, d, z);
-        let one_d_one_hot = n_ary_kronecker_product(&d_dimensional_one_hot);
-        assert_eq!(one_d_one_hot, unit_vector(k, z));
-    }
-
-    // #[test]
-    // fn test_general_d() {
-
-    //     let d = 3;
-
-    //     let circuit = example_plonkish_circuit_valid::<F>();
-
-    //     let addr_M = circuit.A;
-    //     let tilde_val = circuit.z;
-    // }
 
     #[test]
     fn test_shout_algebra() {

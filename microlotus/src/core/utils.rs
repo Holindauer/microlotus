@@ -14,7 +14,75 @@ macro_rules! profile {
 }
 
 #[inline(always)]
-pub fn lerp<F: Field>(lo: F, hi: F, t: F) -> F { lo + t * (hi - lo) }
+pub fn lerp<F: Field>(lo: F, hi: F, t: F) -> F { 
+    lo + t * (hi - lo) 
+}
+
+pub fn unit_vector<F: Field>(k: usize, index: usize) -> Vec<F> {
+    let mut out = vec![F::ZERO; k];
+    out[index] = F::ONE;
+    out
+}
+
+/// Kronecker/tensor product of two vectors.
+pub fn kronecker_product<F: Field>(a: &[F], b: &[F]) -> Vec<F> {
+    let mut out = Vec::with_capacity(a.len() * b.len());
+    for &ai in a {
+        for &bj in b { out.push(ai * bj); }
+    }
+    out
+}
+
+pub fn d_dimensional_one_hot<F: Field>(k_total: usize, d: usize, index: usize) -> Vec<Vec<F>> {
+    assert!(k_total.is_power_of_two());
+    assert!(d > 0);
+    assert!(index < k_total);
+
+    let bits_total = k_total.ilog2() as usize;
+    assert!(bits_total % d == 0);
+
+    let bits_per_slice = bits_total / d;
+    let radix = 1usize << bits_per_slice;
+    let mask = radix - 1;
+
+    // extract the base-radix digits
+    let mut out = Vec::with_capacity(d);
+    for i in 0..d {
+        let digit = (index >> (bits_per_slice * (d - 1 - i))) & mask;
+        out.push(unit_vector(radix, digit));
+    }
+    out
+}
+
+// encodes a list of n indices into a d-dimensional one-hot matrix
+//
+// k is the upper bound on indices
+// d is the dimension of each one hot encoding
+pub fn d_dim_one_hot_matrix<F: Field>(indices: &[usize], k: usize, d: usize) -> Vec<Vec<Vec<F>>> {
+    assert!(k.is_power_of_two());
+    assert!(d > 0);
+
+    let mut matrix: Vec<Vec<Vec<F>>> = vec![vec![vec![]; indices.len()]; d];
+    for (j, &idx) in indices.iter().enumerate() {
+
+        // create the d one hot vectors whose kronecker product is the 1d one hot for the index
+        let one_hot_slices = d_dimensional_one_hot::<F>(k, d, idx);
+
+        // place them into the matrix
+        for i in 0..d { matrix[i][j] = one_hot_slices[i].clone(); }
+    }
+
+    matrix
+}
+
+/// n-ary kronecker product of vectors
+pub fn n_ary_kronecker_product<F: Field>(slices: &Vec<Vec<F>>) -> Vec<F> {
+    let mut acc: Vec<F> = slices[0].to_vec();
+    for s in &slices[1..] {
+        acc = kronecker_product(&acc, s);
+    }
+    acc
+}
 
 pub fn serialize_field_elements<F: Field>(field_elements: &[F]) -> Vec<Vec<u8>> {
     field_elements.iter().map(|x| x.to_bytes()).collect()
@@ -129,8 +197,6 @@ fn tensor_expand_par<F: Field + Send + Sync>(challenges: &[F]) -> Vec<F> {
     
     eq_r
 }
-
-
 
 pub fn fold_mle_low_to_high<F: Field>(mle: &mut Vec<F>, challenge: F) {
     if cfg!(feature = "parallel") {
@@ -294,7 +360,7 @@ fn fold_codeword_high_to_low_par<F: Field>(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{field::baby_bear::BabyBearField, core::test_utils::random_mle};
+    use crate::{field::baby_bear::BabyBearField, core::test_utils::random_mle, snark::arithmetic_circuit::example_arithmetic_circuit_valid};
     use rand::{rngs::StdRng, SeedableRng};
 
     #[test]
@@ -315,7 +381,6 @@ mod tests {
         let mut rng = StdRng::seed_from_u64(0);
         
         let mle = random_mle::<BabyBearField>(&mut rng, 8);
-        
         let challenge = BabyBearField::random(&mut rng);
         
         let mut original_mle = mle.clone();
@@ -352,5 +417,49 @@ mod tests {
         let parallel_result = tensor_expand_par(&challenges);
         
         assert_eq!(original_result, parallel_result);
+    }
+
+    #[test]
+    fn test_d_dimensional_one_hot_encoding() {
+        let (d, k, z) = (3, 8, 5);
+        let d_dimensional_one_hot = d_dimensional_one_hot::<BabyBearField>(k, d, z);
+        let one_d_one_hot = n_ary_kronecker_product(&d_dimensional_one_hot);
+        assert_eq!(one_d_one_hot, unit_vector(k, z));
+    }
+
+    #[test]
+    fn test_d_dimensional_one_hot_encoding_2() {
+        let (d, k, z) = (4, 16, 5);
+        let d_dimensional_one_hot = d_dimensional_one_hot::<BabyBearField>(k, d, z);
+        let one_d_one_hot = n_ary_kronecker_product(&d_dimensional_one_hot);
+        assert_eq!(one_d_one_hot, unit_vector(k, z));
+    }
+
+    #[test]
+    fn test_one_hot_matrix_row_reconstruction_via_kronecker() {
+        type F = BabyBearField;
+        let c = example_arithmetic_circuit_valid::<F>();
+
+        let (m, n) = (c.A.len(), c.A[0].len());
+        let d = 4;
+
+        let indices: Vec<usize> = (0..m).map(|j|
+            c.A[j].iter().position(|&x| x == F::ONE).unwrap()).collect();
+
+        let slices = d_dim_one_hot_matrix::<F>(&indices, n, d);
+
+        for j in 0..m {
+            // retrieve each of the d one hot vectors uses to construct the one hot index
+            let parts: Vec<Vec<F>> = (0..d).map(|i| slices[i][j].clone()).collect();
+
+            // reconstruct the one hot vector w/ kronecker product
+            let full = n_ary_kronecker_product::<F>(&parts);
+            assert_eq!(full.len(), n);
+
+            // ensure there is exactly one 1 at the correct index
+            let ones: Vec<_> = full.iter().enumerate().filter(|(_, v)| **v == F::ONE).collect();
+            assert_eq!(ones.len(), 1);
+            assert_eq!(ones[0].0, indices[j]);
+        }
     }
 }
