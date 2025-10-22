@@ -119,7 +119,6 @@ impl <F: Field> SHOUTReadCheck<F> {
     pub fn prove_non_interactive(self, transcript: &mut ProverTranscript<F>) -> Result<(Vec<F>, Vec<F>, F, F), Error> {
 
         // evaluation point
-        // let r = self.eval_point.clone();
         let mut eq_r_fold = tensor_expand(&self.eval_point);
 
         // Next, engage in SHOUT protocol for read checking
@@ -213,7 +212,7 @@ mod tests {
     use super::*;
     use rand::{rngs::StdRng, SeedableRng};
     use crate::{
-        snark::{plonkish_circuit::example_plonkish_circuit_valid, arithmetic_circuit::example_arithmetic_circuit_valid},
+        snark::circuit::example_circuit_valid,
         field::{fermat::FermatPrimeField, fermat_tower::FermatTower, field::Field},
         core::utils::{tensor_expand, inner_product, flatten_matrix, unit_vector, n_ary_kronecker_product, d_dimensional_one_hot},
     };
@@ -224,7 +223,7 @@ mod tests {
         let mut rng = StdRng::seed_from_u64(0u64);
 
         // setup polynomials for shout read check
-        let circuit = example_plonkish_circuit_valid::<F>();
+        let circuit = example_circuit_valid::<F>();
         let tilde_val = circuit.z;
         let one_hot_matrix = circuit.A;
         let tilde_ra = flatten_matrix(&one_hot_matrix);
@@ -298,7 +297,7 @@ mod tests {
     fn test_shout_algebra() {
         let mut rng = StdRng::seed_from_u64(0u64);
 
-        let circuit = example_plonkish_circuit_valid::<F>();
+        let circuit = example_circuit_valid::<F>();
 
         let tilde_val = circuit.z;
 
@@ -379,7 +378,7 @@ mod tests {
     fn test_address_polynomials() {
         let mut rng = StdRng::seed_from_u64(0u64);
 
-        let circuit = example_plonkish_circuit_valid::<F>();
+        let circuit = example_circuit_valid::<F>();
 
         let lookup_table = circuit.z;
 

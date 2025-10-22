@@ -184,7 +184,7 @@ mod tests {
     use super::*;
     use rand::{rngs::StdRng, SeedableRng};
     use crate::{
-        snark::plonkish_circuit::example_plonkish_circuit_valid,
+        snark::circuit::example_circuit_valid,
         field::{fermat::FermatPrimeField, fermat_tower::FermatTower, field::Field},
         core::utils::{tensor_expand, inner_product, flatten_matrix},
         iopp::{random_foldable_code::RandomFoldableCode},
@@ -198,7 +198,7 @@ mod tests {
         let mut rng = StdRng::seed_from_u64(0u64);
 
         // setup polynomials for shout read check
-        let circuit = example_plonkish_circuit_valid::<F>();
+        let circuit = example_circuit_valid::<F>();
         let tilde_val = circuit.z;
         let A = circuit.A;
         let B = circuit.B;
@@ -310,7 +310,7 @@ mod tests {
     fn test_batched_codeword_linearity() {
         let mut rng = StdRng::seed_from_u64(0u64);
 
-        let circuit = example_plonkish_circuit_valid::<F>();
+        let circuit = example_circuit_valid::<F>();
 
         let (A, B, C) = (circuit.A, circuit.B, circuit.C);
 
@@ -357,7 +357,7 @@ mod tests {
     fn test_batched_shout_algebra() {
         let mut rng = StdRng::seed_from_u64(0u64);
 
-        let circuit = example_plonkish_circuit_valid::<F>();
+        let circuit = example_circuit_valid::<F>();
 
         let tilde_val = circuit.z;
 

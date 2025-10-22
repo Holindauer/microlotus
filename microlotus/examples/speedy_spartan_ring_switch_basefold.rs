@@ -6,8 +6,8 @@ use microlotus::{
     snark::{
         speedy_spartan::SpeedySpartanProver, 
         speedy_spartan_ring_switched_basefold::SpeedySpartanRingSwitchedBasefold, 
-        plonkish_circuit::PlonkishCircuit, 
-        preprocessor::{preprocess_plonkish_circuit_ring_switched_basefold, PreprocessedPlonkishCircuit}, 
+        circuit::Circuit, 
+        preprocessor::{preprocess_circuit_ring_switched_basefold, PreprocessedCircuit}, 
         gate::Gate},
     pcs::{ring_switching::{lift_unpacked_mle_coeffs, pack_mle}, ring_switched_basefold::RingSwitchedBasefold},
 };
@@ -37,11 +37,10 @@ fn main() {
     
     let n_gates = 1 << args.log_n_gates;
     let n_gates_excluding_io = n_gates - args.num_io_gates;
-    
+
 
     // IO gates
-    let (input_a, input_b) = (F::random(&mut rng), F::random(&mut rng));
-    let mut gates = vec![Gate::<F>::io(input_a), Gate::<F>::io(input_b)];
+    let mut gates = vec![Gate::<F>::io(F::ONE), Gate::<F>::io(F::random(&mut rng))];
 
     // Add/Mul Gates
     for i in 0..n_gates_excluding_io {
@@ -49,7 +48,7 @@ fn main() {
         else { gates.push(Gate::<F>::add(i, i)); }
     }
 
-    let circuit = PlonkishCircuit::new(gates);
+    let circuit = Circuit::new(gates);
 
     // Calculate the packed dimensions for address poly
     let addr_flattened_len = circuit.A.len() * circuit.A[0].len(); 
@@ -65,8 +64,8 @@ fn main() {
     let _guard = tracing_profile::init_tracing().unwrap();
 
     let _span = tracing::debug_span!("preprocess").entered();
-    let mut preprocessed_circuit: PreprocessedPlonkishCircuit<F, K, MT, RingSwitchedBasefold<F, K, MT>> = 
-        preprocess_plonkish_circuit_ring_switched_basefold::<F, K, MT, RingSwitchedBasefold<F, K, MT>>(
+    let mut preprocessed_circuit: PreprocessedCircuit<F, K, MT, RingSwitchedBasefold<F, K, MT>> = 
+        preprocess_circuit_ring_switched_basefold::<F, K, MT, RingSwitchedBasefold<F, K, MT>>(
             circuit.clone(), 
             args.inv_log_rate, 
             args.num_fri_queries, 
@@ -93,7 +92,7 @@ fn main() {
     // Prove
     let _span = tracing::debug_span!("proof gen").entered();
     let mut verifier_transcript = 
-        SpeedySpartanRingSwitchedBasefold::<F, K, MT, RingSwitchedBasefold<F, K, MT>>::prove_non_interactive_plonkish(
+        SpeedySpartanRingSwitchedBasefold::<F, K, MT, RingSwitchedBasefold<F, K, MT>>::prove_non_interactive_arithmetic(
             preprocessed_circuit.clone(),
             &witness_lifted,
             prover.rs_basefold_witness,
@@ -105,7 +104,7 @@ fn main() {
 
     // Verify
     let _span = tracing::debug_span!("verify").entered();
-    SpeedySpartanRingSwitchedBasefold::<F, K, MT, RingSwitchedBasefold<F, K, MT>>::verify_non_interactive_plonkish(
+    SpeedySpartanRingSwitchedBasefold::<F, K, MT, RingSwitchedBasefold<F, K, MT>>::verify_non_interactive_arithmetic(
         preprocessed_circuit,
         &mut verifier_transcript, 
         args.num_fri_queries, 
