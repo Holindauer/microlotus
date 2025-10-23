@@ -52,44 +52,7 @@ To run all examples under shared parameters,
 
     cd examples
     ./run_examples.sh --log-n=16 --inv-log-rate=1 --num-fri-queries=10 --multi-threaded=true --profile=false
-    
-# Crate Structure
-    .
-    ├── core
-    │   ├── mod.rs
-    │   ├── transcript.rs
-    │   └── utils.rs
-    ├── field
-    │   ├── baby_bear.rs
-    │   ├── extension_field.rs
-    │   ├── fermat_tower.rs
-    │   ├── fermat.rs
-    │   ├── field.rs
-    │   ├── mod.rs
-    │   └── test_macros.rs
-    ├── iopp
-    │   ├── fri.rs
-    │   ├── merkle_tree.rs
-    │   ├── mod.rs
-    │   └── random_foldable_code.rs
-    ├── lib.rs
-    ├── pcs
-    │   ├── basefold.rs
-    │   ├── mod.rs
-    │   ├── packed_basefold.rs
-    │   ├── pcs.rs
-    │   ├── ring_switching.rs
-    │   └── tensor_algebra.rs
-    ├── snark
-    │   ├── circuit.rs
-    │   ├── mod.rs
-    │   ├── shout.rs
-    │   └── speedy_spartan.rs
-    └── sumcheck
-        ├── interleaved_sumcheck_fri_linear.rs
-        ├── interleaved_zerocheck_fri_multilinear.rs
-        ├── interleaved_zerocheck_fri.rs
-        ├── mlecheck.rs
-        ├── mod.rs
-        ├── sumcheck.rs
-        └── zerocheck.rs
+
+# Software Architecture
+
+Refer to the [ARCHITECTURE.md](ARCHITECTURE.md) for specifics.
