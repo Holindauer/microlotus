@@ -295,12 +295,11 @@ mod tests {
 
     #[allow(non_snake_case)]
     #[test]
-    fn test_shout_sumcheck_identity() {
+    fn test_shout_one_hot_matrix_reconstruction_via_kronecker() {
         let c = example_circuit_valid::<F>();
 
         let tilde_val = c.z;
-        let M = c.A;
-        let raw_addresses_M = c.raw_addresses_A;
+        let (M, raw_addresses_M) = (c.A, c.raw_addresses_A);
 
         let (k, t) = (M[0].len(), M.len());
         let log_k = k.ilog2() as usize;
@@ -319,145 +318,151 @@ mod tests {
         // Next, engage in SHOUT protocol for read checking
         let M_d = d_dim_one_hot_matrix::<F>(&raw_addresses_M, k, d);
 
-        // reconstruct ~rv from M_d
-        let mut e_from_md = Vec::with_capacity(t);
+        // reconstruct ~rv from M_d using kronecker product
+        let mut reconstructed_tilde_rv = Vec::with_capacity(t);
         for j in 0..t {
             // reconstruct the one hot row 
             let d_one_hot_vecs: Vec<Vec<F>> = (0..d).map(|i| M_d[i][j].clone()).collect();
             let reconstructed_one_hot_row = n_ary_kronecker_product::<F>(&d_one_hot_vecs);
 
             // dot product of ~val w/ the one hot row
-            e_from_md.push((0..k).fold(F::ZERO, |acc, idx| acc + reconstructed_one_hot_row[idx] * tilde_val[idx]));
+            reconstructed_tilde_rv.push((0..k).fold(F::ZERO, 
+                |acc, idx| acc + reconstructed_one_hot_row[idx] * tilde_val[idx]));
         }
 
         // compare the reconstruction of tilde_rv from M_d to the true tilde_rv
-        for j in 0..t { assert_eq!(e_from_md[j], tilde_rv[j]); }
+        for j in 0..t { assert_eq!(reconstructed_tilde_rv[j], tilde_rv[j]); }
     }
 
-    #[test]
-    fn test_shout_general_d() {
+    #[allow(non_snake_case)]
+    fn test_shout_sumcheck_identity_general_d(d: usize) {
         let mut rng = StdRng::seed_from_u64(0u64);
 
+        // setup
         let c = example_circuit_valid::<F>();
-
-        let tilde_val = c.z;
-        let M = c.A;
-        let raw_addresses_M = c.raw_addresses_A;
-
-
+        let (tilde_val, M, raw_addresses_M) = (c.z, c.A, c.raw_addresses_A);
         let (k, t) = (M[0].len(), M.len());
-        let (log_k, log_t) = (k.ilog2() as usize, t.ilog2() as usize);
+        let log_t = t.ilog2() as usize;
 
-        assert!(k.is_power_of_two());
-        assert!(t.is_power_of_two());
+        assert!(k.is_power_of_two() && t.is_power_of_two());
 
-        let d = 2;
-        assert!(log_k % d == 0);
+        // M_d is the d x n x m matrix where m = 1 << (log_k/d) whose slices along 
+        // the d dimension correspond to the length m one hot vector components of
+        // the index at the n-th position
+        let M_d: Vec<Vec<Vec<F>>> = d_dim_one_hot_matrix::<F>(&raw_addresses_M, k, d);
 
-
-        // true tilde_rv
-        let tilde_rv = (0..t).map(
-            |i| (0..k).fold(F::ZERO, |acc, j| acc + M[i][j] * tilde_val[j])
-        ).collect::<Vec<F>>();
+        // ~rv virtual polynomial 
+        let rv: Vec<F> = (0..t).map(
+            |i| (0..k).fold(F::ZERO, |acc, j| acc + M[i][j] * tilde_val[j])).collect();
 
         // evaluation point
         let r = (0..log_t).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
-        let mut eq_r_fold = tensor_expand(&r);
+        let eq_r = tensor_expand(&r);
 
-        let vM = inner_product(&eq_r_fold, &tilde_rv);
+        // true evaluation of ~rv at r
+        let vM = inner_product(&eq_r, &rv);
 
+        // This sum corresponds to equation 30 of Twist & Shout https://eprint.iacr.org/2025/105.pdf
+        let mut acc = F::ZERO;
+        for k_idx in 0..k {             
 
+            // k_idx = (k_1, ..., k_d)
+            let k_tups = split_index(k_idx, k, d);
 
-        // Next, engage in SHOUT protocol for read checking
-        let mut lookup_table_fold = tilde_val.clone();
-        let mut M_d = d_dim_one_hot_matrix::<F>(&raw_addresses_M, k, d);
+            for j_idx in 0..t {
+                let eq_r_j = eq_r[j_idx]; // eq(r, j)
 
+                // Product over i=1..d of addr_{g_M,i}(k_i, j)
+                let addr_prod = (0..d).fold(
+                    F::ONE, |prod, i| prod * M_d[i][j_idx][k_tups[i]]);
 
-
-        // test reconstruction of tilde_rv from M_d
-
-        // MSB-first pack: k = k1*n^{d-1} + ... + kd
-        let n_per_slice = 1usize << ((k.ilog2() as usize) / d);
-        let pack = |digits: &[usize]| -> usize {
-            let mut out = 0usize;
-            for &dgt in digits.iter() { out = out * n_per_slice + dgt; }
-            out
-        };
-
-    // Reconstruct tilde_rv via slice digits: tilde_rv[j] should equal tilde_val[packed_index]
-    for j in 0..t {
-        // read the single '1' position from each slice row j
-        let mut digits = Vec::with_capacity(d);
-        for i in 0..d {
-            let row = &M_d[i][j];                // length n_per_slice
-            let pos = row.iter().position(|&x| x == F::ONE).expect("slice row must be one-hot");
-            // (optional) sanity: ensure booleanity & hamming-1
-            debug_assert_eq!(row.iter().filter(|&&x| x==F::ONE).count(), 1);
-            digits.push(pos);
+                acc += eq_r_j * addr_prod * tilde_val[k_idx];
+            }
         }
-        let k_idx = pack(&digits);
-        assert!(k_idx < k);
 
-        // The dot product with the one-hot row picks exactly this z[k_idx]
-        assert_eq!(tilde_rv[j], tilde_val[k_idx],
-            "row {j}: reconstructed index {}, mismatch", k_idx);
+        assert_eq!(acc, vM);
     }
 
+    #[test]
+    fn test_shout_sumcheck_identity_d_1() {
+        test_shout_sumcheck_identity_general_d(1);
+    }
+
+    #[test]
+    fn test_shout_sumcheck_identity_d_2() {
+        test_shout_sumcheck_identity_general_d(2);
+    }
+
+    #[test]
+    fn test_shout_sumcheck_identity_d_4() {
+        test_shout_sumcheck_identity_general_d(4);
+    }
+
+    // splits an index with upper bound k into d bit strings.
+    // their concatenation reconstructs the original index.
+    fn split_index(idx: usize, k: usize, d: usize) -> Vec<usize> {
+        assert!(k.is_power_of_two());
+
+        let log_k = k.ilog2() as usize;
+        assert!(log_k % d == 0);
+
+        let bits_per_chunk = log_k / d;
+        let mask = (1 << bits_per_chunk) - 1;
+        (0..d) .map(|i| (idx >> (bits_per_chunk * (d - 1 - i))) & mask).collect()
+    }
+
+    #[allow(non_snake_case)]
+    #[test]
+    fn test_shout_general_d() {
+        // let mut rng = StdRng::seed_from_u64(0u64);
+
+        // // setup
+        // let c = example_circuit_valid::<F>();
+        // let (tilde_val, M, raw_addresses_M) = (c.z, c.A, c.raw_addresses_A);
+
+        // let addr_M = flatten_matrix(&M);
+
+        // // params
+        // let d = 2;
+        // let (k, t) = (M[0].len(), M.len());
+        // let (log_k, log_t) = (k.ilog2() as usize, t.ilog2() as usize);
+
+        // assert!(k.is_power_of_two() && t.is_power_of_two());
+
+        // let M_d: Vec<Vec<Vec<F>>> = d_dim_one_hot_matrix::<F>(&raw_addresses_M, k, d);
+
+        // let tilde_rv = (0..t).map(
+        //     |i| (0..k).fold(F::ZERO, |acc, j| acc + M[i][j] * tilde_val[j])
+        // ).collect::<Vec<F>>();
+
+        // // evaluation point
+        // let r = (0..log_t).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
+        // let mut eq_r_fold = tensor_expand(&r);
+
+        // let vM = inner_product(&eq_r_fold, &tilde_rv);
+
+        // // Next, engage in SHOUT protocol for read checking
+        // let mut tilde_val_fold = tilde_val.clone();
+        // let mut tilde_ra_fold = addr_M.clone();
+
         // let mut r_address = Vec::with_capacity(log_k);
-        // let mut r_cycle = Vec::with_capacity(log_t);
+        // // let mut r_cycle = Vec::with_capacity(log_t);
 
-        let tilde_ra = flatten_matrix(&M);
-        let mut tilde_ra_fold = tilde_ra.clone();
 
-        // first log(K) rounds
-        let mut claim = vM;
-        // for i in 0..log_k {
-            
-        //     // write round msgs to transcript
-        //     let g = SHOUTReadCheck::round_message_k_variables(&eq_r_fold, &tilde_ra_fold, &lookup_table_fold);
+        // // first log(K) rounds
+        // let mut claim = vM;
+        // for k_idx in 0..log_k {
+        //     let g = SHOUTReadCheck::round_message_k_variables(&eq_r_fold, &tilde_ra_fold, &tilde_val_fold);
 
-        //     // sample challenge
         //     r_address.push(F::random(&mut rng));
 
         //     // check round msg consistency
-        //     claim = check_round_msg_consistency_quadratic(&g, claim, r_address[i]);
+        //     claim = check_round_msg_consistency_quadratic(&g, claim, r_address[k_idx]);
 
-        //     fold_mle_low_to_high(&mut lookup_table_fold, r_address[i]);
-        //     fold_mle_low_to_high(&mut tilde_ra_fold, r_address[i]);
+        //     fold_mle_low_to_high(&mut tilde_val_fold, r_address[k_idx]);
+        //     fold_mle_low_to_high(&mut tilde_ra_fold, r_address[k_idx]);
+
         // }
-
-
-        // let s_k = log_k / d;
-        // // slices: Vec<Vec<F>> where each slice is flatten_matrix(T×n_per_slice)
-        // let mut addr_slices = d_dim_one_hot_matrix::<F>(&raw_addresses_M, k, d)
-        //     .into_iter().map(|slice| flatten_matrix(&slice)).collect::<Vec<_>>();
-        // // // let eq_r = tensor_expand(&r_cycle);   // DO NOT fold eq_r in address rounds
-        // // let mut claim = vM_direct;
-
-        // for r in 0..log_k {
-        //     println!("r: {}", r);
-        //     let i_star = r / s_k;
-        //     // round message with the active slice only
-        //     let g = SHOUTReadCheck::round_message_k_variables(&eq_r_fold,
-        //                                                     &addr_slices[i_star],
-        //                                                     &lookup_table_fold);
-        //     let rho = F::random(&mut rng);
-        //     claim = check_round_msg_consistency_quadratic(&g, claim, rho);
-
-        //     fold_mle_low_to_high(&mut lookup_table_fold, rho);                 // fold address bit in z
-        //     fold_mle_low_to_high(&mut addr_slices[i_star], rho);    // fold only active slice
-        // }
-    
-        // println!("log_k / d: {}", log_k / d);
-        // for i in 0..d {
-        //     for j in 0..(log_k / d) {
-
-        //     r_address.push(F::random(&mut rng));
-
-        //     }
-        // }
-
-
         // for i in 0..log_t {
         //     // write round msgs to transcript
         //     let g = SHOUTReadCheck::round_message_j_variables(&eq_r_fold, &tilde_ra_fold, &lookup_table_fold);
@@ -486,7 +491,6 @@ mod tests {
         // let z_at_claim = inner_product(&tilde_val, &eq_r_address);
 
         // assert_eq!(claim, eq_r_at_r_cycle * tilde_ra_at_claim * z_at_claim);
-
     }
 
     #[test]
