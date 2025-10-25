@@ -21,13 +21,14 @@ impl <F: Field> SHOUTReadCheck<F> {
         tilde_val: Vec<F>,
         eval_claim: F,
         eval_point: Vec<F>,
+        d: usize,
     ) -> Self {
 
         let (k, t) = (one_hot_matrix[0].len(), one_hot_matrix.len());
         let (log_k, log_t) = (k.ilog2() as usize, t.ilog2() as usize);
 
-        assert!(k.is_power_of_two());
-        assert!(t.is_power_of_two());
+        assert!(k.is_power_of_two() && t.is_power_of_two());
+        debug_assert!(log_k % d == 0);
 
         Self { tilde_val, tilde_ra, eval_point, eval_claim, log_k, log_t}
     }
@@ -220,7 +221,7 @@ mod tests {
 
     type F = FermatTower<FermatPrimeField>;
 
-    fn run_shout_read_check_non_interactive(valid_claim: bool) {
+    fn run_shout_read_check_non_interactive(valid_claim: bool, d: usize) {
         let mut rng = StdRng::seed_from_u64(0u64);
 
         // setup polynomials for shout read check
@@ -245,8 +246,8 @@ mod tests {
 
         // init prover
         let shout = match valid_claim {
-            true => SHOUTReadCheck::new(tilde_ra.clone(), &one_hot_matrix, tilde_val.clone(), tilde_rv_at_eval_point, eval_point.clone()),
-            false => SHOUTReadCheck::new(tilde_ra.clone(), &one_hot_matrix, tilde_val.clone(), tilde_rv_at_eval_point + F::ONE, eval_point.clone()),
+            true => SHOUTReadCheck::new(tilde_ra.clone(), &one_hot_matrix, tilde_val.clone(), tilde_rv_at_eval_point, eval_point.clone(), d),
+            false => SHOUTReadCheck::new(tilde_ra.clone(), &one_hot_matrix, tilde_val.clone(), tilde_rv_at_eval_point + F::ONE, eval_point.clone(), d),
         };
 
         // prove 
@@ -272,17 +273,28 @@ mod tests {
         let (claim, _r_address, r_cycle) = SHOUTReadCheck::verify_non_interactive(
             log_k, log_t, tilde_rv_at_eval_point, &mut verifier_transcript).unwrap();
 
-        let eq_r = tensor_expand(&eval_point);
-        let eq_r_cycle = tensor_expand(&r_cycle);
-        let eq_r_at_r_cycle = inner_product(&eq_r, &eq_r_cycle);
-
-        assert_eq!(claim, eq_r_at_r_cycle * expected_tilde_ra_at_r_address_cycle * expected_tilde_val_at_r_address);
+        if d == 1 {
+            validate_opening_d1(claim, &tilde_ra, &tilde_val, &r_address, &r_cycle, &eval_point);
+        } else {
+            let raw_addresses_M = circuit.raw_addresses_A;
+            let M_d = d_dim_one_hot_matrix::<F>(&raw_addresses_M, k, d);
+            let addr_M_d = (0..d).map(|i| flatten_matrix(&M_d[i])).collect::<Vec<Vec<F>>>();
+            general_d_opening_strategy(claim, &addr_M_d, &tilde_val, &eq_eval_point, &r_cycle, &r_address, t, log_k, d);
+        }
     }
 
     #[test]
-    fn test_shout_non_interactiv_d1_valid() { run_shout_read_check_non_interactive(true); }
+    fn test_shout_non_interactiv_d1_valid() { run_shout_read_check_non_interactive(true, 1); }
+    #[test]
+    fn test_shout_non_interactiv_d2_valid() { run_shout_read_check_non_interactive(true, 2); }
+    #[test]
+    fn test_shout_non_interactiv_d4_valid() { run_shout_read_check_non_interactive(true, 4); }
     #[test] #[should_panic]
-    fn test_shout_non_interactiv_d1_invalid() { run_shout_read_check_non_interactive(false); }
+    fn test_shout_non_interactiv_d1_invalid() { run_shout_read_check_non_interactive(false, 1); }
+    #[test] #[should_panic]
+    fn test_shout_non_interactiv_d2_invalid() { run_shout_read_check_non_interactive(false, 2); }
+    #[test] #[should_panic]
+    fn test_shout_non_interactiv_d4_invalid() { run_shout_read_check_non_interactive(false, 4); }
 
     // split r_address into d chunks aligned with shout sumcheck access pattern
     fn r_address_chunks_lsb<F: Field>(r_address: &[F], log_k: usize, d: usize) -> Vec<Vec<F>> {
