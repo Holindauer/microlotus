@@ -207,6 +207,7 @@ impl <F: Field> SHOUTReadCheck<F> {
     }
 }
 
+#[allow(non_snake_case)]
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -219,7 +220,7 @@ mod tests {
 
     type F = FermatTower<FermatPrimeField>;
 
-    fn run_shout_read_check(valid_claim: bool) {
+    fn run_shout_read_check_non_interactive(valid_claim: bool) {
         let mut rng = StdRng::seed_from_u64(0u64);
 
         // setup polynomials for shout read check
@@ -268,12 +269,8 @@ mod tests {
         
         // verify
         let mut verifier_transcript = prover_transcript.to_verifier();
-       let (claim, _r_address, r_cycle) = SHOUTReadCheck::verify_non_interactive(
-            log_k, 
-            log_t, 
-            tilde_rv_at_eval_point, 
-            &mut verifier_transcript
-        ).unwrap();
+        let (claim, _r_address, r_cycle) = SHOUTReadCheck::verify_non_interactive(
+            log_k, log_t, tilde_rv_at_eval_point, &mut verifier_transcript).unwrap();
 
         let eq_r = tensor_expand(&eval_point);
         let eq_r_cycle = tensor_expand(&r_cycle);
@@ -283,19 +280,146 @@ mod tests {
     }
 
     #[test]
-    fn test_shout_valid() { 
-        run_shout_read_check(true); 
+    fn test_shout_non_interactiv_d1_valid() { run_shout_read_check_non_interactive(true); }
+    #[test] #[should_panic]
+    fn test_shout_non_interactiv_d1_invalid() { run_shout_read_check_non_interactive(false); }
+
+    // split r_address into d chunks aligned with shout sumcheck access pattern
+    fn r_address_chunks_lsb<F: Field>(r_address: &[F], log_k: usize, d: usize) -> Vec<Vec<F>> {
+        debug_assert_eq!(r_address.len(), log_k);
+        debug_assert!(log_k % d == 0);
+        r_address.chunks(log_k / d).rev().map(|chunk| chunk.to_vec()).collect()
+    }
+
+    fn run_shout_algebra_general_d(valid_claim: bool,d: usize) {
+        let mut rng = StdRng::seed_from_u64(0u64);
+
+        let c = example_circuit_valid::<F>();
+        let M = c.A;
+        let z = c.z;  
+        let raw = c.raw_addresses_A;
+
+        let (k, t) = (M[0].len(), M.len());
+        let (log_k, log_t) = (k.ilog2() as usize, t.ilog2() as usize);
+        assert!(k.is_power_of_two() && t.is_power_of_two());
+
+        // read value polynomial
+        let rv: Vec<F> = (0..t).map(|j| inner_product(&M[j], &z)).collect();
+
+        // sample eval point used to evaluate the original vM = eq_r dot rv
+        let r: Vec<F> = (0..log_t).map(|_| F::random(&mut rng)).collect();
+        let eq_r = tensor_expand(&r);
+        let mut claim = match valid_claim {
+            true => inner_product(&eq_r, &rv),
+            false => inner_product(&eq_r, &rv) + F::ONE,
+        };
+
+        // set up polynomials in the sumcheck
+        let mut eq_r_fold = eq_r.clone();
+        let mut tilde_ra_fold = flatten_matrix(&M); // flat one-hot matrix
+        let mut z_fold = z.clone();
+
+        // random challenges for the first log_k and final log_t rounds
+        let mut r_address = Vec::<F>::with_capacity(log_k);
+        let mut r_cycle   = Vec::<F>::with_capacity(log_t);
+
+        // initial log_k rounds
+        for i in 0..log_k {
+            let g = SHOUTReadCheck::round_message_k_variables(&eq_r_fold, &tilde_ra_fold, &z_fold);
+            r_address.push(F::random(&mut rng));
+            claim = check_round_msg_consistency_quadratic(&g, claim, r_address[i]);
+            fold_mle_low_to_high(&mut z_fold, r_address[i]);
+            fold_mle_low_to_high(&mut tilde_ra_fold, r_address[i]);
+        }
+        // final log_t rounds
+        for j in 0..log_t {
+            let g = SHOUTReadCheck::round_message_j_variables(&eq_r_fold, &tilde_ra_fold, &z_fold);
+            r_cycle.push(F::random(&mut rng));
+            claim = check_round_msg_consistency_quadratic(&g, claim, r_cycle[j]);
+            fold_mle_low_to_high(&mut eq_r_fold, r_cycle[j]);
+            fold_mle_low_to_high(&mut tilde_ra_fold, r_cycle[j]);
+        }
+
+        if d == 1 {
+            let tilde_ra = flatten_matrix(&M);
+            validate_opening_d1(claim, &tilde_ra, &z, &r_address, &r_cycle, &r);
+        } else {
+            let raw_addresses_M = raw.clone();
+            let M_d = d_dim_one_hot_matrix::<F>(&raw_addresses_M, k, d);
+            let addr_M_d = (0..d).map(|i| flatten_matrix(&M_d[i])).collect::<Vec<Vec<F>>>();
+            general_d_opening_strategy(claim, &addr_M_d, &z, &eq_r, &r_cycle, &r_address, t, log_k, d);
+        }
+    }
+
+    fn validate_opening_d1(final_sumcheck_claim: F, tilde_ra: &Vec<F>, tilde_val: &Vec<F>, r_address: &Vec<F>, r_cycle: &Vec<F>, r: &Vec<F>){
+        // concatenate r_address and r_cycle
+        let mut r_addres_cycle = r_address.clone();
+        r_addres_cycle.extend(r_cycle.clone());
+
+        let eq_r = tensor_expand(&r);
+        let eq_r_addres_cycle = tensor_expand(&r_addres_cycle);
+        let eq_r_cycle = tensor_expand(&r_cycle);
+        let eq_r_address = tensor_expand(&r_address);
+
+        let eq_r_at_r_cycle = inner_product(&eq_r, &eq_r_cycle);
+        let tilde_ra_at_claim = inner_product(&tilde_ra, &eq_r_addres_cycle);
+        let z_at_claim = inner_product(&tilde_val, &eq_r_address);
+
+        assert_eq!(final_sumcheck_claim, eq_r_at_r_cycle * tilde_ra_at_claim * z_at_claim);
+    }
+
+    fn general_d_opening_strategy(final_sumcheck_claim: F, addr_M_d: &Vec<Vec<F>>, tilde_val: &Vec<F>, eq_r: &Vec<F>, r_cycle: &Vec<F>, r_address: &Vec<F>, t: usize, log_k: usize, d: usize){
+        let eq_r_cycle = tensor_expand(&r_cycle);
+        let r_address_chunks = r_address_chunks_lsb::<F>(r_address, log_k, d);
+
+        // addr_open(r_addr, r_cycle) = sum_j eq_{r_cycle}(j) * \prod_i <addr_{M,i}(·,j), eq_{r^(i)}>
+        let m = 1 << (log_k / d);
+        let mut addr_open = F::ZERO;
+        for j_idx in 0..t {
+            let eq_r_cycle_j = eq_r_cycle[j_idx];
+            
+            // \prod_i <addr_{M,i}(·,j), eq_{r^(i)}>
+            let mut row_product = F::ONE;
+            for i in 0..d {
+                // ith d-dim one hot row component
+                let row = &addr_M_d[i][j_idx * m .. (j_idx + 1) * m]; 
+                // Compute inner product <addr_{M,i}(·,j), eq_{r^(i)}>
+                row_product *= (0..m).fold(F::ZERO, |acc, u| {
+                    // evaluate the eq specialized at the ith chunk of r_address
+                    let eq_ri_chunk_at_u = r_address_chunks[i].iter().enumerate().fold(F::ONE, |w, (b, &rb)| {
+                        let bit = ((u >> b) & 1) == 1;
+                        w * if bit { rb } else { F::ONE - rb }
+                    });
+
+                    acc + row[u] * eq_ri_chunk_at_u
+                });
+            }
+            
+            addr_open += eq_r_cycle_j * row_product;
+        }
+
+        let z_at_raddr = inner_product(&tilde_val, &tensor_expand(&r_address));
+        let eq_r_at_rcycle = inner_product(&eq_r, &eq_r_cycle);
+
+        // compare against the sumcheck claim
+        let expected_final = eq_r_at_rcycle * z_at_raddr * addr_open;
+        assert_eq!(final_sumcheck_claim, expected_final);
     }
 
     #[test]
-    #[should_panic]
-    fn test_shout_invalid() { 
-        run_shout_read_check(false); 
-    }
-
-    #[allow(non_snake_case)]
+    fn test_shout_general_d_1_valid() { run_shout_algebra_general_d(true, 1); }
     #[test]
-    fn test_shout_one_hot_matrix_reconstruction_via_kronecker() {
+    fn test_shout_general_d_2_valid() { run_shout_algebra_general_d(true, 2); }
+    #[test]
+    fn test_shout_general_d_4_valid() { run_shout_algebra_general_d(true, 4); }
+    #[test] #[should_panic]
+    fn test_shout_general_d_1_invalid() { run_shout_algebra_general_d(false, 1); }
+    #[test] #[should_panic]
+    fn test_shout_general_d_2_invalid() { run_shout_algebra_general_d(false, 2); }
+    #[test] #[should_panic]
+    fn test_shout_general_d_4_invalid() { run_shout_algebra_general_d(false, 4); }
+
+    fn validate_one_hot_matrix_kronecker_relation(d: usize) {
         let c = example_circuit_valid::<F>();
 
         let tilde_val = c.z;
@@ -304,10 +428,7 @@ mod tests {
         let (k, t) = (M[0].len(), M.len());
         let log_k = k.ilog2() as usize;
 
-        assert!(k.is_power_of_two());
-        assert!(t.is_power_of_two());
-
-        let d = 2;
+        assert!(k.is_power_of_two() && t.is_power_of_two());
         assert!(log_k % d == 0);
 
         // true tilde_rv
@@ -334,7 +455,13 @@ mod tests {
         for j in 0..t { assert_eq!(reconstructed_tilde_rv[j], tilde_rv[j]); }
     }
 
-    #[allow(non_snake_case)]
+    #[test]
+    fn test_one_hot_matrix_kronecker_relation_d1() { validate_one_hot_matrix_kronecker_relation(1); }
+    #[test]
+    fn test_one_hot_matrix_kronecker_relation_d2() { validate_one_hot_matrix_kronecker_relation(2);}
+    #[test]
+    fn test_one_hot_matrix_kronecker_relation_d4() { validate_one_hot_matrix_kronecker_relation(4); }
+
     fn test_shout_sumcheck_identity_general_d(d: usize) {
         let mut rng = StdRng::seed_from_u64(0u64);
 
@@ -342,9 +469,10 @@ mod tests {
         let c = example_circuit_valid::<F>();
         let (tilde_val, M, raw_addresses_M) = (c.z, c.A, c.raw_addresses_A);
         let (k, t) = (M[0].len(), M.len());
-        let log_t = t.ilog2() as usize;
+        let (log_k, log_t) = (k.ilog2() as usize, t.ilog2() as usize);
 
         assert!(k.is_power_of_two() && t.is_power_of_two());
+        assert!(log_k % d == 0);
 
         // M_d is the d x n x m matrix where m = 1 << (log_k/d) whose slices along 
         // the d dimension correspond to the length m one hot vector components of
@@ -362,21 +490,26 @@ mod tests {
         // true evaluation of ~rv at r
         let vM = inner_product(&eq_r, &rv);
 
+        // splits an index with upper bound k into d bit strings.
+        // their concatenation reconstructs the original index.
+        let split_index = |idx: usize, log_k: usize, d: usize| -> Vec<usize> {
+            let bits_per_chunk = log_k / d;
+            let mask = (1 << bits_per_chunk) - 1;
+            (0..d) .map(|i| (idx >> (bits_per_chunk * (d - 1 - i))) & mask).collect()
+        };
+
         // This sum corresponds to equation 30 of Twist & Shout https://eprint.iacr.org/2025/105.pdf
         let mut acc = F::ZERO;
         for k_idx in 0..k {             
-
             // k_idx = (k_1, ..., k_d)
-            let k_tups = split_index(k_idx, k, d);
+            let k_tups = split_index(k_idx, log_k, d);
 
             for j_idx in 0..t {
-                let eq_r_j = eq_r[j_idx]; // eq(r, j)
-
                 // Product over i=1..d of addr_{g_M,i}(k_i, j)
                 let addr_prod = (0..d).fold(
                     F::ONE, |prod, i| prod * M_d[i][j_idx][k_tups[i]]);
 
-                acc += eq_r_j * addr_prod * tilde_val[k_idx];
+                acc += eq_r[j_idx] * addr_prod * tilde_val[k_idx];
             }
         }
 
@@ -384,233 +517,43 @@ mod tests {
     }
 
     #[test]
-    fn test_shout_sumcheck_identity_d_1() {
-        test_shout_sumcheck_identity_general_d(1);
-    }
+    fn test_shout_sumcheck_identity_d_1() { test_shout_sumcheck_identity_general_d(1); }
+    #[test]
+    fn test_shout_sumcheck_identity_d_2() { test_shout_sumcheck_identity_general_d(2); }
+    #[test]
+    fn test_shout_sumcheck_identity_d_4() { test_shout_sumcheck_identity_general_d(4); }
 
     #[test]
-    fn test_shout_sumcheck_identity_d_2() {
-        test_shout_sumcheck_identity_general_d(2);
-    }
-
-    #[test]
-    fn test_shout_sumcheck_identity_d_4() {
-        test_shout_sumcheck_identity_general_d(4);
-    }
-
-    // splits an index with upper bound k into d bit strings.
-    // their concatenation reconstructs the original index.
-    fn split_index(idx: usize, k: usize, d: usize) -> Vec<usize> {
-        assert!(k.is_power_of_two());
-
-        let log_k = k.ilog2() as usize;
-        assert!(log_k % d == 0);
-
-        let bits_per_chunk = log_k / d;
-        let mask = (1 << bits_per_chunk) - 1;
-        (0..d) .map(|i| (idx >> (bits_per_chunk * (d - 1 - i))) & mask).collect()
-    }
-
-    #[allow(non_snake_case)]
-    #[test]
-    fn test_shout_general_d() {
-        // let mut rng = StdRng::seed_from_u64(0u64);
-
-        // // setup
-        // let c = example_circuit_valid::<F>();
-        // let (tilde_val, M, raw_addresses_M) = (c.z, c.A, c.raw_addresses_A);
-
-        // let addr_M = flatten_matrix(&M);
-
-        // // params
-        // let d = 2;
-        // let (k, t) = (M[0].len(), M.len());
-        // let (log_k, log_t) = (k.ilog2() as usize, t.ilog2() as usize);
-
-        // assert!(k.is_power_of_two() && t.is_power_of_two());
-
-        // let M_d: Vec<Vec<Vec<F>>> = d_dim_one_hot_matrix::<F>(&raw_addresses_M, k, d);
-
-        // let tilde_rv = (0..t).map(
-        //     |i| (0..k).fold(F::ZERO, |acc, j| acc + M[i][j] * tilde_val[j])
-        // ).collect::<Vec<F>>();
-
-        // // evaluation point
-        // let r = (0..log_t).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
-        // let mut eq_r_fold = tensor_expand(&r);
-
-        // let vM = inner_product(&eq_r_fold, &tilde_rv);
-
-        // // Next, engage in SHOUT protocol for read checking
-        // let mut tilde_val_fold = tilde_val.clone();
-        // let mut tilde_ra_fold = addr_M.clone();
-
-        // let mut r_address = Vec::with_capacity(log_k);
-        // // let mut r_cycle = Vec::with_capacity(log_t);
-
-
-        // // first log(K) rounds
-        // let mut claim = vM;
-        // for k_idx in 0..log_k {
-        //     let g = SHOUTReadCheck::round_message_k_variables(&eq_r_fold, &tilde_ra_fold, &tilde_val_fold);
-
-        //     r_address.push(F::random(&mut rng));
-
-        //     // check round msg consistency
-        //     claim = check_round_msg_consistency_quadratic(&g, claim, r_address[k_idx]);
-
-        //     fold_mle_low_to_high(&mut tilde_val_fold, r_address[k_idx]);
-        //     fold_mle_low_to_high(&mut tilde_ra_fold, r_address[k_idx]);
-
-        // }
-        // for i in 0..log_t {
-        //     // write round msgs to transcript
-        //     let g = SHOUTReadCheck::round_message_j_variables(&eq_r_fold, &tilde_ra_fold, &lookup_table_fold);
-
-        //     // sample challenge
-        //     r_cycle.push(F::random(&mut rng));
-
-        //     // check round msg consistency
-        //     claim = check_round_msg_consistency_quadratic(&g, claim, r_cycle[i]);
-
-        //     fold_mle_low_to_high(&mut eq_r_fold, r_cycle[i]);
-        //     fold_mle_low_to_high(&mut tilde_ra_fold, r_cycle[i]);
-        // }
-
-        // // concatenate r_address and r_cycle
-        // let mut r_addres_cycle = r_address.clone();
-        // r_addres_cycle.extend(r_cycle.clone());
-
-        // let eq_r = tensor_expand(&r);
-        // let eq_r_addres_cycle = tensor_expand(&r_addres_cycle);
-        // let eq_r_cycle = tensor_expand(&r_cycle);
-        // let eq_r_address = tensor_expand(&r_address);
-
-        // let eq_r_at_r_cycle = inner_product(&eq_r, &eq_r_cycle);
-        // let tilde_ra_at_claim = inner_product(&tilde_ra, &eq_r_addres_cycle);
-        // let z_at_claim = inner_product(&tilde_val, &eq_r_address);
-
-        // assert_eq!(claim, eq_r_at_r_cycle * tilde_ra_at_claim * z_at_claim);
-    }
-
-    #[test]
-    fn test_shout_algebra() {
-        let mut rng = StdRng::seed_from_u64(0u64);
-
-        let circuit = example_circuit_valid::<F>();
-
-        let tilde_val = circuit.z;
-
-        let one_hot_matrix = circuit.A;
-        let tilde_ra = flatten_matrix(&one_hot_matrix);
-
-        let (k, t) = (one_hot_matrix[0].len(), one_hot_matrix.len());
-        let (log_k, log_t) = (k.ilog2() as usize, t.ilog2() as usize);
-
-        assert!(k.is_power_of_two());
-        assert!(t.is_power_of_two());
-
-        let tilde_rv = (0..t).map(
-            |i| (0..k).fold(F::ZERO, |acc, j| acc + one_hot_matrix[i][j] * tilde_val[j])
-        ).collect::<Vec<F>>();
-
-        // evaluation point
-        let r = (0..log_t).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
-        let mut eq_r_fold = tensor_expand(&r);
-
-        let tilde_rv_at_r = inner_product(&eq_r_fold, &tilde_rv);
-
-        // Next, engage in SHOUT protocol for read checking
-        let mut lookup_table_fold = tilde_val.clone();
-        let mut tilde_ra_fold = tilde_ra.clone();
-
-        let mut r_address = Vec::with_capacity(log_k);
-        let mut r_cycle = Vec::with_capacity(log_t);
-
-        // first log(K) rounds
-        let mut claim = tilde_rv_at_r;
-        for i in 0..log_k {
-            // write round msgs to transcript
-            let g = SHOUTReadCheck::round_message_k_variables(&eq_r_fold, &tilde_ra_fold, &lookup_table_fold);
-
-            // sample challenge
-            r_address.push(F::random(&mut rng));
-
-            // check round msg consistency
-            claim = check_round_msg_consistency_quadratic(&g, claim, r_address[i]);
-
-            fold_mle_low_to_high(&mut lookup_table_fold, r_address[i]);
-            fold_mle_low_to_high(&mut tilde_ra_fold, r_address[i]);
-        }
-        for i in 0..log_t {
-            // write round msgs to transcript
-            let g = SHOUTReadCheck::round_message_j_variables(&eq_r_fold, &tilde_ra_fold, &lookup_table_fold);
-
-            // sample challenge
-            r_cycle.push(F::random(&mut rng));
-
-            // check round msg consistency
-            claim = check_round_msg_consistency_quadratic(&g, claim, r_cycle[i]);
-
-            fold_mle_low_to_high(&mut eq_r_fold, r_cycle[i]);
-            fold_mle_low_to_high(&mut tilde_ra_fold, r_cycle[i]);
-        }
-
-        // concatenate r_address and r_cycle
-        let mut r_addres_cycle = r_address.clone();
-        r_addres_cycle.extend(r_cycle.clone());
-
-        let eq_r = tensor_expand(&r);
-        let eq_r_addres_cycle = tensor_expand(&r_addres_cycle);
-        let eq_r_cycle = tensor_expand(&r_cycle);
-        let eq_r_address = tensor_expand(&r_address);
-
-        let eq_r_at_r_cycle = inner_product(&eq_r, &eq_r_cycle);
-        let tilde_ra_at_claim = inner_product(&tilde_ra, &eq_r_addres_cycle);
-        let z_at_claim = inner_product(&tilde_val, &eq_r_address);
-
-        assert_eq!(claim, eq_r_at_r_cycle * tilde_ra_at_claim * z_at_claim);
-    }
-
-    // d=1
-    #[allow(non_snake_case)]
-    #[test]
-    fn test_address_polynomials() {
+    fn test_read_address_polynomial_algebra() {
         let mut rng = StdRng::seed_from_u64(0u64);
 
         let circuit = example_circuit_valid::<F>();
 
         let lookup_table = circuit.z;
-
-        let (A, B, C) = (circuit.A, circuit.B, circuit.C);
+        let A = circuit.A;
 
         let (m, n) = (A.len(), A[0].len()); // num constraints, num witness elms + io
-        let s = m.ilog2() as usize;
+        let log_m = m.ilog2() as usize;
 
         // z_A, z_B, z_C are mle of Az, Bz, Cz
-        let z_A = (0..m).map(|i| (0..n).fold(F::ZERO, |acc, j| acc + A[i][j] * lookup_table[j])).collect::<Vec<F>>();
-        let z_B = (0..m).map(|i| (0..n).fold(F::ZERO, |acc, j| acc + B[i][j] * lookup_table[j])).collect::<Vec<F>>();
-        let z_C = (0..m).map(|i| (0..n).fold(F::ZERO, |acc, j| acc + C[i][j] * lookup_table[j])).collect::<Vec<F>>();
+        let z_A = (0..m).map(|i| (0..n).fold(
+            F::ZERO, |acc, j| acc + A[i][j] * lookup_table[j])).collect::<Vec<F>>();
             
         // these are the random challenges sampled by the verifier for the speedy spartan sumcheck
-        let r = (0..s).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
+        let r = (0..log_m).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
         let eq_r = tensor_expand(&r);
 
-        let (vA, vB, vC) = (inner_product(&eq_r, &z_A), inner_product(&eq_r, &z_B), inner_product(&eq_r, &z_C));
-        let (addr_A, addr_B, addr_C) = (flatten_matrix(&A), flatten_matrix(&B), flatten_matrix(&C));
+        let vA = inner_product(&eq_r, &z_A);
+        let addr_A = flatten_matrix(&A);
 
         // sumcheck on vM = eq(r, j) * addr_M(k, j) * z(k) for M in {A,B,C}
         // Test that the sumcheck algebra works...
-        let (mut rhsA, mut rhsB, mut rhsC) = (F::ZERO, F::ZERO, F::ZERO);
+        let mut rhsA = F::ZERO;
         for j in 0..m {
             for k in 0..n {
                 rhsA += eq_r[j] * addr_A[j*n + k] * lookup_table[k];
-                rhsB += eq_r[j] * addr_B[j*n + k] * lookup_table[k];
-                rhsC += eq_r[j] * addr_C[j*n + k] * lookup_table[k];
             }
         }
         assert_eq!(vA, rhsA);
-        assert_eq!(vB, rhsB);
-        assert_eq!(vC, rhsC);
     }
 }
