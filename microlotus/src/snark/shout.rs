@@ -13,7 +13,6 @@ pub struct SHOUTReadCheck<F: Field> {
 }
 
 impl <F: Field> SHOUTReadCheck<F> {
-
     // Assume a commitment has already been made to ~ra
     pub fn new(
         tilde_ra: Vec<F>, 
@@ -109,7 +108,6 @@ impl <F: Field> SHOUTReadCheck<F> {
 
         [g0, g1, g2]
     }
-
 
     /// The prover comes to the protocol with an evaluation point provided by the verifier 
     /// by some means. The prove computes an evaluation of tilde_rv at the eval point, which
@@ -273,13 +271,15 @@ mod tests {
         let (claim, _r_address, r_cycle) = SHOUTReadCheck::verify_non_interactive(
             log_k, log_t, tilde_rv_at_eval_point, &mut verifier_transcript).unwrap();
 
+        // test one both strategies if applicable
         if d == 1 {
             validate_opening_d1(claim, &tilde_ra, &tilde_val, &r_address, &r_cycle, &eval_point);
-        } else {
+        }
+        if d >= 1 {
             let raw_addresses_M = circuit.raw_addresses_A;
             let M_d = d_dim_one_hot_matrix::<F>(&raw_addresses_M, k, d);
             let addr_M_d = (0..d).map(|i| flatten_matrix(&M_d[i])).collect::<Vec<Vec<F>>>();
-            general_d_opening_strategy(claim, &addr_M_d, &tilde_val, &eq_eval_point, &r_cycle, &r_address, t, log_k, d);
+            validate_opening_general_d(claim, &addr_M_d, &tilde_val, &eq_eval_point, &r_cycle, &r_address, t, log_k, d);
         }
     }
 
@@ -359,7 +359,7 @@ mod tests {
             let raw_addresses_M = raw.clone();
             let M_d = d_dim_one_hot_matrix::<F>(&raw_addresses_M, k, d);
             let addr_M_d = (0..d).map(|i| flatten_matrix(&M_d[i])).collect::<Vec<Vec<F>>>();
-            general_d_opening_strategy(claim, &addr_M_d, &z, &eq_r, &r_cycle, &r_address, t, log_k, d);
+            validate_opening_general_d(claim, &addr_M_d, &z, &eq_r, &r_cycle, &r_address, t, log_k, d);
         }
     }
 
@@ -380,7 +380,7 @@ mod tests {
         assert_eq!(final_sumcheck_claim, eq_r_at_r_cycle * tilde_ra_at_claim * z_at_claim);
     }
 
-    fn general_d_opening_strategy(final_sumcheck_claim: F, addr_M_d: &Vec<Vec<F>>, tilde_val: &Vec<F>, eq_r: &Vec<F>, r_cycle: &Vec<F>, r_address: &Vec<F>, t: usize, log_k: usize, d: usize){
+    fn validate_opening_general_d(final_sumcheck_claim: F, addr_M_d: &Vec<Vec<F>>, tilde_val: &Vec<F>, eq_r: &Vec<F>, r_cycle: &Vec<F>, r_address: &Vec<F>, t: usize, log_k: usize, d: usize){
         let eq_r_cycle = tensor_expand(&r_cycle);
         let r_address_chunks = r_address_chunks_lsb::<F>(r_address, log_k, d);
 
