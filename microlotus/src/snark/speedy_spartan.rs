@@ -277,8 +277,7 @@ where
                 &addr_M_eval_points[i], log_n, num_fri_queries, encoding_scheme_address, transcript, addr_C_d_commits[i])?);
         }
 
-        let eq_r_cycle = tensor_expand(&r_cycle);
-        let eq_r_at_r_cycle = inner_product(&eq_r, &eq_r_cycle);
+        let eq_r_at_r_cycle = inner_product(&eq_r, &tensor_expand(&r_cycle));
         
         assert_eq!(
             claim, 

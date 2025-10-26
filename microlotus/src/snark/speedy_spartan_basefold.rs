@@ -163,13 +163,15 @@ mod tests {
     }
 
     #[test]
-    fn test_speedy_spartan_basefold_d1_valid_proof() {
-        run_snark_proof_and_verify(example_circuit_valid::<K>(), 1);
-    }
-
+    fn test_speedy_spartan_basefold_d1_valid_proof() { run_snark_proof_and_verify(example_circuit_valid::<K>(), 1); }
     #[test]
-    #[should_panic]
-    fn test_speedy_spartan_basefold_invalid_proof() {
-        run_snark_proof_and_verify(example_circuit_invalid::<K>(), 1);
-    }
+    fn test_speedy_spartan_basefold_d2_valid_proof() { run_snark_proof_and_verify(example_circuit_valid::<K>(), 2); }
+    #[test]
+    fn test_speedy_spartan_basefold_d4_valid_proof() { run_snark_proof_and_verify(example_circuit_valid::<K>(), 4); }
+    #[test] #[should_panic]
+    fn test_speedy_spartan_basefold_d1_invalid_claim() { run_snark_proof_and_verify(example_circuit_invalid::<K>(), 1); }
+    #[test] #[should_panic]
+    fn test_speedy_spartan_basefold_d2_invalid_claim() { run_snark_proof_and_verify(example_circuit_invalid::<K>(), 2); }
+    #[test] #[should_panic]
+    fn test_speedy_spartan_basefold_d4_invalid_claim() { run_snark_proof_and_verify(example_circuit_invalid::<K>(), 4); }
 }
