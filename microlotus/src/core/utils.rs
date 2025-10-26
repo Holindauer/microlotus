@@ -33,6 +33,15 @@ pub fn kronecker_product<F: Field>(a: &[F], b: &[F]) -> Vec<F> {
     out
 }
 
+/// n-ary kronecker product of vectors
+pub fn n_ary_kronecker_product<F: Field>(slices: &Vec<Vec<F>>) -> Vec<F> {
+    let mut acc: Vec<F> = slices[0].to_vec();
+    for s in &slices[1..] {
+        acc = kronecker_product(&acc, s);
+    }
+    acc
+}
+
 pub fn d_dimensional_one_hot<F: Field>(k_total: usize, d: usize, index: usize) -> Vec<Vec<F>> {
     assert!(k_total.is_power_of_two());
     assert!(d > 0);
@@ -54,34 +63,35 @@ pub fn d_dimensional_one_hot<F: Field>(k_total: usize, d: usize, index: usize) -
     out
 }
 
-// encodes a list of n indices into a d-dimensional one-hot matrix
-//
-// k is the upper bound on indices
-// d is the dimension of each one hot encoding
+/// encodes a list of n indices into a d-dimensional one-hot matrix
+///
+/// k is the upper bound on indices
+/// d is the dimension of each one hot encoding
+/// 
+/// m := 1 << (k.ilog2() as usize / d)
+///
+/// Along the first dimension of the returned matrix, at each i in 0..d, matrix[i] contains 
+/// an n x m matrix. The slice matrix[:, i, j] refers to the j-th one hot vector component 
+/// of the d-dimensional one hot vector for the i-th index.
 pub fn d_dim_one_hot_matrix<F: Field>(indices: &[usize], k: usize, d: usize) -> Vec<Vec<Vec<F>>> {
     assert!(k.is_power_of_two());
     assert!(d > 0);
 
     let mut matrix: Vec<Vec<Vec<F>>> = vec![vec![vec![]; indices.len()]; d];
     for (j, &idx) in indices.iter().enumerate() {
-
         // create the d one hot vectors whose kronecker product is the 1d one hot for the index
         let one_hot_slices = d_dimensional_one_hot::<F>(k, d, idx);
 
-        // place them into the matrix
-        for i in 0..d { matrix[i][j] = one_hot_slices[i].clone(); }
+        debug_assert_eq!(one_hot_slices[0].len(), 1 << (k.ilog2() as usize / d));
+
+        for i in 0..d { 
+            matrix[i][j] = one_hot_slices[i].clone(); 
+        }
     }
 
-    matrix
-}
-
-/// n-ary kronecker product of vectors
-pub fn n_ary_kronecker_product<F: Field>(slices: &Vec<Vec<F>>) -> Vec<F> {
-    let mut acc: Vec<F> = slices[0].to_vec();
-    for s in &slices[1..] {
-        acc = kronecker_product(&acc, s);
-    }
-    acc
+    // shape is d x n x m
+    // m = 1 << (k.ilog2() as usize / d)
+    matrix 
 }
 
 pub fn serialize_field_elements<F: Field>(field_elements: &[F]) -> Vec<Vec<u8>> {
