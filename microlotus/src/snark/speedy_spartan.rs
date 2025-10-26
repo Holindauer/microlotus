@@ -56,7 +56,6 @@ where
     /// The round message polynomial is returned as a vector univariate lagrange coefficients
     /// 
     /// currently set up for low to high folding
-    
     fn zerocheck_round_message(z_A: &[K], z_B: &[K], z_C: &[K], q_m: &[K], eq_tau: &[K]) -> Vec<K> {
         let n_half = z_A.len() >> 1;
         let (mut g0, mut g1, mut g2, mut g3, mut g4) = (K::ZERO, K::ZERO, K::ZERO, K::ZERO, K::ZERO);
@@ -108,7 +107,6 @@ where
 
         // retrieve parameters from preprocessed circuit
         let mut transcript = c.transcript;
-        let (pcs_A, pcs_B, pcs_C) = (c.pcs_addr_A, c.pcs_addr_B, c.pcs_addr_C);
         let (addr_A, addr_B, addr_C, mut q_m) = (c.addr_A, c.addr_B, c.addr_C, c.q_m);
         let (m, n, d) = (c.m, c.n, c.d); // num constraints, num witness elms + io
         let (s, s_prime) = (m.ilog2() as usize, n.ilog2() as usize);
@@ -158,16 +156,8 @@ where
         let (r_address, r_cycle, addr_A_opening, addr_B_opening, addr_C_opening, witness_opening) = 
             shout_batched.prove_non_interactive(&mut transcript)?;
         
-        let r_addr_cycle = r_address.iter().chain(r_cycle.iter()).cloned().collect::<Vec<_>>();
-
-
-        // TODO can the addr_M openings somehow be batched?
-        Self::prove_opening(addr_A_opening, addr_A, &r_addr_cycle, pcs_A, &mut transcript)?;
-        Self::prove_opening(addr_B_opening, addr_B, &r_addr_cycle, pcs_B, &mut transcript)?;
-        Self::prove_opening(addr_C_opening, addr_C, &r_addr_cycle, pcs_C, &mut transcript)?;
+        // prove openings
         Self::prove_opening(witness_opening, witness.to_vec(), &r_address, pcs_witness, &mut transcript)?;
-
-
 
 
         let r_address_chunks = r_address_chunks_lsb::<K>(&r_address, s_prime, d);
@@ -187,6 +177,11 @@ where
         let addr_B_d_openings = (0..d).map(|i| inner_product(&eq_r_addr_i_cycle[i], &c.addr_B_d[i])).collect::<Vec<_>>();
         let addr_C_d_openings = (0..d).map(|i| inner_product(&eq_r_addr_i_cycle[i], &c.addr_C_d[i])).collect::<Vec<_>>();
         
+        // TODO can we sumhow reuse each of the addr_M_openings here?
+        debug_assert_eq!(addr_A_opening, (0..d).fold(K::ONE, |acc, i| acc * addr_A_d_openings[i]));
+        debug_assert_eq!(addr_B_opening, (0..d).fold(K::ONE, |acc, i| acc * addr_B_d_openings[i]));
+        debug_assert_eq!(addr_C_opening, (0..d).fold(K::ONE, |acc, i| acc * addr_C_d_openings[i]));
+
         for i in 0..d {
             Self::prove_opening(addr_A_d_openings[i], c.addr_A_d[i].clone(), &addr_M_eval_points[i], c.pcs_addr_A_d[i].clone(), &mut transcript)?;
             Self::prove_opening(addr_B_d_openings[i], c.addr_B_d[i].clone(), &addr_M_eval_points[i], c.pcs_addr_B_d[i].clone(), &mut transcript)?;
@@ -215,11 +210,6 @@ where
         let addr_B_d_commits = (0..d).map(|_| PCS::read_commitment(transcript).unwrap()).collect::<Vec<_>>();
         let addr_C_d_commits = (0..d).map(|_| PCS::read_commitment(transcript).unwrap()).collect::<Vec<_>>();
     
-        // read the commitments made during the preprocessing phase
-        let addr_A_commit = PCS::read_commitment(transcript)?;
-        let addr_B_commit = PCS::read_commitment(transcript)?;
-        let addr_C_commit = PCS::read_commitment(transcript)?;
-
         // read the witness committed to by the prover
         let witness_commit = PCS::read_commitment(transcript)?;
     
@@ -258,18 +248,9 @@ where
         let mut r_cycle_address = r_address.clone();
         r_cycle_address.extend(&r_cycle);
 
-        // Verify the openings for each matrix M
-        let addr_A_opening = Self::verify_opening(
-            &r_cycle_address, s + s_prime, num_fri_queries, encoding_scheme_address, transcript, addr_A_commit)?;
-        let addr_B_opening = Self::verify_opening(
-            &r_cycle_address, s + s_prime, num_fri_queries, encoding_scheme_address, transcript, addr_B_commit)?;
-        let addr_C_opening = Self::verify_opening(
-            &r_cycle_address, s + s_prime, num_fri_queries, encoding_scheme_address, transcript, addr_C_commit)?;
+        // Verify openings
         let z_opening = Self::verify_opening(
             &r_address, s_prime, num_fri_queries, encoding_scheme_witness, transcript, witness_commit)?;
-
-
-
 
         let r_address_chunks = r_address_chunks_lsb::<K>(&r_address, s_prime, d);
 
@@ -282,10 +263,10 @@ where
             addr_M_eval_points.push(eval_point);
         }
 
-
         let mut addr_A_d_openings = Vec::with_capacity(d);
         let mut addr_B_d_openings = Vec::with_capacity(d);
         let mut addr_C_d_openings = Vec::with_capacity(d);
+
         let log_n = addr_M_eval_points[0].len();
         for i in 0..d {
             addr_A_d_openings.push(Self::verify_opening(
@@ -299,15 +280,6 @@ where
         let eq_r_cycle = tensor_expand(&r_cycle);
         let eq_r_at_r_cycle = inner_product(&eq_r, &eq_r_cycle);
         
-        assert_eq!(
-            claim, 
-            eq_r_at_r_cycle * (
-                batching_scalars[0] * addr_A_opening +
-                batching_scalars[1] * addr_B_opening +
-                batching_scalars[2] * addr_C_opening
-            ) * z_opening
-        );
-
         assert_eq!(
             claim, 
             eq_r_at_r_cycle * (

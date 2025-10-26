@@ -21,28 +21,19 @@ where
     PCS: PCSProver<'a, K, MT>,
 {
     pub transcript: ProverTranscript<K>,
-
-    // TODO rm later
-    pub pcs_addr_A: PCS,
-    pub pcs_addr_B: PCS,
-    pub pcs_addr_C: PCS,
-
     pub pcs_addr_A_d: Vec<PCS>,
     pub pcs_addr_B_d: Vec<PCS>,
     pub pcs_addr_C_d: Vec<PCS>,
 
-
-    // TODO rm later
+    // TODO rm, these are the same information as the addr_A_d, addr_B_d, addr_C_d fields
+    // TODO and can be compute using kronecker product from them
     pub addr_A: Vec<K>,
     pub addr_B: Vec<K>,
     pub addr_C: Vec<K>,
 
-
     pub addr_A_d: Vec<Vec<K>>,
     pub addr_B_d: Vec<Vec<K>>,
     pub addr_C_d: Vec<Vec<K>>,
-
-
     pub q_m: Vec<K>,
     pub m: usize,
     pub n: usize,
@@ -103,25 +94,13 @@ where
         );
     }
 
-
-    let mut pcs_addr_A = Basefold::<'_, K, MT>::new(log_n, inv_log_rate, num_fri_queries);
-    let mut pcs_addr_B = Basefold::<'_, K, MT>::new(log_n, inv_log_rate, num_fri_queries);
-    let mut pcs_addr_C = Basefold::<'_, K, MT>::new(log_n, inv_log_rate, num_fri_queries);
-
-    pcs_addr_A.commit(&addr_A, &random_foldable_code, &mut transcript)?;
-    pcs_addr_B.commit(&addr_B, &random_foldable_code, &mut transcript)?;
-    pcs_addr_C.commit(&addr_C, &random_foldable_code, &mut transcript)?;
-
     Ok(PreprocessedCircuit { 
         transcript, 
-        pcs_addr_A, pcs_addr_B, pcs_addr_C,  // TODO remove later
         pcs_addr_A_d, pcs_addr_B_d, pcs_addr_C_d,
         addr_A, addr_B, addr_C, 
         addr_A_d, addr_B_d, addr_C_d,
         q_m,
-        m, 
-        n, 
-        d,
+        m, n, d,
         _phantom: PhantomData 
     })
 }
@@ -149,8 +128,6 @@ where
     // get polynomials/matrices from arithmetized circuit
     let (A, B, C, q_m) = (circuit.A, circuit.B, circuit.C, circuit.q_m); 
     let (m, n) = (A.len(), A[0].len());  // num constraints, num witness elms + io
-
-    // compute address polynomials 
 
     // one hot matrices for each read access pattern in A B C
     let A_d = d_dim_one_hot_matrix::<F>(&circuit.raw_addresses_A, m, d);
@@ -181,39 +158,17 @@ where
 
     let (addr_A, addr_B, addr_C) = (flatten_matrix(&A), flatten_matrix(&B), flatten_matrix(&C)); 
 
-    // Commit
-    let unpacked_log_n = addr_A.len().ilog2() as usize;
-    let mut pcs_addr_A = RingSwitchedBasefold::<'_, F, K, MT>::new(unpacked_log_n, inv_log_rate, num_fri_queries);
-    let mut pcs_addr_B = RingSwitchedBasefold::<'_, F, K, MT>::new(unpacked_log_n, inv_log_rate, num_fri_queries);
-    let mut pcs_addr_C = RingSwitchedBasefold::<'_, F, K, MT>::new(unpacked_log_n, inv_log_rate, num_fri_queries);
-
-    pcs_addr_A.commit(&pack_mle(&addr_A), &random_foldable_code, &mut transcript)?;
-    pcs_addr_B.commit(&pack_mle(&addr_B), &random_foldable_code, &mut transcript)?;
-    pcs_addr_C.commit(&pack_mle(&addr_C), &random_foldable_code, &mut transcript)?;
-
     Ok(PreprocessedCircuit { 
         transcript, 
-
-        pcs_addr_A, pcs_addr_B, pcs_addr_C,  // TODO remove later
-
-        
-        pcs_addr_A_d, 
-        pcs_addr_B_d, 
-        pcs_addr_C_d,
-
-
+        pcs_addr_A_d, pcs_addr_B_d, pcs_addr_C_d,
         addr_A: lift_unpacked_mle_coeffs(&addr_A),
         addr_B: lift_unpacked_mle_coeffs(&addr_B), 
         addr_C: lift_unpacked_mle_coeffs(&addr_C),
-
         addr_A_d: lift_subfield_matrix_elements(&addr_A_d),
         addr_B_d: lift_subfield_matrix_elements(&addr_B_d),
         addr_C_d: lift_subfield_matrix_elements(&addr_C_d),
-
-
         q_m: lift_unpacked_mle_coeffs(&q_m), 
-        m, n,
-        d,
+        m, n, d,
         _phantom: PhantomData 
     })
 }
