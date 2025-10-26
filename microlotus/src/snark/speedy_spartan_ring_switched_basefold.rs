@@ -171,7 +171,7 @@ mod tests {
             );
 
         let mut verifier_transcript = 
-            SpeedySpartanRingSwitchedBasefold::<F, K, MT, RingSwitchedBasefold<F, K, MT>>::prove_non_interactive_arithmetic(
+            SpeedySpartanRingSwitchedBasefold::<F, K, MT, RingSwitchedBasefold<F, K, MT>>::prove_non_interactive(
                 preprocessed_circuit.clone(),
                 &witness_lifted,
                 prover.rs_basefold_witness,

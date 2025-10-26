@@ -56,94 +56,8 @@ where
     /// The round message polynomial is returned as a vector univariate lagrange coefficients
     /// 
     /// currently set up for low to high folding
-    #[allow(non_snake_case)]
-    fn zerocheck_round_message_plonkish(
-        z_A: &[K], z_B: &[K], z_C: &[K], 
-        q_l: &[K], q_r: &[K], q_o: &[K], q_m: &[K], q_c: &[K],
-        eq_tau: &[K]
-    ) -> Vec<K> {
-        profile!("SpeedySpartan::zerocheck_round_message");
-
-        let n_half = z_A.len() >> 1;
-
-        let (mut g0, mut g1, mut g2, mut g3, mut g4) = (K::ZERO, K::ZERO, K::ZERO, K::ZERO, K::ZERO);
-        let (two, three, four) = (K::ONE + K::ONE, K::ONE + K::ONE + K::ONE, K::ONE + K::ONE + K::ONE + K::ONE);
-        for i in 0..n_half {
-            let (lo_idx, hi_idx) = (2*i, 2*i + 1);
-
-            // get lagrange coefficientss of each mle at hypercube vertices 2i and 2i+1 (hi/lo pairs)
-            let (z_A_lo, z_A_hi) = (z_A[lo_idx], z_A[hi_idx]);
-            let (z_B_lo, z_B_hi) = (z_B[lo_idx], z_B[hi_idx]);
-            let (z_C_lo, z_C_hi) = (z_C[lo_idx], z_C[hi_idx]);
-            let (q_l_lo, q_l_hi) = (q_l[lo_idx], q_l[hi_idx]);
-            let (q_r_lo, q_r_hi) = (q_r[lo_idx], q_r[hi_idx]);
-            let (q_o_lo, q_o_hi) = (q_o[lo_idx], q_o[hi_idx]);
-            let (q_m_lo, q_m_hi) = (q_m[lo_idx], q_m[hi_idx]);
-            let (q_c_lo, q_c_hi) = (q_c[lo_idx], q_c[hi_idx]);
-            let (eq_tau_lo, eq_tau_hi) = (eq_tau[lo_idx], eq_tau[hi_idx]);
-
-            // Form the multiplicative terms of f independently, then combine linearly
-            // f(x) =  q_l(x) * z_A(x) + q_r(x) * z_B(x) + q_o(x) * z_C(x) + q_m(x) * z_A(x) * z_B(x) + q_c(x)
-            //
-            // computing evaluations at 0,1 is straightforward because the mles are in a fixed canonical basis
-            // to compute the evaluations at 2,3, which are off the cube, we must interpolate each mle at the 
-            // challenge value, then combine the product of each to form the full evaluation
-
-            // g_left(x) = \sum_{x \in \{0, 1\}} q_l(z, x) * z_A(z, x)            
-            let g_left_at_0 = q_l_lo * z_A_lo;
-            let g_left_at_1 = q_l_hi * z_A_hi;
-            let g_left_at_2 = lerp(q_l_lo, q_l_hi, two) * lerp(z_A_lo, z_A_hi, two); // degree <= 2 
-            let g_left_at_3 = lerp(q_l_lo, q_l_hi, three) * lerp(z_A_lo, z_A_hi, three);
-            let g_left_at_4 = lerp(q_l_lo, q_l_hi, four) * lerp(z_A_lo, z_A_hi, four);
-
-            // g_right(x) = \sum_{x \in \{0, 1\}} q_r(z, x) * z_B(z, x)
-            let g_right_at_0 = q_r_lo * z_B_lo;
-            let g_right_at_1 = q_r_hi * z_B_hi;
-            let g_right_at_2 = lerp(q_r_lo, q_r_hi, two) * lerp(z_B_lo, z_B_hi, two); // degree <= 2 
-            let g_right_at_3 = lerp(q_r_lo, q_r_hi, three) * lerp(z_B_lo, z_B_hi, three);
-            let g_right_at_4 = lerp(q_r_lo, q_r_hi, four) * lerp(z_B_lo, z_B_hi, four);
-
-            // g_out(x) = \sum_{x \in \{0, 1\}} q_o(z, x) * z_C(z, x)
-            let g_out_at_0 = q_o_lo * z_C_lo;
-            let g_out_at_1 = q_o_hi * z_C_hi;
-            let g_out_at_2 = lerp(q_o_lo, q_o_hi, two) * lerp(z_C_lo, z_C_hi, two); // degree <= 2 
-            let g_out_at_3 = lerp(q_o_lo, q_o_hi, three) * lerp(z_C_lo, z_C_hi, three);
-            let g_out_at_4 = lerp(q_o_lo, q_o_hi, four) * lerp(z_C_lo, z_C_hi, four);
-
-            // g_mult(x) = \sum_{x \in \{0, 1\}} q_m(z, x) * z_A(z, x) * z_B(z, x)
-            let g_mult_at_0 = q_m_lo * z_A_lo * z_B_lo;
-            let g_mult_at_1 = q_m_hi * z_A_hi * z_B_hi;
-            let g_mult_at_2 = lerp(q_m_lo, q_m_hi, two) * lerp(z_A_lo, z_A_hi, two) * lerp(z_B_lo, z_B_hi, two); // degree <= 3
-            let g_mult_at_3 = lerp(q_m_lo, q_m_hi, three) * lerp(z_A_lo, z_A_hi, three) * lerp(z_B_lo, z_B_hi, three);
-            let g_mult_at_4 = lerp(q_m_lo, q_m_hi, four) * lerp(z_A_lo, z_A_hi, four) * lerp(z_B_lo, z_B_hi, four);
-
-            // g_const(x) = \sum_{x \in \{0, 1\}} q_c(z, x)
-            let g_const_at_0 = q_c_lo; 
-            let g_const_at_1 = q_c_hi;
-            let g_const_at_2 = lerp(q_c_lo, q_c_hi, two); // degree <= 1
-            let g_const_at_3 = lerp(q_c_lo, q_c_hi, three); 
-            let g_const_at_4 = lerp(q_c_lo, q_c_hi, four);
-
-            // g_eq_tau(x) = \sum_{x \in \{0, 1\}} eq_tau(z, x)
-            let g_eq_tau_at_0 = eq_tau_lo;
-            let g_eq_tau_at_1 = eq_tau_hi;
-            let g_eq_tau_at_2 = lerp(eq_tau_lo, eq_tau_hi, two); // degree <= 1
-            let g_eq_tau_at_3 = lerp(eq_tau_lo, eq_tau_hi, three);
-            let g_eq_tau_at_4 = lerp(eq_tau_lo, eq_tau_hi, four);
-
-            // The overall g(x) is the linear combination g_left(x) + g_right(x) + g_out(x) + g_mult(x) + g_const(x)
-            // once we have constructed the mutliplicative terms, then we can combine them linearly
-            g0 += g_eq_tau_at_0 * (g_left_at_0 + g_right_at_0 + g_out_at_0 + g_mult_at_0 + g_const_at_0);
-            g1 += g_eq_tau_at_1 * (g_left_at_1 + g_right_at_1 + g_out_at_1 + g_mult_at_1 + g_const_at_1);
-            g2 += g_eq_tau_at_2 * (g_left_at_2 + g_right_at_2 + g_out_at_2 + g_mult_at_2 + g_const_at_2);
-            g3 += g_eq_tau_at_3 * (g_left_at_3 + g_right_at_3 + g_out_at_3 + g_mult_at_3 + g_const_at_3);
-            g4 += g_eq_tau_at_4 * (g_left_at_4 + g_right_at_4 + g_out_at_4 + g_mult_at_4 + g_const_at_4);
-        }
-
-        vec![g0, g1, g2, g3, g4]
-    }
-
-    fn zerocheck_round_message_arithmetic(z_A: &[K], z_B: &[K], z_C: &[K], q_m: &[K], eq_tau: &[K]) -> Vec<K> {
+    
+    fn zerocheck_round_message(z_A: &[K], z_B: &[K], z_C: &[K], q_m: &[K], eq_tau: &[K]) -> Vec<K> {
         let n_half = z_A.len() >> 1;
         let (mut g0, mut g1, mut g2, mut g3, mut g4) = (K::ZERO, K::ZERO, K::ZERO, K::ZERO, K::ZERO);
     
@@ -185,7 +99,7 @@ where
     }
     
     #[allow(non_snake_case)]
-    fn prove_non_interactive_arithmetic(
+    fn prove_non_interactive(
         preprocessed_circuit: PreprocessedCircuit<'a, F, K, MT, PCS>,
         witness: &Vec<K>,
         pcs_witness: PCS,
@@ -194,21 +108,24 @@ where
 
         let mut transcript = preprocessed_circuit.transcript;
 
-        let (A, B, C) = (preprocessed_circuit.A, preprocessed_circuit.B, preprocessed_circuit.C);
+        // let (A, B, C) = (preprocessed_circuit.A, preprocessed_circuit.B, preprocessed_circuit.C);
         let pcs_A = preprocessed_circuit.pcs_addr_A;
         let pcs_B = preprocessed_circuit.pcs_addr_B;
         let pcs_C = preprocessed_circuit.pcs_addr_C;
 
-        let (m, n) = (A.len(), A[0].len()); // num constraints, num witness elms + io
+        let (addr_A, addr_B, addr_C) = (
+            preprocessed_circuit.addr_A, preprocessed_circuit.addr_B, preprocessed_circuit.addr_C);
+            
+        let (m, n) = (preprocessed_circuit.m, preprocessed_circuit.n); // num constraints, num witness elms + io
         let (s, s_prime) = (m.ilog2() as usize, n.ilog2() as usize);
 
         // verifier samples tau challenge for circuit satisfiability zerocheck
         let tau = transcript.sample_field_vector(s);
 
         // zA, zB, zC are virtual mles representing the matrix vector products Az, Bz, Cz
-        let mut zA = (0..m).map(|i| (0..n).fold(K::ZERO, |acc, j| acc + A[i][j] * witness[j])).collect::<Vec<K>>();
-        let mut zB = (0..m).map(|i| (0..n).fold(K::ZERO, |acc, j| acc + B[i][j] * witness[j])).collect::<Vec<K>>();
-        let mut zC = (0..m).map(|i| (0..n).fold(K::ZERO, |acc, j| acc + C[i][j] * witness[j])).collect::<Vec<K>>();
+        let mut zA = (0..m).map(|i| (0..n).fold(K::ZERO, |acc, j| acc + addr_A[i*n + j] * witness[j])).collect::<Vec<K>>();
+        let mut zB = (0..m).map(|i| (0..n).fold(K::ZERO, |acc, j| acc + addr_B[i*n + j] * witness[j])).collect::<Vec<K>>();
+        let mut zC = (0..m).map(|i| (0..n).fold(K::ZERO, |acc, j| acc + addr_C[i*n + j] * witness[j])).collect::<Vec<K>>();
 
         let mut eq_tau_fold = tensor_expand(&tau);
         let mut q_m_fold = preprocessed_circuit.q_m;
@@ -218,7 +135,7 @@ where
         let mut claim = K::ZERO;
         for i in 0..s {
             // compute the round message and write to transcript
-            let g = Self::zerocheck_round_message_arithmetic(&zA, &zB, &zC, &q_m_fold, &eq_tau_fold);
+            let g = Self::zerocheck_round_message(&zA, &zB, &zC, &q_m_fold, &eq_tau_fold);
             transcript.write_field_vec(&g);
             
             // sample challenge
@@ -239,9 +156,6 @@ where
         transcript.write_field_elm(zA[0]); // vA <- ~zA(r)
         transcript.write_field_elm(zB[0]); // vB <- ~zB(r)
         transcript.write_field_elm(zC[0]); // vC <- ~zC(r)
-
-        let (addr_A, addr_B, addr_C) = (
-            preprocessed_circuit.addr_A, preprocessed_circuit.addr_B, preprocessed_circuit.addr_C);
 
         // Next, engage in SHOUT protocol for read checking
         let shout_batched = SHOUTReadCheckBatched::new(
@@ -279,7 +193,7 @@ where
     ) -> Result<(), Error> {
         profile!("speedy_spartan::verify_non_interactive");
     
-        let (m, n) = (preprocessed_circuit.A.len(), preprocessed_circuit.A[0].len());  // num constraints, num witness elms + io
+        let (m, n) = (preprocessed_circuit.m, preprocessed_circuit.n);  // num constraints, num witness elms + io
         let (s, s_prime) = (m.ilog2() as usize, n.ilog2() as usize);
     
         // read the commitments made during the preprocessing phase
@@ -413,7 +327,7 @@ mod tests {
         let mut eq_tau_fold = eq_tau.clone();
 
         for i in 0..s {
-            let g = SpeedySpartanBasefold::<F, K, MT, Basefold<K, MT>>::zerocheck_round_message_arithmetic(&zA_fold, &zB_fold, &zC_fold, &q_m_fold, &eq_tau_fold);
+            let g = SpeedySpartanBasefold::<F, K, MT, Basefold<K, MT>>::zerocheck_round_message(&zA_fold, &zB_fold, &zC_fold, &q_m_fold, &eq_tau_fold);
             claim = check_round_msg_consistency_quartic(&g, claim, r[i]);
 
             fold_mle_low_to_high(&mut zA_fold, r[i]);

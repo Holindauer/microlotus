@@ -3,7 +3,7 @@ use crate::{
     core::{transcript::ProverTranscript, utils::{flatten_matrix, Error}},
     iopp::{merkle_tree::MerkleTree, random_foldable_code::RandomFoldableCode},
     snark::{circuit::Circuit},
-    pcs::{basefold::Basefold, ring_switched_basefold::RingSwitchedBasefold, pcs::PCSProver, ring_switching::{pack_mle, lift_unpacked_mle_coeffs, lift_subfield_matrix_elements}},
+    pcs::{basefold::Basefold, ring_switched_basefold::RingSwitchedBasefold, pcs::PCSProver, ring_switching::{pack_mle, lift_unpacked_mle_coeffs}},
 };
 use std::{marker::PhantomData, usize};
 
@@ -27,10 +27,9 @@ where
     pub addr_A: Vec<K>,
     pub addr_B: Vec<K>,
     pub addr_C: Vec<K>,
-    pub A: Vec<Vec<K>>,
-    pub B: Vec<Vec<K>>,
-    pub C: Vec<Vec<K>>,
     pub q_m: Vec<K>,
+    pub m: usize,
+    pub n: usize,
     _phantom: PhantomData<&'a (F, MT)>,
 }
 
@@ -53,8 +52,8 @@ where
 {
     let mut transcript = ProverTranscript::<K>::new(0u64);
 
-    let (A, B, C) = (circuit.A, circuit.B, circuit.C); 
-    let q_m = circuit.q_m;
+    let (A, B, C, q_m) = (circuit.A, circuit.B, circuit.C, circuit.q_m); 
+    let (m, n) = (A.len(), A[0].len());  // num constraints, num witness elms + io
 
     // TODO, unnecessary clone, an algorithm change can eliminate the need to store M and addr_M
     let (addr_A, addr_B, addr_C) = (flatten_matrix(&A), flatten_matrix(&B), flatten_matrix(&C)); 
@@ -71,9 +70,8 @@ where
     Ok(PreprocessedCircuit { 
         transcript, 
         pcs_addr_A, pcs_addr_B, pcs_addr_C, 
-        addr_A, addr_B, addr_C,
-        A, B, C,
-        q_m,
+        addr_A, addr_B, addr_C, q_m,
+        m, n,
         _phantom: PhantomData 
     })
 }
@@ -98,8 +96,8 @@ where
     let mut transcript = ProverTranscript::<K>::new(0u64);
 
     // get polynomials/matrices from arithmetized circuit
-    let (A, B, C) = (circuit.A, circuit.B, circuit.C); 
-    let q_m = circuit.q_m;
+    let (A, B, C, q_m) = (circuit.A, circuit.B, circuit.C, circuit.q_m); 
+    let (m, n) = (A.len(), A[0].len());  // num constraints, num witness elms + io
 
     // compute address polynomials d=1
     // TODO this memory allocation is unnecessary, we can compute the address polynomials on the fly
@@ -121,10 +119,8 @@ where
         addr_A: lift_unpacked_mle_coeffs(&addr_A),
         addr_B: lift_unpacked_mle_coeffs(&addr_B), 
         addr_C: lift_unpacked_mle_coeffs(&addr_C),
-        A: lift_subfield_matrix_elements(&A), 
-        B: lift_subfield_matrix_elements(&B), 
-        C: lift_subfield_matrix_elements(&C), 
         q_m: lift_unpacked_mle_coeffs(&q_m), 
+        m, n,
         _phantom: PhantomData 
     })
 }
