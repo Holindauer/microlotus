@@ -34,22 +34,6 @@ where
     const RELATIVE_DEGREE: usize = 1 << K::LOG_DEGREE;
     const KAPPA: usize = K::LOG_DEGREE;
 
-    pub fn new(
-        small_field_log_n: usize,
-        inv_log_rate: usize,
-        num_fri_queries: usize,
-    ) -> Self {
-        Self {
-            packed_mle: None,   
-            eval_point: None,
-            eval_claim: None,
-            small_field_log_n,
-            inv_log_rate,
-            num_fri_queries,
-            basefold_prover: None, // wait to create basefold prover util commitment is made
-            _phantom: PhantomData,
-        }
-    }
 
     // partially evaluate the small field mle at the upper variables
     pub fn compute_s_hat_v(subfield_mle: &[F], eval_point_upper: &[K], log_n: usize) -> Vec<K> {
@@ -80,6 +64,20 @@ where
     K: Field + ExtensionField<F>,
     MT: MerkleTree,
 {
+    // small field log n refers to the size of the subfield mle of the overall pcs proof, not the packed mle
+    fn new(small_field_log_n: usize, inv_log_rate: usize, num_fri_queries: usize) -> Self {
+        Self {
+            packed_mle: None,   
+            eval_point: None,
+            eval_claim: None,
+            small_field_log_n,
+            inv_log_rate,
+            num_fri_queries,
+            basefold_prover: None, // wait to create basefold prover util commitment is made
+            _phantom: PhantomData,
+        }
+    }
+
     fn commit(
         &mut self, 
         packed_mle: &Vec<K>, 
@@ -107,10 +105,6 @@ where
 
     fn set_eval_claim(&mut self, eval_claim: K) {
         self.eval_claim = Some(eval_claim);
-    }
-
-    fn setup_sumcheck(&mut self, _eval_claim: K, _mle: Vec<K>, _transparent_mle: Vec<K>) { 
-        unimplemented!(); 
     }
     
     /// prove ring switched pcs non-interactively. Assumes commitment has already been made
@@ -173,6 +167,9 @@ where
 
         Ok(())
     }
+
+    // not necessary for this protocol
+    fn setup_sumcheck(&mut self, _e: K, _m: Vec<K>, _t: Vec<K>) { unimplemented!(); }
 }
 
 // Returns the verified eval claim if successful, otherwise returns an error

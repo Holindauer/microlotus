@@ -9,12 +9,11 @@ where
     F: Field,
     MT: MerkleTree,
 {
+    // Sets parameters for pcs protocol. No writes to the transcript occur.
+    fn new(log_n: usize, inv_log_rate: usize, num_fri_queries: usize) -> Self;
+
     /// Commit to the provided mle
-    fn commit(&mut self,
-        mle: &Vec<F>,
-        encoding_scheme: &'a RandomFoldableCode<F>,
-        transcript: &mut ProverTranscript<F>,
-    ) -> Result<(), Error>;
+    fn commit(&mut self, mle: &Vec<F>, encoding_scheme: &'a RandomFoldableCode<F>, transcript: &mut ProverTranscript<F>) -> Result<(), Error>;
     
     // For modularity, the eval claim, mle, and eval point can be set up independently, or all at 
     // once if an inner product argument is being made (for example: basefold).
@@ -23,9 +22,9 @@ where
     fn set_eval_point(&mut self, eval_point: Vec<F>);
     fn setup_sumcheck(&mut self, eval_claim: F, mle: Vec<F>, transparent_mle: Vec<F>);
 
+    fn prove_non_interactive(self, transcript: &mut ProverTranscript<F>) -> Result<(), Error>;
+
     fn read_commitment(transcript: &mut VerifierTranscript<F>) -> Result<KeccakDigest, Error> {
         Ok(KeccakDigest(transcript.read_bytes().try_into().unwrap()))
     }
-
-    fn prove_non_interactive(self, transcript: &mut ProverTranscript<F>) -> Result<(), Error>;
 }

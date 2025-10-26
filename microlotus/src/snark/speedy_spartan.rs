@@ -100,42 +100,34 @@ where
     
     #[allow(non_snake_case)]
     fn prove_non_interactive(
-        preprocessed_circuit: PreprocessedCircuit<'a, F, K, MT, PCS>,
+        c: PreprocessedCircuit<'a, F, K, MT, PCS>,
         witness: &Vec<K>,
         pcs_witness: PCS,
     ) -> Result<VerifierTranscript<K>, Error> {
         profile!("SpeedySpartanProver::prove_non_interactive");
 
-        let mut transcript = preprocessed_circuit.transcript;
-
-        // let (A, B, C) = (preprocessed_circuit.A, preprocessed_circuit.B, preprocessed_circuit.C);
-        let pcs_A = preprocessed_circuit.pcs_addr_A;
-        let pcs_B = preprocessed_circuit.pcs_addr_B;
-        let pcs_C = preprocessed_circuit.pcs_addr_C;
-
-        let (addr_A, addr_B, addr_C) = (
-            preprocessed_circuit.addr_A, preprocessed_circuit.addr_B, preprocessed_circuit.addr_C);
-            
-        let (m, n) = (preprocessed_circuit.m, preprocessed_circuit.n); // num constraints, num witness elms + io
+        // retrieve parameters from preprocessed circuit
+        let mut transcript = c.transcript;
+        let (pcs_A, pcs_B, pcs_C) = (c.pcs_addr_A, c.pcs_addr_B, c.pcs_addr_C);
+        let (addr_A, addr_B, addr_C, mut q_m) = (c.addr_A, c.addr_B, c.addr_C, c.q_m);
+        let (m, n) = (c.m, c.n); // num constraints, num witness elms + io
         let (s, s_prime) = (m.ilog2() as usize, n.ilog2() as usize);
-
-        // verifier samples tau challenge for circuit satisfiability zerocheck
-        let tau = transcript.sample_field_vector(s);
 
         // zA, zB, zC are virtual mles representing the matrix vector products Az, Bz, Cz
         let mut zA = (0..m).map(|i| (0..n).fold(K::ZERO, |acc, j| acc + addr_A[i*n + j] * witness[j])).collect::<Vec<K>>();
         let mut zB = (0..m).map(|i| (0..n).fold(K::ZERO, |acc, j| acc + addr_B[i*n + j] * witness[j])).collect::<Vec<K>>();
         let mut zC = (0..m).map(|i| (0..n).fold(K::ZERO, |acc, j| acc + addr_C[i*n + j] * witness[j])).collect::<Vec<K>>();
 
-        let mut eq_tau_fold = tensor_expand(&tau);
-        let mut q_m_fold = preprocessed_circuit.q_m;
+        // verifier samples tau challenge for circuit satisfiability zerocheck
+        let tau = transcript.sample_field_vector(s);
+        let mut eq_tau = tensor_expand(&tau);
 
         // Invoking the zerocheck protocol on f(x) eq_tau(x) = c demonstrates that the circuit is valid at every gate. 
         let mut r = Vec::with_capacity(s);
         let mut claim = K::ZERO;
         for i in 0..s {
             // compute the round message and write to transcript
-            let g = Self::zerocheck_round_message(&zA, &zB, &zC, &q_m_fold, &eq_tau_fold);
+            let g = Self::zerocheck_round_message(&zA, &zB, &zC, &q_m, &eq_tau);
             transcript.write_field_vec(&g);
             
             // sample challenge
@@ -148,8 +140,8 @@ where
             fold_mle_low_to_high(&mut zA, r[i]);
             fold_mle_low_to_high(&mut zB, r[i]);
             fold_mle_low_to_high(&mut zC, r[i]);
-            fold_mle_low_to_high(&mut q_m_fold, r[i]);
-            fold_mle_low_to_high(&mut eq_tau_fold, r[i]);
+            fold_mle_low_to_high(&mut q_m, r[i]);
+            fold_mle_low_to_high(&mut eq_tau, r[i]);
         }
 
         // write vA, vB, vC to transcript
@@ -162,23 +154,17 @@ where
             addr_A.clone(), addr_B.clone(), addr_C.clone(), s_prime, s, witness.clone(), zA[0], zB[0], zC[0], r
         );
 
-        let (
-            r_address, 
-            r_cycle, 
-            addr_A_at_r_address_cycle, 
-            addr_B_at_r_address_cycle, 
-            addr_C_at_r_address_cycle, 
-            witness_at_r_address
-        ) = shout_batched.prove_non_interactive(&mut transcript)?;
+        // addr polynomials opened at (r_addr, r_cycle), witness opened at r_addr
+        let (r_address, r_cycle, addr_A_opening, addr_B_opening, addr_C_opening, witness_opening) = 
+            shout_batched.prove_non_interactive(&mut transcript)?;
         
-        let mut r_addr_cycle = r_address.clone();
-        r_addr_cycle.extend(r_cycle.clone());
+        let r_addr_cycle = r_address.iter().chain(r_cycle.iter()).cloned().collect::<Vec<_>>();
 
         // TODO can the addr_M openings somehow be batched?
-        Self::prove_opening(addr_A_at_r_address_cycle, addr_A, &r_addr_cycle, pcs_A, &mut transcript)?;
-        Self::prove_opening(addr_B_at_r_address_cycle, addr_B, &r_addr_cycle, pcs_B, &mut transcript)?;
-        Self::prove_opening(addr_C_at_r_address_cycle, addr_C, &r_addr_cycle, pcs_C, &mut transcript)?;
-        Self::prove_opening(witness_at_r_address, witness.to_vec(), &r_address, pcs_witness, &mut transcript)?;
+        Self::prove_opening(addr_A_opening, addr_A, &r_addr_cycle, pcs_A, &mut transcript)?;
+        Self::prove_opening(addr_B_opening, addr_B, &r_addr_cycle, pcs_B, &mut transcript)?;
+        Self::prove_opening(addr_C_opening, addr_C, &r_addr_cycle, pcs_C, &mut transcript)?;
+        Self::prove_opening(witness_opening, witness.to_vec(), &r_address, pcs_witness, &mut transcript)?;
 
         Ok(transcript.to_verifier())
     }
