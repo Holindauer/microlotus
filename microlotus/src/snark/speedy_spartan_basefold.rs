@@ -119,7 +119,7 @@ mod tests {
     const INV_LOG_RATE: usize = 1;
     const NUM_FRI_QUERIES: usize = 10;
 
-    fn run_snark_proof_and_verify_arithmetic(circuit: Circuit<K>) {
+    fn run_snark_proof_and_verify_arithmetic(circuit: Circuit<K>, d: usize) {
         let mut rng = StdRng::seed_from_u64(0u64);
 
         let fri_log_size = (circuit.A.len().ilog2() as usize) * 2; // Do we need 2 rfc instances here for both w and addr_M ?
@@ -135,6 +135,7 @@ mod tests {
                 circuit.clone(), 
                 INV_LOG_RATE, 
                 NUM_FRI_QUERIES, 
+                d,
                 &encoding_scheme_address
             ).unwrap();
 
@@ -162,13 +163,13 @@ mod tests {
     }
 
     #[test]
-    fn test_speedy_spartan_arithmetic_basefold_valid_proof() {
-        run_snark_proof_and_verify_arithmetic(example_circuit_valid::<K>());
+    fn test_speedy_spartan_arithmetic_basefold_d1_valid_proof() {
+        run_snark_proof_and_verify_arithmetic(example_circuit_valid::<K>(), 1);
     }
 
     #[test]
     #[should_panic]
     fn test_speedy_spartan_arithmetic_basefold_invalid_proof() {
-        run_snark_proof_and_verify_arithmetic(example_circuit_invalid::<K>());
+        run_snark_proof_and_verify_arithmetic(example_circuit_invalid::<K>(), 1);
     }
 }

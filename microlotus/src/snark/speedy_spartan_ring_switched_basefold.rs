@@ -135,7 +135,7 @@ mod tests {
     const N_GATES_EXCLUDING_IO: usize = N_GATES - NUM_IO_GATES;
 
     // TODO make generic for pcs
-    fn run_snark_proof_and_verify(circuit: Circuit<F>) {
+    fn run_snark_proof_and_verify(circuit: Circuit<F>, d: usize) {
         let mut rng = StdRng::seed_from_u64(0u64);
 
         // Calculate the packed dimensions for address poly
@@ -154,6 +154,7 @@ mod tests {
                 circuit.clone(), 
                 INV_LOG_RATE, 
                 NUM_FRI_QUERIES, 
+                d,
                 &encoding_scheme_address
             ).unwrap();
 
@@ -210,12 +211,12 @@ mod tests {
 
     #[test]
     fn test_speedy_spartan_ring_switched_basefold_valid_proof() {
-        run_snark_proof_and_verify(example_subfield_circuit_valid_big::<F>());
+        run_snark_proof_and_verify(example_subfield_circuit_valid_big::<F>(), 1);
     }
 
     #[test]
     #[should_panic]
     fn test_speedy_spartan_ring_switched_basefold_invalid_proof() {
-        run_snark_proof_and_verify(example_subfield_circuit_invalid_big::<F>());
+        run_snark_proof_and_verify(example_subfield_circuit_invalid_big::<F>(), 1);
     }
 }

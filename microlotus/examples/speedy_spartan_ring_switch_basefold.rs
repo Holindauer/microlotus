@@ -38,6 +38,7 @@ fn main() {
     let n_gates = 1 << args.log_n_gates;
     let n_gates_excluding_io = n_gates - args.num_io_gates;
 
+    let d = 1;
 
     // IO gates
     let mut gates = vec![Gate::<F>::io(F::ONE), Gate::<F>::io(F::random(&mut rng))];
@@ -69,6 +70,7 @@ fn main() {
             circuit.clone(), 
             args.inv_log_rate, 
             args.num_fri_queries, 
+            d,
             &encoding_scheme_address
         ).unwrap();
     drop(_span);

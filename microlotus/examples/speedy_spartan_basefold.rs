@@ -35,6 +35,8 @@ type MT = MerkleTreeKeccak;
 fn main() {
     let args = Args::parse();
     
+    let d = 1;
+
     let n_gates = 1 << args.log_n_gates;
     let n_gates_excluding_io = n_gates - args.num_io_gates;
     
@@ -69,6 +71,7 @@ fn main() {
             circuit.clone(), 
             args.inv_log_rate, 
             args.num_fri_queries, 
+            d,
             &encoding_scheme_address
         ).unwrap();
 

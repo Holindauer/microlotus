@@ -171,7 +171,7 @@ where
 
     #[allow(non_snake_case)]
     fn verify_non_interactive_arithmetic(
-        preprocessed_circuit: PreprocessedCircuit<'a, F, K, MT, PCS>,
+        circuit: PreprocessedCircuit<'a, F, K, MT, PCS>,
         transcript: &mut VerifierTranscript<K>,
         num_fri_queries: usize,
         encoding_scheme_witness: &RandomFoldableCode<K>,
@@ -179,8 +179,14 @@ where
     ) -> Result<(), Error> {
         profile!("speedy_spartan::verify_non_interactive");
     
-        let (m, n) = (preprocessed_circuit.m, preprocessed_circuit.n);  // num constraints, num witness elms + io
+        let (m, n) = (circuit.m, circuit.n);  // num constraints, num witness elms + io
         let (s, s_prime) = (m.ilog2() as usize, n.ilog2() as usize);
+        let d = circuit.d;
+
+        // read the commitments made to each of the d addr_A_i, addr_B_i, addr_C_i polynomials
+        let addr_A_d_commits = (0..d).map(|i| PCS::read_commitment(transcript).unwrap()).collect::<Vec<_>>();
+        let addr_B_d_commits = (0..d).map(|i| PCS::read_commitment(transcript).unwrap()).collect::<Vec<_>>();
+        let addr_C_d_commits = (0..d).map(|i| PCS::read_commitment(transcript).unwrap()).collect::<Vec<_>>();
     
         // read the commitments made during the preprocessing phase
         let addr_A_commit = PCS::read_commitment(transcript)?;
@@ -212,7 +218,7 @@ where
     
         // query the q wiring polynomials and eq_tau at r
         let eq_r = tensor_expand(&r);
-        let vm = inner_product(&eq_r, &preprocessed_circuit.q_m);
+        let vm = inner_product(&eq_r, &circuit.q_m);
         let e = inner_product(&eq_r, &eq_tau);
     
         // verify the zerocheck claim is consistent with the circuit wiring
