@@ -3,7 +3,7 @@ use crate::{
     core::{transcript::ProverTranscript, utils::{flatten_matrix, Error, d_dim_one_hot_matrix}},
     iopp::{merkle_tree::MerkleTree, random_foldable_code::RandomFoldableCode},
     snark::{circuit::Circuit},
-    pcs::{basefold::Basefold, ring_switched_basefold::RingSwitchedBasefold, pcs::PCSProver, ring_switching::{pack_mle, lift_unpacked_mle_coeffs}},
+    pcs::{basefold::Basefold, ring_switched_basefold::RingSwitchedBasefold, pcs::PCSProver, ring_switching::{pack_mle, lift_unpacked_mle_coeffs, lift_subfield_matrix_elements}},
 };
 use std::{marker::PhantomData, usize};
 
@@ -31,9 +31,18 @@ where
     pub pcs_addr_B_d: Vec<PCS>,
     pub pcs_addr_C_d: Vec<PCS>,
 
+
+    // TODO rm later
     pub addr_A: Vec<K>,
     pub addr_B: Vec<K>,
     pub addr_C: Vec<K>,
+
+
+    pub addr_A_d: Vec<Vec<K>>,
+    pub addr_B_d: Vec<Vec<K>>,
+    pub addr_C_d: Vec<Vec<K>>,
+
+
     pub q_m: Vec<K>,
     pub m: usize,
     pub n: usize,
@@ -83,7 +92,7 @@ where
     let (mut pcs_addr_A_d, mut pcs_addr_B_d, mut pcs_addr_C_d) = 
         (Vec::with_capacity(d), Vec::with_capacity(d), Vec::with_capacity(d));
 
-    for (addr_M_d, pcs_M_d) in [(addr_A_d, &mut pcs_addr_A_d), (addr_B_d, &mut pcs_addr_B_d), (addr_C_d, &mut pcs_addr_C_d)] {
+    for (addr_M_d, pcs_M_d) in [(&addr_A_d, &mut pcs_addr_A_d), (&addr_B_d, &mut pcs_addr_B_d), (&addr_C_d, &mut pcs_addr_C_d)] {
         // instanitate and commit to each of the d addr_M_i polynomials
         pcs_M_d.extend(
             (0..d).map(|i| {
@@ -93,9 +102,6 @@ where
             }).collect::<Vec<Basefold<'_, K, MT>>>()
         );
     }
-
-
-
 
 
     let mut pcs_addr_A = Basefold::<'_, K, MT>::new(log_n, inv_log_rate, num_fri_queries);
@@ -110,7 +116,9 @@ where
         transcript, 
         pcs_addr_A, pcs_addr_B, pcs_addr_C,  // TODO remove later
         pcs_addr_A_d, pcs_addr_B_d, pcs_addr_C_d,
-        addr_A, addr_B, addr_C, q_m,
+        addr_A, addr_B, addr_C, 
+        addr_A_d, addr_B_d, addr_C_d,
+        q_m,
         m, 
         n, 
         d,
@@ -160,7 +168,7 @@ where
     let (mut pcs_addr_A_d, mut pcs_addr_B_d, mut pcs_addr_C_d) = 
         (Vec::with_capacity(d), Vec::with_capacity(d), Vec::with_capacity(d));
 
-    for (addr_M_d, pcs_M_d) in [(addr_A_d, &mut pcs_addr_A_d), (addr_B_d, &mut pcs_addr_B_d), (addr_C_d, &mut pcs_addr_C_d)] {
+    for (addr_M_d, pcs_M_d) in [(&addr_A_d, &mut pcs_addr_A_d), (&addr_B_d, &mut pcs_addr_B_d), (&addr_C_d, &mut pcs_addr_C_d)] {
         // instanitate and commit to each of the d addr_M_i polynomials
         pcs_M_d.extend(
             (0..d).map(|i| {
@@ -193,9 +201,16 @@ where
         pcs_addr_B_d, 
         pcs_addr_C_d,
 
+
         addr_A: lift_unpacked_mle_coeffs(&addr_A),
         addr_B: lift_unpacked_mle_coeffs(&addr_B), 
         addr_C: lift_unpacked_mle_coeffs(&addr_C),
+
+        addr_A_d: lift_subfield_matrix_elements(&addr_A_d),
+        addr_B_d: lift_subfield_matrix_elements(&addr_B_d),
+        addr_C_d: lift_subfield_matrix_elements(&addr_C_d),
+
+
         q_m: lift_unpacked_mle_coeffs(&q_m), 
         m, n,
         d,

@@ -4,7 +4,7 @@ use crate::{
     iopp::{random_foldable_code::RandomFoldableCode, merkle_tree::{MerkleTree, KeccakDigest}},
 };
 
-pub trait PCSProver<'a, F, MT>
+pub trait PCSProver<'a, F, MT> : Clone
 where
     F: Field,
     MT: MerkleTree,

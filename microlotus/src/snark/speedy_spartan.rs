@@ -3,7 +3,7 @@ use crate::{
     sumcheck::sumcheck::check_round_msg_consistency_quartic,
     core::{transcript::{ProverTranscript, VerifierTranscript}, utils::{Error, tensor_expand, fold_mle_low_to_high, inner_product, lerp}},
     iopp::{merkle_tree::{MerkleTree, KeccakDigest}, random_foldable_code::RandomFoldableCode},
-    snark::{shout_batched::SHOUTReadCheckBatched, preprocessor::PreprocessedCircuit},
+    snark::{shout_batched::SHOUTReadCheckBatched, preprocessor::PreprocessedCircuit, shout::r_address_chunks_lsb},
     pcs::pcs::PCSProver,
     profile,
 };
@@ -110,7 +110,7 @@ where
         let mut transcript = c.transcript;
         let (pcs_A, pcs_B, pcs_C) = (c.pcs_addr_A, c.pcs_addr_B, c.pcs_addr_C);
         let (addr_A, addr_B, addr_C, mut q_m) = (c.addr_A, c.addr_B, c.addr_C, c.q_m);
-        let (m, n) = (c.m, c.n); // num constraints, num witness elms + io
+        let (m, n, d) = (c.m, c.n, c.d); // num constraints, num witness elms + io
         let (s, s_prime) = (m.ilog2() as usize, n.ilog2() as usize);
 
         // zA, zB, zC are virtual mles representing the matrix vector products Az, Bz, Cz
@@ -160,11 +160,38 @@ where
         
         let r_addr_cycle = r_address.iter().chain(r_cycle.iter()).cloned().collect::<Vec<_>>();
 
+
         // TODO can the addr_M openings somehow be batched?
         Self::prove_opening(addr_A_opening, addr_A, &r_addr_cycle, pcs_A, &mut transcript)?;
         Self::prove_opening(addr_B_opening, addr_B, &r_addr_cycle, pcs_B, &mut transcript)?;
         Self::prove_opening(addr_C_opening, addr_C, &r_addr_cycle, pcs_C, &mut transcript)?;
         Self::prove_opening(witness_opening, witness.to_vec(), &r_address, pcs_witness, &mut transcript)?;
+
+
+
+
+        let r_address_chunks = r_address_chunks_lsb::<K>(&r_address, s_prime, d);
+
+        // point to open for each addr_M_i poly
+        let mut addr_M_eval_points = Vec::with_capacity(d);
+        for i in 0..d {
+            // concat r_address and r_cycle chunks
+            let mut eval_point = r_address_chunks[i].clone();
+            eval_point.extend(&r_cycle);
+            addr_M_eval_points.push(eval_point);
+        }
+
+        // TODO at some point replace this with something more succinct, if possible in the sumcheck computation
+        let eq_r_addr_i_cycle = (0..d).map(|i| tensor_expand(&addr_M_eval_points[i])).collect::<Vec<_>>();
+        let addr_A_d_openings = (0..d).map(|i| inner_product(&eq_r_addr_i_cycle[i], &c.addr_A_d[i])).collect::<Vec<_>>();
+        let addr_B_d_openings = (0..d).map(|i| inner_product(&eq_r_addr_i_cycle[i], &c.addr_B_d[i])).collect::<Vec<_>>();
+        let addr_C_d_openings = (0..d).map(|i| inner_product(&eq_r_addr_i_cycle[i], &c.addr_C_d[i])).collect::<Vec<_>>();
+        
+        for i in 0..d {
+            Self::prove_opening(addr_A_d_openings[i], c.addr_A_d[i].clone(), &addr_M_eval_points[i], c.pcs_addr_A_d[i].clone(), &mut transcript)?;
+            Self::prove_opening(addr_B_d_openings[i], c.addr_B_d[i].clone(), &addr_M_eval_points[i], c.pcs_addr_B_d[i].clone(), &mut transcript)?;
+            Self::prove_opening(addr_C_d_openings[i], c.addr_C_d[i].clone(), &addr_M_eval_points[i], c.pcs_addr_C_d[i].clone(), &mut transcript)?;
+        }
 
         Ok(transcript.to_verifier())
     }
@@ -184,9 +211,9 @@ where
         let d = circuit.d;
 
         // read the commitments made to each of the d addr_A_i, addr_B_i, addr_C_i polynomials
-        let addr_A_d_commits = (0..d).map(|i| PCS::read_commitment(transcript).unwrap()).collect::<Vec<_>>();
-        let addr_B_d_commits = (0..d).map(|i| PCS::read_commitment(transcript).unwrap()).collect::<Vec<_>>();
-        let addr_C_d_commits = (0..d).map(|i| PCS::read_commitment(transcript).unwrap()).collect::<Vec<_>>();
+        let addr_A_d_commits = (0..d).map(|_| PCS::read_commitment(transcript).unwrap()).collect::<Vec<_>>();
+        let addr_B_d_commits = (0..d).map(|_| PCS::read_commitment(transcript).unwrap()).collect::<Vec<_>>();
+        let addr_C_d_commits = (0..d).map(|_| PCS::read_commitment(transcript).unwrap()).collect::<Vec<_>>();
     
         // read the commitments made during the preprocessing phase
         let addr_A_commit = PCS::read_commitment(transcript)?;
@@ -240,6 +267,30 @@ where
             &r_cycle_address, s + s_prime, num_fri_queries, encoding_scheme_address, transcript, addr_C_commit)?;
         let z_opening = Self::verify_opening(
             &r_address, s_prime, num_fri_queries, encoding_scheme_witness, transcript, witness_commit)?;
+
+
+
+
+        let r_address_chunks = r_address_chunks_lsb::<K>(&r_address, s_prime, d);
+
+        // point to open for each addr_M_i poly
+        let mut addr_M_eval_points = Vec::with_capacity(d);
+        for i in 0..d {
+            // concat r_address and r_cycle chunks
+            let mut eval_point = r_address_chunks[i].clone();
+            eval_point.extend(&r_cycle);
+            addr_M_eval_points.push(eval_point);
+        }
+
+        let log_n = addr_M_eval_points[0].len();
+        for i in 0..d {
+            Self::verify_opening(
+                &addr_M_eval_points[i], log_n, num_fri_queries, encoding_scheme_address, transcript, addr_A_d_commits[i])?;
+            Self::verify_opening(
+                &addr_M_eval_points[i], log_n, num_fri_queries, encoding_scheme_address, transcript, addr_B_d_commits[i])?;
+            Self::verify_opening(
+                &addr_M_eval_points[i], log_n, num_fri_queries, encoding_scheme_address, transcript, addr_C_d_commits[i])?;
+        }
 
         let eq_r_cycle = tensor_expand(&r_cycle);
         let eq_r_at_r_cycle = inner_product(&eq_r, &eq_r_cycle);

@@ -2,7 +2,7 @@ use sha3::{Digest, Keccak256};
 use crate::profile;
 use rayon::prelude::*;
 
-pub trait MerkleTree {
+pub trait MerkleTree : Clone {
     type Digest;
 
     fn new() -> Self;

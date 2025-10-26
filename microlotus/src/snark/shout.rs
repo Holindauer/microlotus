@@ -206,6 +206,13 @@ impl <F: Field> SHOUTReadCheck<F> {
     }
 }
 
+// split r_address into d chunks aligned with shout sumcheck access pattern
+pub fn r_address_chunks_lsb<F: Field>(r_address: &[F], log_k: usize, d: usize) -> Vec<Vec<F>> {
+    debug_assert_eq!(r_address.len(), log_k);
+    debug_assert!(log_k % d == 0);
+    r_address.chunks(log_k / d).rev().map(|chunk| chunk.to_vec()).collect()
+}
+
 #[allow(non_snake_case)]
 #[cfg(test)]
 mod tests {
@@ -295,13 +302,6 @@ mod tests {
     fn test_shout_non_interactiv_d2_invalid() { run_shout_read_check_non_interactive(false, 2); }
     #[test] #[should_panic]
     fn test_shout_non_interactiv_d4_invalid() { run_shout_read_check_non_interactive(false, 4); }
-
-    // split r_address into d chunks aligned with shout sumcheck access pattern
-    fn r_address_chunks_lsb<F: Field>(r_address: &[F], log_k: usize, d: usize) -> Vec<Vec<F>> {
-        debug_assert_eq!(r_address.len(), log_k);
-        debug_assert!(log_k % d == 0);
-        r_address.chunks(log_k / d).rev().map(|chunk| chunk.to_vec()).collect()
-    }
 
     fn run_shout_algebra_general_d(valid_claim: bool,d: usize) {
         let mut rng = StdRng::seed_from_u64(0u64);

@@ -33,7 +33,8 @@ pub struct Basefold<'a, F: Field, MT: MerkleTree> {
     sumcheck: Option<MleCheckProver<F>>,
 }
 
-impl<'a, F: Field, MT: MerkleTree>PCSProver<'a, F, MT> for Basefold<'a, F, MT> {
+impl<'a, F: Field, MT: MerkleTree>PCSProver<'a, F, MT> for Basefold<'a, F, MT> 
+{
 
     fn new(log_n: usize, inv_log_rate: usize, num_fri_queries: usize) -> Self {
         Self { log_n, inv_log_rate, num_fri_queries, eval_claim: None, fri: None, sumcheck: None }
