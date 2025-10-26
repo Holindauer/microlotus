@@ -282,14 +282,18 @@ where
             addr_M_eval_points.push(eval_point);
         }
 
+
+        let mut addr_A_d_openings = Vec::with_capacity(d);
+        let mut addr_B_d_openings = Vec::with_capacity(d);
+        let mut addr_C_d_openings = Vec::with_capacity(d);
         let log_n = addr_M_eval_points[0].len();
         for i in 0..d {
-            Self::verify_opening(
-                &addr_M_eval_points[i], log_n, num_fri_queries, encoding_scheme_address, transcript, addr_A_d_commits[i])?;
-            Self::verify_opening(
-                &addr_M_eval_points[i], log_n, num_fri_queries, encoding_scheme_address, transcript, addr_B_d_commits[i])?;
-            Self::verify_opening(
-                &addr_M_eval_points[i], log_n, num_fri_queries, encoding_scheme_address, transcript, addr_C_d_commits[i])?;
+            addr_A_d_openings.push(Self::verify_opening(
+                &addr_M_eval_points[i], log_n, num_fri_queries, encoding_scheme_address, transcript, addr_A_d_commits[i])?);
+            addr_B_d_openings.push(Self::verify_opening(
+                &addr_M_eval_points[i], log_n, num_fri_queries, encoding_scheme_address, transcript, addr_B_d_commits[i])?);
+            addr_C_d_openings.push(Self::verify_opening(
+                &addr_M_eval_points[i], log_n, num_fri_queries, encoding_scheme_address, transcript, addr_C_d_commits[i])?);
         }
 
         let eq_r_cycle = tensor_expand(&r_cycle);
@@ -303,7 +307,16 @@ where
                 batching_scalars[2] * addr_C_opening
             ) * z_opening
         );
-    
+
+        assert_eq!(
+            claim, 
+            eq_r_at_r_cycle * (
+                batching_scalars[0] * (0..d).fold(K::ONE, |acc, i| acc * addr_A_d_openings[i]) +
+                batching_scalars[1] * (0..d).fold(K::ONE, |acc, i| acc * addr_B_d_openings[i]) +
+                batching_scalars[2] * (0..d).fold(K::ONE, |acc, i| acc * addr_C_d_openings[i])
+            ) * z_opening
+        );
+
         Ok(())
     }
 }
