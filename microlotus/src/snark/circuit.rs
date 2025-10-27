@@ -265,16 +265,12 @@ mod tests {
 
     #[test]
     fn test_circuit_false_asserts_fail() {
-        let mut rng = StdRng::seed_from_u64(0);
-
-        let gates: Vec<Gate<F>> = vec![
+        let circuit = Circuit::new( vec![
             Gate::<F>::input(F::ONE),   
             Gate::<F>::add(0, 0), 
             Gate::<F>::mul(1, 1),
             Gate::<F>::assert(2, F::ONE),
-        ];
-    
-        let circuit = Circuit::new(gates);
+        ]);
 
         assert!(!circuit_satisfiability_check(&circuit.A, &circuit.B, &circuit.C, &circuit.z, &circuit.q_m));
     }
