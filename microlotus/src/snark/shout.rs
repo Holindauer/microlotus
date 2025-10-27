@@ -257,7 +257,8 @@ mod tests {
 
         // prove 
         let mut prover_transcript = ProverTranscript::<F>::new(0u64);
-        let (r_address, r_cycle, returned_tilde_ra_at_r_address_cycle, returned_tilde_val_at_r_address) = shout.prove_non_interactive(&mut prover_transcript).unwrap();
+        let (r_address, r_cycle, returned_tilde_ra_at_r_address_cycle, returned_tilde_val_at_r_address) = 
+            shout.prove_non_interactive(&mut prover_transcript).unwrap();
 
         // The prover is expected to prove these openings as well... But for this test we just 
         // assume this is these are correct. This is done in the speedy spartan snark context
@@ -403,7 +404,8 @@ mod tests {
             for i in 0..d {
                 // ith d-dim one hot row component
                 let row = &addr_M_d[i][j_idx * m .. (j_idx + 1) * m]; 
-                // Compute inner product <addr_{M,i}(·,j), eq_{r^(i)}>
+
+                // Compute inner product addr_{M,i}(·,j) with eq_{r^(i)}
                 row_product *= (0..m).fold(F::ZERO, |acc, u| {
                     // evaluate the eq specialized at the ith chunk of r_address
                     let eq_ri_chunk_at_u = r_address_chunks[i].iter().enumerate().fold(F::ONE, |w, (b, &rb)| {
@@ -576,4 +578,67 @@ mod tests {
         }
         assert_eq!(vA, rhsA);
     }
-}
+
+    
+    #[test]
+    fn test_opening_logic() {
+        let mut rng = StdRng::seed_from_u64(0u64);
+
+        let circuit = example_circuit_valid::<F>();
+        let d = 2;
+        let (k, t) = (circuit.A[0].len(), circuit.A.len());
+        let (log_k, log_t) = (k.ilog2() as usize, t.ilog2() as usize);
+
+        assert!(k.is_power_of_two() && t.is_power_of_two());
+        assert!(log_k % d == 0);
+
+        let val = circuit.z;
+
+        // ra in d=1 context
+        let ra = flatten_matrix(&circuit.A);
+
+        // ra in d>=1 context
+        let M_d = d_dim_one_hot_matrix::<F>(&circuit.raw_addresses_A, k, d);
+        let ra_i = (0..d).map(|i| flatten_matrix(&M_d[i])).collect::<Vec<Vec<F>>>();
+
+
+        // sample random eval points
+        let r_address = (0..log_k).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
+        let r_cycle_prime = (0..log_t).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
+
+        // full eval point for addr_M in d=1 context
+        let mut r_addr_concat_cycle_prime = r_address.clone();
+        r_addr_concat_cycle_prime.extend(r_cycle_prime.clone());
+
+        // addr_M(r_addr, r_cycle) in d=1 context
+        let inner_product_r_addr_concat_cycle_prime = 
+            inner_product(&tensor_expand(&r_addr_concat_cycle_prime), &ra);
+
+        // d chunks of r_address in d>=1 context
+        let r_addr_chunks = r_address.chunks(log_k / d).collect::<Vec<&[F]>>();
+
+        // evals of ra_i in d>=1 context
+        let mut ra_i_evals = vec![];
+        for (i, chunk) in r_addr_chunks.iter().enumerate() {
+            let mut r_addr_i_concat_cycle_prime = chunk.to_vec();
+            r_addr_i_concat_cycle_prime.extend(r_cycle_prime.clone());
+
+            ra_i_evals.push(
+                inner_product(&tensor_expand(&r_addr_i_concat_cycle_prime), &ra_i[i])
+            );
+        }
+
+        // compute the combined product of each ra_i eval
+        let mut prod = F::ONE;
+        for i in 0..d {
+            prod *= ra_i_evals[i];
+        }
+        let val_at_r_address = inner_product(&tensor_expand(&r_address), &val);
+
+        // check these values are the same
+        let product_strategy = prod * val_at_r_address;
+        let d1_strategy = inner_product_r_addr_concat_cycle_prime * val_at_r_address;
+
+        assert_eq!(product_strategy, d1_strategy);
+    }
+}    
