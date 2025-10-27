@@ -122,13 +122,16 @@ mod tests {
     fn run_snark_proof_and_verify(circuit: Circuit<K>, d: usize) {
         let mut rng = StdRng::seed_from_u64(0u64);
 
-        let fri_log_size = (circuit.A.len().ilog2() as usize) * 2; // Do we need 2 rfc instances here for both w and addr_M ?
+        let (m, n) = (circuit.A.len(), circuit.A[0].len()); // num constraints, num witness elms + io
+        let (log_t, log_k) = (m.ilog2() as usize, n.ilog2() as usize); 
+        assert!(log_k % d == 0);
 
-        // TODO, the current rfc encode function assumes the input is always the max log size, this is why two rfc instances 
-        // are used here. But this can be fixed by reinterpretting the recursion level dynamically within the encoding function 
-        // so that we can just use one rfc instance.
-        let encoding_scheme_address = RandomFoldableCode::new(fri_log_size, INV_LOG_RATE, &mut rng);
-        let encoding_scheme_witness = RandomFoldableCode::new(fri_log_size / 2, INV_LOG_RATE, &mut rng);
+        let log_k_per_chunk = log_k / d;
+        let log_witness = n.ilog2() as usize;  // log of witness MLE arity
+        let log_addr_total = log_t + log_k_per_chunk;
+
+        let encoding_scheme_address = RandomFoldableCode::new(log_addr_total, INV_LOG_RATE, &mut rng);
+        let encoding_scheme_witness = RandomFoldableCode::new(log_witness, INV_LOG_RATE, &mut rng);
 
         let mut preprocessed_circuit: PreprocessedCircuit<F, K, MT, Basefold<K, MT>> = 
             preprocess_circuit_basefold::<F, K, MT, Basefold<K, MT>>(

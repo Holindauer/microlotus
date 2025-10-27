@@ -6,6 +6,7 @@ use crate::{
     pcs::{basefold::Basefold, ring_switched_basefold::RingSwitchedBasefold, pcs::PCSProver, ring_switching::{pack_mle, lift_unpacked_mle_coeffs, lift_subfield_matrix_elements}},
 };
 use std::{marker::PhantomData, usize};
+use rand::{rngs::StdRng, SeedableRng};
 
 /// The SpeedySpartan preprocessing phase happens prior to online proof generation and
 /// is responsible for making commitments to the arithmetized circuit polynomials.
@@ -38,7 +39,22 @@ where
     pub m: usize,
     pub n: usize,
     pub d: usize,
+    pub log_witness: usize,            // log of witness MLE arity
+    pub log_t: usize,                  // log T (cycle bits)
+    pub log_k_per_chunk: usize,        // log K / d (per address chunk)
     _phantom: PhantomData<&'a (F, MT)>,
+}
+
+impl<'a, F, K, MT, PCS> PreprocessedCircuit<'a, F, K, MT, PCS> 
+where
+    F: Field,
+    K: ExtensionField<F> + Field,
+    MT: MerkleTree,
+    PCS: PCSProver<'a, K, MT>,
+{
+    pub fn log_addr_total(&self) -> usize {
+        self.log_t + self.log_k_per_chunk
+    }
 }
 
 /// Makes commitments to the the arithmetized circuit polynomials. Returns a prover
@@ -65,10 +81,14 @@ where
     let (m, n) = (A.len(), A[0].len());  // num constraints, num witness elms + io
 
     let (addr_A, addr_B, addr_C) = (flatten_matrix(&A), flatten_matrix(&B), flatten_matrix(&C)); 
-    let log_n = addr_A.len().ilog2() as usize;
+    let _log_n = addr_A.len().ilog2() as usize;
 
-
-
+    // Derive PCS arities for general-d
+    let log_t = m.ilog2() as usize;  // log T (cycle bits)
+    let log_k = n.ilog2() as usize;  // log K (address table size)
+    assert!(log_k % d == 0, "log_k must be divisible by d for general-d address chunks");
+    let log_k_per_chunk = log_k / d;
+    let log_witness = n.ilog2() as usize;  // log of witness MLE arity
 
     // one hot matrices for each read access pattern in A B C
     let A_d = d_dim_one_hot_matrix::<K>(&circuit.raw_addresses_A, m, d);
@@ -87,7 +107,8 @@ where
         // instanitate and commit to each of the d addr_M_i polynomials
         pcs_M_d.extend(
             (0..d).map(|i| {
-                let mut pcs = Basefold::<'_, K, MT>::new(log_n, inv_log_rate, num_fri_queries);
+                println!("addr_M_d[i].len(): {:?}", addr_M_d[i].len().ilog2());
+                let mut pcs = Basefold::<'_, K, MT>::new(addr_A_d[0].len().ilog2() as usize, inv_log_rate, num_fri_queries);
                 pcs.commit(&addr_M_d[i], &random_foldable_code, &mut transcript).unwrap();
                 pcs
             }).collect::<Vec<Basefold<'_, K, MT>>>()
@@ -100,7 +121,12 @@ where
         addr_A, addr_B, addr_C, 
         addr_A_d, addr_B_d, addr_C_d,
         q_m,
-        m, n, d,
+        m, 
+        n, 
+        d,
+        log_witness,
+        log_t,
+        log_k_per_chunk,
         _phantom: PhantomData 
     })
 }
@@ -128,6 +154,13 @@ where
     // get polynomials/matrices from arithmetized circuit
     let (A, B, C, q_m) = (circuit.A, circuit.B, circuit.C, circuit.q_m); 
     let (m, n) = (A.len(), A[0].len());  // num constraints, num witness elms + io
+
+    // Derive PCS arities for general-d
+    let log_t = m.ilog2() as usize;  // log T (cycle bits)
+    let log_k = n.ilog2() as usize;  // log K (address table size)
+    assert!(log_k % d == 0, "log_k must be divisible by d for general-d address chunks");
+    let log_k_per_chunk = log_k / d;
+    let log_witness = n.ilog2() as usize;  // log of witness MLE arity
 
     // one hot matrices for each read access pattern in A B C
     let A_d = d_dim_one_hot_matrix::<F>(&circuit.raw_addresses_A, m, d);
@@ -169,6 +202,9 @@ where
         addr_C_d: lift_subfield_matrix_elements(&addr_C_d),
         q_m: lift_unpacked_mle_coeffs(&q_m), 
         m, n, d,
+        log_witness,
+        log_t,
+        log_k_per_chunk,
         _phantom: PhantomData 
     })
 }

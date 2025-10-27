@@ -380,7 +380,15 @@ mod tests {
         assert_eq!(final_sumcheck_claim, eq_r_at_r_cycle * tilde_ra_at_claim * z_at_claim);
     }
 
-    fn validate_opening_general_d(final_sumcheck_claim: F, addr_M_d: &Vec<Vec<F>>, tilde_val: &Vec<F>, eq_r: &Vec<F>, r_cycle: &Vec<F>, r_address: &Vec<F>, t: usize, log_k: usize, d: usize){
+    fn validate_opening_general_d(
+        final_sumcheck_claim: F, 
+        addr_M_d: &Vec<Vec<F>>, 
+        tilde_val: &Vec<F>, 
+        eq_r: &Vec<F>, 
+        r_cycle: &Vec<F>, 
+        r_address: &Vec<F>, 
+        t: usize, log_k: usize, d: usize
+    ){
         let eq_r_cycle = tensor_expand(&r_cycle);
         let r_address_chunks = r_address_chunks_lsb::<F>(r_address, log_k, d);
 
