@@ -2,7 +2,7 @@ use crate::{
     field::{Field, extension_field::ExtensionField},
     core::{transcript::ProverTranscript, utils::{flatten_matrix, Error}},
     iopp::{merkle_tree::MerkleTree, random_foldable_code::RandomFoldableCode},
-    snark::{circuit::Circuit},
+    compiler::circuit::Circuit,
     pcs::{basefold::Basefold, ring_switched_basefold::RingSwitchedBasefold, pcs::PCSProver, ring_switching::{pack_mle, lift_unpacked_mle_coeffs, lift_subfield_matrix_elements}},
 };
 use std::{marker::PhantomData, usize};

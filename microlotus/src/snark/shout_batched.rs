@@ -184,7 +184,7 @@ mod tests {
     use super::*;
     use rand::{rngs::StdRng, SeedableRng};
     use crate::{
-        snark::circuit::example_circuit_valid,
+        compiler::circuit::example_circuit_valid,
         field::{fermat::FermatPrimeField, fermat_tower::FermatTower, field::Field},
         core::utils::{tensor_expand, inner_product, flatten_matrix},
         iopp::{random_foldable_code::RandomFoldableCode},
