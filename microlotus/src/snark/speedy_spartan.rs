@@ -7,7 +7,6 @@ use crate::{
     pcs::pcs::PCSProver,
     profile,
 };
-use crate::sumcheck::sumcheck::check_round_msg_consistency_quadratic;
 
 /// SpeedySpartan SNARK prover trait
 #[allow(non_snake_case)]
@@ -18,7 +17,6 @@ where
     MT: MerkleTree,
     PCS: PCSProver<'a, K, MT>,
 {
-
     fn commit(
         witness: Vec<K>,
         inv_log_rate: usize,
@@ -144,8 +142,6 @@ where
             fold_mle_low_to_high(&mut eq_tau, r[i]);
         }
 
-        let eq_r = tensor_expand(&r);
-
         // write vA, vB, vC to transcript
         transcript.write_field_elm(zA[0]); // vA <- ~zA(r)
         transcript.write_field_elm(zB[0]); // vB <- ~zB(r)
@@ -184,18 +180,15 @@ where
         let addr_B_d_openings = (0..d).map(|i| inner_product(&eq_r_addr_i_cycle[i], &c.addr_B_d[i])).collect::<Vec<_>>();
         let addr_C_d_openings = (0..d).map(|i| inner_product(&eq_r_addr_i_cycle[i], &c.addr_C_d[i])).collect::<Vec<_>>();
         
-        validate_addr_opening_general_d(addr_A_opening, &c.addr_A_d, &witness, &eq_r, &r_cycle, &r_address, m, s_prime, d);
-        validate_addr_opening_general_d(addr_B_opening, &c.addr_B_d, &witness, &eq_r, &r_cycle, &r_address, m, s_prime, d);
-        validate_addr_opening_general_d(addr_C_opening, &c.addr_C_d, &witness, &eq_r, &r_cycle, &r_address, m, s_prime, d);
+        validate_addr_opening_general_d(addr_A_opening, &c.addr_A_d, &r_cycle, &r_address, m, s_prime, d);
+        validate_addr_opening_general_d(addr_B_opening, &c.addr_B_d, &r_cycle, &r_address, m, s_prime, d);
+        validate_addr_opening_general_d(addr_C_opening, &c.addr_C_d, &r_cycle, &r_address, m, s_prime, d);
 
         for i in 0..d {
             Self::prove_opening(addr_A_d_openings[i], c.addr_A_d[i].clone(), &addr_M_eval_points[i], c.pcs_addr_A_d[i].clone(), &mut transcript)?;
             Self::prove_opening(addr_B_d_openings[i], c.addr_B_d[i].clone(), &addr_M_eval_points[i], c.pcs_addr_B_d[i].clone(), &mut transcript)?;
             Self::prove_opening(addr_C_d_openings[i], c.addr_C_d[i].clone(), &addr_M_eval_points[i], c.pcs_addr_C_d[i].clone(), &mut transcript)?;
         }
-
-        // Note: We verify the SHOUT opening locally using the correct sum-of-products formula.
-        // The verifier will also check the relationship between individual d-dimensional openings and combined openings.
 
         Ok(transcript.to_verifier())
     }
@@ -278,6 +271,11 @@ where
             addr_M_eval_points.push(eval_point);
         }
 
+        // ! this may need to be a sumcheck?
+        validate_addr_opening_general_d(addr_A_opening_transcript, &circuit.addr_A_d, &r_cycle, &r_address, m, s_prime, d);
+        validate_addr_opening_general_d(addr_B_opening_transcript, &circuit.addr_B_d, &r_cycle, &r_address, m, s_prime, d);
+        validate_addr_opening_general_d(addr_C_opening_transcript, &circuit.addr_C_d, &r_cycle, &r_address, m, s_prime, d);
+
         let mut addr_A_d_openings = Vec::with_capacity(d);
         let mut addr_B_d_openings = Vec::with_capacity(d);
         let mut addr_C_d_openings = Vec::with_capacity(d);
@@ -309,20 +307,17 @@ where
 }
 
 fn validate_addr_opening_general_d<F: Field>(
-    addr_opening_claim: F,           // SHOUT's addr_M_opening for one M
-    addr_M_d: &Vec<Vec<F>>,          // d chunks of addr_M, flattened row-wise
-    tilde_val: &Vec<F>,              // witness/lookup table (not used for this local check)
-    eq_r: &Vec<F>,                   // eq_r over cycle vars (from zerocheck) -- not used here
-    r_cycle: &Vec<F>,                // cycle challenges (length s)
-    r_address: &Vec<F>,              // address challenges (length s')
-    t_rows: usize,                   // m = number of constraint rows = 2^s
-    log_k: usize,                    // s' = log K
-    d: usize                         // number of chunks
+    addr_opening_claim: F,      
+    addr_M_d: &Vec<Vec<F>>,         
+    r_cycle: &Vec<F>,           
+    r_address: &Vec<F>,             
+    t_rows: usize,                 
+    log_k: usize,             
+    d: usize            
 ){
     let eq_r_cycle = tensor_expand(&r_cycle);
     assert_eq!(eq_r_cycle.len(), t_rows);
 
-    // Split r_address into d chunks (LSB order)
     let r_address_chunks = r_address_chunks_lsb::<F>(r_address, log_k, d);
 
     let m_radix = 1 << (log_k / d);
@@ -334,8 +329,6 @@ fn validate_addr_opening_general_d<F: Field>(
 
         for i in 0..d {
             let row = &addr_M_d[i][j_idx * m_radix .. (j_idx + 1) * m_radix];
-
-            // <row(·), eq_{r_addr_i}>
             let ip = (0..m_radix).fold(F::ZERO, |acc, u| {
                 let w = r_address_chunks[i].iter().enumerate().fold(F::ONE, |wacc, (b, &rb)| {
                     let bit = ((u >> b) & 1) == 1; // lsb first
@@ -343,14 +336,11 @@ fn validate_addr_opening_general_d<F: Field>(
                 });
                 acc + row[u] * w
             });
-
             row_prod = row_prod * ip;
         }
-
         addr_open = addr_open + eq_r_cycle[j_idx] * row_prod;
     }
 
-    // Local check: just the addr_open component (no z(r_addr), no eq_r(r_cycle))
     assert_eq!(addr_opening_claim, addr_open);
 }
 
