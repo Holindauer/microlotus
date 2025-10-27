@@ -24,7 +24,7 @@ impl<F: Field> Circuit<F> {
         assert!(gates.len().is_power_of_two());
 
         match gates[0].op {
-            Op::Input => {
+            Op::IO => {
                 let v = gates[0].value.expect("first IO gate must have a value");
                 assert!(v == F::ONE, "first gate must be IO(1) to supply the ONE wire");
             }
@@ -49,7 +49,7 @@ impl<F: Field> Circuit<F> {
         // Evaluate rows in order; inputs must be prior outputs
         for (i, g) in gates.iter().enumerate() {
             match g.op {
-                Op::Input => {
+                Op::IO => {
                     let val = g.value.expect("IO gate must carry a value");
 
                     // symbolic read of constant 
@@ -195,10 +195,10 @@ pub fn example_circuit<F: Field>() -> Circuit<F> {
 
     // note: first IO gate must be fixed at 1 to enable symbolic execution of constant gates
     let gates: Vec<Gate<F>> = vec![
-        Gate::<F>::input(g0),   // g0
-        Gate::<F>::input(g1),   // g1
-        Gate::<F>::input(g2),   // g2
-        Gate::<F>::input(g3),   // g3
+        Gate::<F>::io(g0),   // g0
+        Gate::<F>::io(g1),   // g1
+        Gate::<F>::io(g2),   // g2
+        Gate::<F>::io(g3),   // g3
         Gate::<F>::sub(1, 2),   // g4
         Gate::<F>::mul(3, 0),   // g5
         Gate::<F>::add(4, 5),   // g6
@@ -266,7 +266,7 @@ mod tests {
     #[test]
     fn test_circuit_false_asserts_fail() {
         let circuit = Circuit::new( vec![
-            Gate::<F>::input(F::ONE),   
+            Gate::<F>::io(F::ONE),   
             Gate::<F>::add(0, 0), 
             Gate::<F>::mul(1, 1),
             Gate::<F>::assert(2, F::ONE),

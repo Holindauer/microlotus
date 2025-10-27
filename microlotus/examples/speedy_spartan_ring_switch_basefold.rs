@@ -40,7 +40,7 @@ fn main() {
 
 
     // IO gates
-    let mut gates = vec![Gate::<F>::input(F::ONE), Gate::<F>::input(F::random(&mut rng))];
+    let mut gates = vec![Gate::<F>::io(F::ONE), Gate::<F>::io(F::random(&mut rng))];
 
     // Add/Mul Gates
     for i in 0..n_gates_excluding_io {

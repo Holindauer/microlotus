@@ -1,7 +1,7 @@
 use crate::field::field::Field;
 
 #[derive(Debug, PartialEq, Clone, Copy)]
-pub enum Op { Add, Sub, Mul, Input, Assert }
+pub enum Op { Add, Sub, Mul, IO, Assert }
 
 #[derive(Debug, Clone, Copy)]
 pub struct Gate<F: Field> {
@@ -39,9 +39,9 @@ impl<F: Field> Gate<F> {
         }
     }
 
-    pub fn input(value: F) -> Self {
+    pub fn io(value: F) -> Self {
         Self { 
-            op: Op::Input, 
+            op: Op::IO, 
             left_address: None, 
             right_address: None, 
             value: Some(value) 
