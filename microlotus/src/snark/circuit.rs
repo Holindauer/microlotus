@@ -45,8 +45,6 @@ impl<F: Field> Circuit<F> {
         let mut raw_addresses_C = vec![];
 
         let mut z: Vec<F> = Vec::with_capacity(n);
-        
-        let mut public_io: Vec<F> = Vec::with_capacity(n);
 
         // Evaluate rows in order; inputs must be prior outputs
         for (i, g) in gates.iter().enumerate() {
@@ -72,7 +70,8 @@ impl<F: Field> Circuit<F> {
 
                     assert!(l < z.len() && r < z.len(), "Add inputs must be prior outputs");
 
-                    q_m[i]  = F::ZERO;
+                    // (1 - 0) * (z[l] + z[r] - z[i]]) == 0
+                    q_m[i] = F::ZERO;
                     A[i][l] = F::ONE;
                     B[i][r] = F::ONE;
                     C[i][i] = F::ONE;
@@ -82,6 +81,25 @@ impl<F: Field> Circuit<F> {
                     raw_addresses_C.push(i);
 
                     z.push(z[l] + z[r]);
+                }
+                Op::Sub => {
+                    let l = g.left_address.expect("Sub gate missing left_address");
+                    let r = g.right_address.expect("Sub gate missing right_address");
+                    assert!(l < z.len() && r < z.len(), "Sub inputs must be prior outputs");
+                
+                    // z[i] + z[r] - z[l] = 0  =>  z[i] = z[l] - z[r]
+                    // This wiring enforces subtraction by checking that the difference plus the 
+                    // subtrahend is equal to the minuend.
+                    q_m[i] = F::ZERO;
+                    A[i][i] = F::ONE;
+                    B[i][r] = F::ONE;
+                    C[i][l] = F::ONE; 
+                
+                    raw_addresses_A.push(i);
+                    raw_addresses_B.push(r);
+                    raw_addresses_C.push(l);
+                
+                    z.push(z[l] - z[r]);
                 }
                 Op::Mul => {
                     let l = g.left_address.expect("Mul gate missing left_address");
@@ -163,7 +181,7 @@ pub fn example_circuit<F: Field>() -> Circuit<F> {
     let g1 = F::random(&mut rng);
     let g2 = F::random(&mut rng);
     let g3 = F::random(&mut rng);
-    let g4 = g1 + g2;
+    let g4 = g1 - g2;
     let g5 = g3 * g0;
     let g6 = g4 + g5;
     let g7 = g6 + g1;
@@ -181,7 +199,7 @@ pub fn example_circuit<F: Field>() -> Circuit<F> {
         Gate::<F>::input(g1),   // g1
         Gate::<F>::input(g2),   // g2
         Gate::<F>::input(g3),   // g3
-        Gate::<F>::add(1, 2),   // g4
+        Gate::<F>::sub(1, 2),   // g4
         Gate::<F>::mul(3, 0),   // g5
         Gate::<F>::add(4, 5),   // g6
         Gate::<F>::add(6, 1),   // g7
