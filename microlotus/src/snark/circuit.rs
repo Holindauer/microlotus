@@ -23,7 +23,7 @@ impl<F: Field> Circuit<F> {
         assert!(!gates.is_empty(), "gates must be non-empty");
 
         match gates[0].op {
-            Op::IO => {
+            Op::Input => {
                 let v = gates[0].value.expect("first IO gate must have a value");
                 assert!(v == F::ONE, "first gate must be IO(1) to supply the ONE wire");
             }
@@ -44,11 +44,13 @@ impl<F: Field> Circuit<F> {
         let mut raw_addresses_C = vec![];
 
         let mut z: Vec<F> = Vec::with_capacity(n);
+        
+        let mut public_io: Vec<F> = Vec::with_capacity(n);
 
         // Evaluate rows in order; inputs must be prior outputs
         for (i, g) in gates.iter().enumerate() {
             match g.op {
-                Op::IO => {
+                Op::Input => {
                     let val = g.value.expect("IO gate must carry a value");
 
                     // symbolic read of constant 
@@ -96,6 +98,30 @@ impl<F: Field> Circuit<F> {
                     raw_addresses_C.push(i);
 
                     z.push(z[l] * z[r]);
+                },
+                Op::Assert => {
+                    let source_address = g.left_address.expect("Output gate missing left_address");
+                    let value = g.value.expect("Output gate missing value");
+                    assert!(source_address < z.len(), "Assert source address must be prior output");
+
+                    // Assert gate is a symbolic assertion that the value at an address is equivalent 
+                    //to a provided value. It does this by checking that q_m * (z[source_address] * 1 - value) == 0
+                    // the value is pushed to the witness as a constant. This way the C matrix is able to access 
+                    // the value as the supposed output value. The A, B, q_m matrices are wired as a multiplication
+                    // of the source address w/ 1. This way, if the value multiplied by 1 is not equal to the provided 
+                    // value, the constraint will fail
+                    // A potential optimization here is to provide the ability to reference a past value in the 
+                    // witness for the assert, rather than appending a new constant.
+                    q_m[i] = F::ONE;
+                    A[i][source_address] = F::ONE;
+                    B[i][one_idx] = F::ONE;
+                    C[i][i] = F::ONE;
+
+                    raw_addresses_A.push(source_address);
+                    raw_addresses_B.push(one_idx);
+                    raw_addresses_C.push(i);
+
+                    z.push(value);
                 }
             }
         }
@@ -132,24 +158,40 @@ pub fn circuit_satisfiability_check<F: Field>(
 pub fn example_circuit<F: Field>() -> Circuit<F> {
     let mut rng = StdRng::seed_from_u64(0);
 
+    let g0 = F::ONE;
+    let g1 = F::random(&mut rng);
+    let g2 = F::random(&mut rng);
+    let g3 = F::random(&mut rng);
+    let g4 = g1 + g2;
+    let g5 = g3 * g0;
+    let g6 = g4 + g5;
+    let g7 = g6 + g1;
+    let g8 = g7 * g2;
+    let g9 = g8 + g1;
+    let g10 = g9 * g0;
+    let g11 = g10 + g3;
+    let g12 = g11 * g4;
+    let g13 = g12 + g1;
+    let g14 = g13 * g0;
+
     // note: first IO gate must be fixed at 1 to enable symbolic execution of constant gates
     let gates: Vec<Gate<F>> = vec![
-        Gate::<F>::io(F::ONE), 
-        Gate::<F>::io(F::random(&mut rng)),
-        Gate::<F>::io(F::random(&mut rng)),
-        Gate::<F>::io(F::random(&mut rng)),
-        Gate::<F>::add(1, 2),
-        Gate::<F>::mul(3, 0),
-        Gate::<F>::add(4, 5),
-        Gate::<F>::mul(6, 1),
-        Gate::<F>::add(7, 2),
-        Gate::<F>::mul(8, 4),
-        Gate::<F>::add(9, 5),
-        Gate::<F>::mul(10, 2),
-        Gate::<F>::add(11, 3),
-        Gate::<F>::mul(12, 6),
-        Gate::<F>::add(13, 8),
-        Gate::<F>::mul(14, 14),
+        Gate::<F>::input(g0),   // g0
+        Gate::<F>::input(g1),   // g1
+        Gate::<F>::input(g2),   // g2
+        Gate::<F>::input(g3),   // g3
+        Gate::<F>::add(1, 2),   // g4
+        Gate::<F>::mul(3, 0),   // g5
+        Gate::<F>::add(4, 5),   // g6
+        Gate::<F>::add(6, 1),   // g7
+        Gate::<F>::mul(7, 2),   // g8
+        Gate::<F>::add(8, 1),   // g9
+        Gate::<F>::mul(9, 0),   // g10
+        Gate::<F>::add(10, 3),  // g11
+        Gate::<F>::mul(11, 4),  // g12
+        Gate::<F>::add(12, 1),  // g13
+        Gate::<F>::mul(13, 0),  // g14
+        Gate::<F>::assert(14, g14), // g15
     ];
 
     assert!(gates.len().is_power_of_two());

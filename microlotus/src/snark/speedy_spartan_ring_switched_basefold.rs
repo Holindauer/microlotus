@@ -191,7 +191,7 @@ mod tests {
 
         // IO gates
         let (input_a, input_b) = (F::ONE, F::random(&mut rng));
-        let mut gates = vec![Gate::<F>::io(input_a), Gate::<F>::io(input_b)];
+        let mut gates = vec![Gate::<F>::input(input_a), Gate::<F>::input(input_b)];
     
         // Add/Mul Gates
         for i in 0..N_GATES_EXCLUDING_IO {

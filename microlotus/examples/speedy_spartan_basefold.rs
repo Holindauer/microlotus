@@ -41,7 +41,7 @@ fn main() {
     let mut rng = StdRng::seed_from_u64(0u64);
 
     // IO gates
-    let mut gates = vec![Gate::<K>::io(K::ONE), Gate::<K>::io(K::random(&mut rng))];
+    let mut gates = vec![Gate::<K>::input(K::ONE), Gate::<K>::input(K::random(&mut rng))];
 
     // Add/Mul Gates
     for i in 0..n_gates_excluding_io {

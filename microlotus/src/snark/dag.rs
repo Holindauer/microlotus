@@ -23,13 +23,13 @@ impl<F: Field> CircuitDAG<F> {
 
     pub fn one(&mut self) -> NodeId {
         let id = self.new_id();
-        self.nodes.push(Gate::io(F::ONE));
+        self.nodes.push(Gate::input(F::ONE));
         id
     }
     
-    pub fn io(&mut self, value: F) -> NodeId {
+    pub fn input(&mut self, value: F) -> NodeId {
         let id = self.new_id();
-        self.nodes.push(Gate::io(value));
+        self.nodes.push(Gate::input(value));
         id
     }
 
@@ -59,8 +59,8 @@ mod tests {
         let mut c = CircuitDAG::<F>::new();
 
         let one = c.one();
-        let three = c.io(F::from(3));
-        let two = c.io(F::from(2));
+        let three = c.input(F::from(3));
+        let two = c.input(F::from(2));
         let five = c.add(three, two);
         let fifteen = c.mul(five, three);
         let sixteen = c.add(fifteen, one);
