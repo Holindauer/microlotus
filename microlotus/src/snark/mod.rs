@@ -6,3 +6,4 @@ pub mod shout;
 pub mod shout_batched;
 pub mod preprocessor;
 pub mod gate;
+pub mod dag;

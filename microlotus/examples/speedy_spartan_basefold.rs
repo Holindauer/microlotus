@@ -96,7 +96,7 @@ fn main() {
 
     // Prove
     let mut verifier_transcript = 
-        SpeedySpartanBasefold::<F, K, MT, Basefold<K, MT>>::prove_non_interactive_arithmetic(
+        SpeedySpartanBasefold::<F, K, MT, Basefold<K, MT>>::prove_non_interactive(
             preprocessed_circuit.clone(),
             &circuit.z,
             prover.basefold_witness,
@@ -109,7 +109,7 @@ fn main() {
     let _span = tracing::debug_span!("verify").entered();
 
     // Verify
-    SpeedySpartanBasefold::<F, K, MT, Basefold<K, MT>>::verify_non_interactive_arithmetic(
+    SpeedySpartanBasefold::<F, K, MT, Basefold<K, MT>>::verify_non_interactive(
         preprocessed_circuit,
         &mut verifier_transcript, 
         args.num_fri_queries, 

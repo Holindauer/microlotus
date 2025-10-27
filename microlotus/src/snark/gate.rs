@@ -1,7 +1,7 @@
 use crate::field::field::Field;
 
 #[derive(Debug, PartialEq, Clone, Copy)]
-pub enum Op { Add, Mul, IO }
+pub enum Op { Add, Sub, Mul, IO, Assert }
 
 #[derive(Debug, Clone, Copy)]
 pub struct Gate<F: Field> {
@@ -21,6 +21,15 @@ impl<F: Field> Gate<F> {
         }
     }
 
+    pub fn sub(left_address: usize, right_address: usize) -> Self {
+        Self { 
+            op: Op::Sub, 
+            left_address: Some(left_address), 
+            right_address: Some(right_address), 
+            value: None 
+        }
+    }
+
     pub fn mul(left_address: usize, right_address: usize) -> Self {
         Self { 
             op: Op::Mul, 
@@ -34,6 +43,16 @@ impl<F: Field> Gate<F> {
         Self { 
             op: Op::IO, 
             left_address: None, 
+            right_address: None, 
+            value: Some(value) 
+        }
+    }
+
+    // assert checks that a value at an address is equal to a given value
+    pub fn assert(address: usize, value: F) -> Self {
+        Self { 
+            op: Op::Assert, 
+            left_address: Some(address), 
             right_address: None, 
             value: Some(value) 
         }
