@@ -21,6 +21,7 @@ impl<F: Field> Circuit<F> {
     #[allow(non_snake_case)]
     pub fn new(gates: Vec<Gate<F>>) -> Self {
         assert!(!gates.is_empty(), "gates must be non-empty");
+        assert!(gates.len().is_power_of_two());
 
         match gates[0].op {
             Op::Input => {

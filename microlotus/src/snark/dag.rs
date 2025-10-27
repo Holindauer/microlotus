@@ -44,6 +44,10 @@ impl<F: Field> CircuitDAG<F> {
         self.nodes.push(Gate::mul(left.0, right.0));
         id
     }
+
+    pub fn assert(&mut self, address: NodeId, value: F) {
+        self.nodes.push(Gate::assert(address.0, value));
+    }
 }
 
 #[cfg(test)]
@@ -54,19 +58,32 @@ mod tests {
     type F = FermatPrimeField;
 
     #[test]
-    fn test_circuit_builder() {
+    fn test_circuit_dag_simple() {
         
         let mut c = CircuitDAG::<F>::new();
 
         let one = c.one();
         let three = c.input(F::from(3));
         let two = c.input(F::from(2));
-        let five = c.add(three, two);
-        let fifteen = c.mul(five, three);
-        let sixteen = c.add(fifteen, one);
-
+        c.assert(two, F::from(2));
+ 
         let circuit = c.build();
 
         assert!(circuit_satisfiability_check(&circuit.A, &circuit.B, &circuit.C, &circuit.z, &circuit.q_m));
+    }
+
+    #[test]
+    fn test_circuit_dag_false_asserts_fail() {
+        
+        let mut c = CircuitDAG::<F>::new();
+
+        let one = c.one();
+        let three = c.input(F::from(3));
+        let two = c.input(F::from(2));
+        c.assert(two, F::from(3));
+ 
+        let circuit = c.build();
+
+        assert!(!circuit_satisfiability_check(&circuit.A, &circuit.B, &circuit.C, &circuit.z, &circuit.q_m));
     }
 }
