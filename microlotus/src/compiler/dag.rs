@@ -1,4 +1,4 @@
-use crate::{field::field::Field, snark::{circuit::Circuit, gate::Gate}};
+use crate::{field::field::Field, compiler::{circuit::Circuit, gate::Gate}};
 
 #[derive(Debug, Clone, Copy)]
 pub struct NodeId(pub usize);
@@ -53,7 +53,7 @@ impl<F: Field> CircuitDAG<F> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{field::fermat::FermatPrimeField, snark::circuit::circuit_satisfiability_check};
+    use crate::{field::fermat::FermatPrimeField, compiler::circuit::circuit_satisfiability_check};
 
     type F = FermatPrimeField;
 

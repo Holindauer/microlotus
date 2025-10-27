@@ -115,10 +115,8 @@ mod tests {
         field::{fermat::FermatPrimeField, fermat_tower::FermatTower},
         iopp::merkle_tree::MerkleTreeKeccak,
         pcs::ring_switching::{lift_unpacked_mle_coeffs, pack_mle},
-        snark::{
-            preprocessor::{preprocess_circuit_ring_switched_basefold, PreprocessedCircuit},
-            circuit::Circuit, gate::Gate, 
-        },
+        snark::{preprocessor::{preprocess_circuit_ring_switched_basefold, PreprocessedCircuit}},
+        compiler::{circuit::Circuit, gate::Gate}, 
     };
 
     type F = FermatPrimeField;

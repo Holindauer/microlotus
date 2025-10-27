@@ -6,9 +6,9 @@ use microlotus::{
     snark::{
         speedy_spartan::SpeedySpartanProver, 
         speedy_spartan_ring_switched_basefold::SpeedySpartanRingSwitchedBasefold, 
-        circuit::Circuit, 
         preprocessor::{preprocess_circuit_ring_switched_basefold, PreprocessedCircuit}, 
-        gate::Gate},
+    },
+    compiler::{circuit::Circuit, gate::Gate},
     pcs::{ring_switching::{lift_unpacked_mle_coeffs, pack_mle}, ring_switched_basefold::RingSwitchedBasefold},
 };
 

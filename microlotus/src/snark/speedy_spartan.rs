@@ -258,7 +258,8 @@ mod tests {
     use crate::{
         field::{fermat::FermatPrimeField, fermat_tower::FermatTower, field::Field},
         core::utils::{tensor_expand, inner_product, fold_mle_low_to_high, flatten_matrix},
-        snark::{shout::SHOUTReadCheck, speedy_spartan_basefold::SpeedySpartanBasefold, circuit::example_circuit_valid},
+        snark::{shout::SHOUTReadCheck, speedy_spartan_basefold::SpeedySpartanBasefold},
+        compiler::{circuit::example_circuit_valid},
         sumcheck::sumcheck::check_round_msg_consistency_quadratic,
         iopp::merkle_tree::MerkleTreeKeccak,
         pcs::basefold::Basefold,

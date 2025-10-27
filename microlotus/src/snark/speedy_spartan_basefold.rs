@@ -105,10 +105,8 @@ mod tests {
     use rand::{rngs::StdRng, SeedableRng};
     use crate::{
         field::{fermat::FermatPrimeField, fermat_tower::FermatTower},
-        snark::{
-            preprocessor::{preprocess_circuit_basefold, PreprocessedCircuit}, 
-            circuit::{Circuit, example_circuit_valid, example_circuit_invalid},
-        },
+        snark::{preprocessor::{preprocess_circuit_basefold, PreprocessedCircuit}},
+        compiler::circuit::{Circuit, example_circuit_valid, example_circuit_invalid},
         iopp::merkle_tree::MerkleTreeKeccak,
     };
 

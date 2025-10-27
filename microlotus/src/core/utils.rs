@@ -370,7 +370,7 @@ fn fold_codeword_high_to_low_par<F: Field>(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{field::baby_bear::BabyBearField, core::test_utils::random_mle, snark::circuit::example_circuit_valid};
+    use crate::{field::baby_bear::BabyBearField, core::test_utils::random_mle, compiler::circuit::example_circuit_valid};
     use rand::{rngs::StdRng, SeedableRng};
 
     #[test]
