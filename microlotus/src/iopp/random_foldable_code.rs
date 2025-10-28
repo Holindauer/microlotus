@@ -175,25 +175,19 @@ impl<F: Field> RandomFoldableCode<F> {
         coeffs_with_rep
     }
 
+    /// instantiate the full level of the specified stage
     pub fn get_full_level(&self, stage_idx: usize) -> Vec<F> {
         let mut out = vec![0u8; (1 << stage_idx) * F::N_BYTES];
         chacha20_fill::<F>(stage_idx, self.seed, &mut out);
         out.chunks(F::N_BYTES).map(|chunk| F::from_bytes(&chunk)).collect::<Vec<F>>()
     }
 
-    pub fn get_level_elm(&self, level_idx: usize, j: usize) -> F {
-        let mut c = chacha20_init::<F>(level_idx, self.seed);
+    // instantiate the j-th element of the table at the specified stage
+    pub fn get_level_elm(&self, stage_idx: usize, j: usize) -> F {
+        let mut c = chacha20_init::<F>(stage_idx, self.seed);
         let mut bytes = vec![0u8; F::N_BYTES];
-    
-        // Absolute byte offset for the j-th coeff in this row
-        // let off = (j as u128 * F::N_BYTES as u128) as u64;
-    
-        // IMPORTANT: seek is absolute; buffer is XORed, so zero it first
-        use chacha20::cipher::StreamCipherSeek;
         c.seek(j * F::N_BYTES);
-        bytes.fill(0);
         c.apply_keystream(&mut bytes);
-    
         F::from_bytes(&bytes)
     }
 }
