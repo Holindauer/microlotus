@@ -1,5 +1,5 @@
 use crate::{
-    compiler::{dag::{CircuitDAG, NodeId}, circuit::Circuit},
+    compiler::{dag::{CircuitDAG, Wire}, circuit::Circuit},
     field::{fermat::FermatPrimeField, field::Field},
     circuits::swifft::bit_reverse,
 };
@@ -19,13 +19,6 @@ type F = FermatPrimeField;
 /// Gadget for verifying a purported SWIFFT compression function 
 /// digest is computed following the SWIFFT spec
 pub struct SWIFFT {
-    input: Vec<F>,
-    output: Vec<F>,
-    fixed_multipliers: Vec<F>,
-    n: usize,
-    m: usize,
-    omega_n: F,
-    omega_2n: F,
     c: CircuitDAG<F>,
 }
 
@@ -46,8 +39,8 @@ impl SWIFFT {
         let omega_n_node = c.input(omega_n);
 
         // add swifft input and output as constants of the circuit
-        let input_nodes: Vec<NodeId> = (0..input.len()).map(|i| c.input(input[i])).collect();
-        let output_nodes: Vec<NodeId> = (0..output.len()).map(|i| c.input(output[i])).collect();
+        let input_nodes: Vec<Wire> = (0..input.len()).map(|i| c.input(input[i])).collect();
+        let output_nodes: Vec<Wire> = (0..output.len()).map(|i| c.input(output[i])).collect();
 
         // check that input is a binary matrix
         SWIFFT::check_input_booleanity(&mut c, &input_nodes);
@@ -58,7 +51,7 @@ impl SWIFFT {
         // ntt on each col
         SWIFFT::ntt_step(&mut c, &mut post_twiddle_input, omega_n_node, m, n);
 
-        Self { input, output, fixed_multipliers, m, n, omega_n, omega_2n, c }
+        Self { c }
     }
 
     pub fn compile(&mut self) -> Circuit<F> {
@@ -75,7 +68,7 @@ impl SWIFFT {
 
     /// SWIFFT expects a binary NxM matrix. The circuit checks this by constraining
     /// each field element in the input by elm^2 - elm == 0
-    fn check_input_booleanity(c: &mut CircuitDAG<F>, input: &Vec<NodeId>) {
+    fn check_input_booleanity(c: &mut CircuitDAG<F>, input: &Vec<Wire>) {
         for i in 0..input.len() {
             let squared = c.mul(input[i], input[i]);
             let diff = c.sub(squared, input[i]);
@@ -85,16 +78,16 @@ impl SWIFFT {
 
     fn twiddle_mul_step(
         c: &mut CircuitDAG<F>, 
-        input: &Vec<NodeId>, 
+        input: &Vec<Wire>, 
         omega_2n: F,
         m: usize, 
         n: usize
-    ) -> Vec<NodeId> {
+    ) -> Vec<Wire> {
         // twiddle mul on each M length row
         let mut twiddle = F::ONE;  // omega^0
 
         // init w/ null node ids
-        let mut post_twiddle_input = vec![NodeId(usize::MAX); n * m];
+        let mut post_twiddle_input = vec![Wire(usize::MAX); n * m];
 
         for i in 0..n {
             for j in 0..m {
@@ -109,12 +102,12 @@ impl SWIFFT {
 
     }
 
-    fn ntt_step(c: &mut CircuitDAG<F>, input: &mut Vec<NodeId>, omega: NodeId, m: usize, n: usize) {
+    fn ntt_step(c: &mut CircuitDAG<F>, input: &mut Vec<Wire>, omega: Wire, m: usize, n: usize) {
 
         // ntt on each col
         for j in 0..m {
             // nul id init
-            let mut col = vec![NodeId(usize::MAX); n];
+            let mut col = vec![Wire(usize::MAX); n];
 
             // gather column id nodes, this does not add gates
             for i in 0..n {
@@ -129,7 +122,7 @@ impl SWIFFT {
         }
     }
 
-    fn ntt(c: &mut CircuitDAG<F>, vector: &mut Vec<NodeId>, omega: NodeId, n: usize) {
+    fn ntt(c: &mut CircuitDAG<F>, vector: &mut Vec<Wire>, omega: Wire, n: usize) {
         assert!(n.is_power_of_two());
     
         // bit rev perm, note this does not add gates
@@ -175,7 +168,7 @@ impl SWIFFT {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{circuits::swifft::{M, N, OMEGA_2N, OMEGA_N, swifft, ntt}, compiler::circuit::circuit_satisfiability_check};
+    use crate::{circuits::swifft::{M, N, OMEGA_2N, OMEGA_N, swifft}, compiler::circuit::circuit_satisfiability_check};
     use rand::{rngs::StdRng, SeedableRng};
 
     type F = FermatPrimeField;

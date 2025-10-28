@@ -1,7 +1,7 @@
 use crate::{field::field::Field, compiler::{circuit::Circuit, gate::Gate}};
 
 #[derive(Debug, Clone, Copy)]
-pub struct NodeId(pub usize);
+pub struct Wire(pub usize);
 
 // directed acyclic gate graph
 pub struct CircuitDAG<F: Field> {
@@ -17,47 +17,47 @@ impl<F: Field> CircuitDAG<F> {
         Circuit::new(self.nodes.clone())
     }
 
-    pub fn new_id(&self) -> NodeId {
-        NodeId(self.nodes.len())
+    pub fn new_id(&self) -> Wire {
+        Wire(self.nodes.len())
     }
 
-    pub fn one(&mut self) -> NodeId {
+    pub fn one(&mut self) -> Wire {
         let id = self.new_id();
         self.nodes.push(Gate::io(F::ONE));
         id
     }
 
-    pub fn zero(&mut self) -> NodeId {
+    pub fn zero(&mut self) -> Wire {
         let id = self.new_id();
         self.nodes.push(Gate::io(F::ZERO));
         id
     }
     
-    pub fn input(&mut self, value: F) -> NodeId {
+    pub fn input(&mut self, value: F) -> Wire {
         let id = self.new_id();
         self.nodes.push(Gate::io(value));
         id
     }
 
-    pub fn add(&mut self, left: NodeId, right: NodeId) -> NodeId {
+    pub fn add(&mut self, left: Wire, right: Wire) -> Wire {
         let id = self.new_id();
         self.nodes.push(Gate::add(left.0, right.0));
         id
     }
 
-    pub fn sub(&mut self, left: NodeId, right: NodeId) -> NodeId {
+    pub fn sub(&mut self, left: Wire, right: Wire) -> Wire {
         let id = self.new_id();
         self.nodes.push(Gate::sub(left.0, right.0));
         id
     }
 
-    pub fn mul(&mut self, left: NodeId, right: NodeId) -> NodeId {
+    pub fn mul(&mut self, left: Wire, right: Wire) -> Wire {
         let id = self.new_id();
         self.nodes.push(Gate::mul(left.0, right.0));
         id
     }
 
-    pub fn assert(&mut self, address: NodeId, value: F) {
+    pub fn assert(&mut self, address: Wire, value: F) {
         self.nodes.push(Gate::assert(address.0, value));
     }
 }
