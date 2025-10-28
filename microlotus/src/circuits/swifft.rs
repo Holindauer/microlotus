@@ -1,15 +1,13 @@
 use crate::field::{fermat::FermatPrimeField, field::Field};
 
-
-
 type F = FermatPrimeField;
 
 const N: usize = 64;
 const M: usize = 16;
 
 // primitive 2N-th root of unity
-const OMEGA: F = FermatPrimeField(42 as u16);
-
+const OMEGA_2N: F = FermatPrimeField(42 as u16);
+const OMEGA_N: F = FermatPrimeField(222 as u16);
 
 #[inline]
 fn bit_reverse(mut x: usize, bits: u32) -> usize {
@@ -71,6 +69,47 @@ pub fn intt(a: &mut [F], omega: F) {
     for x in a.iter_mut() { *x = *x * n_inv; }
 }
 
+// SWIFFT compression function
+fn swifft(input: &[F], fixed_multipliers: &[F]) -> Vec<F> {
+
+    let mut input = input.to_vec();
+    let mut output = vec![F::ZERO; N];
+
+    // twiddle mul on each M length row
+    let mut twiddle = F::ONE;  // omega^0
+    for i in 0..N {
+        for j in 0..M {
+            let idx = i * M + j;
+            input[idx] = input[idx] * twiddle;
+        }
+        twiddle = twiddle * OMEGA_2N; 
+    }
+
+    // ntt on each col
+    for j in 0..M {
+        let mut col = vec![F::ZERO; N];
+        for i in 0..N {
+            col[i] = input[i * M + j];
+        }
+        ntt(&mut col, OMEGA_N); // nth root of unity of n-point ntt
+        for i in 0..N {
+            input[i * M + j] = col[i];
+        }
+    }
+
+    // fixed multipliers
+    for i in 0..N {
+        let mut acc = F::ZERO;
+        for j in 0..M {
+            let idx = i * M + j;
+            acc += input[idx] * fixed_multipliers[idx];
+        }
+        output[i] = acc;
+    }
+
+    output
+}
+
 
 #[cfg(test)]
 mod tests {
@@ -84,49 +123,16 @@ mod tests {
         let fixed_multipliers = (0..(M*N)).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
 
         // input msg is some NxM binary matrix, this matrix is arbitrary
-        let mut input: Vec<F> = (0..(N * M)).map(|i| 
+        let input: Vec<F> = (0..(N * M)).map(|i| 
             if i % 2 == 0 { F::ONE } else { F::ZERO } ).collect();
 
-        // twiddle mul on each M length row
-        let mut twiddle = F::ONE;  // omega^0
-        for i in 0..N {
-            for j in 0..M {
-                let idx = i * M + j;
-                input[idx] = input[idx] * twiddle;
-            }
-            twiddle = twiddle * OMEGA; 
-        }
-
-        let nth_root_of_unity = OMEGA.power(2);
-        // ntt on each col
-        for j in 0..M {
-            let mut col = vec![F::ZERO; N];
-            for i in 0..N {
-                col[i] = input[i * M + j];
-            }
-            ntt(&mut col, nth_root_of_unity);
-            for i in 0..N {
-                input[i * M + j] = col[i];
-            }
-        }
-
-        let mut output = vec![F::ZERO; N];
-
-        // fixed multipliers
-        for i in 0..N {
-            let mut acc = F::ZERO;
-            for j in 0..M {
-                let idx = i * M + j;
-                acc += input[idx] * fixed_multipliers[idx];
-            }
-            output[i] = acc;
-        }
+        let output = swifft(&input, &fixed_multipliers);
     }
 
     #[test]
     fn test_primitive_root_of_unity() {
-        for i in 1..(2 * N - 1) { assert!(OMEGA.power(i as u32) != F::ONE); }
-        assert!(OMEGA.power(2 * N as u32) == F::ONE);
+        for i in 1..(2 * N - 1) { assert!(OMEGA_2N.power(i as u32) != F::ONE); }
+        assert!(OMEGA_2N.power(2 * N as u32) == F::ONE);
     }
 
     #[test]
@@ -136,11 +142,8 @@ mod tests {
         let mut input = (0..(N)).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
         let original_input = input.clone();
 
-        // OMEGA is 2N-th root of unity, OMEGA squared retrieves the Nth root
-        let omega = OMEGA.power(2);
-
-        ntt(&mut input, omega);
-        intt(&mut input, omega);
+        ntt(&mut input, OMEGA_N);
+        intt(&mut input, OMEGA_N);
 
         assert_eq!(input, original_input);
     }
