@@ -1,2 +1,2 @@
 pub mod swifft;
-pub mod circuit;
+pub mod swifft_reference;
