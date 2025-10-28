@@ -8,7 +8,7 @@ pub const OMEGA_2N: F = FermatPrimeField(42 as u16); // primitive 2nth root of u
 pub const OMEGA_N: F = FermatPrimeField(222 as u16); // primitive nth root of unity in Z_257
 
 #[inline]
-fn bit_reverse(mut x: usize, bits: u32) -> usize {
+pub fn bit_reverse(mut x: usize, bits: u32) -> usize {
     let mut r = 0usize;
     for _ in 0..bits {
         r = (r << 1) | (x & 1);
@@ -17,8 +17,8 @@ fn bit_reverse(mut x: usize, bits: u32) -> usize {
     r
 }
 
-pub fn ntt(a: &mut [F], omega: F) {
-    let n = a.len();
+pub fn ntt(vector: &mut [F], omega: F) {
+    let n = vector.len();
     assert!(n.is_power_of_two());
 
     // bit rev perm
@@ -26,7 +26,7 @@ pub fn ntt(a: &mut [F], omega: F) {
     for i in 0..n {
         let j = bit_reverse(i, bits);
         if i < j {
-            a.swap(i, j);
+            vector.swap(i, j);
         }
     }
 
@@ -44,10 +44,10 @@ pub fn ntt(a: &mut [F], omega: F) {
         let mut k = 0;
         while k < n {
             for j in 0..half {
-                let u = a[k + j];
-                let v = a[k + j + half] * omega_pows[j * step];
-                a[k + j] = u + v; 
-                a[k + j + half]  = u - v;
+                let u = vector[k + j];
+                let v = vector[k + j + half] * omega_pows[j * step];
+                vector[k + j] = u + v; 
+                vector[k + j + half]  = u - v;
             }
             k += size;
         }
@@ -56,15 +56,15 @@ pub fn ntt(a: &mut [F], omega: F) {
     }
 }
 
-pub fn intt(a: &mut [F], omega: F) {
-    assert!(a.len().is_power_of_two());
+pub fn intt(vector: &mut [F], omega: F) {
+    assert!(vector.len().is_power_of_two());
 
     // ntt w/ inverse omega
-    ntt(a, omega.invert());
+    ntt(vector, omega.invert());
 
     // scale
-    let n_inv = FermatPrimeField(a.len() as u16).invert();
-    for x in a.iter_mut() { *x = *x * n_inv; }
+    let n_inv = FermatPrimeField(vector.len() as u16).invert();
+    for x in vector.iter_mut() { *x = *x * n_inv; }
 }
 
 // SWIFFT compression function
