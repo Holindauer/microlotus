@@ -2,7 +2,7 @@ use crate::{field::{extension_field::ExtensionField, field::Field}, compiler::ga
 use rand::{rngs::StdRng, SeedableRng};
 use std::marker::PhantomData;
 
-/// QAP arithmetic circuit 
+/// QAP arithmetic circuit arithmetized over the subfield F.
 /// f(x) = (1 - ~q_m(x)) * (~z_A(x) + ~z_B(x) - ~z_C(x)) + ~q_m(x) * ( ~z_A(x) * ~z_B(x) - ~z_C(x) )
 #[derive(Debug, Clone)]
 #[allow(non_snake_case)]

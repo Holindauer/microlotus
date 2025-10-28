@@ -58,6 +58,7 @@ where
         lift_subfield_matrix_elements::<F, K>(&circuit.B), 
         lift_subfield_matrix_elements::<F, K>(&circuit.C)
     ); 
+
     let q_m = lift_unpacked_mle_coeffs(&circuit.q_m);
 
     // TODO, unnecessary clone, an algorithm change can eliminate the need to store M and addr_M
