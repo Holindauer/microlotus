@@ -96,8 +96,10 @@ impl SWIFFT {
         m: usize, 
         n: usize
     ) -> Vec<Wire> {
-        // twiddle mul on each M length row
-        let mut twiddle = F::ONE;  // omega^0
+
+        // twiddle computation is computed from the input omega_2n wire
+        let omega_2n_wire = c.input(omega_2n);
+        let mut twiddle_wire = c.one();  // omega^0
 
         // init w/ null node ids
         let mut post_twiddle_input = vec![Wire(usize::MAX); n * m];
@@ -105,10 +107,9 @@ impl SWIFFT {
         for i in 0..n {
             for j in 0..m {
                 let idx = i * m + j;
-                let twiddle_io = c.input(twiddle);
-                post_twiddle_input[idx] = c.mul(input[idx], twiddle_io);
+                post_twiddle_input[idx] = c.mul(input[idx], twiddle_wire);
             }
-            twiddle = twiddle * omega_2n; 
+            twiddle_wire = c.mul(twiddle_wire, omega_2n_wire); 
         }
 
         post_twiddle_input
