@@ -2,15 +2,16 @@ use crate::{field::field::Field, profile};
 use rand::{Rng, SeedableRng, rngs::StdRng};
 use chacha20::{ChaCha20, cipher::{KeyIvInit, StreamCipher, StreamCipherSeek}};
 use blake3::Hasher;
-
+use std::marker::PhantomData;
 use rayon::prelude::*;
+
 
 #[derive(Clone, Debug)]
 pub struct RandomFoldableCode<F: Field> {
     pub max_log_h: usize,
     pub log_rate: usize,
-    pub table: Vec<Vec<F>>,
     pub seed: u64,
+    _phantom: PhantomData<F>,
 }
 
 impl<F: Field> RandomFoldableCode<F> {
@@ -18,13 +19,7 @@ impl<F: Field> RandomFoldableCode<F> {
 
         let seed = 0u64;
 
-        let table = (0..max_log_h + log_rate).map(|i| {
-            let mut row = vec![0u8; (1 << i) * F::N_BYTES];
-            chacha20_fill::<F>(i, seed, &mut row);
-            row.chunks(F::N_BYTES).map(|chunk| F::from_bytes(&chunk)).collect::<Vec<F>>()
-        }).collect::<Vec<Vec<F>>>();
-
-        Self { max_log_h, log_rate, table, seed }
+        Self { max_log_h, log_rate, seed, _phantom: PhantomData }
     }
 
     pub fn encode(&self, coeffs: &[F]) -> Vec<F> {
@@ -129,7 +124,7 @@ impl<F: Field> RandomFoldableCode<F> {
         let mut chunk_size = rate;
         for stage in 0..log_k {
             // The random "level" for this stage is table[stage + log_rate]
-            let level = &self.table[stage + self.log_rate];
+            let level = self.get_full_level(stage + self.log_rate);
 
             // chunk size doubles each stage
             chunk_size <<= 1;
@@ -180,8 +175,26 @@ impl<F: Field> RandomFoldableCode<F> {
         coeffs_with_rep
     }
 
-    pub fn get_level(&self, stage_idx: usize) -> &[F] {
-        &self.table[stage_idx]
+    pub fn get_full_level(&self, stage_idx: usize) -> Vec<F> {
+        let mut out = vec![0u8; (1 << stage_idx) * F::N_BYTES];
+        chacha20_fill::<F>(stage_idx, self.seed, &mut out);
+        out.chunks(F::N_BYTES).map(|chunk| F::from_bytes(&chunk)).collect::<Vec<F>>()
+    }
+
+    pub fn get_level_elm(&self, level_idx: usize, j: usize) -> F {
+        let mut c = chacha20_init::<F>(level_idx, self.seed);
+        let mut bytes = vec![0u8; F::N_BYTES];
+    
+        // Absolute byte offset for the j-th coeff in this row
+        // let off = (j as u128 * F::N_BYTES as u128) as u64;
+    
+        // IMPORTANT: seek is absolute; buffer is XORed, so zero it first
+        use chacha20::cipher::StreamCipherSeek;
+        c.seek(j * F::N_BYTES);
+        bytes.fill(0);
+        c.apply_keystream(&mut bytes);
+    
+        F::from_bytes(&bytes)
     }
 }
 
@@ -220,8 +233,6 @@ fn chacha20_fill<F: Field>(level_idx: usize, seed: u64, out: &mut [u8]) {
 
 #[cfg(test)]
 mod tests {
-    use chacha20::cipher;
-
     use super::*;
     use crate::field::BabyBearField;
 

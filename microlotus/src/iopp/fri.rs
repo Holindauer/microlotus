@@ -126,9 +126,8 @@ impl<'a, F: Field, MT: MerkleTree> FRIProver<F, MT> for FRI<'a, F, MT>
                 let low_idx = challenge_idx;
                 let high_idx = challenge_idx + half;
                 
-                // random foldable code level
-                let stage_idx = self.encoding_scheme.log_rate + (self.encoding_scheme.max_log_h - 1 - round_idx);
-                let level = self.encoding_scheme.get_level(stage_idx);
+
+
 
                 // high to low fold pair
                 let (low, high) = (self.round_codewords[round_idx][low_idx], self.round_codewords[round_idx][high_idx]);
@@ -143,9 +142,13 @@ impl<'a, F: Field, MT: MerkleTree> FRIProver<F, MT> for FRI<'a, F, MT>
                 transcript.write_bytes(
                     &self.merkle_trees[round_idx].inclusion_proof(&high.to_bytes()).to_bytes());
 
+                // random foldable code level
+                let stage_idx = self.encoding_scheme.log_rate + (self.encoding_scheme.max_log_h - 1 - round_idx);
+                let rfc_level_elm = self.encoding_scheme.get_level_elm(stage_idx, low_idx);
+                
                 // fold
                 let expected_folded = interpolate2(
-                    &[(level[low_idx], low), (-level[low_idx], high)],
+                    &[(rfc_level_elm, low), (-rfc_level_elm, high)],
                     challenge,
                 );
                 
@@ -220,11 +223,13 @@ pub fn verify_fri_queries<F: Field>(
             assert!(MerkleTreeKeccak::verify_inclusion_proof(&low.to_bytes(), &low_inclusion_proof, &commitment_digests[round_idx]));
             assert!(MerkleTreeKeccak::verify_inclusion_proof(&high.to_bytes(), &high_inclusion_proof, &commitment_digests[round_idx]));
 
-            // compute fold
+            // random foldable code level
             let stage_idx = encoding_scheme.log_rate + (encoding_scheme.max_log_h - 1 - round_idx);
-            let level = encoding_scheme.get_level(stage_idx);
+            let rfc_level_elm = encoding_scheme.get_level_elm(stage_idx, low_idx);
+                            
+            // relive fold
             let expected_folded = interpolate2(
-                &[(level[low_idx], low), (-level[low_idx], high)],
+                &[(rfc_level_elm, low), (-rfc_level_elm, high)],
                 fold_challenges[round_idx],
             );
 
@@ -288,7 +293,7 @@ pub fn manual_encoded_fri_eval<F: Field>(
 
     for (rnd, &r) in challenges.iter().enumerate() {
         let stage_idx = inv_log_rate + (log_n - 1 - rnd);
-        let level = scheme.get_level(stage_idx);
+        let level = scheme.get_full_level(stage_idx);
         let half = cw.len() / 2;
         assert_eq!(level.len(), half);
 

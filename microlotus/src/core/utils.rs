@@ -318,7 +318,7 @@ fn fold_codeword_high_to_low_seq<F: Field>(
     profile!("FRI::fold_codeword_high_to_low_seq");
 
     let stage_idx = encoding_scheme.log_rate + (encoding_scheme.max_log_h - 1 - round);
-    let level = encoding_scheme.get_level(stage_idx);
+    let level = encoding_scheme.get_full_level(stage_idx);
     let half = values.len() / 2;
 
     let (low_half, high_half) = values.split_at_mut(half);
@@ -346,7 +346,7 @@ fn fold_codeword_high_to_low_par<F: Field>(
     profile!("FRI::fold_codeword_high_to_low_par");
 
     let stage_idx = encoding_scheme.log_rate + (encoding_scheme.max_log_h - 1 - round);
-    let level = encoding_scheme.get_level(stage_idx);
+    let level = encoding_scheme.get_full_level(stage_idx);
     let half = values.len() / 2;
     
     // Split the vector into two mutable halves
