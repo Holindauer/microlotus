@@ -1,5 +1,7 @@
 use crate::{field::field::Field, profile};
 use rand::{Rng, SeedableRng, rngs::StdRng};
+use chacha20::{ChaCha20, cipher::{KeyIvInit, StreamCipher, StreamCipherSeek}};
+use blake3::Hasher;
 
 use rayon::prelude::*;
 
@@ -8,26 +10,21 @@ pub struct RandomFoldableCode<F: Field> {
     pub max_log_h: usize,
     pub log_rate: usize,
     pub table: Vec<Vec<F>>,
+    pub seed: u64,
 }
 
 impl<F: Field> RandomFoldableCode<F> {
     pub fn new(max_log_h: usize, log_rate: usize, rng: &mut impl Rng) -> Self {
 
-        let table = if cfg!(feature = "parallel") {
-            (0..max_log_h + log_rate).map(|i| {
-                let seed = rng.next_u64();
-                (0..(1 << i)).into_par_iter().map(|j| {
-                    let mut rng = StdRng::seed_from_u64(seed + j as u64);
-                    F::random(&mut rng)
-                }).collect::<Vec<F>>()
-            }).collect::<Vec<Vec<F>>>()
-        } else {
-            (0..max_log_h + log_rate).map(|i|
-                (0..(1 << i)).map(|_| F::random(rng)).collect::<Vec<F>>()
-            ).collect::<Vec<Vec<F>>>()
-        };
+        let seed = 0u64;
 
-        Self { max_log_h, log_rate, table }
+        let table = (0..max_log_h + log_rate).map(|i| {
+            let mut row = vec![0u8; (1 << i) * F::N_BYTES];
+            chacha20_fill::<F>(i, seed, &mut row);
+            row.chunks(F::N_BYTES).map(|chunk| F::from_bytes(&chunk)).collect::<Vec<F>>()
+        }).collect::<Vec<Vec<F>>>();
+
+        Self { max_log_h, log_rate, table, seed }
     }
 
     pub fn encode(&self, coeffs: &[F]) -> Vec<F> {
@@ -62,20 +59,25 @@ impl<F: Field> RandomFoldableCode<F> {
         // 2) The "butterfly" transforms across log_k stages
         let mut chunk_size = rate;
         for stage in 0..log_k {
+
             // The random "level" for this stage is table[stage + log_rate]
-            let level = &self.table[stage + self.log_rate];
+            let mut cipher = chacha20_init::<F>(stage + self.log_rate, self.seed);
+            let mut bytes = vec![0u8; F::N_BYTES];
 
             // chunk size doubles each stage
             chunk_size <<= 1;
             let half_chunk = chunk_size >> 1;
 
-            if level.len() != half_chunk {
-                panic!();
-            }
-
             // perform in place butterfly
-            for chunk_offset in (0..cl).step_by(chunk_size) {
-                for j in 0..half_chunk {
+            for j in 0..half_chunk {
+
+                // progress to next field elm position in chacha20 cipher
+                bytes.fill(0);                         
+                cipher.apply_keystream(&mut bytes);
+                let level_j = F::from_bytes(&bytes);
+
+                for chunk_offset in (0..cl).step_by(chunk_size) {
+
                     let idx_low = chunk_offset + j;
                     let idx_high = chunk_offset + half_chunk + j;
 
@@ -83,7 +85,7 @@ impl<F: Field> RandomFoldableCode<F> {
                     let high = coeffs_with_rep[idx_high];
 
                     // pair difference (high - low)
-                    let diff = (high - low) * level[j];
+                    let diff = (high - low) * level_j;
 
                     let a = low + diff;
                     let b = low - diff;
@@ -183,8 +185,43 @@ impl<F: Field> RandomFoldableCode<F> {
     }
 }
 
+/// computes a chacha20 key for a given rfc level as a blake3  
+/// hash of the level index and an overall seed
+fn level_key(level_idx: usize, seed: u64) -> [u8; 32] {
+    let mut hasher = Hasher::new();
+    hasher.update(&level_idx.to_le_bytes());
+    hasher.update(&seed.to_le_bytes());
+    *hasher.finalize().as_bytes()
+}
+
+fn chacha20_init<F: Field>(level_idx: usize, seed: u64) -> ChaCha20 {
+    let key = level_key(level_idx, seed);
+
+    // set nonce nonce the level index
+    let mut nonce = [0u8; 12];
+    nonce[..8].copy_from_slice(&level_idx.to_le_bytes());
+
+    ChaCha20::new(&key.into(), &nonce.into())
+}
+
+/// fills a buffer of bytes for a given row of the rfc table w/ chacha20 
+/// stream cipher deterministically based on level idx and seed
+fn chacha20_fill<F: Field>(level_idx: usize, seed: u64, out: &mut [u8]) {
+
+    let key = level_key(level_idx, seed);
+
+    // set nonce nonce the level index
+    let mut nonce = [0u8; 12];
+    nonce[..8].copy_from_slice(&level_idx.to_le_bytes());
+
+    let mut cipher = ChaCha20::new(&key.into(), &nonce.into());
+    cipher.apply_keystream(out);
+}
+
 #[cfg(test)]
 mod tests {
+    use chacha20::cipher;
+
     use super::*;
     use crate::field::BabyBearField;
 
@@ -240,5 +277,26 @@ mod tests {
         let encoded_parallel = code.encode_par(&x);
 
         assert_eq!(encoded_sequential, encoded_parallel);
+    }
+
+    #[test]
+    fn test_chacha20_stream_same_as_fill() {
+        let level = 4;
+        let seed = 0u64;
+        let mut out = vec![0u8; (1 << level) * F::N_BYTES];
+        chacha20_fill::<F>(level, seed, &mut out);
+
+        let row = out.chunks(F::N_BYTES).map(|chunk| F::from_bytes(&chunk)).collect::<Vec<F>>();
+        assert_eq!(row.len(), 1 << level);
+
+        // reading directly from the cipher stream should be the same as the filled buffer
+        let mut cipher = chacha20_init::<F>(level, seed);
+        let mut bytes = [0u8; F::N_BYTES];
+        for i in 0..(1 << level) {
+            bytes.fill(0);
+            cipher.apply_keystream(&mut bytes);
+            let elm = F::from_bytes(&bytes);
+            assert_eq!(elm, row[i]);
+        }
     }
 }
