@@ -26,6 +26,12 @@ impl<F: Field> CircuitDAG<F> {
         self.nodes.push(Gate::io(F::ONE));
         id
     }
+
+    pub fn zero(&mut self) -> NodeId {
+        let id = self.new_id();
+        self.nodes.push(Gate::io(F::ZERO));
+        id
+    }
     
     pub fn input(&mut self, value: F) -> NodeId {
         let id = self.new_id();
@@ -36,6 +42,12 @@ impl<F: Field> CircuitDAG<F> {
     pub fn add(&mut self, left: NodeId, right: NodeId) -> NodeId {
         let id = self.new_id();
         self.nodes.push(Gate::add(left.0, right.0));
+        id
+    }
+
+    pub fn sub(&mut self, left: NodeId, right: NodeId) -> NodeId {
+        let id = self.new_id();
+        self.nodes.push(Gate::sub(left.0, right.0));
         id
     }
 

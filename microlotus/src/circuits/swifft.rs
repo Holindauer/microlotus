@@ -2,12 +2,10 @@ use crate::field::{fermat::FermatPrimeField, field::Field};
 
 type F = FermatPrimeField;
 
-const N: usize = 64;
-const M: usize = 16;
-
-// primitive 2N-th root of unity
-const OMEGA_2N: F = FermatPrimeField(42 as u16);
-const OMEGA_N: F = FermatPrimeField(222 as u16);
+pub const N: usize = 64;
+pub const M: usize = 16;
+pub const OMEGA_2N: F = FermatPrimeField(42 as u16); // primitive 2nth root of unity in Z_257
+pub const OMEGA_N: F = FermatPrimeField(222 as u16); // primitive nth root of unity in Z_257
 
 #[inline]
 fn bit_reverse(mut x: usize, bits: u32) -> usize {
@@ -70,7 +68,7 @@ pub fn intt(a: &mut [F], omega: F) {
 }
 
 // SWIFFT compression function
-fn swifft(input: &[F], fixed_multipliers: &[F]) -> Vec<F> {
+pub fn swifft(input: &[F], fixed_multipliers: &[F]) -> Vec<F> {
 
     let mut input = input.to_vec();
     let mut output = vec![F::ZERO; N];
@@ -120,6 +118,7 @@ mod tests {
     fn test_swifft() {
         let mut rng = StdRng::seed_from_u64(0u64);
 
+        // these values will depend on the instantiation
         let fixed_multipliers = (0..(M*N)).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
 
         // input msg is some NxM binary matrix, this matrix is arbitrary
