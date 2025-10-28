@@ -4,20 +4,22 @@ use crate::{
     circuits::swifft::bit_reverse,
 };
 
-// ! Question:
-// ! what here needs to be constrained
-// ! - input booleanity
-// ! - output computed from circuit matches the provided output
-// ! - primitive nth roots? It seems maybe if a trusted party writes the circuit, they could 
-// !   just be constants. Then the circuit is committed to as part of speedy spartan. This 
-// !   would probably match the onchain verification context as well.
-// ! - fixed multipliers? Same as above
-
 // Field is hardcoded due to the SWIFFT spec
 type F = FermatPrimeField;
 
-/// Gadget for verifying a purported SWIFFT compression function 
-/// digest is computed following the SWIFFT spec
+/// Gadget for verifying a purported SWIFFT compression function output was computed
+/// using the correct SWIFFT spec. The gadget verifies that the input matrix is a
+/// binary matrix, then computes the SWIFFT output, asserting that the provided output
+/// matches the output computed by the circuit.
+/// 
+/// The following assumptions are made:
+/// - the primitive nth roots of unity are provided and included as constants in the 
+///   public io portion of the witness. It is reasonable to expect that the usage of 
+///   this circuit will involve a mutual understanding of the parameters of the particular
+///   swifft compression function instantiation. As such, the primitive nth roots of unity
+///   are considered parameters to the circuit. An ochain preprocess will be able to commit
+///   to the circuit with these parameters.
+/// - the same goes for fixed multipliers.
 pub struct SWIFFT { c: CircuitDAG<F> }
 
 impl SWIFFT {
@@ -216,7 +218,7 @@ mod tests {
     }
 
     // builds swifft circuit on the given inputs, returns circuit satisfiability
-    fn swifft_setup(
+    fn swifft_circuit_satisfiability_check(
         input: Vec<F>, 
         output: Vec<F>, 
         fixed_multipliers: Vec<F>
@@ -224,7 +226,47 @@ mod tests {
         let mut swifft = SWIFFT::new(input, output, fixed_multipliers, N, M, OMEGA_N, OMEGA_2N);
         println!("\ngate count: {}\n", swifft.n_gates());
         let circuit = swifft.compile();
+        println!("\ntotal gates after padding: {}\n", swifft.n_gates());
         circuit_satisfiability_check(&circuit.A, &circuit.B, &circuit.C, &circuit.z, &circuit.q_m)
+    }
+
+    #[test]
+    fn test_swifft_valid_circuit() {
+        let mut rng = StdRng::seed_from_u64(0u64);
+
+        // inputs
+        let boolean_input: Vec<F> = (0..(N * M)).map(|i| if i % 2 == 0 { F::ONE } else { F::ZERO } ).collect();
+        let fixed_multipliers = fixed_multipliers(&mut rng);
+        let output = swifft(&boolean_input, &fixed_multipliers);
+
+        assert!(swifft_circuit_satisfiability_check(boolean_input, output, fixed_multipliers));
+    }
+
+    #[test]
+    fn test_invalid_swifft_output_fails() {
+        let mut rng = StdRng::seed_from_u64(0u64);
+
+        // inputs
+        let fixed_multipliers = fixed_multipliers(&mut rng);
+        let boolean_input: Vec<F> = (0..(N * M)).map(|i| if i % 2 == 0 { F::ONE } else { F::ZERO } ).collect();
+        let invalid_output: Vec<F> = (0..N).map(|_| F::random(&mut rng)).collect();
+
+        assert!(!swifft_circuit_satisfiability_check(boolean_input, invalid_output, fixed_multipliers));
+    }
+
+    #[test]
+    fn test_invalid_boolean_input_fails() {
+        let mut rng = StdRng::seed_from_u64(0u64);
+
+        // inputs
+        let fixed_multipliers = fixed_multipliers(&mut rng);
+
+        let true_boolean_input: Vec<F> = (0..(N * M)).map(|i| if i % 2 == 0 { F::ONE } else { F::ZERO } ).collect();
+        let false_boolean_input: Vec<F> = (0..(N * M)).map(|i| if i % 2 == 0 { F::ZERO } else { F::ONE } ).collect();
+
+        let valid_output: Vec<F> = swifft(&true_boolean_input, &fixed_multipliers);
+
+        assert!(!swifft_circuit_satisfiability_check(false_boolean_input, valid_output, fixed_multipliers));
     }
 
     #[test]
@@ -236,20 +278,6 @@ mod tests {
         let non_bool_input: Vec<F> = (0..(N * M)).map(|_| F::random(&mut rng)).collect();
         let output = swifft(&non_bool_input, &fixed_multipliers);
 
-        let valid_circuit = swifft_setup(non_bool_input, output, fixed_multipliers);
-        assert!(!valid_circuit);
-    }
-
-    #[test]
-    fn test_boolean_input_succeeds() {
-        let mut rng = StdRng::seed_from_u64(0u64);
-
-        // inputs
-        let boolean_input: Vec<F> = (0..(N * M)).map(|i| if i % 2 == 0 { F::ONE } else { F::ZERO } ).collect();
-        let fixed_multipliers = fixed_multipliers(&mut rng);
-        let output = swifft(&boolean_input, &fixed_multipliers);
-
-        let valid_circuit = swifft_setup(boolean_input, output, fixed_multipliers);
-        assert!(valid_circuit);
+        assert!(!swifft_circuit_satisfiability_check(non_bool_input, output, fixed_multipliers));
     }
 }
