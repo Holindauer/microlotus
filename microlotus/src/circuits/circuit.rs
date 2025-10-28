@@ -18,9 +18,7 @@ type F = FermatPrimeField;
 
 /// Gadget for verifying a purported SWIFFT compression function 
 /// digest is computed following the SWIFFT spec
-pub struct SWIFFT {
-    c: CircuitDAG<F>,
-}
+pub struct SWIFFT { c: CircuitDAG<F> }
 
 impl SWIFFT {
     pub fn new(
@@ -35,21 +33,34 @@ impl SWIFFT {
 
         let mut c = CircuitDAG::<F>::new();
 
-        let one = c.one();
-        let omega_n_node = c.input(omega_n);
+        let _one = c.one();
+        let omega_n_wire = c.input(omega_n);
 
         // add swifft input and output as constants of the circuit
-        let input_nodes: Vec<Wire> = (0..input.len()).map(|i| c.input(input[i])).collect();
-        let output_nodes: Vec<Wire> = (0..output.len()).map(|i| c.input(output[i])).collect();
+        let input_wires: Vec<Wire> = 
+            (0..input.len()).map(|i| c.input(input[i])).collect();
+
+        let fixed_multipliers_wires: Vec<Wire> = 
+            (0..fixed_multipliers.len()).map(|i| c.input(fixed_multipliers[i])).collect();
 
         // check that input is a binary matrix
-        SWIFFT::check_input_booleanity(&mut c, &input_nodes);
+        SWIFFT::check_input_booleanity(&mut c, &input_wires);
 
         // The first step of the SWIFFT compression function is to multiply the input by twiddle powers
-        let mut post_twiddle_input = SWIFFT::twiddle_mul_step(&mut c, &input_nodes, omega_2n, m, n);
+        let mut post_twiddle_input = SWIFFT::twiddle_mul_step(&mut c, &input_wires, omega_2n, m, n);
 
         // ntt on each col
-        SWIFFT::ntt_step(&mut c, &mut post_twiddle_input, omega_n_node, m, n);
+        SWIFFT::ntt_step(&mut c, &mut post_twiddle_input, omega_n_wire, m, n);
+
+        // final fixed multiplier step
+        let computed_output = 
+            SWIFFT::fixed_multiplier_step(
+                &mut c, &post_twiddle_input, &fixed_multipliers_wires, n, m);
+        
+        // verify output matches
+        for i in 0..n {
+            c.assert(computed_output[i], output[i]);
+        }
 
         Self { c }
     }
@@ -120,6 +131,32 @@ impl SWIFFT {
                 input[i * m + j] = col[i];
             }
         }
+    }
+
+    fn fixed_multiplier_step(
+        c: &mut CircuitDAG<F>, 
+        input: &Vec<Wire>, 
+        fixed_multipliers: &Vec<Wire>, 
+        n: usize, 
+        m: usize
+    ) -> Vec<Wire> {
+
+        // null init output wires
+        let mut output_wires = vec![Wire(usize::MAX); n];
+
+        // fixed multipliers
+        for i in 0..n {
+            let mut acc = c.zero();
+            for j in 0..m {
+                let idx = i * m + j;
+                let mul = c.mul(input[idx], fixed_multipliers[idx]);
+                acc = c.add(acc, mul);
+            }
+            
+            output_wires[i] = acc;
+        }
+
+        output_wires
     }
 
     fn ntt(c: &mut CircuitDAG<F>, vector: &mut Vec<Wire>, omega: Wire, n: usize) {
