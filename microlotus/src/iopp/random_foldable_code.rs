@@ -1,5 +1,6 @@
 use crate::{field::field::Field, profile};
-use rand::Rng;
+use rand::{Rng, SeedableRng, rngs::StdRng};
+
 use rayon::prelude::*;
 
 #[derive(Clone, Debug)]
@@ -11,18 +12,22 @@ pub struct RandomFoldableCode<F: Field> {
 
 impl<F: Field> RandomFoldableCode<F> {
     pub fn new(max_log_h: usize, log_rate: usize, rng: &mut impl Rng) -> Self {
-        let table = (0..max_log_h + log_rate)
-            .map(|i| {
-                let row_size = 1 << i;
-                (0..row_size).map(|_| F::random(rng)).collect::<Vec<F>>()
-            })
-            .collect::<Vec<Vec<F>>>();
 
-        Self {
-            max_log_h,
-            log_rate,
-            table: table,
-        }
+        let table = if cfg!(feature = "parallel") {
+            (0..max_log_h + log_rate).map(|i| {
+                let seed = rng.next_u64();
+                (0..(1 << i)).into_par_iter().map(|j| {
+                    let mut rng = StdRng::seed_from_u64(seed + j as u64);
+                    F::random(&mut rng)
+                }).collect::<Vec<F>>()
+            }).collect::<Vec<Vec<F>>>()
+        } else {
+            (0..max_log_h + log_rate).map(|i|
+                (0..(1 << i)).map(|_| F::random(rng)).collect::<Vec<F>>()
+            ).collect::<Vec<Vec<F>>>()
+        };
+
+        Self { max_log_h, log_rate, table }
     }
 
     pub fn encode(&self, coeffs: &[F]) -> Vec<F> {
