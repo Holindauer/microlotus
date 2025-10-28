@@ -44,3 +44,11 @@ path = "examples/zerocheck/interleaved_sumcheck_fri_linear.rs"
 [[example]]
 name = "interleaved_zerocheck_fri_multilinear"
 path = "examples/zerocheck/interleaved_zerocheck_fri_multilinear.rs"
+
+[[example]]
+name = "swifft_snark_basefold"
+path = "examples/snark/swifft_snark_basefold.rs"
+
+[[example]]
+name = "swifft_snark_ring_switched_basefold"
+path = "examples/snark/swifft_snark_ring_switched_basefold.rs"
