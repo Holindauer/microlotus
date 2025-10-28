@@ -8,7 +8,7 @@ use microlotus::{
         speedy_spartan_ring_switched_basefold::SpeedySpartanRingSwitchedBasefold, 
         preprocessor::{preprocess_circuit_ring_switched_basefold, PreprocessedCircuit}, 
     },
-    compiler::{circuit::Circuit, gate::Gate},
+    compiler::circuit::Circuit,
     pcs::{ring_switching::{lift_unpacked_mle_coeffs, pack_mle}, ring_switched_basefold::RingSwitchedBasefold},
     circuits::{
         swifft::SWIFFT,
