@@ -448,7 +448,7 @@ mod tests {
     #[test]
     fn test_one_hot_matrix_row_reconstruction_via_kronecker() {
         type F = BabyBearField;
-        let c = example_circuit_valid::<F>();
+        let c = example_circuit_valid::<F, F>(); // baby bear can be treated as a trivial extension field for certain test purposes
 
         let (m, n) = (c.A.len(), c.A[0].len());
         let d = 4;

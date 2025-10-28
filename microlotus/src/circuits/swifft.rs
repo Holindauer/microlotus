@@ -1,11 +1,12 @@
 use crate::{
     compiler::{dag::{CircuitDAG, Wire}, circuit::Circuit},
-    field::{fermat::FermatPrimeField, field::Field},
+    field::{fermat::FermatPrimeField, fermat_tower::FermatTower, field::Field},
     circuits::swifft_reference::bit_reverse,
 };
 
 // Field is hardcoded due to the SWIFFT spec
 type F = FermatPrimeField;
+type K = FermatTower<F>;
 
 /// Gadget for verifying a purported SWIFFT compression function output was computed
 /// using the correct SWIFFT spec. The gadget verifies that the input matrix is a
@@ -20,7 +21,7 @@ type F = FermatPrimeField;
 ///   are considered parameters to the circuit. An ochain preprocess will be able to commit
 ///   to the circuit with these parameters.
 /// - the same goes for fixed multipliers.
-pub struct SWIFFT { c: CircuitDAG<F> }
+pub struct SWIFFT { c: CircuitDAG<F, K> }
 
 impl SWIFFT {
     pub fn new(
@@ -33,7 +34,7 @@ impl SWIFFT {
         omega_2n: F
     ) -> Self {
 
-        let mut c = CircuitDAG::<F>::new();
+        let mut c = CircuitDAG::<F, K>::new();
 
         let _one = c.one();
         let omega_n_wire = c.input(omega_n);
@@ -67,7 +68,7 @@ impl SWIFFT {
         Self { c }
     }
 
-    pub fn compile(&mut self) -> Circuit<F> {
+    pub fn compile(&mut self) -> Circuit<F, K> {
 
         // pad remaining gates to next power of two
         if !self.n_gates().is_power_of_two() {
@@ -81,7 +82,7 @@ impl SWIFFT {
 
     /// SWIFFT expects a binary NxM matrix. The circuit checks this by constraining
     /// each field element in the input by elm^2 - elm == 0
-    fn constrain_input_booleanity(c: &mut CircuitDAG<F>, input: &Vec<Wire>) {
+    fn constrain_input_booleanity(c: &mut CircuitDAG<F, K>, input: &Vec<Wire>) {
         for i in 0..input.len() {
             let squared = c.mul(input[i], input[i]);
             let diff = c.sub(squared, input[i]);
@@ -90,7 +91,7 @@ impl SWIFFT {
     }
 
     fn twiddle_mul_step(
-        c: &mut CircuitDAG<F>, 
+        c: &mut CircuitDAG<F, K>, 
         input: &Vec<Wire>, 
         omega_2n: F,
         m: usize, 
@@ -116,7 +117,7 @@ impl SWIFFT {
 
     }
 
-    fn ntt_step(c: &mut CircuitDAG<F>, input: &mut Vec<Wire>, omega: Wire, m: usize, n: usize) {
+    fn ntt_step(c: &mut CircuitDAG<F, K>, input: &mut Vec<Wire>, omega: Wire, m: usize, n: usize) {
 
         // ntt on each col
         for j in 0..m {
@@ -137,7 +138,7 @@ impl SWIFFT {
     }
 
     fn fixed_multiplier_step(
-        c: &mut CircuitDAG<F>, 
+        c: &mut CircuitDAG<F, K>, 
         input: &Vec<Wire>, 
         fixed_multipliers: &Vec<Wire>, 
         n: usize, 
@@ -162,7 +163,7 @@ impl SWIFFT {
         output_wires
     }
 
-    fn ntt(c: &mut CircuitDAG<F>, vector: &mut Vec<Wire>, omega: Wire, n: usize) {
+    fn ntt(c: &mut CircuitDAG<F, K>, vector: &mut Vec<Wire>, omega: Wire, n: usize) {
         assert!(n.is_power_of_two());
     
         // bit rev perm, note this does not add gates

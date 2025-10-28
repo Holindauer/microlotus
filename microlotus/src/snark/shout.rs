@@ -217,13 +217,14 @@ mod tests {
         core::utils::{tensor_expand, inner_product, flatten_matrix, d_dim_one_hot_matrix, n_ary_kronecker_product},
     };
 
-    type F = FermatTower<FermatPrimeField>;
+    type F = FermatPrimeField;
+    type K = FermatTower<FermatPrimeField>;
 
     fn run_shout_read_check_non_interactive(valid_claim: bool, d: usize) {
         let mut rng = StdRng::seed_from_u64(0u64);
 
         // setup polynomials for shout read check
-        let circuit = example_circuit_valid::<F>();
+        let circuit = example_circuit_valid::<F, K>();
         let tilde_val = circuit.z;
         let one_hot_matrix = circuit.A;
         let tilde_ra = flatten_matrix(&one_hot_matrix);
@@ -306,7 +307,7 @@ mod tests {
     fn run_shout_algebra_general_d(valid_claim: bool,d: usize) {
         let mut rng = StdRng::seed_from_u64(0u64);
 
-        let c = example_circuit_valid::<F>();
+        let c = example_circuit_valid::<F, K>();
         let M = c.A;
         let z = c.z;  
         let raw = c.raw_addresses_A;
@@ -432,7 +433,7 @@ mod tests {
     fn test_shout_general_d_4_invalid() { run_shout_algebra_general_d(false, 4); }
 
     fn validate_one_hot_matrix_kronecker_relation(d: usize) {
-        let c = example_circuit_valid::<F>();
+        let c = example_circuit_valid::<F, K>();
 
         let tilde_val = c.z;
         let (M, raw_addresses_M) = (c.A, c.raw_addresses_A);
@@ -478,7 +479,7 @@ mod tests {
         let mut rng = StdRng::seed_from_u64(0u64);
 
         // setup
-        let c = example_circuit_valid::<F>();
+        let c = example_circuit_valid::<F, K>();
         let (tilde_val, M, raw_addresses_M) = (c.z, c.A, c.raw_addresses_A);
         let (k, t) = (M[0].len(), M.len());
         let (log_k, log_t) = (k.ilog2() as usize, t.ilog2() as usize);
@@ -539,7 +540,7 @@ mod tests {
     fn test_read_address_polynomial_algebra() {
         let mut rng = StdRng::seed_from_u64(0u64);
 
-        let circuit = example_circuit_valid::<F>();
+        let circuit = example_circuit_valid::<F, K>();
 
         let lookup_table = circuit.z;
         let A = circuit.A;

@@ -190,7 +190,10 @@ mod tests {
         iopp::{random_foldable_code::RandomFoldableCode},
     };
 
-    type F = FermatTower<FermatPrimeField>;
+    // type F = FermatTower<FermatPrimeField>;
+    type F = FermatPrimeField;
+    type K = FermatTower<FermatPrimeField>;
+
     const INV_LOG_RATE: usize = 1;
 
     #[allow(non_snake_case)]
@@ -198,7 +201,7 @@ mod tests {
         let mut rng = StdRng::seed_from_u64(0u64);
 
         // setup polynomials for shout read check
-        let circuit = example_circuit_valid::<F>();
+        let circuit = example_circuit_valid::<F, K>();
         let tilde_val = circuit.z;
         let A = circuit.A;
         let B = circuit.B;
@@ -310,7 +313,7 @@ mod tests {
     fn test_batched_codeword_linearity() {
         let mut rng = StdRng::seed_from_u64(0u64);
 
-        let circuit = example_circuit_valid::<F>();
+        let circuit = example_circuit_valid::<F, K>();
 
         let (A, B, C) = (circuit.A, circuit.B, circuit.C);
 
@@ -357,7 +360,7 @@ mod tests {
     fn test_batched_shout_algebra() {
         let mut rng = StdRng::seed_from_u64(0u64);
 
-        let circuit = example_circuit_valid::<F>();
+        let circuit = example_circuit_valid::<F, K>();
 
         let tilde_val = circuit.z;
 

@@ -10,7 +10,10 @@ use microlotus::{
     },
     compiler::{circuit::Circuit, gate::Gate},
     pcs::basefold::Basefold,
-    circuits::swifft::SWIFFT,
+    circuits::{
+        swifft::SWIFFT,
+        swifft_reference::{M, N, OMEGA_2N, OMEGA_N, swifft},
+    }
 };
 
 #[derive(Parser, Debug)]
@@ -28,19 +31,41 @@ type F = FermatPrimeField;
 type K = FermatTower<F>;
 type MT = MerkleTreeKeccak;
 
-fn main() {
-    let args = Args::parse();
-    
+#[inline]
+fn setup_swifft() -> (Vec<F>, Vec<F>, Vec<F>) {
     let mut rng = StdRng::seed_from_u64(0u64);
 
-    // // IO gates
-    // let mut gates = vec![Gate::<K>::io(K::ONE), Gate::<K>::io(K::random(&mut rng))];
+    // input msgs in swifft are interpreted as binary NxM matrices
+    let message: Vec<F> = (0..(N * M)).map(|_| F::ONE ).collect();
 
-    // // Add/Mul Gates
-    // for i in 0..n_gates_excluding_io {
-    //     if i % 2 == 0 { gates.push(Gate::<K>::mul(i, i)); } 
-    //     else { gates.push(Gate::<K>::add(i, i)); }
-    // }
+    // fixed multipliers will vary depending on the specific 
+    // instantiation of the SWIFFT compression function.
+    let fixed_multipliers: Vec<F> = (0..(M*N)).map(|i| F::random(&mut rng)).collect();
+
+    // compute the true output of the SWIFFT compression function on the input msg
+    let expected_output = swifft(&message, &fixed_multipliers);
+
+    (message, fixed_multipliers, expected_output)
+}
+
+fn main() {
+    let args = Args::parse();
+
+    println!("proving swifft compression function");
+    
+    // swifft msg, output, and parameters to prove
+    let (message, fixed_multipliers, expected_output) = setup_swifft();
+
+
+    // compile circuit to prove. Arithmetization is over Z_257
+    let mut swifft_gadget = SWIFFT::new(
+        message, expected_output, fixed_multipliers, N, M, OMEGA_N, OMEGA_2N);
+
+    // let compiled_circuit: Circuit<F> = swifft_gadget.compile();
+
+
+    
+
 
     // let circuit = Circuit::new(gates);
     // let witness = circuit.z.clone();
@@ -56,7 +81,7 @@ fn main() {
 
     // let _span = tracing::debug_span!("preprocess").entered();
 
-    // // Preprocess/commit to circuit
+    // Preprocess/commit to circuit
     // let mut preprocessed_circuit: PreprocessedCircuit<F, K, MT, Basefold<K, MT>> = 
     //     preprocess_circuit_basefold::<F, K, MT, Basefold<K, MT>>(
     //         circuit.clone(), 

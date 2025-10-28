@@ -1,11 +1,12 @@
-use crate::{field::field::Field, compiler::gate::{Gate, Op}};
+use crate::{field::{extension_field::ExtensionField, field::Field}, compiler::gate::{Gate, Op}};
 use rand::{rngs::StdRng, SeedableRng};
+use std::marker::PhantomData;
 
 /// QAP arithmetic circuit 
 /// f(x) = (1 - ~q_m(x)) * (~z_A(x) + ~z_B(x) - ~z_C(x)) + ~q_m(x) * ( ~z_A(x) * ~z_B(x) - ~z_C(x) )
 #[derive(Debug, Clone)]
 #[allow(non_snake_case)]
-pub struct Circuit<F: Field> {
+pub struct Circuit<F: Field, K: ExtensionField<F> + Field> {
     pub z: Vec<F>,
     pub A: Vec<Vec<F>>,
     pub B: Vec<Vec<F>>,
@@ -15,9 +16,10 @@ pub struct Circuit<F: Field> {
     pub raw_addresses_A: Vec<usize>,
     pub raw_addresses_B: Vec<usize>,
     pub raw_addresses_C: Vec<usize>,
+    _phantom: PhantomData<K>,
 }
 
-impl<F: Field> Circuit<F> {
+impl<F: Field, K: ExtensionField<F> + Field> Circuit<F, K> {
     #[allow(non_snake_case)]
     pub fn new(gates: Vec<Gate<F>>) -> Self {
         assert!(!gates.is_empty(), "gates must be non-empty");
@@ -147,7 +149,7 @@ impl<F: Field> Circuit<F> {
 
         assert_eq!(z.len(), n, "z length must equal number of gates");
 
-        Self { z, A, B, C, q_m, gates, raw_addresses_A, raw_addresses_B, raw_addresses_C }
+        Self { z, A, B, C, q_m, gates, raw_addresses_A, raw_addresses_B, raw_addresses_C, _phantom: PhantomData }
     }
 }
 
@@ -174,7 +176,7 @@ pub fn circuit_satisfiability_check<F: Field>(
     true
 }
 
-pub fn example_circuit<F: Field>() -> Circuit<F> {
+pub fn example_circuit<F: Field, K: ExtensionField<F> + Field>() -> Circuit<F, K> {
     let mut rng = StdRng::seed_from_u64(0);
 
     let g0 = F::ONE;
@@ -223,14 +225,14 @@ pub fn example_circuit<F: Field>() -> Circuit<F> {
     circuit
 }
 
-pub fn example_circuit_valid<F: Field>() -> Circuit<F> {
-    let c = example_circuit::<F>();
+pub fn example_circuit_valid<F: Field, K: ExtensionField<F> + Field>() -> Circuit<F, K> {
+    let c = example_circuit::<F, K>();
     assert!(circuit_satisfiability_check(&c.A, &c.B, &c.C, &c.z, &c.q_m));
     c
 }
 
-pub fn example_circuit_invalid<F: Field>() -> Circuit<F> {
-    let mut c = example_circuit::<F>();
+pub fn example_circuit_invalid<F: Field, K: ExtensionField<F> + Field>() -> Circuit<F, K> {
+    let mut c = example_circuit::<F, K>();
     c.z[1] = F::ZERO; // corrupt an IO gate
     assert!(!circuit_satisfiability_check(&c.A, &c.B, &c.C, &c.z, &c.q_m));
     c
@@ -240,21 +242,23 @@ pub fn example_circuit_invalid<F: Field>() -> Circuit<F> {
 mod tests {
     use super::*;
     use crate::field::{fermat::FermatPrimeField, fermat_tower::FermatTower};
-    type F = FermatTower<FermatPrimeField>;
+
+    type F = FermatPrimeField;
+    type K = FermatTower<FermatPrimeField>;
 
     #[test]
     fn test_example_circuit_valid() {
-        let _c = example_circuit_valid::<F>();
+        let _c = example_circuit_valid::<F, K>();
     }
 
     #[test]
     fn test_example_circuit_invalid() {
-        let _c = example_circuit_invalid::<F>();
+        let _c = example_circuit_invalid::<F, K>();
     }
 
     #[test]
     fn test_all_rows_one_hot() {
-        let c = example_circuit::<F>();
+        let c = example_circuit::<F, K>();
         for i in 0..c.A.len() {
             let cnt = |row: &Vec<F>| row.iter().filter(|&&x| x == F::ONE).count();
             assert_eq!(cnt(&c.A[i]), 1);
@@ -265,7 +269,7 @@ mod tests {
 
     #[test]
     fn test_circuit_false_asserts_fail() {
-        let circuit = Circuit::new( vec![
+        let circuit = Circuit::<F, K>::new( vec![
             Gate::<F>::io(F::ONE),   
             Gate::<F>::add(0, 0), 
             Gate::<F>::mul(1, 1),

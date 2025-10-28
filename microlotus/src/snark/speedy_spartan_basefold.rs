@@ -108,6 +108,7 @@ mod tests {
         snark::{preprocessor::{preprocess_circuit_basefold, PreprocessedCircuit}},
         compiler::circuit::{Circuit, example_circuit_valid, example_circuit_invalid},
         iopp::merkle_tree::MerkleTreeKeccak,
+        pcs::ring_switching::lift_unpacked_mle_coeffs,
     };
 
     type F = FermatPrimeField;
@@ -117,7 +118,7 @@ mod tests {
     const INV_LOG_RATE: usize = 1;
     const NUM_FRI_QUERIES: usize = 10;
 
-    fn run_snark_proof_and_verify_arithmetic(circuit: Circuit<K>) {
+    fn run_snark_proof_and_verify_arithmetic(circuit: Circuit<F, K>) {
         let mut rng = StdRng::seed_from_u64(0u64);
 
         let fri_log_size = (circuit.A.len().ilog2() as usize) * 2; // Do we need 2 rfc instances here for both w and addr_M ?
@@ -136,9 +137,10 @@ mod tests {
                 &encoding_scheme_address
             ).unwrap();
 
+        let lifted_witness = lift_unpacked_mle_coeffs(&circuit.z);
         let prover = 
             SpeedySpartanBasefold::<F, K, MT, Basefold<K, MT>>::commit(
-                circuit.z.clone(),
+                lifted_witness.clone(),
                 INV_LOG_RATE, 
                 &encoding_scheme_witness,
                 &mut preprocessed_circuit.transcript,
@@ -147,7 +149,7 @@ mod tests {
 
         let mut verifier_transcript = 
             SpeedySpartanBasefold::<F, K, MT, Basefold<K, MT>>::prove_non_interactive(
-                preprocessed_circuit.clone(), &circuit.z, prover.basefold_witness,
+                preprocessed_circuit.clone(), &lifted_witness, prover.basefold_witness,
             ).unwrap();
 
         SpeedySpartanBasefold::<F, K, MT, Basefold<K, MT>>::verify_non_interactive(
@@ -161,12 +163,12 @@ mod tests {
 
     #[test]
     fn test_speedy_spartan_arithmetic_basefold_valid_proof() {
-        run_snark_proof_and_verify_arithmetic(example_circuit_valid::<K>());
+        run_snark_proof_and_verify_arithmetic(example_circuit_valid::<F, K>());
     }
 
     #[test]
     #[should_panic]
     fn test_speedy_spartan_arithmetic_basefold_invalid_proof() {
-        run_snark_proof_and_verify_arithmetic(example_circuit_invalid::<K>());
+        run_snark_proof_and_verify_arithmetic(example_circuit_invalid::<F, K>());
     }
 }

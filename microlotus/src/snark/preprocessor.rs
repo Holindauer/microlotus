@@ -40,7 +40,7 @@ where
 /// start of the online proof generation phase.
 #[allow(non_snake_case)]
 pub fn preprocess_circuit_basefold<'a, F, K, MT, PCS>(
-    circuit: Circuit<K>,
+    circuit: Circuit<F, K>,
     inv_log_rate: usize,
     num_fri_queries: usize,
     random_foldable_code: &'a RandomFoldableCode<K>
@@ -53,11 +53,19 @@ where
 {
     let mut transcript = ProverTranscript::<K>::new(0u64);
 
-    let (A, B, C) = (circuit.A, circuit.B, circuit.C); 
-    let q_m = circuit.q_m;
+    let (A, B, C) = (
+        lift_subfield_matrix_elements::<F, K>(&circuit.A), 
+        lift_subfield_matrix_elements::<F, K>(&circuit.B), 
+        lift_subfield_matrix_elements::<F, K>(&circuit.C)
+    ); 
+    let q_m = lift_unpacked_mle_coeffs(&circuit.q_m);
 
     // TODO, unnecessary clone, an algorithm change can eliminate the need to store M and addr_M
-    let (addr_A, addr_B, addr_C) = (flatten_matrix(&A), flatten_matrix(&B), flatten_matrix(&C)); 
+    let (addr_A, addr_B, addr_C) = (
+        flatten_matrix(&A), 
+        flatten_matrix(&B), 
+        flatten_matrix(&C)
+    ); 
     let log_n = addr_A.len().ilog2() as usize;
 
     let mut pcs_addr_A = Basefold::<'_, K, MT>::new(log_n, inv_log_rate, num_fri_queries);
@@ -84,7 +92,7 @@ where
 /// The arithmetized circuit polynomails are in unpacked lifted representation.
 #[allow(non_snake_case)]
 pub fn preprocess_circuit_ring_switched_basefold<'a, F, K, MT, PCS>(
-    circuit: Circuit<F>,
+    circuit: Circuit<F, K>,
     inv_log_rate: usize,
     num_fri_queries: usize,
     random_foldable_code: &'a RandomFoldableCode<K>
