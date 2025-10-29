@@ -286,9 +286,9 @@ pub fn manual_encoded_fri_eval<F: Field>(
     challenges: &[F],
     log_n: usize,
     inv_log_rate: usize,
-    rng: &mut impl rand::Rng,
+    rfc_seed: u64,
 ) -> F {
-    let scheme = RandomFoldableCode::new(log_n, inv_log_rate, rng);
+    let scheme = RandomFoldableCode::new(log_n, inv_log_rate, rfc_seed);
     let mut cw = scheme.encode(mle);
 
     for (rnd, &r) in challenges.iter().enumerate() {
@@ -319,6 +319,7 @@ mod tests {
     type F = BabyBearField;
     type MT = MerkleTreeKeccak;
     const NUM_QUERIES: usize = 20;
+    const RFC_SEED: u64 = 0;
 
     #[test]
     fn test_fri_composable() {
@@ -332,7 +333,7 @@ mod tests {
         let challenges = (0..log_n).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
 
         // setup protocol
-        let encoding_scheme = RandomFoldableCode::new(log_n, inv_log_rate, &mut rng);
+        let encoding_scheme = RandomFoldableCode::new(log_n, inv_log_rate, RFC_SEED);
         let mut fri = FRI::<F, MT>::new(log_n, inv_log_rate, &encoding_scheme);
         let mut transcript = ProverTranscript::new(0);
 
@@ -363,7 +364,7 @@ mod tests {
         let mle = (0..n).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
 
         // init FRI prover
-        let encoding_scheme = RandomFoldableCode::new(log_n, inv_log_rate, &mut rng);
+        let encoding_scheme = RandomFoldableCode::new(log_n, inv_log_rate, RFC_SEED);
         let mut fri = FRI::<F, MT>::new(log_n, inv_log_rate, &encoding_scheme);
 
         let mut transcript = ProverTranscript::new(0);
@@ -378,7 +379,7 @@ mod tests {
 
         // Manual evaluation
         let mle_evaluation =
-            manual_encoded_fri_eval(&mle, &fri.fold_challenges, log_n, inv_log_rate, &mut rng);
+            manual_encoded_fri_eval(&mle, &fri.fold_challenges, log_n, inv_log_rate, RFC_SEED);
 
         // Check that the folded MLE is the same as the FRI output
         assert_eq!(final_fri_oracle, mle_evaluation);
@@ -397,7 +398,7 @@ mod tests {
         let challenges = (0..log_n).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
 
         // setup protocol
-        let encoding_scheme = RandomFoldableCode::new(log_n, inv_log_rate, &mut rng);
+        let encoding_scheme = RandomFoldableCode::new(log_n, inv_log_rate, RFC_SEED);
         let mut fri = FRI::<F, MT>::new(log_n, inv_log_rate, &encoding_scheme);
         let mut transcript = ProverTranscript::new(0);
 

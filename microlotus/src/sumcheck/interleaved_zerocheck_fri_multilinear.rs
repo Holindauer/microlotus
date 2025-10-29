@@ -266,7 +266,8 @@ mod tests {
     const N_VARS: usize = 8;
     const INV_LOG_RATE: usize = 1;
     const NUM_FRI_QUERIES: usize = 10;
-
+    const RFC_SEED: u64 = 0;
+    
     #[test]
     fn test_r_construction_lsb() {
         let mut rng = StdRng::seed_from_u64(0);
@@ -364,7 +365,7 @@ mod tests {
 
         let r_log_n = r.len().ilog2() as usize; // == N_VARS + 2
         // max_log_h should match the number of logical variables in r (X plus y,z)
-        let encoding_scheme = RandomFoldableCode::new(r_log_n, INV_LOG_RATE, &mut rng);
+        let encoding_scheme = RandomFoldableCode::new(r_log_n, INV_LOG_RATE, RFC_SEED);
 
         let challenges: Vec<K> = (0..N_VARS).map(|_| K::random(&mut rng)).collect();
 
@@ -446,7 +447,7 @@ mod tests {
         let seed = 0u64;
         let mut rng = StdRng::seed_from_u64(seed);
 
-        let encoding_scheme = RandomFoldableCode::new(N_VARS + 2, INV_LOG_RATE, &mut rng);
+        let encoding_scheme = RandomFoldableCode::new(N_VARS + 2, INV_LOG_RATE, RFC_SEED);
 
         let (mut prover, _, mut transcript) =  setup_zerocheck_valid(
             fold_direction, &encoding_scheme, valid_claim);

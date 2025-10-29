@@ -23,6 +23,8 @@ struct Args {
 type F = FermatPrimeField;
 type K = FermatTower<F>;
 type MT = MerkleTreeKeccak;
+
+const RFC_SEED: u64 = 0;
 fn main() {
     let args = Args::parse();
     println!(
@@ -55,7 +57,7 @@ fn main() {
 
     // Create encoding scheme for FRI
     let encoding_scheme: RandomFoldableCode<K> =
-        RandomFoldableCode::new(large_field_log_n, args.inv_log_rate, &mut rng);
+        RandomFoldableCode::new(large_field_log_n, args.inv_log_rate, RFC_SEED);
 
 	let _guard = tracing_profile::init_tracing().unwrap();
 

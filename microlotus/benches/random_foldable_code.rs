@@ -9,6 +9,7 @@ type K = FermatTower<FermatPrimeField>;
 
 const LOG_NS: [usize; 4] = [8, 12, 16, 20];
 const INV_LOG_RATE: usize = 1;
+const RFC_SEED: u64 = 0;
 
 fn bench_rfc(c: &mut Criterion, log_n: usize, inv_log_rate: usize) {
     let mut rng = StdRng::seed_from_u64(0u64);
@@ -16,10 +17,10 @@ fn bench_rfc(c: &mut Criterion, log_n: usize, inv_log_rate: usize) {
     let mle = (0..(1 << log_n)).map(|_| K::random(&mut rng)).collect::<Vec<K>>();
 
     c.bench_function(&format!("init log_n={}", log_n), |b| b.iter(|| {
-        RandomFoldableCode::<K>::new(log_n, inv_log_rate, &mut rng);
+        RandomFoldableCode::<K>::new(log_n, inv_log_rate, RFC_SEED);
     }));
 
-    let rfc = RandomFoldableCode::new(log_n, inv_log_rate, &mut rng);
+    let rfc = RandomFoldableCode::new(log_n, inv_log_rate, RFC_SEED);
 
     c.bench_function(&format!("encode log_n={}", log_n), |b| b.iter(|| {
         rfc.encode(&mle);

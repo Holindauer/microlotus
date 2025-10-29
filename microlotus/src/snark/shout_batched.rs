@@ -195,6 +195,7 @@ mod tests {
     type K = FermatTower<FermatPrimeField>;
 
     const INV_LOG_RATE: usize = 1;
+    const RFC_SEED: u64 = 0;
 
     #[allow(non_snake_case)]
     fn run_shout_read_check_batched(valid_claim: bool) {
@@ -326,7 +327,7 @@ mod tests {
         let tilde_ra_B = flatten_matrix(&B);
         let tilde_ra_C = flatten_matrix(&C);
 
-        let encoding_scheme_ra: RandomFoldableCode<F> = RandomFoldableCode::new(log_k + log_t, INV_LOG_RATE, &mut rng);
+        let encoding_scheme_ra: RandomFoldableCode<F> = RandomFoldableCode::new(log_k + log_t, INV_LOG_RATE, RFC_SEED);
 
         let batching_scalars = (0..3).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
 
@@ -375,7 +376,7 @@ mod tests {
         let tilde_ra_B = flatten_matrix(&B);
         let tilde_ra_C = flatten_matrix(&C);
 
-        let encoding_scheme_ra: RandomFoldableCode<F> = RandomFoldableCode::new(log_k + log_t, INV_LOG_RATE, &mut rng);
+        let encoding_scheme_ra: RandomFoldableCode<F> = RandomFoldableCode::new(log_k + log_t, INV_LOG_RATE, RFC_SEED);
 
         let batching_scalars = (0..3).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
 

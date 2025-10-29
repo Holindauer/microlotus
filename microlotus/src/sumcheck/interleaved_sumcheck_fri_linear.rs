@@ -239,6 +239,7 @@ mod tests {
     const N_VARS: usize = 12;
     const INV_LOG_RATE: usize = 1;
     const NUM_FRI_QUERIES: usize = 10;
+    const RFC_SEED: u64 = 0;
 
     #[test]
     fn test_batched_interleaved_sumcheck_fri_valid_claim() {
@@ -252,7 +253,7 @@ mod tests {
         let mut prover_transcript = ProverTranscript::<K>::new(0);
 
         // encoding scheme for the r(x, z) commitment, which is +1 variable more than p and q
-        let encoding_scheme = RandomFoldableCode::new(N_VARS + 1, INV_LOG_RATE, &mut rng);
+        let encoding_scheme = RandomFoldableCode::new(N_VARS + 1, INV_LOG_RATE, RFC_SEED);
 
         let mut prover: BatchedInterleavedSumcheckProver<'_, F, K, MT> = BatchedInterleavedSumcheckProver::new(
             q, 
@@ -290,7 +291,7 @@ mod tests {
         let mut prover_transcript = ProverTranscript::<K>::new(0);
 
         // encoding scheme for the r(x, z) commitment, which is +1 variable more than p and q
-        let encoding_scheme = RandomFoldableCode::new(N_VARS + 1, INV_LOG_RATE, &mut rng);
+        let encoding_scheme = RandomFoldableCode::new(N_VARS + 1, INV_LOG_RATE, RFC_SEED);
 
         let mut prover: BatchedInterleavedSumcheckProver<'_, F, K, MT> = BatchedInterleavedSumcheckProver::new(
             q,
@@ -395,7 +396,7 @@ mod tests {
         assert_eq!(q_folded.len(), 1);
 
         let encoding_scheme: RandomFoldableCode<K> = 
-            RandomFoldableCode::new(N_VARS + 1, INV_LOG_RATE, &mut rng);
+            RandomFoldableCode::new(N_VARS + 1, INV_LOG_RATE, RFC_SEED);
 
         // Fold r through the N_VARS challenges high to low up to Z
         let mut r_codeword = encoding_scheme.encode(&r);
