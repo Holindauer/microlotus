@@ -120,8 +120,6 @@ mod tests {
     const RFC_SEED: u64 = 0;
 
     fn run_snark_proof_and_verify_arithmetic(circuit: Circuit<F, K>) {
-        let mut rng = StdRng::seed_from_u64(0u64);
-
         let fri_log_size = (circuit.A.len().ilog2() as usize) * 2; // Do we need 2 rfc instances here for both w and addr_M ?
 
         // TODO, the current rfc encode function assumes the input is always the max log size, this is why two rfc instances 

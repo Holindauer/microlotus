@@ -1,5 +1,4 @@
 use crate::{field::field::Field, profile};
-use rand::Rng;
 use chacha20::{ChaCha20, cipher::{KeyIvInit, StreamCipher, StreamCipherSeek}};
 use blake3::Hasher;
 use std::marker::PhantomData;
@@ -189,7 +188,8 @@ fn chacha20_fill<F: Field>(level_idx: usize, seed: u64, out: &mut [u8]) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::field::BabyBearField;
+    use crate::{field::BabyBearField, core::test_utils::random_mle};
+    use rand::{rngs::StdRng, SeedableRng};
 
     type F = BabyBearField;
     const RFC_SEED: u64 = 0;
@@ -265,5 +265,13 @@ mod tests {
             let elm = F::from_bytes(&tmp_bytes);
             assert_eq!(elm, row[i]);
         }
+    }
+
+    #[test]
+    fn test_rfc_can_encode_multiple_sizes() {
+        let mut rng = StdRng::seed_from_u64(0u64);
+        let code = RandomFoldableCode::<F>::new(8, 2, RFC_SEED);
+        assert_eq!(code.encode(&random_mle::<F>(&mut rng, 8)).len(), 1 << (8 + 2));
+        assert_eq!(code.encode(&random_mle::<F>(&mut rng, 7)).len(), 1 << (7 + 2));
     }
 }

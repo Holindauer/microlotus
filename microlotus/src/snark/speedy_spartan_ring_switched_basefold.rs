@@ -135,8 +135,6 @@ mod tests {
 
     // TODO make generic for pcs
     fn run_snark_proof_and_verify(circuit: Circuit<F, K>) {
-        let mut rng = StdRng::seed_from_u64(0u64);
-
         // Calculate the packed dimensions for address poly
         let addr_flattened_len = circuit.A.len() * circuit.A[0].len(); 
         let addr_packed_len = addr_flattened_len / (1 << K::LOG_DEGREE); 
