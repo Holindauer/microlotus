@@ -174,8 +174,7 @@ where
         preprocessed_circuit: PreprocessedCircuit<'a, F, K, MT, PCS>,
         transcript: &mut VerifierTranscript<K>,
         num_fri_queries: usize,
-        encoding_scheme_witness: &RandomFoldableCode<K>,
-        encoding_scheme_address: &RandomFoldableCode<K>,
+        encoding_scheme: &RandomFoldableCode<K>,
     ) -> Result<(), Error> {
         profile!("speedy_spartan::verify_non_interactive");
     
@@ -227,13 +226,13 @@ where
 
         // Verify the openings for each matrix M
         let addr_A_opening = Self::verify_opening(
-            &r_cycle_address, s + s_prime, num_fri_queries, encoding_scheme_address, transcript, addr_A_commit)?;
+            &r_cycle_address, s + s_prime, num_fri_queries, encoding_scheme, transcript, addr_A_commit)?;
         let addr_B_opening = Self::verify_opening(
-            &r_cycle_address, s + s_prime, num_fri_queries, encoding_scheme_address, transcript, addr_B_commit)?;
+            &r_cycle_address, s + s_prime, num_fri_queries, encoding_scheme, transcript, addr_B_commit)?;
         let addr_C_opening = Self::verify_opening(
-            &r_cycle_address, s + s_prime, num_fri_queries, encoding_scheme_address, transcript, addr_C_commit)?;
+            &r_cycle_address, s + s_prime, num_fri_queries, encoding_scheme, transcript, addr_C_commit)?;
         let z_opening = Self::verify_opening(
-            &r_address, s_prime, num_fri_queries, encoding_scheme_witness, transcript, witness_commit)?;
+            &r_address, s_prime, num_fri_queries, encoding_scheme, transcript, witness_commit)?;
 
         let eq_r_cycle = tensor_expand(&r_cycle);
         let eq_r_at_r_cycle = inner_product(&eq_r, &eq_r_cycle);

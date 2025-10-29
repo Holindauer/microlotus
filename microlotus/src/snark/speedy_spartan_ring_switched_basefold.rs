@@ -176,7 +176,6 @@ mod tests {
             &mut verifier_transcript, 
             NUM_FRI_QUERIES, 
             &encoding_scheme,
-            &encoding_scheme,
         ).unwrap();
     }
 
