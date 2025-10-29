@@ -24,6 +24,8 @@ type MT = MerkleTreeKeccak;
 type F = FermatPrimeField;
 type K = FermatTower<F>;
 
+const RFC_SEED: u64 = 0;
+
 fn main() {
     let args = Args::parse();
     println!(
@@ -41,7 +43,7 @@ fn main() {
     let mut prover_transcript = ProverTranscript::<K>::new(0);
 
     // encoding scheme for the r(x, z) commitment, which is +1 variable more than p and q
-    let encoding_scheme = RandomFoldableCode::new(args.n_vars + 1, args.inv_log_rate, &mut rng);
+    let encoding_scheme = RandomFoldableCode::new(args.n_vars + 1, args.inv_log_rate, RFC_SEED);
 
 	let _guard = tracing_profile::init_tracing().unwrap();
 

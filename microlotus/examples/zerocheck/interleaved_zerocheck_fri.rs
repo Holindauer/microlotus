@@ -26,6 +26,7 @@ type F = FermatPrimeField;
 type K = FermatTower<F>;
 
 const FOLD_DIRECTION: FoldDirection = FoldDirection::HighToLow;
+const RFC_SEED: u64 = 0;
 
 fn main() {
     let args = Args::parse();
@@ -65,7 +66,7 @@ fn main() {
 
     let mut transcript = ProverTranscript::<K>::new(seed);
 
-    let encoding_scheme = RandomFoldableCode::new(args.n_vars, args.inv_log_rate, &mut rng);
+    let encoding_scheme = RandomFoldableCode::new(args.n_vars, args.inv_log_rate, RFC_SEED);
 
     // initialize tracing
 	let _guard = tracing_profile::init_tracing().unwrap();

@@ -224,6 +224,7 @@ mod tests {
     const N_VARS: usize = 8;
     const INV_LOG_RATE: usize = 1;
     const NUM_FRI_QUERIES: usize = 10;
+    const RFC_SEED: u64 = 0;
 
     fn setup_zerocheck_valid(
         fold_direction: FoldDirection,
@@ -271,7 +272,7 @@ mod tests {
     fn prove_and_verify(fold_direction: FoldDirection, valid_claim: bool) {
         let mut rng = StdRng::seed_from_u64(0u64);
 
-        let encoding_scheme = RandomFoldableCode::new(N_VARS, INV_LOG_RATE, &mut rng);
+        let encoding_scheme = RandomFoldableCode::new(N_VARS, INV_LOG_RATE, RFC_SEED);
 
         let (mut prover, _, mut transcript) =  setup_zerocheck_valid(
             fold_direction, &encoding_scheme, valid_claim);

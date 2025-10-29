@@ -27,6 +27,7 @@ type K = FermatTower<F>;
 type MT = MerkleTreeKeccak;
 
 const FOLD_DIRECTION: FoldDirection = FoldDirection::HighToLow;
+const RFC_SEED: u64 = 0;
 
 fn main() {
     let args = Args::parse();
@@ -79,7 +80,7 @@ fn main() {
     let mut prover_transcript = ProverTranscript::<K>::new(0u64);
 
     // random foldable code w/ max log n for the packed context
-    let encoding_scheme = RandomFoldableCode::new(packed_log_n, args.inv_log_rate, &mut rng);
+    let encoding_scheme = RandomFoldableCode::new(packed_log_n, args.inv_log_rate, RFC_SEED);
 
     // initialize tracing
     let _guard = tracing_profile::init_tracing().unwrap();

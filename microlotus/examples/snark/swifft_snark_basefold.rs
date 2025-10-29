@@ -31,6 +31,8 @@ type F = FermatPrimeField;
 type K = FermatTower<F>;
 type MT = MerkleTreeKeccak;
 
+const RFC_SEED: u64 = 0;
+
 #[inline]
 fn setup_swifft() -> (Vec<F>, Vec<F>, Vec<F>) {
     let mut rng = StdRng::seed_from_u64(0u64);
@@ -71,7 +73,7 @@ fn main() {
 
     // encoding scheme for preprocessing/circuit commitment
     let encoding_scheme_address: RandomFoldableCode<K> = 
-        RandomFoldableCode::new(addr_poly_log_size, args.inv_log_rate, &mut rng);
+        RandomFoldableCode::new(addr_poly_log_size, args.inv_log_rate, RFC_SEED);
 
     // Preprocess/commit to circuit
     let mut preprocessed_circuit: PreprocessedCircuit<F, K, MT, Basefold<K, MT>> = 
@@ -84,7 +86,7 @@ fn main() {
 
     // encoding scheme for witness commitment
     let encoding_scheme_witness = 
-        RandomFoldableCode::new(witness_log_size, args.inv_log_rate, &mut rng);
+        RandomFoldableCode::new(witness_log_size, args.inv_log_rate, RFC_SEED);
 
     let _span = tracing::debug_span!("commit").entered();
 

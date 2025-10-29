@@ -31,6 +31,8 @@ type F = FermatPrimeField;
 type K = FermatTower<F>;
 type MT = MerkleTreeKeccak;
 
+const RFC_SEED: u64 = 0;
+
 #[inline]
 fn setup_swifft() -> (Vec<F>, Vec<F>, Vec<F>) {
     let mut rng = StdRng::seed_from_u64(0u64);
@@ -78,11 +80,11 @@ fn main() {
 
     let _span = tracing::debug_span!("init encoding scheme").entered();
 
-    let encoding_scheme_address = RandomFoldableCode::new(addr_packed_log_n, args.inv_log_rate, &mut rng);
+    let encoding_scheme_address = RandomFoldableCode::new(addr_packed_log_n, args.inv_log_rate, RFC_SEED);
     
     // Use rfc setup for the packed context
     let witness_packed_log_n = (compiled_circuit.z.len() / (1 << K::LOG_DEGREE)).ilog2() as usize;
-    let encoding_scheme_witness = RandomFoldableCode::new(witness_packed_log_n, args.inv_log_rate, &mut rng);
+    let encoding_scheme_witness = RandomFoldableCode::new(witness_packed_log_n, args.inv_log_rate, RFC_SEED);
 
     drop(_span);
 

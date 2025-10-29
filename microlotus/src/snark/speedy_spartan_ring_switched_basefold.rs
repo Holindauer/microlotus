@@ -131,21 +131,20 @@ mod tests {
     const N_GATES: usize = 1 << LOG_N_GATES;
     const NUM_IO_GATES: usize = 2;
     const N_GATES_EXCLUDING_IO: usize = N_GATES - NUM_IO_GATES;
+    const RFC_SEED: u64 = 0;
 
     // TODO make generic for pcs
     fn run_snark_proof_and_verify(circuit: Circuit<F, K>) {
-        let mut rng = StdRng::seed_from_u64(0u64);
-
         // Calculate the packed dimensions for address poly
         let addr_flattened_len = circuit.A.len() * circuit.A[0].len(); 
         let addr_packed_len = addr_flattened_len / (1 << K::LOG_DEGREE); 
         let addr_packed_log_n = addr_packed_len.ilog2() as usize; 
         
-        let encoding_scheme_address = RandomFoldableCode::new(addr_packed_log_n, INV_LOG_RATE, &mut rng);
+        let encoding_scheme_address = RandomFoldableCode::new(addr_packed_log_n, INV_LOG_RATE, RFC_SEED);
 
         // Use rfc setup for the packed context
         let witness_packed_log_n = (circuit.z.len() / (1 << K::LOG_DEGREE)).ilog2() as usize;
-        let encoding_scheme_witness = RandomFoldableCode::new(witness_packed_log_n, INV_LOG_RATE, &mut rng);
+        let encoding_scheme_witness = RandomFoldableCode::new(witness_packed_log_n, INV_LOG_RATE, RFC_SEED);
 
         let mut preprocessed_circuit: PreprocessedCircuit<F, K, MT, RingSwitchedBasefold<F, K, MT>> = 
             preprocess_circuit_ring_switched_basefold::<F, K, MT, RingSwitchedBasefold<F, K, MT>>(

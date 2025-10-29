@@ -11,6 +11,8 @@ rayon = "1.11.0"
 tracing = "0.1.38"
 tracing-profile = {version = "0.10.9",  features = ["perfetto"] }
 clap = { version = "4.0", features = ["derive"] }
+chacha20 = "0.9.1"
+blake3 = "1.8.2"
 
 [features]
 profile = []
