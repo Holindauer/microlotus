@@ -263,6 +263,7 @@ mod tests {
         sumcheck::sumcheck::check_round_msg_consistency_quadratic,
         iopp::merkle_tree::MerkleTreeKeccak,
         pcs::basefold::Basefold,
+        pcs::ring_switching::{lift_subfield_matrix_elements, lift_unpacked_mle_coeffs},
     };
 
     type F = FermatPrimeField;
@@ -273,11 +274,15 @@ mod tests {
     fn test_speedy_spartan_circuit_algebra() {
         let mut rng = StdRng::seed_from_u64(0u64);
 
-        let circuit = example_circuit_valid::<K>();
+        let circuit = example_circuit_valid::<F, K>();
 
         // preprocessing results
-        let (A, B, C) = (circuit.A, circuit.B, circuit.C);
-        let q_m = circuit.q_m;
+        let (A, B, C) = (
+            lift_subfield_matrix_elements(&circuit.A), 
+            lift_subfield_matrix_elements(&circuit.B), 
+            lift_subfield_matrix_elements(&circuit.C)
+        );
+        let q_m = lift_unpacked_mle_coeffs(&circuit.q_m);
 
         let (addr_A, addr_B, addr_C) = (flatten_matrix(&A), flatten_matrix(&B), flatten_matrix(&C));
 
@@ -287,7 +292,7 @@ mod tests {
         let (s, s_prime) = (m.ilog2() as usize, n.ilog2() as usize);
 
         // The prover purports a witness/lookup table satisfying the circuit
-        let witness = circuit.z;
+        let witness = lift_unpacked_mle_coeffs(&circuit.z);
 
         // The verifier samples \tau, and sends to the prover
         let tau = (0..s).map(|_| K::random(&mut rng)).collect::<Vec<K>>();

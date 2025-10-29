@@ -1,20 +1,22 @@
-use crate::{field::field::Field, compiler::{circuit::Circuit, gate::Gate}};
+use crate::{field::{extension_field::ExtensionField, field::Field}, compiler::{circuit::Circuit, gate::Gate}};
+use std::marker::PhantomData;
 
 #[derive(Debug, Clone, Copy)]
 pub struct Wire(pub usize);
 
 // directed acyclic gate graph
-pub struct CircuitDAG<F: Field> {
-    pub nodes: Vec<Gate<F>>
+pub struct CircuitDAG<F: Field, K: ExtensionField<F> + Field> {
+    pub nodes: Vec<Gate<F>>,
+    _phantom: PhantomData<K>,
 }
 
-impl<F: Field> CircuitDAG<F> {
+impl<F: Field, K: ExtensionField<F> + Field> CircuitDAG<F, K> {
     pub fn new() -> Self {
-        Self { nodes: vec![] }
+        Self { nodes: vec![], _phantom: PhantomData }
     }
 
-    pub fn build(&mut self) -> Circuit<F> {
-        Circuit::new(self.nodes.clone())
+    pub fn build(&mut self) -> Circuit<F, K> {
+        Circuit::<F, K>::new(self.nodes.clone())
     }
 
     pub fn new_id(&self) -> Wire {
@@ -65,14 +67,15 @@ impl<F: Field> CircuitDAG<F> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{field::fermat::FermatPrimeField, compiler::circuit::circuit_satisfiability_check};
+    use crate::{field::{fermat::FermatPrimeField, fermat_tower::FermatTower}, compiler::circuit::circuit_satisfiability_check};
 
     type F = FermatPrimeField;
+    type K = FermatTower<FermatPrimeField>;
 
     #[test]
     fn test_circuit_dag_simple() {
         
-        let mut c = CircuitDAG::<F>::new();
+        let mut c = CircuitDAG::<F, K>::new();
 
         let one = c.one();
         let three = c.input(F::from(3));
@@ -87,7 +90,7 @@ mod tests {
     #[test]
     fn test_circuit_dag_false_asserts_fail() {
         
-        let mut c = CircuitDAG::<F>::new();
+        let mut c = CircuitDAG::<F, K>::new();
 
         let one = c.one();
         let three = c.input(F::from(3));
