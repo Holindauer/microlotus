@@ -95,7 +95,7 @@ impl<'a, F: Field, MT: MerkleTree> FRIProver<F, MT> for FRI<'a, F, MT>
 
         // fold challenge into codeword
         let mut round_codeword = self.round_codewords.last().expect("codeword not found").to_vec();
-        fold_codeword_high_to_low(&mut round_codeword, challenge, &self.encoding_scheme, self.round);
+        fold_codeword_high_to_low(&mut round_codeword, challenge, &self.encoding_scheme, self.round, self.log_n);
         self.round += 1;
 
         // commit to round codeword 

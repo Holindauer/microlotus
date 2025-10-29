@@ -183,7 +183,8 @@ pub fn verify_interleaved_sumcheck_fri_batched<F: Field, K: ExtensionField<F>>(
     let (p_extracted, q_extracted) = extract_p_q_from_univariate_encoded(
         &fri_final_oracle, 
         log_n, 
-        &encoding_scheme
+        &encoding_scheme,
+        log_n + 1
     );
     
     assert_eq!(p_extracted * q_extracted, claim);
@@ -205,16 +206,17 @@ fn extract_p_q_from_univariate_encoded<K: Field>(
     r_z: &[K], 
     fold_round: usize,
     encoding_scheme: &RandomFoldableCode<K>,
+    preimage_log_n: usize, // log n of the pre image of the unfolded codeword
 ) -> (K, K) {
     // The mle that has been encoded should only have 2 elms
     assert_eq!(r_z.len(), 2 * (1 << encoding_scheme.log_rate)); 
 
     // evaluate r(alpha, 0) and r(alpha, 1)
     let mut r_0 = r_z.to_vec();
-    fold_codeword_high_to_low(&mut r_0, K::ZERO, &encoding_scheme, fold_round);
+    fold_codeword_high_to_low(&mut r_0, K::ZERO, &encoding_scheme, fold_round, preimage_log_n);
 
     let mut r_1 = r_z.to_vec();
-    fold_codeword_high_to_low(&mut r_1, K::ONE, &encoding_scheme, fold_round);
+    fold_codeword_high_to_low(&mut r_1, K::ONE, &encoding_scheme, fold_round, preimage_log_n);
 
     let p_at = r_0[0];
     let q_at = r_1[0] - r_0[0];
@@ -401,11 +403,11 @@ mod tests {
         // Fold r through the N_VARS challenges high to low up to Z
         let mut r_codeword = encoding_scheme.encode(&r);
         for (i, &c) in challenges.iter().enumerate() {
-            fold_codeword_high_to_low(&mut r_codeword, c, &encoding_scheme, i); }
+            fold_codeword_high_to_low(&mut r_codeword, c, &encoding_scheme, i, N_VARS + 1); }
         assert_eq!(r_codeword.len(), 2 * (1 << INV_LOG_RATE));
 
         // Ensure p(chal) and q(chal) can be extracted from the univariate r(Z)
-        let (p_extracted, q_extracted) = extract_p_q_from_univariate_encoded(&r_codeword, challenges.len(), &encoding_scheme);
+        let (p_extracted, q_extracted) = extract_p_q_from_univariate_encoded(&r_codeword, challenges.len(), &encoding_scheme, N_VARS + 1);
         assert_eq!(p_extracted, p_folded[0]);
         assert_eq!(q_extracted, q_folded[0]);
     }
