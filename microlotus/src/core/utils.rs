@@ -301,11 +301,12 @@ pub fn fold_codeword_high_to_low<F: Field>(
     challenge: F,
     encoding_scheme: &RandomFoldableCode<F>,
     round: usize,
+    preimage_log_n: usize, // log n of thepre image of the unfolded codeword
 ) {
     if cfg!(feature = "parallel") {
-        fold_codeword_high_to_low_par(values, challenge, encoding_scheme, round);
+        fold_codeword_high_to_low_par(values, challenge, encoding_scheme, round, preimage_log_n);
     } else {
-        fold_codeword_high_to_low_seq(values, challenge, encoding_scheme, round);
+        fold_codeword_high_to_low_seq(values, challenge, encoding_scheme, round, preimage_log_n);
     }
 }
 
@@ -314,10 +315,11 @@ fn fold_codeword_high_to_low_seq<F: Field>(
     challenge: F,
     encoding_scheme: &RandomFoldableCode<F>,
     round: usize,
+    preimage_log_n: usize,
 ) {
     profile!("FRI::fold_codeword_high_to_low_seq");
 
-    let stage_idx = encoding_scheme.log_rate + (encoding_scheme.max_log_h - 1 - round);
+    let stage_idx = encoding_scheme.log_rate + (preimage_log_n - 1 - round);
     let level = encoding_scheme.get_full_level(stage_idx);
     let half = values.len() / 2;
 
@@ -342,10 +344,11 @@ fn fold_codeword_high_to_low_par<F: Field>(
     challenge: F,
     encoding_scheme: &RandomFoldableCode<F>,
     round: usize,
+    preimage_log_n: usize, // log n of the pre image of the unfolded codeword
 ) {
     profile!("FRI::fold_codeword_high_to_low_par");
 
-    let stage_idx = encoding_scheme.log_rate + (encoding_scheme.max_log_h - 1 - round);
+    let stage_idx = encoding_scheme.log_rate + (preimage_log_n - 1 - round);
     let level = encoding_scheme.get_full_level(stage_idx);
     let half = values.len() / 2;
     

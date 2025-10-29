@@ -135,23 +135,20 @@ mod tests {
 
     // TODO make generic for pcs
     fn run_snark_proof_and_verify(circuit: Circuit<F, K>) {
+
         // Calculate the packed dimensions for address poly
         let addr_flattened_len = circuit.A.len() * circuit.A[0].len(); 
         let addr_packed_len = addr_flattened_len / (1 << K::LOG_DEGREE); 
         let addr_packed_log_n = addr_packed_len.ilog2() as usize; 
         
-        let encoding_scheme_address = RandomFoldableCode::new(addr_packed_log_n, INV_LOG_RATE, RFC_SEED);
-
-        // Use rfc setup for the packed context
-        let witness_packed_log_n = (circuit.z.len() / (1 << K::LOG_DEGREE)).ilog2() as usize;
-        let encoding_scheme_witness = RandomFoldableCode::new(witness_packed_log_n, INV_LOG_RATE, RFC_SEED);
+        let encoding_scheme = RandomFoldableCode::new(addr_packed_log_n, INV_LOG_RATE, RFC_SEED);
 
         let mut preprocessed_circuit: PreprocessedCircuit<F, K, MT, RingSwitchedBasefold<F, K, MT>> = 
             preprocess_circuit_ring_switched_basefold::<F, K, MT, RingSwitchedBasefold<F, K, MT>>(
                 circuit.clone(), 
                 INV_LOG_RATE, 
                 NUM_FRI_QUERIES, 
-                &encoding_scheme_address
+                &encoding_scheme
             ).unwrap();
 
 
@@ -162,7 +159,7 @@ mod tests {
             SpeedySpartanRingSwitchedBasefold::<F, K, MT, RingSwitchedBasefold<F, K, MT>>::commit(
                 witness_packed,
                 INV_LOG_RATE, 
-                &encoding_scheme_witness,
+                &encoding_scheme,
                 &mut preprocessed_circuit.transcript,
                 NUM_FRI_QUERIES
             );
@@ -178,8 +175,7 @@ mod tests {
             preprocessed_circuit,
             &mut verifier_transcript, 
             NUM_FRI_QUERIES, 
-            &encoding_scheme_witness,
-            &encoding_scheme_address,
+            &encoding_scheme,
         ).unwrap();
     }
 

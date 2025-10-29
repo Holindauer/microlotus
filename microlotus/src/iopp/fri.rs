@@ -95,7 +95,7 @@ impl<'a, F: Field, MT: MerkleTree> FRIProver<F, MT> for FRI<'a, F, MT>
 
         // fold challenge into codeword
         let mut round_codeword = self.round_codewords.last().expect("codeword not found").to_vec();
-        fold_codeword_high_to_low(&mut round_codeword, challenge, &self.encoding_scheme, self.round);
+        fold_codeword_high_to_low(&mut round_codeword, challenge, &self.encoding_scheme, self.round, self.log_n);
         self.round += 1;
 
         // commit to round codeword 
@@ -125,9 +125,6 @@ impl<'a, F: Field, MT: MerkleTree> FRIProver<F, MT> for FRI<'a, F, MT>
                 let half = n_curr >> 1;
                 let low_idx = challenge_idx;
                 let high_idx = challenge_idx + half;
-                
-
-
 
                 // high to low fold pair
                 let (low, high) = (self.round_codewords[round_idx][low_idx], self.round_codewords[round_idx][high_idx]);
@@ -143,7 +140,7 @@ impl<'a, F: Field, MT: MerkleTree> FRIProver<F, MT> for FRI<'a, F, MT>
                     &self.merkle_trees[round_idx].inclusion_proof(&high.to_bytes()).to_bytes());
 
                 // random foldable code level
-                let stage_idx = self.encoding_scheme.log_rate + (self.encoding_scheme.max_log_h - 1 - round_idx);
+                let stage_idx = self.encoding_scheme.log_rate + (self.log_n - 1 - round_idx);
                 let rfc_level_elm = self.encoding_scheme.get_level_elm(stage_idx, low_idx);
                 
                 // fold
@@ -224,7 +221,7 @@ pub fn verify_fri_queries<F: Field>(
             assert!(MerkleTreeKeccak::verify_inclusion_proof(&high.to_bytes(), &high_inclusion_proof, &commitment_digests[round_idx]));
 
             // random foldable code level
-            let stage_idx = encoding_scheme.log_rate + (encoding_scheme.max_log_h - 1 - round_idx);
+            let stage_idx = encoding_scheme.log_rate + (log_n - 1 - round_idx);
             let rfc_level_elm = encoding_scheme.get_level_elm(stage_idx, low_idx);
                             
             // relive fold

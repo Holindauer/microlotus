@@ -52,12 +52,10 @@ fn setup_swifft() -> (Vec<F>, Vec<F>, Vec<F>) {
 
 fn main() {
     let args = Args::parse();
-    let mut rng = StdRng::seed_from_u64(0u64);
 
     println!("starting...");
 
     let _guard = tracing_profile::init_tracing().unwrap();
-
 
     // swifft msg, output, and parameters to prove
     let _span = tracing::debug_span!("setup and compute swifft digest").entered();
@@ -80,12 +78,8 @@ fn main() {
 
     let _span = tracing::debug_span!("init encoding scheme").entered();
 
-    let encoding_scheme_address = RandomFoldableCode::new(addr_packed_log_n, args.inv_log_rate, RFC_SEED);
+    let encoding_scheme = RandomFoldableCode::new(addr_packed_log_n, args.inv_log_rate, RFC_SEED);
     
-    // Use rfc setup for the packed context
-    let witness_packed_log_n = (compiled_circuit.z.len() / (1 << K::LOG_DEGREE)).ilog2() as usize;
-    let encoding_scheme_witness = RandomFoldableCode::new(witness_packed_log_n, args.inv_log_rate, RFC_SEED);
-
     drop(_span);
 
     let _span = tracing::debug_span!("preprocess").entered();
@@ -94,7 +88,7 @@ fn main() {
             compiled_circuit.clone(), 
             args.inv_log_rate, 
             args.num_fri_queries, 
-            &encoding_scheme_address
+            &encoding_scheme
         ).unwrap();
     drop(_span);
     
@@ -108,7 +102,7 @@ fn main() {
         SpeedySpartanRingSwitchedBasefold::<F, K, MT, RingSwitchedBasefold<F, K, MT>>::commit(
             witness_packed,
             args.inv_log_rate, 
-            &encoding_scheme_witness,
+            &encoding_scheme,
             &mut preprocessed_circuit.transcript,
             args.num_fri_queries
         );
@@ -133,8 +127,7 @@ fn main() {
         preprocessed_circuit,
         &mut verifier_transcript, 
         args.num_fri_queries, 
-        &encoding_scheme_witness,
-        &encoding_scheme_address,
+        &encoding_scheme,
     ).unwrap();
     drop(_span);
 }

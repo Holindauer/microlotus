@@ -52,7 +52,6 @@ fn setup_swifft() -> (Vec<F>, Vec<F>, Vec<F>) {
 
 fn main() {
     let args = Args::parse();
-    let mut rng = StdRng::seed_from_u64(0u64);
     
     // swifft msg, output, and parameters to prove
     let (message, fixed_multipliers, expected_output) = setup_swifft();
@@ -66,13 +65,12 @@ fn main() {
     // lift witness to the extension field for the proof
     let lifted_witness: Vec<K> = lift_unpacked_mle_coeffs(&compiled_circuit.z);
 
-    let witness_log_size = lifted_witness.len().ilog2() as usize;
     let addr_poly_log_size = 
         (compiled_circuit.A.len().ilog2() as usize) + 
         compiled_circuit.A[0].len().ilog2() as usize;
 
     // encoding scheme for preprocessing/circuit commitment
-    let encoding_scheme_address: RandomFoldableCode<K> = 
+    let encoding_scheme: RandomFoldableCode<K> = 
         RandomFoldableCode::new(addr_poly_log_size, args.inv_log_rate, RFC_SEED);
 
     // Preprocess/commit to circuit
@@ -81,12 +79,8 @@ fn main() {
             compiled_circuit.clone(), 
             args.inv_log_rate, 
             args.num_fri_queries, 
-            &encoding_scheme_address
+            &encoding_scheme
         ).unwrap();
-
-    // encoding scheme for witness commitment
-    let encoding_scheme_witness = 
-        RandomFoldableCode::new(witness_log_size, args.inv_log_rate, RFC_SEED);
 
     let _span = tracing::debug_span!("commit").entered();
 
@@ -95,7 +89,7 @@ fn main() {
         SpeedySpartanBasefold::<F, K, MT, Basefold<K, MT>>::commit(
             lifted_witness.clone(),
             args.inv_log_rate, 
-            &encoding_scheme_witness,
+            &encoding_scheme,
             &mut preprocessed_circuit.transcript,
             args.num_fri_queries
         );
@@ -123,8 +117,7 @@ fn main() {
         preprocessed_circuit,
         &mut verifier_transcript, 
         args.num_fri_queries, 
-        &encoding_scheme_witness,
-        &encoding_scheme_address,
+        &encoding_scheme,
     ).unwrap();
 
     drop(_span);

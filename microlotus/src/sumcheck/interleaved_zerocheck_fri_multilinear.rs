@@ -189,8 +189,7 @@ pub fn verify_interleaved_zerocheck_fri_non_interactive_batched_proof<F: Field, 
     // ensure zerocheck claim holds
     assert_eq!(claim, K::ZERO, "zerocheck reduction is not zero");
 
-    let (a_of_r, b_of_r, c_of_r) = extract_a_b_c_from_r_encoded(&round_codeword, log_n, &encoding_scheme);
-
+    let (a_of_r, b_of_r, c_of_r) = extract_a_b_c_from_r_encoded(&round_codeword, log_n, &encoding_scheme, log_n + 2); 
 
     let compose = a_of_r * b_of_r - c_of_r;
     assert_eq!(compose, K::ZERO);
@@ -226,19 +225,17 @@ fn extract_a_b_c_from_r_encoded<K: Field>(
     r: &[K],
     _fold_round: usize, // unused now
     encoding_scheme: &RandomFoldableCode<K>,
+    preimage_log_n: usize, // log n of the pre image of the unfolded codeword
 ) -> (K, K, K) {
     // After the X-folds, there are 2 logical vars left (y,z).
     // Use the encoded fold for those exact rounds.
     let round_y = encoding_scheme.max_log_h - 2;
     let round_z = encoding_scheme.max_log_h - 1;
 
-    // Helper to eval at a specific (y,z) ∈ {0,1}²
     let eval_at = |ty: K, tz: K| -> K {
         let mut cw = r.to_vec();
-        fold_codeword_high_to_low(&mut cw, ty, encoding_scheme, round_y); // fold y
-        fold_codeword_high_to_low(&mut cw, tz, encoding_scheme, round_z); // fold z
-        // Remaining length is one encoding block of size 2^{log_rate}
-        // If the code is systematic, cw[0] is the symbol; otherwise decode 1 block here.
+        fold_codeword_high_to_low(&mut cw, ty, encoding_scheme, round_y, preimage_log_n); 
+        fold_codeword_high_to_low(&mut cw, tz, encoding_scheme, round_z, preimage_log_n); 
         cw[0]
     };
 
@@ -386,14 +383,14 @@ mod tests {
         // using the *codeword-aware* fold with a proper round index.
         let mut r_encoded = encoding_scheme.encode(&r);
         for (round, &alpha) in challenges.iter().enumerate() {
-            fold_codeword_high_to_low(&mut r_encoded, alpha, &encoding_scheme, round);
+            fold_codeword_high_to_low(&mut r_encoded, alpha, &encoding_scheme, round, r_log_n);
         }
         let block = 1 << encoding_scheme.log_rate;
         assert_eq!(r_encoded.len(), 4 * block);
         
         // extract a(r), b(r), c(r) from the encoded, X-folded codeword
         let (a_r_extracted, b_r_extracted, c_r_extracted) =
-            extract_a_b_c_from_r_encoded(&r_encoded, 0, &encoding_scheme);
+            extract_a_b_c_from_r_encoded(&r_encoded, 0, &encoding_scheme, r_log_n);
 
         // ensure each extracted value is the same as the manually folded value
         assert_eq!(a_r_extracted, a_fold[0]);
@@ -444,9 +441,6 @@ mod tests {
     }
 
     fn prove_and_verify(fold_direction: FoldDirection, valid_claim: bool) {
-        let seed = 0u64;
-        let mut rng = StdRng::seed_from_u64(seed);
-
         let encoding_scheme = RandomFoldableCode::new(N_VARS + 2, INV_LOG_RATE, RFC_SEED);
 
         let (mut prover, _, mut transcript) =  setup_zerocheck_valid(

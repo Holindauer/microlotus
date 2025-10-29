@@ -102,7 +102,6 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rand::{rngs::StdRng, SeedableRng};
     use crate::{
         field::{fermat::FermatPrimeField, fermat_tower::FermatTower},
         snark::{preprocessor::{preprocess_circuit_basefold, PreprocessedCircuit}},
@@ -120,20 +119,15 @@ mod tests {
     const RFC_SEED: u64 = 0;
 
     fn run_snark_proof_and_verify_arithmetic(circuit: Circuit<F, K>) {
-        let fri_log_size = (circuit.A.len().ilog2() as usize) * 2; // Do we need 2 rfc instances here for both w and addr_M ?
-
-        // TODO, the current rfc encode function assumes the input is always the max log size, this is why two rfc instances 
-        // are used here. But this can be fixed by reinterpretting the recursion level dynamically within the encoding function 
-        // so that we can just use one rfc instance.
-        let encoding_scheme_address = RandomFoldableCode::new(fri_log_size, INV_LOG_RATE, RFC_SEED);
-        let encoding_scheme_witness = RandomFoldableCode::new(fri_log_size / 2, INV_LOG_RATE, RFC_SEED);
+        let max_fri_log_size = (circuit.A.len().ilog2() as usize) * 2;
+        let encoding_scheme = RandomFoldableCode::new(max_fri_log_size, INV_LOG_RATE, RFC_SEED);
 
         let mut preprocessed_circuit: PreprocessedCircuit<F, K, MT, Basefold<K, MT>> = 
             preprocess_circuit_basefold::<F, K, MT, Basefold<K, MT>>(
                 circuit.clone(), 
                 INV_LOG_RATE, 
                 NUM_FRI_QUERIES, 
-                &encoding_scheme_address
+                &encoding_scheme
             ).unwrap();
 
         let lifted_witness = lift_unpacked_mle_coeffs(&circuit.z);
@@ -141,7 +135,7 @@ mod tests {
             SpeedySpartanBasefold::<F, K, MT, Basefold<K, MT>>::commit(
                 lifted_witness.clone(),
                 INV_LOG_RATE, 
-                &encoding_scheme_witness,
+                &encoding_scheme,
                 &mut preprocessed_circuit.transcript,
                 NUM_FRI_QUERIES
             );
@@ -155,8 +149,7 @@ mod tests {
             preprocessed_circuit,
             &mut verifier_transcript, 
             NUM_FRI_QUERIES, 
-            &encoding_scheme_witness,
-            &encoding_scheme_address,
+            &encoding_scheme,
         ).unwrap();
     }
 
