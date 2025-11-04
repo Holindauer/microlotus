@@ -4,6 +4,8 @@ use crate::{
     sumcheck::sumcheck::{check_round_msg_consistency_quadratic, check_round_msg_consistency_deg5},
 };
 
+// NOTE: this implementation is currently set up for d=4 (d=log_k for the example circuit)
+
 #[allow(non_snake_case)]
 pub struct ShoutReadCheckGeneralD<F: Field> {
     pub eval_claim: F,
@@ -59,7 +61,6 @@ impl <F: Field> ShoutReadCheckGeneralD<F> {
 
             // sample challenge from transcript
             r_cycle_prime.push(transcript.sample_field_vector(1)[0]);
-
             claim = check_round_msg_consistency_deg5(&g, claim, r_cycle_prime[j]);
 
             // fold
@@ -206,7 +207,6 @@ mod tests {
         field::{fermat::FermatPrimeField, fermat_tower::FermatTower, field::Field},
         compiler::circuit::example_circuit_valid,
         core::utils::{fold_mle_low_to_high, d_dim_one_hot_matrix, flatten_matrix, tensor_expand, inner_product},
-        sumcheck::sumcheck::check_round_msg_consistency_quadratic,
     };
 
     type F = FermatPrimeField;
