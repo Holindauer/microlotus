@@ -1,7 +1,7 @@
 use crate::{
     field::field::Field,
     core::{utils::{fold_mle_low_to_high, tensor_expand, Error}, transcript::{ProverTranscript, VerifierTranscript}},
-    sumcheck::sumcheck::check_round_msg_consistency_quadratic,
+    sumcheck::sumcheck::{check_round_msg_consistency_quadratic, check_round_msg_consistency_deg5},
 };
 
 #[allow(non_snake_case)]
@@ -40,7 +40,7 @@ impl <F: Field> ShoutReadCheckGeneralD<F> {
 
         for i in 0..self.log_k {
             // round msg
-            let g = round_message_k_variables_round(&fold_eq_r_cycle, &fold_addr_M_d, &fold_val, i, self.d);
+            let g = Self::round_message_k_variables_round(&fold_eq_r_cycle, &fold_addr_M_d, &fold_val, i, self.d);
 
             // sample challenge from transcript
             r_address.push(transcript.sample_field_vector(1)[0]);
@@ -56,7 +56,7 @@ impl <F: Field> ShoutReadCheckGeneralD<F> {
         // let mut fold_eq_r_cycle = eq_r_cycle.clone();
         for j in 0..self.log_t {
             // round msg
-            let g = round_message_t_variables_deg6::<F>(&fold_eq_r_cycle, &fold_addr_M_d, fold_val[0]);
+            let g = Self::round_message_t_variables_deg5(&fold_eq_r_cycle, &fold_addr_M_d, fold_val[0]);
 
             // sample challenge from transcript
             r_cycle_prime.push(transcript.sample_field_vector(1)[0]);
@@ -75,154 +75,113 @@ impl <F: Field> ShoutReadCheckGeneralD<F> {
 
         Ok(())
     }
-}
-
-// round msg for the log_k rounds of shout general d
-#[allow(non_snake_case)]
-pub fn round_message_k_variables_round<F: Field>(
-    eq_r: &[F], addr_M_d: &Vec<Vec<F>>, z_cur: &[F], i_round: usize, d: usize
-) -> [F; 3] {
-    debug_assert_eq!(addr_M_d.len(), d);
-
-    let t = eq_r.len();
-    let two = F::ONE + F::ONE;
 
 
-    let row_len = |b: usize| addr_M_d[b].len() / t; // row length for a chunk b
-    let chunk_of = |phys: usize| d - 1 - phys;      // map physical variable index from LSB to MSB-first chunk index
+    // round msg for the log_k rounds of shout general d
+    pub fn round_message_k_variables_round(eq_r: &[F], addr_M_d: &Vec<Vec<F>>, z_cur: &[F], i_round: usize, d: usize) -> [F; 3] {
+        debug_assert_eq!(addr_M_d.len(), d);
 
-    let cur_chunk = chunk_of(i_round);
+        let t = eq_r.len();
+        let two = F::ONE + F::ONE;
 
-    debug_assert_eq!(row_len(cur_chunk), 2, "current chunk must be width 2");
-    debug_assert_eq!(z_cur.len(), 1usize << (d - i_round), "z_cur length must be 2^(d - i_round)");
 
-    let (mut g0, mut g1, mut g2) = (F::ZERO, F::ZERO, F::ZERO);
-    for j in 0..t {
-        let e = eq_r[j];
+        let row_len = |b: usize| addr_M_d[b].len() / t; // row length for a chunk b
+        let chunk_of = |phys: usize| d - 1 - phys;      // map physical variable index from LSB to MSB-first chunk index
 
-        // weight from previously bound bits phys=0..i_round-1 (their chunks are width 1)
-        let mut w = F::ONE;
-        for phys in 0..i_round {
-            let b = chunk_of(phys);
-            w = w * addr_M_d[b][j];
-        }
+        let cur_chunk = chunk_of(i_round);
 
-        // current chunk values a0, a1 at row j
-        let row_cur = &addr_M_d[cur_chunk][j * 2 .. j * 2 + 2];
-        let a0 = row_cur[0];
-        let a1 = row_cur[1];
+        debug_assert_eq!(row_len(cur_chunk), 2, "current chunk must be width 2");
+        debug_assert_eq!(z_cur.len(), 1usize << (d - i_round), "z_cur length must be 2^(d - i_round)");
 
-        // build idx_rest from suffix phys=(i_round+1 .. d-1), LSB-first, skipping current
-        let mut idx_rest: usize = 0;
-        let mut shift: usize = 0;
-        for phys in i_round+1 .. d {
-            let b = chunk_of(phys);
-            debug_assert_eq!(row_len(b), 2, "suffix chunk {} must be width 2", b);
+        let (mut g0, mut g1, mut g2) = (F::ZERO, F::ZERO, F::ZERO);
+        for j in 0..t {
+            let e = eq_r[j];
 
-            let r = &addr_M_d[b][j * 2 .. j * 2 + 2];
-            let bit = if r[1] != F::ZERO { 1usize } else { 0usize };
-            idx_rest |= bit << shift;
-            shift += 1;
-        }
-
-        // indices into z_cur for current bit forced to 0/1:
-        // current bit is at shift 0, then the rest starts at shift 1
-        let idx0 = (0usize << 0) | (idx_rest << 1);
-        let idx1 = (1usize << 0) | (idx_rest << 1);
-
-        let z0 = z_cur[idx0];
-        let z1 = z_cur[idx1];
-
-        // accumulate g0 (k_i=0) and g1 (k_i=1)
-        g0 = g0 + e * w * a0 * z0;
-        g1 = g1 + e * w * a1 * z1;
-
-        // quadratic value at 2 via multilinear extension
-        let a2 = a0 + two * (a1 - a0);
-        let z2 = z0 + two * (z1 - z0);
-        g2 = g2 + e * w * a2 * z2;
-    }
-
-    [g0, g1, g2]
-}
-
-// degree 6 round msg for shout final log_t rounds
-pub fn round_message_t_variables_deg6<F: Field>(
-    eq_r: &[F],
-    rae_chunks: &Vec<Vec<F>>,
-    val_raddr: F,
-) -> [F; 6] {
-    let n = eq_r.len();
-    for c in rae_chunks { debug_assert_eq!(c.len(), n); }
-
-    let zero = F::ZERO;
-    let one  = F::ONE;
-    let two  = one + one;
-    let three = two + one;
-    let four  = two + two;
-    let five  = four + one;
-    let xs = [zero, one, two, three, four, five];
-
-    let mut g = [F::ZERO; 6];
-
-    let combo = |a0: F, a1: F, x: F| -> F { a0 + (a1 - a0) * x };
-
-    for base in (0..n).step_by(2) {
-        let j0 = base;
-        let j1 = base + 1;
-
-        // Eq at the pair
-        let eq0 = eq_r[j0];
-        let eq1 = eq_r[j1];
-
-        for (k, &x) in xs.iter().enumerate() {
-            let mut prod = combo(eq0, eq1, x);
-            for rae in rae_chunks.iter() {
-                let r0 = rae[j0];
-                let r1 = rae[j1];
-                prod = prod * combo(r0, r1, x);
+            // weight from previously bound bits phys=0..i_round-1 (their chunks are width 1)
+            let mut w = F::ONE;
+            for phys in 0..i_round {
+                let b = chunk_of(phys);
+                w = w * addr_M_d[b][j];
             }
-            g[k] = g[k] + val_raddr * prod;
+
+            // current chunk values a0, a1 at row j
+            let row_cur = &addr_M_d[cur_chunk][j * 2 .. j * 2 + 2];
+            let a0 = row_cur[0];
+            let a1 = row_cur[1];
+
+            // build idx_rest from suffix phys=(i_round+1 .. d-1), LSB-first, skipping current
+            let mut idx_rest: usize = 0;
+            let mut shift: usize = 0;
+            for phys in i_round+1 .. d {
+                let b = chunk_of(phys);
+                debug_assert_eq!(row_len(b), 2, "suffix chunk {} must be width 2", b);
+
+                let r = &addr_M_d[b][j * 2 .. j * 2 + 2];
+                let bit = if r[1] != F::ZERO { 1usize } else { 0usize };
+                idx_rest |= bit << shift;
+                shift += 1;
+            }
+
+            // indices into z_cur for current bit forced to 0/1:
+            // current bit is at shift 0, then the rest starts at shift 1
+            let idx0 = (0usize << 0) | (idx_rest << 1);
+            let idx1 = (1usize << 0) | (idx_rest << 1);
+
+            let z0 = z_cur[idx0];
+            let z1 = z_cur[idx1];
+
+            // accumulate g0 (k_i=0) and g1 (k_i=1)
+            g0 = g0 + e * w * a0 * z0;
+            g1 = g1 + e * w * a1 * z1;
+
+            // quadratic value at 2 via multilinear extension
+            let a2 = a0 + two * (a1 - a0);
+            let z2 = z0 + two * (z1 - z0);
+            g2 = g2 + e * w * a2 * z2;
         }
+
+        [g0, g1, g2]
     }
 
-    g
-}
+    // degree 5 round msg for shout final log_t rounds
+    pub fn round_message_t_variables_deg5(eq_r: &[F], rae_chunks: &Vec<Vec<F>>, val_raddr: F) -> [F; 6] {
 
-// check sumcheck round w/ degree 6 univariate round message polynomial 
-// computes degree 6 lagrange interpolation evaluated at r
-pub fn check_round_msg_consistency_deg5<F: Field>(g: &[F; 6], prev_claim: F, r: F) -> F {
-    assert_eq!(g.len(), 6);
+        let n = eq_r.len();
+        for c in rae_chunks { debug_assert_eq!(c.len(), n); }
 
-    // check sumcheck round message consistency
-    assert_eq!(g[0] + g[1], prev_claim);
+        let zero = F::ZERO;
+        let one  = F::ONE;
+        let two  = one + one;
+        let three = two + one;
+        let four  = two + two;
+        let five  = four + one;
+        let xs = [zero, one, two, three, four, five];
 
-    let zero = F::ZERO;
-    let one  = F::ONE;
-    let two  = one + one;
-    let three = two + one;
-    let four  = two + two;
-    let five  = four + one;
+        let mut g = [F::ZERO; 6];
 
-    let xs = [zero, one, two, three, four, five];
+        let combo = |a0: F, a1: F, x: F| -> F { a0 + (a1 - a0) * x };
 
-    // lagrange
-    let mut acc = F::ZERO;
-    for i in 0..6 {
-        let xi = xs[i];
-        let mut denom = F::ONE;
-        let mut num   = F::ONE;
-        for j in 0..6 {
-            if i == j { continue; }
-            let xj = xs[j];
-            denom = denom * (xi - xj);
-            num   = num   * (r  - xj);
+        for base in (0..n).step_by(2) {
+            let j0 = base;
+            let j1 = base + 1;
+
+            // Eq at the pair
+            let eq0 = eq_r[j0];
+            let eq1 = eq_r[j1];
+
+            for (k, &x) in xs.iter().enumerate() {
+                let mut prod = combo(eq0, eq1, x);
+                for rae in rae_chunks.iter() {
+                    let r0 = rae[j0];
+                    let r1 = rae[j1];
+                    prod = prod * combo(r0, r1, x);
+                }
+                g[k] = g[k] + val_raddr * prod;
+            }
         }
 
-        let li = num * denom.invert();
-        acc = acc + g[i] * li;
+        g
     }
-    acc
 }
 
 #[allow(non_snake_case)]
@@ -383,7 +342,7 @@ mod tests {
         let mut fold_addr_M_d = addr_M_d.clone();
         for i in 0..log_k {
             // round msg
-            let g = round_message_k_variables_round(&eq_r_cycle, &fold_addr_M_d, &fold_val, i, d);
+            let g = ShoutReadCheckGeneralD::round_message_k_variables_round(&eq_r_cycle, &fold_addr_M_d, &fold_val, i, d);
             claim = check_round_msg_consistency_quadratic(&g, claim, r_address[i]);
         
             // fold
@@ -398,7 +357,7 @@ mod tests {
         let mut fold_eq_r_cycle = eq_r_cycle.clone();
         for j in 0..log_t {
             // round msg
-            let g = round_message_t_variables_deg6::<F>(&fold_eq_r_cycle, &fold_addr_M_d, fold_val[0]);
+            let g = ShoutReadCheckGeneralD::round_message_t_variables_deg5(&fold_eq_r_cycle, &fold_addr_M_d, fold_val[0]);
             claim = check_round_msg_consistency_deg5(&g, claim, r_cycle_prime[j]);
 
             // fold
