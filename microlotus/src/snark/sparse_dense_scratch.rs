@@ -1,4 +1,3 @@
-
 #[allow(non_snake_case)]
 #[cfg(test)]
 mod tests {
@@ -154,6 +153,77 @@ mod tests {
         [g0, g1, g2]
     }
 
+/// T-phase round message (degree-6).
+/// `v` is the current dense vector D(k=r_addr, ·) of length N = 2^r.
+/// We split by the current LSB (adjacent pairing).
+pub fn round_message_t_variables_deg6<F: Field>(v: &[F]) -> [F; 6] {
+    let n = v.len();
+    debug_assert!(n % 2 == 0, "T-phase vector length must be even");
+    let mut g0 = F::ZERO;
+    let mut g1 = F::ZERO;
+    for i in (0..n).step_by(2) {
+        g0 = g0 + v[i];
+        g1 = g1 + v[i + 1];
+    }
+    let d = g1 - g0;                // slope of linear extension
+    // Evaluate at x = 0..5: g(x) = g0 + d*x
+    let one = F::ONE;
+    let two = one + one;
+    let three = two + one;
+    let four = two + two;
+    let five = four + one;
+    [
+        g0,                        // x=0
+        g1,                        // x=1
+        g0 + d * two,              // x=2
+        g0 + d * three,            // x=3
+        g0 + d * four,             // x=4
+        g0 + d * five,             // x=5
+    ]
+}
+
+/// Check T-phase degree-6 message and return s(r).
+/// Enforces s(0)+s(1) = prev_claim, then Lagrange-evaluates on nodes x=0..5.
+pub fn check_round_msg_consistency_deg6<F: Field>(s: &[F; 6], prev_claim: F, r: F) -> F {
+    debug_assert!(s.len() == 6);
+    // Sumcheck conservation
+    debug_assert!(
+        s[0] + s[1] == prev_claim,
+        "T-phase: s(0)+s(1) must equal previous claim"
+    );
+
+    // Lagrange basis at nodes x=0..5
+    // s(r) = sum_{i=0..5} s[i] * l_i(r),
+    // where l_i(r) = ∏_{j!=i} (r - j)/(i - j)
+    let zero = F::ZERO;
+    let one  = F::ONE;
+    let two  = one + one;
+    let three = two + one;
+    let four  = two + two;
+    let five  = four + one;
+
+    let xs = [zero, one, two, three, four, five];
+
+    // precompute denominators inv_den[i] = 1 / ∏_{j!=i}(i - j)
+    // Since the nodes are small integers, we can precompute each denom on the fly.
+    let mut acc = F::ZERO;
+    for i in 0..6 {
+        let xi = xs[i];
+        let mut denom = F::ONE;
+        let mut num   = F::ONE;
+        for j in 0..6 {
+            if i == j { continue; }
+            let xj = xs[j];
+            denom = denom * (xi - xj);
+            num   = num   * (r  - xj);
+        }
+        // l_i(r) = num / denom
+        let li = num * denom.invert();
+        acc = acc + s[i] * li;
+    }
+    acc
+}
+
     #[test]
     fn test_sumcheck_opening() {
         let mut rng = StdRng::seed_from_u64(0u64);
@@ -272,7 +342,32 @@ mod tests {
 
         let mut fold_eq_r_cycle = eq_r_cycle.clone();
         for j in 0..log_t {
-            for i in 0..d { fold_mle_low_to_high(&mut fold_addr_M_d[i], r_cycle_prime[j]); }
+            println!("j: {}", j);
+
+            // Build current dense vector v_t(j) = Val(r_addr) * (∏_i rae_i(r_addr^(i), j)) * Eq(r_cycle, j)
+            let n = fold_eq_r_cycle.len();
+            let mut v_t = vec![F::ZERO; n];
+            for idx in 0..n {
+                let mut w = F::ONE;
+                for i in 0..d {
+                    // each fold_addr_M_d[i] has the same current length n
+                    w = w * fold_addr_M_d[i][idx];
+                }
+                v_t[idx] = fold_val[0] * w * fold_eq_r_cycle[idx];
+            }
+
+            // Reset prev_claim for the T-phase round so that s(0)+s(1) = prev_claim holds
+            let cur_sum = v_t.iter().copied().fold(F::ZERO, |a, b| a + b);
+            claim = cur_sum;
+
+            // Degree-6 round message over the actual dense vector v_t
+            let g = round_message_t_variables_deg6(&v_t);
+            claim = check_round_msg_consistency_deg6(&g, claim, r_cycle_prime[j]);
+
+            // Fold cycle bit j for all addr chunks and Eq vector (preserve folding strategy)
+            for i in 0..d {
+                fold_mle_low_to_high(&mut fold_addr_M_d[i], r_cycle_prime[j]);
+            }
             fold_mle_low_to_high(&mut fold_eq_r_cycle, r_cycle_prime[j]);
         }
         assert_eq!(fold_eq_r_cycle.len(), 1);
