@@ -258,7 +258,7 @@ mod tests {
         field::{fermat::FermatPrimeField, fermat_tower::FermatTower, field::Field},
         core::utils::{tensor_expand, inner_product, fold_mle_low_to_high, flatten_matrix},
         snark::{shout::SHOUTReadCheck, speedy_spartan_basefold::SpeedySpartanBasefold},
-        compiler::{circuit::example_circuit_valid},
+        compiler::{circuit::example_circuit_log_k_4_valid},
         sumcheck::sumcheck::check_round_msg_consistency_quadratic,
         iopp::merkle_tree::MerkleTreeKeccak,
         pcs::basefold::Basefold,
@@ -273,7 +273,7 @@ mod tests {
     fn test_speedy_spartan_circuit_algebra() {
         let mut rng = StdRng::seed_from_u64(0u64);
 
-        let circuit = example_circuit_valid::<F, K>();
+        let circuit = example_circuit_log_k_4_valid::<F, K>();
 
         // preprocessing results
         let (A, B, C) = (

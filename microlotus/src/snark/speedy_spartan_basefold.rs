@@ -105,7 +105,7 @@ mod tests {
     use crate::{
         field::{fermat::FermatPrimeField, fermat_tower::FermatTower},
         snark::{preprocessor::{preprocess_circuit_basefold, PreprocessedCircuit}},
-        compiler::circuit::{Circuit, example_circuit_valid, example_circuit_invalid},
+        compiler::circuit::{Circuit, example_circuit_log_k_4_valid, example_circuit_log_k_4_invalid},
         iopp::merkle_tree::MerkleTreeKeccak,
         pcs::ring_switching::lift_unpacked_mle_coeffs,
     };
@@ -155,12 +155,12 @@ mod tests {
 
     #[test]
     fn test_speedy_spartan_arithmetic_basefold_valid_proof() {
-        run_snark_proof_and_verify_arithmetic(example_circuit_valid::<F, K>());
+        run_snark_proof_and_verify_arithmetic(example_circuit_log_k_4_valid::<F, K>());
     }
 
     #[test]
     #[should_panic]
     fn test_speedy_spartan_arithmetic_basefold_invalid_proof() {
-        run_snark_proof_and_verify_arithmetic(example_circuit_invalid::<F, K>());
+        run_snark_proof_and_verify_arithmetic(example_circuit_log_k_4_invalid::<F, K>());
     }
 }

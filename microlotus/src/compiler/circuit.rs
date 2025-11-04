@@ -176,7 +176,7 @@ pub fn circuit_satisfiability_check<F: Field>(
     true
 }
 
-pub fn example_circuit<F: Field, K: ExtensionField<F> + Field>() -> Circuit<F, K> {
+pub fn example_circuit_log_k_4<F: Field, K: ExtensionField<F> + Field>() -> Circuit<F, K> {
     let mut rng = StdRng::seed_from_u64(0);
 
     let g0 = F::ONE;
@@ -225,18 +225,113 @@ pub fn example_circuit<F: Field, K: ExtensionField<F> + Field>() -> Circuit<F, K
     circuit
 }
 
-pub fn example_circuit_valid<F: Field, K: ExtensionField<F> + Field>() -> Circuit<F, K> {
-    let c = example_circuit::<F, K>();
+pub fn example_circuit_log_k_6<F: Field, K: ExtensionField<F> + Field>() -> Circuit<F, K> {
+    let mut rng = StdRng::seed_from_u64(0);
+
+    let g0 = F::ONE;
+    let g1 = F::random(&mut rng);
+    let g2 = F::random(&mut rng);
+    let g3 = F::random(&mut rng);
+    let g4 = g1 - g2;
+    let g5 = g3 * g0;
+    let g6 = g4 + g5;
+    let g7 = g6 + g1;
+    let g8 = g7 * g2;
+    let g9 = g8 + g1;
+    let g10 = g9 * g0;
+    let g11 = g10 + g3;
+    let g12 = g11 * g4;
+    let g13 = g12 + g1;
+    let g14 = g13 * g0;
+
+    let g15 = g14 + g14;
+    let g16 = g15 + g15;
+    let g17 = g16 + g16;
+    let g18 = g17 + g17;
+    let g19 = g18 + g18;
+    let g20 = g19 + g19;
+    let g21 = g20 + g20;
+    let g22 = g21 + g21;
+    let g23 = g22 + g22;
+    let g24 = g23 + g23;
+    let g25 = g24 + g24;
+    let g26 = g25 + g25;
+    let g27 = g26 + g26;
+    let g28 = g27 + g27;
+    let g29 = g28 + g28;
+    let g30 = g29 + g29;
+
+    // note: first IO gate must be fixed at 1 to enable symbolic execution of constant gates
+    let gates: Vec<Gate<F>> = vec![
+        Gate::<F>::io(g0),   // g0
+        Gate::<F>::io(g1),   // g1
+        Gate::<F>::io(g2),   // g2
+        Gate::<F>::io(g3),   // g3
+        Gate::<F>::sub(1, 2),   // g4
+        Gate::<F>::mul(3, 0),   // g5
+        Gate::<F>::add(4, 5),   // g6
+        Gate::<F>::add(6, 1),   // g7
+        Gate::<F>::mul(7, 2),   // g8
+        Gate::<F>::add(8, 1),   // g9
+        Gate::<F>::mul(9, 0),   // g10
+        Gate::<F>::add(10, 3),  // g11
+        Gate::<F>::mul(11, 4),  // g12
+        Gate::<F>::add(12, 1),  // g13
+        Gate::<F>::mul(13, 0),  // g14
+        Gate::<F>::add(14, 14), // g15
+        Gate::<F>::add(15, 15), // g16
+        Gate::<F>::add(16, 16), // g17
+        Gate::<F>::add(17, 17), // g18
+        Gate::<F>::add(18, 18), // g19
+        Gate::<F>::add(19, 19), // g20
+        Gate::<F>::add(20, 20), // g21
+        Gate::<F>::add(21, 21), // g22
+        Gate::<F>::add(22, 22), // g23
+        Gate::<F>::add(23, 23), // g24
+        Gate::<F>::add(24, 24), // g25
+        Gate::<F>::add(25, 25), // g26
+        Gate::<F>::add(26, 26), // g27
+        Gate::<F>::add(27, 27), // g28
+        Gate::<F>::add(28, 28), // g29
+        Gate::<F>::add(29, 29), // g30
+        Gate::<F>::assert(30, g30), // g31
+    ];
+
+    assert!(gates.len().is_power_of_two());
+
+    let circuit = Circuit::new(gates);
+
+    assert!(circuit.A.len().is_power_of_two());
+    assert!(circuit.z.len().is_power_of_two());
+
+    circuit
+}
+
+pub fn example_circuit_log_k_4_valid<F: Field, K: ExtensionField<F> + Field>() -> Circuit<F, K> {
+    let c = example_circuit_log_k_4::<F, K>();
     assert!(circuit_satisfiability_check(&c.A, &c.B, &c.C, &c.z, &c.q_m));
     c
 }
 
-pub fn example_circuit_invalid<F: Field, K: ExtensionField<F> + Field>() -> Circuit<F, K> {
-    let mut c = example_circuit::<F, K>();
+pub fn example_circuit_log_k_4_invalid<F: Field, K: ExtensionField<F> + Field>() -> Circuit<F, K> {
+    let mut c = example_circuit_log_k_4::<F, K>();
     c.z[1] = F::ZERO; // corrupt an IO gate
     assert!(!circuit_satisfiability_check(&c.A, &c.B, &c.C, &c.z, &c.q_m));
     c
 }
+
+pub fn example_circuit_log_k_6_valid<F: Field, K: ExtensionField<F> + Field>() -> Circuit<F, K> {
+    let c = example_circuit_log_k_6::<F, K>();
+    assert!(circuit_satisfiability_check(&c.A, &c.B, &c.C, &c.z, &c.q_m));
+    c
+}
+pub fn example_circuit_log_k_6_invalid<F: Field, K: ExtensionField<F> + Field>() -> Circuit<F, K> {
+    let mut c = example_circuit_log_k_6::<F, K>();
+    c.z[1] = F::ZERO; // corrupt an IO gate
+    assert!(!circuit_satisfiability_check(&c.A, &c.B, &c.C, &c.z, &c.q_m));
+    c
+}
+
 
 #[cfg(test)]
 mod tests {
@@ -247,18 +342,28 @@ mod tests {
     type K = FermatTower<FermatPrimeField>;
 
     #[test]
-    fn test_example_circuit_valid() {
-        let _c = example_circuit_valid::<F, K>();
+    fn test_example_circuit_log_k_4_valid() {
+        let _ = example_circuit_log_k_4_valid::<F, K>();
     }
 
     #[test]
-    fn test_example_circuit_invalid() {
-        let _c = example_circuit_invalid::<F, K>();
+    fn test_example_circuit_log_k_4_invalid() {
+        let _ = example_circuit_log_k_4_invalid::<F, K>();
+    }
+
+    #[test]
+    fn test_example_circuit_log_k_6_valid() {
+        let _ = example_circuit_log_k_6_valid::<F, K>();
+    }
+
+    #[test]
+    fn test_example_circuit_log_k_6_invalid() {
+        let _ = example_circuit_log_k_6_invalid::<F, K>();
     }
 
     #[test]
     fn test_all_rows_one_hot() {
-        let c = example_circuit::<F, K>();
+        let c = example_circuit_log_k_4::<F, K>();
         for i in 0..c.A.len() {
             let cnt = |row: &Vec<F>| row.iter().filter(|&&x| x == F::ONE).count();
             assert_eq!(cnt(&c.A[i]), 1);
