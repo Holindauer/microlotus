@@ -1,14 +1,12 @@
 use crate::{
     field::field::Field,
     core::{utils::{fold_mle_low_to_high, tensor_expand, Error}, transcript::{ProverTranscript, VerifierTranscript}},
-    sumcheck::sumcheck::{check_round_msg_consistency_quadratic, check_round_msg_consistency_deg5},
+    sumcheck::sumcheck::{check_round_msg_consistency_quadratic, check_round_msg_consistency_deg_generic},
 };
 
-/// Shout read-check (general-d) with non-interactive transcript:
-/// - K-phase: quadratic message, d-chunk address layout (MSB-first in addr_M_d)
-/// - T-phase: degree-5 message over cycle bits
+// Shout Read Check Prover for d=log_k
 #[allow(non_snake_case)]
-pub struct ShoutReadCheckGeneralD<F: Field> {
+pub struct ShoutReadCheckDlogK<F: Field> {
     pub eval_claim: F,
     pub val: Vec<F>,
     pub addr_M_d: Vec<Vec<F>>,
@@ -19,7 +17,7 @@ pub struct ShoutReadCheckGeneralD<F: Field> {
 }
 
 #[allow(non_snake_case)]
-impl <F: Field> ShoutReadCheckGeneralD<F> {
+impl <F: Field> ShoutReadCheckDlogK<F> {
     /// Assumes a commitment has already been made to the address polynomials.
     pub fn new(
         val: Vec<F>, addr_M_d: Vec<Vec<F>>, eval_claim: F, r_cycle: Vec<F>,
@@ -51,13 +49,13 @@ impl <F: Field> ShoutReadCheckGeneralD<F> {
             fold_mle_low_to_high(&mut fold_addr_M_d[self.d - 1 - i], r_address[i]);
         }
 
-        // T-phase: deg-5 messages
+        // T-phase: deg-(d+1) messages
         for j in 0..self.log_t {
-            let g = Self::round_message_t_variables_deg5(&fold_eq_r_cycle, &fold_addr_M_d, fold_val[0]);
+            let g = Self::round_message_t_variables_generic(&fold_eq_r_cycle, &fold_addr_M_d, fold_val[0]);
             transcript.write_field_vec(&g);
 
             r_cycle_prime.push(transcript.sample_field_vector(1)[0]);
-            claim = check_round_msg_consistency_deg5(&g, claim, r_cycle_prime[j]);
+            claim = check_round_msg_consistency_deg_generic(&g, claim, r_cycle_prime[j]);
 
             for i in 0..self.d { fold_mle_low_to_high(&mut fold_addr_M_d[i], r_cycle_prime[j]); }
             fold_mle_low_to_high(&mut fold_eq_r_cycle, r_cycle_prime[j]);
@@ -80,13 +78,12 @@ impl <F: Field> ShoutReadCheckGeneralD<F> {
         for _ in 0..log_t {
             let round_msg = transcript.read_field_vec();
             r_cycle_prime.push(transcript.sample_field_vector(1)[0]);
-            claim = check_round_msg_consistency_deg5(&round_msg, claim, *r_cycle_prime.last().unwrap());
+            claim = check_round_msg_consistency_deg_generic(&round_msg, claim, *r_cycle_prime.last().unwrap());
         }
 
         Ok((claim, r_address, r_cycle_prime))
     }
 
-    /// K-phase round message at round i (quadratic): MSB-first chunks in `addr_M_d`, LSB-first phys order for Val.
     pub fn round_message_k_variables_round(eq_r: &[F], addr_M_d: &Vec<Vec<F>>, z_cur: &[F], i_round: usize, d: usize) -> [F; 3] {
         debug_assert_eq!(addr_M_d.len(), d);
 
@@ -116,7 +113,7 @@ impl <F: Field> ShoutReadCheckGeneralD<F> {
             let a0 = row_cur[0];
             let a1 = row_cur[1];
 
-            // suffix index (LSB-first) over remaining phys bits (excluding current)
+            // suffix index (LSB-first) over remaining physical bits (excluding current)
             let mut idx_rest: usize = 0;
             let mut shift: usize = 0;
             for phys in i_round+1 .. d {
@@ -136,7 +133,7 @@ impl <F: Field> ShoutReadCheckGeneralD<F> {
             g0 = g0 + e * w * a0 * z0;
             g1 = g1 + e * w * a1 * z1;
 
-            // multilinear extension at 2 (quadratic node)
+            // multilinear extension at 2 (quadratic)
             let a2 = a0 + two * (a1 - a0);
             let z2 = z0 + two * (z1 - z0);
             g2 = g2 + e * w * a2 * z2;
@@ -145,40 +142,51 @@ impl <F: Field> ShoutReadCheckGeneralD<F> {
         [g0, g1, g2]
     }
 
-    /// T-phase round message (degree-5, 6 nodes): interpolate product Eq * ∏ RAE_i * Val(r_addr) per adjacent pair.
-    pub fn round_message_t_variables_deg5(eq_r: &[F], rae_chunks: &Vec<Vec<F>>, val_raddr: F) -> [F; 6] {
+    /// Computes round message for the final log_t rounds.
+    /// Determines the number of lagrange coefficients necessary based on the d parameter.
+    /// The round message needs d+2 evaluations to interpolate the product within the shout
+    /// argument.
+    pub fn round_message_t_variables_generic(
+        eq_r: &[F],
+        rae_chunks: &Vec<Vec<F>>,
+        val_raddr: F,
+    ) -> Vec<F> {
         let n = eq_r.len();
         for c in rae_chunks { debug_assert_eq!(c.len(), n); }
 
-        let zero = F::ZERO;
-        let one  = F::ONE;
-        let two  = one + one;
-        let three = two + one;
-        let four  = two + two;
-        let five  = four + one;
-        let xs = [zero, one, two, three, four, five];
+        // determine the number of evaluations needed to interpolate the round msg
+        let d = rae_chunks.len();
+        let n_evaluations_needed = d + 2; 
 
-        let mut g = [F::ZERO; 6];
+        // Precompute integer field elements 0..m-1
+        let mut xs = Vec::with_capacity(n_evaluations_needed);
+        let mut x = F::ZERO;
+        for _ in 0..n_evaluations_needed { xs.push(x); x = x + F::ONE; }
+
+        let mut g = vec![F::ZERO; n_evaluations_needed];
+
         let combo = |a0: F, a1: F, x: F| -> F { a0 + (a1 - a0) * x };
 
         for base in (0..n).step_by(2) {
             let j0 = base;
             let j1 = base + 1;
 
-            let eq0 = eq_r[j0];
-            let eq1 = eq_r[j1];
+            let e0 = eq_r[j0];
+            let e1 = eq_r[j1];
 
             for (k, &x) in xs.iter().enumerate() {
-                let mut prod = combo(eq0, eq1, x);
+                // eq interpolation at x
+                let mut prod = combo(e0, e1, x);
+
+                // Multiply d RAE_i interpolations at x into the product of the shout argument
                 for rae in rae_chunks.iter() {
-                    let r0 = rae[j0];
-                    let r1 = rae[j1];
-                    prod = prod * combo(r0, r1, x);
+                    prod = prod * combo(rae[j0], rae[j1], x);
                 }
+
+                // accumulate
                 g[k] = g[k] + val_raddr * prod;
             }
         }
-
         g
     }
 }
@@ -190,24 +198,23 @@ mod tests {
     use rand::{rngs::StdRng, SeedableRng};
     use crate::{
         field::{fermat::FermatPrimeField, fermat_tower::FermatTower, field::Field},
-        compiler::circuit::example_circuit_log_k_4_valid,
+        compiler::circuit::{Circuit, example_circuit_log_k_4_valid, example_circuit_log_k_8_valid},
         core::utils::{fold_mle_low_to_high, d_dim_one_hot_matrix, flatten_matrix, tensor_expand, inner_product},
     };
 
     type F = FermatPrimeField;
     type K = FermatTower<FermatPrimeField>;
 
-    fn run_shout_general_d_non_interactive(valid_claim: bool) {
+    fn run_shout_general_d_non_interactive(c: Circuit<F, K>, valid_claim: bool) {
         let mut rng = StdRng::seed_from_u64(0u64);
 
-        let c = example_circuit_log_k_4_valid::<F, K>();
         let M = c.A;
         let val = c.z;
         let raw = c.raw_addresses_A;
 
         let (k, t) = (M[0].len(), M.len());
         let (log_k, log_t) = (k.ilog2() as usize, t.ilog2() as usize);
-        let d = log_k;
+        let d = log_k; 
 
         // r_cycle and eval claim
         let r_cycle = (0..log_t).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
@@ -220,13 +227,13 @@ mod tests {
         let addr_M_d = (0..d).map(|i| flatten_matrix(&M_d[i])).collect::<Vec<Vec<F>>>();
 
         // Prove
-        let shout = ShoutReadCheckGeneralD::new(val.clone(), addr_M_d.clone(), vM, r_cycle.clone(), log_k, log_t, d);
+        let shout = ShoutReadCheckDlogK::new(val.clone(), addr_M_d.clone(), vM, r_cycle.clone(), log_k, log_t, d);
         let mut prover_transcript = ProverTranscript::<F>::new(0u64);
         let (claim_p, r_addr_p, r_cyc_p) = shout.prove_non_interactive(&mut prover_transcript).unwrap();
 
         // Verify
         let mut verifier_transcript = prover_transcript.to_verifier();
-        let (claim_v, r_addr_v, r_cyc_v) = ShoutReadCheckGeneralD::verify_non_interactive(vM, log_k, log_t, &mut verifier_transcript).unwrap();
+        let (claim_v, r_addr_v, r_cyc_v) = ShoutReadCheckDlogK::verify_non_interactive(vM, log_k, log_t, &mut verifier_transcript).unwrap();
 
         assert_eq!(claim_p, claim_v);
         assert_eq!(r_addr_p, r_addr_v);
@@ -274,6 +281,23 @@ mod tests {
         assert_eq!(opening_check, final_sumcheck_claim);
     }
 
-    #[test] fn test_shout_general_d_non_interactive_valid() { run_shout_general_d_non_interactive(true); }
-    #[test] #[should_panic] fn test_shout_general_d_non_interactive_invalid() { run_shout_general_d_non_interactive(false); }
+    #[test] fn test_shout_log_k_4_non_interactive_valid() { 
+        run_shout_general_d_non_interactive(example_circuit_log_k_4_valid::<F, K>(), true); 
+    }
+
+    #[test] 
+    #[should_panic] 
+    fn test_shout_log_k_4_non_interactive_invalid() { 
+        run_shout_general_d_non_interactive(example_circuit_log_k_4_valid::<F, K>(), false); 
+    }
+
+    #[test] fn test_shout_log_k_8_non_interactive_valid() { 
+        run_shout_general_d_non_interactive(example_circuit_log_k_8_valid::<F, K>(), true); 
+    }
+    
+    #[test] 
+    #[should_panic] 
+    fn test_shout_log_k_8_non_interactive_invalid() { 
+        run_shout_general_d_non_interactive(example_circuit_log_k_8_valid::<F, K>(), false); 
+    }
 }
