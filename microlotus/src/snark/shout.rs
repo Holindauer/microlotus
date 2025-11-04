@@ -582,7 +582,6 @@ mod tests {
     #[test]
     fn test_sparse_dense_sumcheck_round_msg_logic() {
         let mut rng = StdRng::seed_from_u64(0u64);
-
         let two = F::ONE + F::ONE;
 
         // dense mle
