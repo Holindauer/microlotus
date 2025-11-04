@@ -70,7 +70,7 @@ pub fn check_round_msg_consistency_quartic<F: Field>(g: &[F], claim: F, challeng
 
 // check sumcheck round w/ degree 5 univariate round message polynomial 
 // computes degree 6 lagrange interpolation evaluated at r
-pub fn check_round_msg_consistency_deg5<F: Field>(g: &[F; 6], claim: F, r: F) -> F {
+pub fn check_round_msg_consistency_deg5<F: Field>(g: &[F], claim: F, r: F) -> F {
     assert_eq!(g.len(), 6);
 
     // check sumcheck round message consistency

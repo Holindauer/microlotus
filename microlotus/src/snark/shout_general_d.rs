@@ -22,9 +22,7 @@ impl <F: Field> ShoutReadCheckGeneralD<F> {
         val: Vec<F>, addr_M_d: Vec<Vec<F>>, eval_claim: F, r_cycle: Vec<F>,
         log_k: usize, log_t: usize, d: usize,
     ) -> Self {
-        let eq_r_cycle = tensor_expand(&r_cycle);
-        Self { eval_claim, val, addr_M_d, eq_r_cycle, log_k, log_t, d }
-
+        Self { eval_claim, val, addr_M_d, eq_r_cycle: tensor_expand(&r_cycle), log_k, log_t, d }
     }
 
     pub fn prove_non_interactive(self, transcript: &mut ProverTranscript<F>) -> Result<(F, Vec<F>, Vec<F>), Error> {
@@ -41,6 +39,7 @@ impl <F: Field> ShoutReadCheckGeneralD<F> {
         for i in 0..self.log_k {
             // round msg
             let g = Self::round_message_k_variables_round(&fold_eq_r_cycle, &fold_addr_M_d, &fold_val, i, self.d);
+            transcript.write_field_vec(&g);
 
             // sample challenge from transcript
             r_address.push(transcript.sample_field_vector(1)[0]);
@@ -53,10 +52,10 @@ impl <F: Field> ShoutReadCheckGeneralD<F> {
             fold_mle_low_to_high(&mut fold_addr_M_d[self.d - 1 - i], r_address[i]); // msb to lsb
         }
 
-        // let mut fold_eq_r_cycle = eq_r_cycle.clone();
         for j in 0..self.log_t {
             // round msg
             let g = Self::round_message_t_variables_deg5(&fold_eq_r_cycle, &fold_addr_M_d, fold_val[0]);
+            transcript.write_field_vec(&g);
 
             // sample challenge from transcript
             r_cycle_prime.push(transcript.sample_field_vector(1)[0]);
@@ -71,9 +70,23 @@ impl <F: Field> ShoutReadCheckGeneralD<F> {
         Ok((claim, r_address, r_cycle_prime))
     }
 
-    pub fn verify_non_interactive(transcript: &mut VerifierTranscript<F>) -> Result<(), Error> {
+    pub fn verify_non_interactive(eval_claim: F, log_k: usize, log_t: usize, transcript: &mut VerifierTranscript<F>) -> Result<(F, Vec<F>, Vec<F>), Error> {
+        let mut r_address = Vec::with_capacity(log_k);
+        let mut r_cycle_prime = Vec::with_capacity(log_t);
+        let mut claim = eval_claim;
 
-        Ok(())
+        for i in 0..log_k {
+            let round_msg = transcript.read_field_vec();
+            r_address.push(transcript.sample_field_vector(1)[0]);
+            claim = check_round_msg_consistency_quadratic(&round_msg, claim, r_address[i]);
+        }
+        for j in 0..log_t {
+            let round_msg = transcript.read_field_vec();
+            r_cycle_prime.push(transcript.sample_field_vector(1)[0]);
+            claim = check_round_msg_consistency_deg5(&round_msg, claim, r_cycle_prime[j]);
+        }
+
+        Ok((claim, r_address, r_cycle_prime))
     }
 
 
@@ -230,18 +243,26 @@ mod tests {
         // init shout prover
         let shout = ShoutReadCheckGeneralD::new(val.clone(), addr_M_d.clone(), vM, r_cycle.clone(), log_k, log_t, d);
 
+        // prove
         let mut prover_transcript = ProverTranscript::<F>::new(0u64);
-        let (final_sumcheck_claim, r_address, r_cycle_prime) = 
+        let (final_sumcheck_claim_prover, r_address_prover, r_cycle_prime_prover) = 
             shout.prove_non_interactive(&mut prover_transcript).unwrap();
+
+        let mut verifier_transcript = prover_transcript.to_verifier();
+        let (final_sumcheck_claim_verifier, r_address_verifier, r_cycle_prime_verifier) = 
+            ShoutReadCheckGeneralD::verify_non_interactive(vM, log_k, log_t, &mut verifier_transcript).unwrap();
+
+        assert_eq!(final_sumcheck_claim_prover, final_sumcheck_claim_verifier);
+        assert_eq!(r_address_prover, r_address_verifier);
+        assert_eq!(r_cycle_prime_prover, r_cycle_prime_verifier);
 
         // verify we can reconstruct the final sumcheck claim from the openings
         validate_openings_d_log_k(
-            final_sumcheck_claim,
+            final_sumcheck_claim_verifier,
             &val, &addr_M_d, 
-            &r_cycle, &r_cycle_prime, &r_address, 
+            &r_cycle, &r_cycle_prime_verifier, &r_address_verifier, 
             log_k, log_t, d
         );
-
     }
 
     // test helper for validating final round claim can be reconstructed from openings
