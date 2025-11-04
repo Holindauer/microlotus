@@ -1,34 +1,102 @@
 use crate::{
     field::field::Field,
-    core::utils::{fold_mle_low_to_high, tensor_expand},
+    core::{utils::{fold_mle_low_to_high, tensor_expand, Error}, transcript::{ProverTranscript, VerifierTranscript}},
+    sumcheck::sumcheck::check_round_msg_consistency_quadratic,
 };
+
+#[allow(non_snake_case)]
+pub struct ShoutReadCheckGeneralD<F: Field> {
+    pub eval_claim: F,
+    pub val: Vec<F>,
+    pub addr_M_d: Vec<Vec<F>>,
+    pub eq_r_cycle: Vec<F>,
+    pub log_k: usize,
+    pub log_t: usize,
+    pub d: usize,
+}
+
+#[allow(non_snake_case)]
+impl <F: Field> ShoutReadCheckGeneralD<F> {
+    /// Assumes a commitment has alread been made to the address polynomials
+    pub fn new(
+        val: Vec<F>, addr_M_d: Vec<Vec<F>>, eval_claim: F, r_cycle: Vec<F>,
+        log_k: usize, log_t: usize, d: usize,
+    ) -> Self {
+        let eq_r_cycle = tensor_expand(&r_cycle);
+        Self { eval_claim, val, addr_M_d, eq_r_cycle, log_k, log_t, d }
+
+    }
+
+    pub fn prove_non_interactive(self, transcript: &mut ProverTranscript<F>) -> Result<(F, Vec<F>, Vec<F>), Error> {
+
+        let mut fold_val = self.val;
+        let mut fold_addr_M_d = self.addr_M_d;
+        let mut fold_eq_r_cycle = self.eq_r_cycle;
+
+        let mut claim = self.eval_claim;
+
+        let mut r_address = Vec::with_capacity(self.log_k);
+        let mut r_cycle_prime = Vec::with_capacity(self.log_t);
+
+        for i in 0..self.log_k {
+            // round msg
+            let g = round_message_k_variables_round(&fold_eq_r_cycle, &fold_addr_M_d, &fold_val, i, self.d);
+
+            // sample challenge from transcript
+            r_address.push(transcript.sample_field_vector(1)[0]);
+
+            // compute next round claim
+            claim = check_round_msg_consistency_quadratic(&g, claim, r_address[i]);
+        
+            // fold
+            fold_mle_low_to_high(&mut fold_val, r_address[i]);
+            fold_mle_low_to_high(&mut fold_addr_M_d[self.d - 1 - i], r_address[i]); // msb to lsb
+        }
+
+        // let mut fold_eq_r_cycle = eq_r_cycle.clone();
+        for j in 0..self.log_t {
+            // round msg
+            let g = round_message_t_variables_deg6::<F>(&fold_eq_r_cycle, &fold_addr_M_d, fold_val[0]);
+
+            // sample challenge from transcript
+            r_cycle_prime.push(transcript.sample_field_vector(1)[0]);
+
+            claim = check_round_msg_consistency_deg5(&g, claim, r_cycle_prime[j]);
+
+            // fold
+            for i in 0..self.d { fold_mle_low_to_high(&mut fold_addr_M_d[i], r_cycle_prime[j]); }
+            fold_mle_low_to_high(&mut fold_eq_r_cycle, r_cycle_prime[j]);
+        }
+
+        Ok((claim, r_address, r_cycle_prime))
+    }
+
+    pub fn verify_non_interactive(transcript: &mut VerifierTranscript<F>) -> Result<(), Error> {
+
+        Ok(())
+    }
+}
 
 // round msg for the log_k rounds of shout general d
 #[allow(non_snake_case)]
 pub fn round_message_k_variables_round<F: Field>(
     eq_r: &[F], addr_M_d: &Vec<Vec<F>>, z_cur: &[F], i_round: usize, d: usize
 ) -> [F; 3] {
-
-    let t = eq_r.len();
     debug_assert_eq!(addr_M_d.len(), d);
 
-    // row length for a chunk b
-    let row_len = |b: usize| addr_M_d[b].len() / t;
-
-    // map physical variable index (LSB-first) -> MSB-first chunk index
-    let chunk_of = |phys: usize| d - 1 - phys;
-
-    let cur_chunk = chunk_of(i_round);
-    debug_assert_eq!(row_len(cur_chunk), 2, "current chunk must be width 2");
-
-    // z_cur packs (phys=i_round .. d-1) bits LSB-first, with current bit at shift 0
-    debug_assert_eq!(z_cur.len(), 1usize << (d - i_round));
-
-    let mut g0 = F::ZERO;
-    let mut g1 = F::ZERO;
-    let mut g2 = F::ZERO;
+    let t = eq_r.len();
     let two = F::ONE + F::ONE;
 
+
+    let row_len = |b: usize| addr_M_d[b].len() / t; // row length for a chunk b
+    let chunk_of = |phys: usize| d - 1 - phys;      // map physical variable index from LSB to MSB-first chunk index
+
+    let cur_chunk = chunk_of(i_round);
+
+    debug_assert_eq!(row_len(cur_chunk), 2, "current chunk must be width 2");
+    debug_assert_eq!(z_cur.len(), 1usize << (d - i_round), "z_cur length must be 2^(d - i_round)");
+
+    let (mut g0, mut g1, mut g2) = (F::ZERO, F::ZERO, F::ZERO);
     for j in 0..t {
         let e = eq_r[j];
 
@@ -50,6 +118,7 @@ pub fn round_message_k_variables_round<F: Field>(
         for phys in i_round+1 .. d {
             let b = chunk_of(phys);
             debug_assert_eq!(row_len(b), 2, "suffix chunk {} must be width 2", b);
+
             let r = &addr_M_d[b][j * 2 .. j * 2 + 2];
             let bit = if r[1] != F::ZERO { 1usize } else { 0usize };
             idx_rest |= bit << shift;
@@ -122,11 +191,11 @@ pub fn round_message_t_variables_deg6<F: Field>(
 
 // check sumcheck round w/ degree 6 univariate round message polynomial 
 // computes degree 6 lagrange interpolation evaluated at r
-pub fn check_round_msg_consistency_deg6<F: Field>(s: &[F; 6], prev_claim: F, r: F) -> F {
-    assert_eq!(s.len(), 6);
+pub fn check_round_msg_consistency_deg5<F: Field>(g: &[F; 6], prev_claim: F, r: F) -> F {
+    assert_eq!(g.len(), 6);
 
     // check sumcheck round message consistency
-    assert_eq!(s[0] + s[1], prev_claim);
+    assert_eq!(g[0] + g[1], prev_claim);
 
     let zero = F::ZERO;
     let one  = F::ONE;
@@ -151,66 +220,9 @@ pub fn check_round_msg_consistency_deg6<F: Field>(s: &[F; 6], prev_claim: F, r: 
         }
 
         let li = num * denom.invert();
-        acc = acc + s[i] * li;
+        acc = acc + g[i] * li;
     }
     acc
-}
-
-// helper for validating final round claim can be reconstructed from openings
-#[allow(non_snake_case)]
-pub fn validate_openings_d_log_k<F: Field>(
-    final_sumcheck_claim: F,
-    val: &Vec<F>, addr_M_d: &Vec<Vec<F>>,
-    r_cycle: &Vec<F>, r_cycle_prime: &Vec<F>, r_address: &Vec<F>,
-    log_k: usize, log_t: usize, d: usize,
-) {
-    assert_eq!(log_k % d, 0);
-    assert_eq!(log_k, d);
-
-    // eval val(r_address)
-    let val_at_r_address = {
-        let mut val_fold = val.clone();
-        for i in 0..log_k { fold_mle_low_to_high(&mut val_fold, r_address[i]); }
-        val_fold[0]
-    };
-    
-    // open each of the d rae_i polynomials
-    let mut rae_i_evals = vec![];
-    let mut rae_i_eval_product = F::ONE;
-    for i in 0..d {
-        // Map physical LSB-first variable index i to MSB-first chunk index b,
-        // to match the K-round mapping used in the round messages/ folds.
-        let b = d - 1 - i;
-
-        let r_addr_ki = r_address[i];
-        let mut rae_i_eval_point = vec![r_addr_ki];
-        rae_i_eval_point.extend(r_cycle_prime.clone());
-        assert_eq!(rae_i_eval_point.len(), log_k + 1);
-
-        // Use the mapped chunk b for the opening
-        let mut rae_i_fold = addr_M_d[b].clone();
-        assert_eq!(rae_i_fold.len(), 1 << (log_t + 1));
-
-        for j in 0..(log_t + 1) {
-            fold_mle_low_to_high(&mut rae_i_fold, rae_i_eval_point[j]);
-        }
-
-        assert_eq!(rae_i_fold.len(), 1);
-
-        rae_i_evals.push(rae_i_fold[0]);
-        rae_i_eval_product *= rae_i_fold[0];
-    }
-
-    // open the eq_r_cycle polynomial at r_cycle_prime
-    let eq_r_cycle_opening = {
-        let mut eq_r_cycle_fold = tensor_expand(&r_cycle);
-        for j in 0..log_t { fold_mle_low_to_high(&mut eq_r_cycle_fold, r_cycle_prime[j]); }
-        eq_r_cycle_fold[0]
-    };
-
-    let opening_check = val_at_r_address * rae_i_eval_product * eq_r_cycle_opening;
-
-    assert_eq!(opening_check, final_sumcheck_claim);
 }
 
 #[allow(non_snake_case)]
@@ -228,8 +240,121 @@ mod tests {
     type F = FermatPrimeField;
     type K = FermatTower<FermatPrimeField>;
 
+    fn run_shout_general_d_non_interactive(valid_claim: bool) {
+        let mut rng = StdRng::seed_from_u64(0u64);
+
+        let c = example_circuit_valid::<F, K>();
+        let M = c.A;
+        let val = c.z;
+        let raw_addresses = c.raw_addresses_A;
+
+        let (k, t) = (M[0].len(), M.len());
+        let (log_k, log_t) = (k.ilog2() as usize, t.ilog2() as usize);
+        let d = log_k;
+
+        // eval point
+        let r_cycle = (0..log_t).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
+
+        // eval claim
+        let eq_r_cycle = tensor_expand(&r_cycle);
+        let rv = (0..t).map(|i| val[raw_addresses[i] as usize]).collect::<Vec<F>>();
+
+        let vM = match valid_claim {
+            true => inner_product(&eq_r_cycle, &rv),
+            false => inner_product(&eq_r_cycle, &rv) + F::ONE,
+        };
+
+        // address polynomials from d-dim one hot matrix
+        let M_d = d_dim_one_hot_matrix::<F>(&raw_addresses, k, d);
+        let addr_M_d = (0..d).map(|i| flatten_matrix(&M_d[i])).collect::<Vec<Vec<F>>>();
+
+        // init shout prover
+        let shout = ShoutReadCheckGeneralD::new(val.clone(), addr_M_d.clone(), vM, r_cycle.clone(), log_k, log_t, d);
+
+        let mut prover_transcript = ProverTranscript::<F>::new(0u64);
+        let (final_sumcheck_claim, r_address, r_cycle_prime) = 
+            shout.prove_non_interactive(&mut prover_transcript).unwrap();
+
+        // verify we can reconstruct the final sumcheck claim from the openings
+        validate_openings_d_log_k(
+            final_sumcheck_claim,
+            &val, &addr_M_d, 
+            &r_cycle, &r_cycle_prime, &r_address, 
+            log_k, log_t, d
+        );
+
+    }
+
+    // test helper for validating final round claim can be reconstructed from openings
+    pub fn validate_openings_d_log_k<F: Field>(
+        final_sumcheck_claim: F,
+        val: &Vec<F>, addr_M_d: &Vec<Vec<F>>,
+        r_cycle: &Vec<F>, r_cycle_prime: &Vec<F>, r_address: &Vec<F>,
+        log_k: usize, log_t: usize, d: usize,
+    ) {
+        assert_eq!(log_k % d, 0);
+        assert_eq!(log_k, d);
+
+        // eval val(r_address)
+        let val_at_r_address = {
+            let mut val_fold = val.clone();
+            for i in 0..log_k { fold_mle_low_to_high(&mut val_fold, r_address[i]); }
+            val_fold[0]
+        };
+        
+        // open each of the d rae_i polynomials
+        let mut rae_i_evals = vec![];
+        let mut rae_i_eval_product = F::ONE;
+        for i in 0..d {
+            // Map physical LSB-first variable index i to MSB-first chunk index b,
+            // to match the K-round mapping used in the round messages/ folds.
+            let b = d - 1 - i;
+
+            let r_addr_ki = r_address[i];
+            let mut rae_i_eval_point = vec![r_addr_ki];
+            rae_i_eval_point.extend(r_cycle_prime.clone());
+            assert_eq!(rae_i_eval_point.len(), log_k + 1);
+
+            // Use the mapped chunk b for the opening
+            let mut rae_i_fold = addr_M_d[b].clone();
+            assert_eq!(rae_i_fold.len(), 1 << (log_t + 1));
+
+            for j in 0..(log_t + 1) {
+                fold_mle_low_to_high(&mut rae_i_fold, rae_i_eval_point[j]);
+            }
+
+            assert_eq!(rae_i_fold.len(), 1);
+
+            rae_i_evals.push(rae_i_fold[0]);
+            rae_i_eval_product *= rae_i_fold[0];
+        }
+
+        // open the eq_r_cycle polynomial at r_cycle_prime
+        let eq_r_cycle_opening = {
+            let mut eq_r_cycle_fold = tensor_expand(&r_cycle);
+            for j in 0..log_t { fold_mle_low_to_high(&mut eq_r_cycle_fold, r_cycle_prime[j]); }
+            eq_r_cycle_fold[0]
+        };
+
+        let opening_check = val_at_r_address * rae_i_eval_product * eq_r_cycle_opening;
+
+        assert_eq!(opening_check, final_sumcheck_claim);
+    }
+
+
     #[test]
-    fn test_d_log_k_sumcheck() {
+    fn test_shout_general_d_non_interactive_valid() {
+        run_shout_general_d_non_interactive(true);
+    }
+
+    #[test]
+    #[should_panic]
+    fn test_shout_general_d_non_interactive_invalid() {
+        run_shout_general_d_non_interactive(false);
+    }
+
+    #[test]
+    fn test_d_log_k_sumcheck_algebra() {
         let mut rng = StdRng::seed_from_u64(0u64);
 
         let c = example_circuit_valid::<F, K>();
@@ -274,7 +399,7 @@ mod tests {
         for j in 0..log_t {
             // round msg
             let g = round_message_t_variables_deg6::<F>(&fold_eq_r_cycle, &fold_addr_M_d, fold_val[0]);
-            claim = check_round_msg_consistency_deg6(&g, claim, r_cycle_prime[j]);
+            claim = check_round_msg_consistency_deg5(&g, claim, r_cycle_prime[j]);
 
             // fold
             for i in 0..d { fold_mle_low_to_high(&mut fold_addr_M_d[i], r_cycle_prime[j]); }
