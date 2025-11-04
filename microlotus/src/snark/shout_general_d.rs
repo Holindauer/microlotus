@@ -205,7 +205,7 @@ mod tests {
     type F = FermatPrimeField;
     type K = FermatTower<FermatPrimeField>;
 
-    fn run_shout_general_d_non_interactive(c: Circuit<F, K>, valid_claim: bool) {
+    fn run_shout_general_d_non_interactive(c: Circuit<F, K>, d: usize,valid_claim: bool) {
         let mut rng = StdRng::seed_from_u64(0u64);
 
         let M = c.A;
@@ -214,7 +214,6 @@ mod tests {
 
         let (k, t) = (M[0].len(), M.len());
         let (log_k, log_t) = (k.ilog2() as usize, t.ilog2() as usize);
-        let d = log_k; 
 
         // r_cycle and eval claim
         let r_cycle = (0..log_t).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
@@ -281,23 +280,31 @@ mod tests {
         assert_eq!(opening_check, final_sumcheck_claim);
     }
 
-    #[test] fn test_shout_log_k_4_non_interactive_valid() { 
-        run_shout_general_d_non_interactive(example_circuit_log_k_4_valid::<F, K>(), true); 
+    #[test] fn test_shout_log_k_equals_4_with_d_equals_log_k_non_interactive_valid() { 
+        let circuit = example_circuit_log_k_4_valid::<F, K>();
+        let d = circuit.z.len().ilog2() as usize;
+        run_shout_general_d_non_interactive(circuit, d, true); 
     }
 
     #[test] 
     #[should_panic] 
-    fn test_shout_log_k_4_non_interactive_invalid() { 
-        run_shout_general_d_non_interactive(example_circuit_log_k_4_valid::<F, K>(), false); 
+    fn test_shout_log_k_equals_4_with_d_equals_log_k_non_interactive_invalid() { 
+        let circuit = example_circuit_log_k_4_valid::<F, K>();
+        let d = circuit.z.len().ilog2() as usize;
+        run_shout_general_d_non_interactive(circuit, d, false); 
     }
 
-    #[test] fn test_shout_log_k_8_non_interactive_valid() { 
-        run_shout_general_d_non_interactive(example_circuit_log_k_8_valid::<F, K>(), true); 
+    #[test] fn test_shout_log_k_equals_8_with_d_equals_log_k_non_interactive_valid() { 
+        let circuit = example_circuit_log_k_8_valid::<F, K>();
+        let d = circuit.z.len().ilog2() as usize;
+        run_shout_general_d_non_interactive(circuit, d, true); 
     }
     
     #[test] 
     #[should_panic] 
-    fn test_shout_log_k_8_non_interactive_invalid() { 
-        run_shout_general_d_non_interactive(example_circuit_log_k_8_valid::<F, K>(), false); 
+    fn test_shout_log_k_equals_8_with_d_equals_log_k_non_interactive_invalid() { 
+        let circuit = example_circuit_log_k_8_valid::<F, K>();
+        let d = circuit.z.len().ilog2() as usize;
+        run_shout_general_d_non_interactive(circuit, d, false); 
     }
 }
