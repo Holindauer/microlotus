@@ -14,6 +14,57 @@ mod tests {
     type F = FermatPrimeField;
     type K = FermatTower<FermatPrimeField>;
 
+    #[allow(non_snake_case)]
+    fn validate_openings_d_log_k(
+        final_sumcheck_claim: F,
+        val: &Vec<F>, addr_M_d: &Vec<Vec<F>>,
+        r_cycle: &Vec<F>, r_cycle_prime: &Vec<F>, r_address: &Vec<F>,
+        log_k: usize, log_t: usize, d: usize,
+    ) {
+        assert_eq!(log_k % d, 0);
+        assert_eq!(log_k, d);
+
+        // eval val(r_address)
+        let val_at_r_address = {
+            let mut val_fold = val.clone();
+            for i in 0..log_k { fold_mle_low_to_high(&mut val_fold, r_address[i]); }
+            val_fold[0]
+        };
+        
+        // open each of the d rae_i polynomials 
+        let mut rae_i_evals = vec![];
+        let mut rae_i_eval_product = F::ONE;
+        for i in 0..d {
+            let r_addr_ki = r_address[i];
+            let mut rae_i_eval_point = vec![r_addr_ki];
+            rae_i_eval_point.extend(r_cycle_prime.clone());
+            assert_eq!(rae_i_eval_point.len(), log_k + 1);
+
+            let mut rae_i_fold = addr_M_d[i].clone();
+            assert_eq!(rae_i_fold.len(), 1 << (log_t + 1));
+
+            for j in 0..(log_t + 1) {
+                fold_mle_low_to_high(&mut rae_i_fold, rae_i_eval_point[j]);
+            }
+
+            assert_eq!(rae_i_fold.len(), 1);
+
+            rae_i_evals.push(rae_i_fold[0]);
+            rae_i_eval_product *= rae_i_fold[0];
+        }
+
+        // open the eq_r_cycle polynomial at r_cycle_prime
+        let eq_r_cycle_opening = {
+            let mut eq_r_cycle_fold = tensor_expand(&r_cycle);
+            for j in 0..log_t { fold_mle_low_to_high(&mut eq_r_cycle_fold, r_cycle_prime[j]); }
+            eq_r_cycle_fold[0]
+        };
+
+        let opening_check = val_at_r_address * rae_i_eval_product * eq_r_cycle_opening;
+
+        assert_eq!(opening_check, final_sumcheck_claim);
+    }
+
     #[test]
     fn test_sumcheck_opening() {
         let mut rng = StdRng::seed_from_u64(0u64);
@@ -78,7 +129,6 @@ mod tests {
 
 
         let opening_check = val_at_r_address * rae_i_eval_product * eq_r_cycle_opening;
-        
 
         println!("opening_check: {}", opening_check); 
     }
@@ -145,8 +195,13 @@ mod tests {
 
         let product_of_addr_M_d = (0..d).fold(F::ONE, |acc, i| acc * fold_addr_M_d[i][0]);
 
-        let opening_check = fold_val[0] * product_of_addr_M_d * fold_eq_r_cycle[0];
+        let final_sumcheck_claim = fold_val[0] * product_of_addr_M_d * fold_eq_r_cycle[0];
 
-        println!("opening_check: {}", opening_check);
+        validate_openings_d_log_k(
+            final_sumcheck_claim,
+            &val, &addr_M_d, 
+            &r_cycle, &r_cycle_prime, &r_address, 
+            log_k, log_t, d
+        );
     }
 }
