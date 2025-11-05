@@ -110,13 +110,12 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rand::{rngs::StdRng, SeedableRng};
     use crate::{
         field::{fermat::FermatPrimeField, fermat_tower::FermatTower},
         iopp::merkle_tree::MerkleTreeKeccak,
         pcs::ring_switching::{lift_unpacked_mle_coeffs, pack_mle},
         snark::{preprocessor::{preprocess_circuit_ring_switched_basefold, PreprocessedCircuit}},
-        compiler::{circuit::Circuit, gate::Gate}, 
+        compiler::{circuit::{Circuit, example_circuit_log_k_8_valid, example_circuit_log_k_8_invalid}}, 
     };
 
     type F = FermatPrimeField;
@@ -125,16 +124,10 @@ mod tests {
 
     const NUM_FRI_QUERIES: usize = 10;
     const INV_LOG_RATE: usize = 2;
-
-    // Circuit parameters
-    const LOG_N_GATES: usize = 6;
-    const N_GATES: usize = 1 << LOG_N_GATES;
-    const NUM_IO_GATES: usize = 2;
-    const N_GATES_EXCLUDING_IO: usize = N_GATES - NUM_IO_GATES;
     const RFC_SEED: u64 = 0;
 
     // TODO make generic for pcs
-    fn run_snark_proof_and_verify(circuit: Circuit<F, K>) {
+    fn run_snark_proof_and_verify(circuit: Circuit<F, K>, d: usize) {
 
         // Calculate the packed dimensions for address poly
         let addr_flattened_len = circuit.A.len() * circuit.A[0].len(); 
@@ -142,8 +135,6 @@ mod tests {
         let addr_packed_log_n = addr_packed_len.ilog2() as usize; 
         
         let encoding_scheme = RandomFoldableCode::new(addr_packed_log_n, INV_LOG_RATE, RFC_SEED);
-
-        let d = 1;
 
         let mut preprocessed_circuit: PreprocessedCircuit<F, K, MT, RingSwitchedBasefold<F, K, MT>> = 
             preprocess_circuit_ring_switched_basefold::<F, K, MT, RingSwitchedBasefold<F, K, MT>>(
@@ -182,36 +173,33 @@ mod tests {
         ).unwrap();
     }
 
-    fn example_subfield_circuit_valid_big<F: Field, K: ExtensionField<F> + Field>() -> Circuit<F, K> {
-        let mut rng = StdRng::seed_from_u64(0u64);
-
-        // IO gates
-        let (input_a, input_b) = (F::ONE, F::random(&mut rng));
-        let mut gates = vec![Gate::<F>::io(input_a), Gate::<F>::io(input_b)];
-    
-        // Add/Mul Gates
-        for i in 0..N_GATES_EXCLUDING_IO {
-            if i % 2 == 0 { gates.push(Gate::<F>::mul(i, i)); } 
-            else { gates.push(Gate::<F>::add(i, i)); }
-        }
-    
-        Circuit::new(gates)
-    }
-
-    fn example_subfield_circuit_invalid_big<F: Field, K: ExtensionField<F> + Field>() -> Circuit<F, K> {
-        let mut circuit = example_subfield_circuit_valid_big::<F, K>();
-        circuit.z[2] += F::ONE;
-        circuit
+    #[test]
+    fn test_speedy_spartan_ring_switched_basefold_d_eq_1_valid_proof() {
+        run_snark_proof_and_verify(example_circuit_log_k_8_valid::<F, K>(), 1);
     }
 
     #[test]
-    fn test_speedy_spartan_ring_switched_basefold_valid_proof() {
-        run_snark_proof_and_verify(example_subfield_circuit_valid_big::<F, K>());
+    fn test_speedy_spartan_ring_switched_basefold_d_eq_2_valid_proof() {
+        run_snark_proof_and_verify(example_circuit_log_k_8_valid::<F, K>(), 2);
     }
 
     #[test]
-    #[should_panic]
-    fn test_speedy_spartan_ring_switched_basefold_invalid_proof() {
-        run_snark_proof_and_verify(example_subfield_circuit_invalid_big::<F, K>());
+    fn test_speedy_spartan_ring_switched_basefold_d_eq_4_valid_proof() {
+        run_snark_proof_and_verify(example_circuit_log_k_8_valid::<F, K>(), 4);
+    }
+
+    #[test] #[should_panic]
+    fn test_speedy_spartan_ring_switched_basefold_d_eq_1_invalid_proof() {
+        run_snark_proof_and_verify(example_circuit_log_k_8_invalid::<F, K>(), 1);
+    }
+
+    #[test] #[should_panic]
+    fn test_speedy_spartan_ring_switched_basefold_d_eq_2_invalid_proof() {
+        run_snark_proof_and_verify(example_circuit_log_k_8_invalid::<F, K>(), 2);
+    }
+
+    #[test] #[should_panic]
+    fn test_speedy_spartan_ring_switched_basefold_d_eq_4_invalid_proof() {
+        run_snark_proof_and_verify(example_circuit_log_k_8_invalid::<F, K>(), 4);
     }
 }
