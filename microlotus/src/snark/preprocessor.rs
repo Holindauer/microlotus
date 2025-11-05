@@ -66,9 +66,6 @@ where
     pub m: usize,
     pub n: usize,
     pub d: usize,
-    // pub log_witness: usize,            // log of witness MLE arity
-    // pub log_t: usize,                  // log T (cycle bits)
-    // pub log_k_per_chunk: usize,        // log K / d (per address chunk)
     _phantom: PhantomData<&'a (F, MT)>,
 }
 

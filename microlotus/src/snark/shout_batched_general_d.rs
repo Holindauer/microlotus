@@ -52,7 +52,7 @@ impl <F: Field> SHOUTReadCheckGeneralDBatched<F> {
     /// protocol, this reduces to the following eval claim:
     /// eq(r, r_address, r_cycle) * tilde_ra(r_address, r_cycle) * tilde_val(r_address)
     /// the prover is expected to prove these openings as well.
-    pub fn prove_non_interactive(self, transcript: &mut ProverTranscript<F>) -> Result<(Vec<F>, Vec<F>, Vec<Vec<F>>, Vec<Vec<F>>, Vec<Vec<F>>, F), Error> {
+    pub fn prove_non_interactive(self, transcript: &mut ProverTranscript<F>) -> Result<(Vec<F>, Vec<F>, Vec<F>, Vec<F>, Vec<F>, F), Error> {
 
         // evaluation point
         let mut eq_r_fold = tensor_expand(&self.eval_point);
@@ -134,7 +134,12 @@ impl <F: Field> SHOUTReadCheckGeneralDBatched<F> {
             }
         }
 
-        Ok((r_address, r_cycle, addr_A_d_fold, addr_B_d_fold, addr_C_d_fold, val_fold[0]))
+        // now that addr_M_fold only have one elm per chunk, flatten them for the return
+        let addr_A_d_flattened: Vec<F> = addr_A_d_fold.into_iter().flatten().collect();
+        let addr_B_d_flattened: Vec<F> = addr_B_d_fold.into_iter().flatten().collect();
+        let addr_C_d_flattened: Vec<F> = addr_C_d_fold.into_iter().flatten().collect();
+
+        Ok((r_address, r_cycle, addr_A_d_flattened, addr_B_d_flattened, addr_C_d_flattened, val_fold[0]))
     }
 
     /// The verifier has provided the prover with an evaluation point. The prover computes the evaluation
@@ -299,9 +304,9 @@ mod tests {
 
         // check final folding results match the true evaluations
         for i in 0..d {
-            assert_eq!(returned_tilde_ra_A_at_r_address_cycle[i][0], addr_A_openings[i]);
-            assert_eq!(returned_tilde_ra_B_at_r_address_cycle[i][0], addr_B_openings[i]);
-            assert_eq!(returned_tilde_ra_C_at_r_address_cycle[i][0], addr_C_openings[i]);
+            assert_eq!(returned_tilde_ra_A_at_r_address_cycle[i], addr_A_openings[i]);
+            assert_eq!(returned_tilde_ra_B_at_r_address_cycle[i], addr_B_openings[i]);
+            assert_eq!(returned_tilde_ra_C_at_r_address_cycle[i], addr_C_openings[i]);
         }
         assert_eq!(returned_tilde_val_at_r_address, expected_tilde_val_at_r_address);
         
