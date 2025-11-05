@@ -324,6 +324,33 @@ pub fn fold_chunk_by_bit<F: Field>(v: &mut Vec<F>, within: usize, r: F) {
     *v = out;
 }
 
+
+#[allow(non_snake_case)]
+pub fn validate_openings_d_log_k<F: Field>(
+    final_sumcheck_claim: F,
+    val_opening: F, 
+    addr_M_d_openings: &Vec<F>,
+    r_cycle: &Vec<F>, 
+    r_cycle_prime: &Vec<F>, 
+) {
+    let d = addr_M_d_openings.len();
+
+    let mut rae_prod = F::ONE;
+    for i in 0..d {
+        rae_prod *= addr_M_d_openings[i];
+    }
+
+    // TODO this can be done succinctly w/ succint eq formula
+    let eq_r_cycle_opening = {
+        let mut v = tensor_expand(&r_cycle);
+        for &r in r_cycle_prime { fold_mle_low_to_high(&mut v, r); }
+        v[0]
+    };
+
+    let opening_check = val_opening * rae_prod * eq_r_cycle_opening;
+    assert_eq!(opening_check, final_sumcheck_claim);
+}
+
 #[allow(non_snake_case)]
 #[cfg(test)]
 mod tests {
