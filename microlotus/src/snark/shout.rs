@@ -214,7 +214,7 @@ mod tests {
     use crate::{
         compiler::circuit::example_circuit_valid,
         field::{fermat::FermatPrimeField, fermat_tower::FermatTower, field::Field},
-        core::utils::{tensor_expand, inner_product, flatten_matrix, d_dim_one_hot_matrix, n_ary_kronecker_product},
+        core::{utils::{tensor_expand, inner_product, flatten_matrix, d_dim_one_hot_matrix, n_ary_kronecker_product, lerp}, test_utils::random_mle},
     };
 
     type F = FermatPrimeField;
@@ -568,5 +568,63 @@ mod tests {
             }
         }
         assert_eq!(vA, rhsA);
+    }
+
+    // sparse dense sumcheck helper
+    fn v0_v1_at(r_prime: F, X: F) -> (F, F) {
+        // eq_e(r'_1, X) for 1-bit: (1 - r') + (2*r' - 1)*X
+        let eq = (F::ONE - r_prime) + (r_prime + r_prime - F::ONE) * X;
+        let v0 = eq * (F::ONE - r_prime).invert();
+        let v1 = eq * r_prime.invert();
+        (v0, v1)
+    }
+
+    #[test]
+    fn test_sparse_dense_sumcheck_round_msg_logic() {
+        let mut rng = StdRng::seed_from_u64(0u64);
+        let two = F::ONE + F::ONE;
+
+        // dense mle
+        let a = random_mle::<F>(&mut rng, 6);
+
+        // sparse mle
+        let r_prime = (0..(a.len().ilog2() as usize)).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
+        let eq_r_prime = tensor_expand(&r_prime);
+        let b = eq_r_prime.clone();
+
+        // challenge for sumcheck round
+        let r = F::random(&mut rng);
+
+        // compute folded mles at the challenge
+        let mut partial_eval_a = a.clone();
+        let mut partial_eval_b = b.clone();
+        fold_mle_low_to_high(&mut partial_eval_a, r);
+        fold_mle_low_to_high(&mut partial_eval_b, r);
+
+        // sums
+        let sum_overall = (0..a.len()).fold(F::ZERO, |acc, i| acc + a[i] * b[i]);
+        let sum_partial = (0..partial_eval_a.len()).fold(F::ZERO, |acc, i| acc + partial_eval_a[i] * partial_eval_b[i]);
+
+        let (v0_0, v1_0) = v0_v1_at(r_prime[0], F::ZERO);
+        let (v0_1, v1_1) = v0_v1_at(r_prime[0], F::ONE);
+        let (v0_2, v1_2) = v0_v1_at(r_prime[0], two);
+
+        let (mut g0, mut g1, mut g2) = (F::ZERO, F::ZERO, F::ZERO);
+        for i in 0..(a.len() >> 1) {
+            let (a0, a1) = (a[2*i], a[2*i + 1]);
+            let (b0, b1) = (b[2*i], b[2*i + 1]);
+
+            let ab_lo = a0 * b0;
+            let ab_hi = a1 * b1;
+
+            g0 += v0_0 * ab_lo;
+            g1 += v1_1 * ab_hi;
+            g2 += (F::ONE - two) * v0_2 * ab_lo + two * v1_2 * ab_hi;
+        }
+
+        let expected_partial_sum = 
+            check_round_msg_consistency_quadratic(&[g0, g1, g2], sum_overall, r);
+
+        assert_eq!(expected_partial_sum, sum_partial);
     }
 }

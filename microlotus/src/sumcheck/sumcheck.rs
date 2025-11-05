@@ -67,3 +67,39 @@ pub fn check_round_msg_consistency_quartic<F: Field>(g: &[F], claim: F, challeng
     let (l0, l1, l2, l3, l4) = lagrange_quartic::<F>(challenge);
     g[0]*l0 + g[1]*l1 + g[2]*l2 + g[3]*l3 + g[4]*l4
 }
+
+// check sumcheck round w/ degree 5 univariate round message polynomial 
+// computes degree 6 lagrange interpolation evaluated at r
+pub fn check_round_msg_consistency_deg5<F: Field>(g: &[F], claim: F, r: F) -> F {
+    assert_eq!(g.len(), 6);
+
+    // check sumcheck round message consistency
+    assert_eq!(g[0] + g[1], claim);
+
+    let zero = F::ZERO;
+    let one  = F::ONE;
+    let two  = one + one;
+    let three = two + one;
+    let four  = two + two;
+    let five  = four + one;
+
+    let xs = [zero, one, two, three, four, five];
+
+    // lagrange
+    let mut acc = F::ZERO;
+    for i in 0..6 {
+        let xi = xs[i];
+        let mut denom = F::ONE;
+        let mut num   = F::ONE;
+        for j in 0..6 {
+            if i == j { continue; }
+            let xj = xs[j];
+            denom = denom * (xi - xj);
+            num   = num   * (r  - xj);
+        }
+
+        let li = num * denom.invert();
+        acc = acc + g[i] * li;
+    }
+    acc
+}

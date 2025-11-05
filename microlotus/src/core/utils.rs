@@ -14,8 +14,8 @@ macro_rules! profile {
 }
 
 #[inline(always)]
-pub fn lerp<F: Field>(lo: F, hi: F, t: F) -> F { 
-    lo + t * (hi - lo) 
+pub fn lerp<F: Field>(lo: F, hi: F, x: F) -> F { 
+    lo + x * (hi - lo) 
 }
 
 pub fn unit_vector<F: Field>(k: usize, index: usize) -> Vec<F> {
