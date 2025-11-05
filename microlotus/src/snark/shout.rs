@@ -214,7 +214,7 @@ mod tests {
     use crate::{
         compiler::circuit::example_circuit_log_k_4_valid,
         field::{fermat::FermatPrimeField, fermat_tower::FermatTower, field::Field},
-        core::{utils::{tensor_expand, inner_product, flatten_matrix, d_dim_one_hot_matrix, n_ary_kronecker_product, lerp}, test_utils::random_mle},
+        core::{utils::{tensor_expand, inner_product, flatten_matrix, d_dim_one_hot_matrix, n_ary_kronecker_product}, test_utils::random_mle},
     };
 
     type F = FermatPrimeField;

@@ -1,0 +1,335 @@
+use crate::{
+    field::Field, 
+    core::{utils::{tensor_expand, fold_mle_low_to_high, Error}, transcript::{ProverTranscript, VerifierTranscript}}, 
+    sumcheck::sumcheck::check_round_msg_consistency_quadratic,
+    snark::shout_general_d::{ShoutReadCheckGeneralD, fold_chunk_by_bit},
+};
+
+#[allow(non_snake_case)]
+pub struct SHOUTReadCheckGeneralDBatched<F: Field> {
+    val: Vec<F>,
+    addr_A_d: Vec<Vec<F>>,
+    addr_B_d: Vec<Vec<F>>,
+    addr_C_d: Vec<Vec<F>>,
+    eval_point: Vec<F>,
+    eval_claim_A: F,
+    eval_claim_B: F,
+    eval_claim_C: F,
+    log_k: usize,
+    log_t: usize,
+    d: usize
+}
+
+#[allow(non_snake_case)]
+impl <F: Field> SHOUTReadCheckGeneralDBatched<F> {
+    // Assume a commitment has already been made to ~ra_M
+    pub fn new(
+        addr_A_d: Vec<Vec<F>>, 
+        addr_B_d: Vec<Vec<F>>,
+        addr_C_d: Vec<Vec<F>>,
+        log_k: usize,
+        log_t: usize,
+        val: Vec<F>,
+        eval_claim_A: F,
+        eval_claim_B: F,
+        eval_claim_C: F,
+        eval_point: Vec<F>,
+        d: usize
+    ) -> Self {
+        assert!(addr_A_d.len() == d);
+        assert!(addr_B_d.len() == d);
+        assert!(addr_C_d.len() == d);
+        Self { 
+            val, addr_A_d, addr_B_d, addr_C_d, 
+            eval_point, eval_claim_A, eval_claim_B, eval_claim_C, 
+            log_k, log_t, d
+        }
+    }
+
+    /// The prover comes to the protocol with an evaluation point provided by the verifier 
+    /// by some means. The prove computes an evaluation of tilde_rv at the eval point, which
+    /// forms the sumcheck claim. Then the prover engages in the SHOUT read checking sumcheck
+    /// protocol, this reduces to the following eval claim:
+    /// eq(r, r_address, r_cycle) * tilde_ra(r_address, r_cycle) * tilde_val(r_address)
+    /// the prover is expected to prove these openings as well.
+    pub fn prove_non_interactive(self, transcript: &mut ProverTranscript<F>) -> Result<(Vec<F>, Vec<F>, Vec<Vec<F>>, Vec<Vec<F>>, Vec<Vec<F>>, F), Error> {
+
+        // evaluation point
+        // let r = self.eval_point.clone();
+        let mut eq_r_fold = tensor_expand(&self.eval_point);
+
+        // Next, engage in SHOUT protocol for read checking
+        let mut val_fold = self.val.clone();
+        let mut addr_A_d_fold = self.addr_A_d.clone();
+        let mut addr_B_d_fold = self.addr_B_d.clone();
+        let mut addr_C_d_fold = self.addr_C_d.clone();
+
+        let mut r_address = Vec::with_capacity(self.log_k);
+        let mut r_cycle = Vec::with_capacity(self.log_t);
+
+        let batching_scalars = transcript.sample_field_vector(3);
+
+        // first log(K) rounds
+        let mut claim_batched = 
+            batching_scalars[0] * self.eval_claim_A + 
+            batching_scalars[1] * self.eval_claim_B + 
+            batching_scalars[2] * self.eval_claim_C;
+
+        for i in 0..self.log_k {
+            // write round msgs to transcript
+            let g_A = ShoutReadCheckGeneralD::round_message_k_variables(&eq_r_fold, &addr_A_d_fold, &val_fold, i, self.d, self.log_k);
+            let g_B = ShoutReadCheckGeneralD::round_message_k_variables(&eq_r_fold, &addr_B_d_fold, &val_fold, i, self.d, self.log_k);
+            let g_C = ShoutReadCheckGeneralD::round_message_k_variables(&eq_r_fold, &addr_C_d_fold, &val_fold, i, self.d, self.log_k);
+
+            let g_batched = [
+                batching_scalars[0]*g_A[0] + batching_scalars[1]*g_B[0] + batching_scalars[2]*g_C[0],
+                batching_scalars[0]*g_A[1] + batching_scalars[1]*g_B[1] + batching_scalars[2]*g_C[1],
+                batching_scalars[0]*g_A[2] + batching_scalars[1]*g_B[2] + batching_scalars[2]*g_C[2],
+            ];
+
+            transcript.write_field_vec(&g_batched);
+
+            // sample challenge
+            r_address.push(transcript.sample_field_vector(1)[0]);
+
+            // check round msg consistency
+            claim_batched = check_round_msg_consistency_quadratic(&g_batched, claim_batched, r_address[i]);
+
+            fold_mle_low_to_high(&mut val_fold, r_address[i]);
+
+            let bits_per_chunk = self.log_k / self.d;
+            let b = self.d - 1 - (i / bits_per_chunk);
+
+            // Now that we have selected the correct address polynomial, we must also fold it at
+            // the correct variable position, which in this case is always 0.
+            let fold_position_in_chunk = 0;
+            fold_chunk_by_bit(&mut addr_A_d_fold[b], fold_position_in_chunk, r_address[i]);
+            fold_chunk_by_bit(&mut addr_B_d_fold[b], fold_position_in_chunk, r_address[i]);
+            fold_chunk_by_bit(&mut addr_C_d_fold[b], fold_position_in_chunk, r_address[i]);
+        }
+        for i in 0..self.log_t {
+            // write round msgs to transcript
+            let g_A = ShoutReadCheckGeneralD::round_message_j_variables(&eq_r_fold, &addr_A_d_fold, val_fold[0]);
+            let g_B = ShoutReadCheckGeneralD::round_message_j_variables(&eq_r_fold, &addr_B_d_fold, val_fold[0]);
+            let g_C = ShoutReadCheckGeneralD::round_message_j_variables(&eq_r_fold, &addr_C_d_fold, val_fold[0]);
+
+            let g_batched = [
+                batching_scalars[0]*g_A[0] + batching_scalars[1]*g_B[0] + batching_scalars[2]*g_C[0],
+                batching_scalars[0]*g_A[1] + batching_scalars[1]*g_B[1] + batching_scalars[2]*g_C[1],
+                batching_scalars[0]*g_A[2] + batching_scalars[1]*g_B[2] + batching_scalars[2]*g_C[2],
+            ];
+            transcript.write_field_vec(&g_batched);
+
+            // sample challenge
+            r_cycle.push(transcript.sample_field_vector(1)[0]);
+
+            // check round msg consistency
+            claim_batched = check_round_msg_consistency_quadratic(&g_batched, claim_batched, r_cycle[i]);
+
+            fold_mle_low_to_high(&mut eq_r_fold, r_cycle[i]);
+            for d_idx in 0..self.d {
+                fold_mle_low_to_high(&mut addr_A_d_fold[d_idx], r_cycle[i]);
+                fold_mle_low_to_high(&mut addr_B_d_fold[d_idx], r_cycle[i]);
+                fold_mle_low_to_high(&mut addr_C_d_fold[d_idx], r_cycle[i]);
+            }
+        }
+
+        Ok((r_address, r_cycle, addr_A_d_fold, addr_B_d_fold, addr_C_d_fold, val_fold[0]))
+    }
+
+    /// The verifier has provided the prover with an evaluation point. The prover computes the evaluation
+    /// of tilde_rv at this point, which forms the overall sumcheck claim. The verifier then checks that 
+    /// the prover has correctly sum checked the SHOUT read checking argument. After this sumcheck, the 
+    /// verifier must also check that the prover has correctly opened the polynomials and they match the 
+    /// sumcheck final claim by asserting the final sumcheck claim matches the openings
+    /// 
+    /// Returns the final sumcheck claim which the verifier must further check against openings that 
+    /// it matches:
+    /// 
+    /// eq(r, r_address, r_cycle) * tilde_ra(r_address, r_cycle) * tilde_val(r_address)
+    pub fn verify_non_interactive(
+        log_k: usize,
+        log_t: usize,
+        tilde_rv_A_at_eval_point: F,
+        tilde_rv_B_at_eval_point: F,
+        tilde_rv_C_at_eval_point: F,
+        transcript: &mut VerifierTranscript<F>
+    ) -> Result<(F, Vec<F>, Vec<F>, Vec<F>), Error> {
+
+        let batching_scalars = transcript.sample_field_vector(3);
+
+        let tilde_rv_batched_at_eval_point = 
+            batching_scalars[0] * tilde_rv_A_at_eval_point + 
+            batching_scalars[1] * tilde_rv_B_at_eval_point + 
+            batching_scalars[2] * tilde_rv_C_at_eval_point;
+
+        // read the round msgs and challenges from the shout proof
+        let mut round_msgs_k_rounds = Vec::with_capacity(log_k);
+        let mut round_msgs_j_rounds = Vec::with_capacity(log_t);
+        let mut r_address = Vec::with_capacity(log_k);
+        let mut r_cycle = Vec::with_capacity(log_t);
+    
+        // inital log(K) rounds
+        for _ in 0..log_k {
+            round_msgs_k_rounds.push(transcript.read_field_vec());
+            r_address.push(transcript.sample_field_vector(1)[0]);
+        }
+        // next log(T) rounds
+        for _ in 0..log_t {
+            round_msgs_j_rounds.push(transcript.read_field_vec());
+            r_cycle.push(transcript.sample_field_vector(1)[0]);
+        }
+        
+        // Next verify the SHOUT proof 
+        let mut claim = tilde_rv_batched_at_eval_point;
+        for i in 0..log_k {
+            claim = check_round_msg_consistency_quadratic(&round_msgs_k_rounds[i], claim, r_address[i]);
+        }
+        for i in 0..log_t { 
+            claim = check_round_msg_consistency_quadratic(&round_msgs_j_rounds[i], claim, r_cycle[i]);
+        }
+    
+        Ok((claim, r_address, r_cycle, batching_scalars))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use rand::{rngs::StdRng, SeedableRng};
+    use crate::{
+        compiler::circuit::example_circuit_log_k_4_valid,
+        field::{fermat::FermatPrimeField, fermat_tower::FermatTower, field::Field},
+        core::utils::{tensor_expand, inner_product, flatten_matrix, d_dim_one_hot_matrix},
+        iopp::{random_foldable_code::RandomFoldableCode},
+    };
+
+    // type F = FermatTower<FermatPrimeField>;
+    type F = FermatPrimeField;
+    type K = FermatTower<FermatPrimeField>;
+
+    const INV_LOG_RATE: usize = 1;
+    const RFC_SEED: u64 = 0;
+
+    #[allow(non_snake_case)]
+    fn run_shout_read_check_batched(d: usize, valid_claim: bool) {
+        let mut rng = StdRng::seed_from_u64(0u64);
+
+        // setup polynomials for shout read check
+        let circuit = example_circuit_log_k_4_valid::<F, K>();
+        let tilde_val = circuit.z;
+        let A = circuit.A;
+        let B = circuit.B;
+        let C = circuit.C;
+
+        let k = A[0].len();
+
+        let A_d = d_dim_one_hot_matrix::<F>(&circuit.raw_addresses_A, k, d);
+        let B_d = d_dim_one_hot_matrix::<F>(&circuit.raw_addresses_B, k, d);
+        let C_d = d_dim_one_hot_matrix::<F>(&circuit.raw_addresses_C, k, d);
+
+        let addr_A_d = (0..d).map(|i| flatten_matrix(&A_d[i])).collect::<Vec<Vec<F>>>();
+        let addr_B_d = (0..d).map(|i| flatten_matrix(&B_d[i])).collect::<Vec<Vec<F>>>();
+        let addr_C_d = (0..d).map(|i| flatten_matrix(&C_d[i])).collect::<Vec<Vec<F>>>();
+
+        let (k, t) = (A[0].len(), A.len());
+        let (log_k, log_t) = (k.ilog2() as usize, t.ilog2() as usize);
+
+        // verifier sends this eval point to the prover
+        let eval_point = (0..log_t).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
+
+        // The prover comptues the evaluation of tilde_rv at the eval point
+        let tilde_rv_A = (0..(1 << log_t)).map(|i| (0..(1 << log_k)).fold(F::ZERO, |acc, j| acc + A[i][j] * tilde_val[j])).collect::<Vec<F>>();
+        let tilde_rv_B = (0..(1 << log_t)).map(|i| (0..(1 << log_k)).fold(F::ZERO, |acc, j| acc + B[i][j] * tilde_val[j])).collect::<Vec<F>>();
+        let tilde_rv_C = (0..(1 << log_t)).map(|i| (0..(1 << log_k)).fold(F::ZERO, |acc, j| acc + C[i][j] * tilde_val[j])).collect::<Vec<F>>();
+
+        // evaluate at the verifier provided point
+        let eq_eval_point = tensor_expand(&eval_point);
+        let tilde_rv_A_at_eval_point = inner_product(&eq_eval_point, &tilde_rv_A);
+        let tilde_rv_B_at_eval_point = inner_product(&eq_eval_point, &tilde_rv_B);
+        let tilde_rv_C_at_eval_point = match valid_claim {
+            true => inner_product(&eq_eval_point, &tilde_rv_C),
+            false => inner_product(&eq_eval_point, &tilde_rv_C) + F::ONE,
+        };
+
+        // init prover
+        let shout = SHOUTReadCheckGeneralDBatched::new(
+            addr_A_d.clone(), 
+            addr_B_d.clone(), 
+            addr_C_d.clone(), 
+            log_k,
+            log_t,
+            tilde_val.clone(), 
+            tilde_rv_A_at_eval_point, 
+            tilde_rv_B_at_eval_point, 
+            tilde_rv_C_at_eval_point, 
+            eval_point.clone(),
+            d
+        );
+
+        // prove 
+        let mut prover_transcript = ProverTranscript::<F>::new(0u64);
+        let (
+            r_address, 
+            r_cycle, 
+            returned_tilde_ra_A_at_r_address_cycle, 
+            returned_tilde_ra_B_at_r_address_cycle, 
+            returned_tilde_ra_C_at_r_address_cycle, 
+            returned_tilde_val_at_r_address
+        ) = shout.prove_non_interactive(&mut prover_transcript).unwrap();
+
+    //     // The prover is expected to prove these openings as well... But for this test we just 
+    //     // assume this is these are correct. This is done in the speedy spartan snark context
+    //     let mut r_address_cycle = r_address.clone();
+    //     r_address_cycle.extend(r_cycle.clone());
+
+    //     let eq_r_address = tensor_expand(&r_address);
+    //     let eq_r_address_cycle = tensor_expand(&r_address_cycle);
+
+    //     let expected_tilde_ra_A_at_r_address_cycle = inner_product(&tilde_ra_A, &eq_r_address_cycle);
+    //     let expected_tilde_ra_B_at_r_address_cycle = inner_product(&tilde_ra_B, &eq_r_address_cycle);
+    //     let expected_tilde_ra_C_at_r_address_cycle = inner_product(&tilde_ra_C, &eq_r_address_cycle);
+    //     let expected_tilde_val_at_r_address = inner_product(&tilde_val, &eq_r_address);
+
+    //     assert_eq!(returned_tilde_ra_A_at_r_address_cycle, expected_tilde_ra_A_at_r_address_cycle);
+    //     assert_eq!(returned_tilde_ra_B_at_r_address_cycle, expected_tilde_ra_B_at_r_address_cycle);
+    //     assert_eq!(returned_tilde_ra_C_at_r_address_cycle, expected_tilde_ra_C_at_r_address_cycle);
+    //     assert_eq!(returned_tilde_val_at_r_address, expected_tilde_val_at_r_address);
+        
+        // verify
+        let mut verifier_transcript = prover_transcript.to_verifier();
+       let (claim, r_address, r_cycle, batching_scalars) = SHOUTReadCheckGeneralDBatched::verify_non_interactive(
+            log_k, 
+            log_t, 
+            tilde_rv_A_at_eval_point, 
+            tilde_rv_B_at_eval_point, 
+            tilde_rv_C_at_eval_point, 
+            &mut verifier_transcript
+        ).unwrap();
+
+    //     let eq_r = tensor_expand(&eval_point);
+    //     let eq_r_cycle = tensor_expand(&r_cycle);
+    //     let eq_r_at_r_cycle = inner_product(&eq_r, &eq_r_cycle);
+
+    //     // this opening must be proven too, but for this test we only care about the sumcheck
+    //     let batched_tilde_ra_at_r_address_cycle = 
+    //         batching_scalars[0] * expected_tilde_ra_A_at_r_address_cycle + 
+    //         batching_scalars[1] * expected_tilde_ra_B_at_r_address_cycle + 
+    //         batching_scalars[2] * expected_tilde_ra_C_at_r_address_cycle;
+        
+    //     assert_eq!(claim, eq_r_at_r_cycle * batched_tilde_ra_at_r_address_cycle * expected_tilde_val_at_r_address);
+    }
+
+    #[test]
+    fn test_batched_shout_d_eq_1_valid() { 
+        let d = 1;
+        run_shout_read_check_batched(d, true); 
+    }
+
+    #[test]
+    #[should_panic]
+    fn test_batched_shout_d_eq_1_invalid() { 
+        let d = 1;
+        run_shout_read_check_batched(d, false); 
+    }
+}

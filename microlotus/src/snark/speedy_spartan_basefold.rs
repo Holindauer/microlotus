@@ -122,12 +122,10 @@ mod tests {
         let max_fri_log_size = (circuit.A.len().ilog2() as usize) * 2;
         let encoding_scheme = RandomFoldableCode::new(max_fri_log_size, INV_LOG_RATE, RFC_SEED);
 
+        let d = 1;
         let mut preprocessed_circuit: PreprocessedCircuit<F, K, MT, Basefold<K, MT>> = 
             preprocess_circuit_basefold::<F, K, MT, Basefold<K, MT>>(
-                circuit.clone(), 
-                INV_LOG_RATE, 
-                NUM_FRI_QUERIES, 
-                &encoding_scheme
+                circuit.clone(), INV_LOG_RATE, NUM_FRI_QUERIES, d, &encoding_scheme
             ).unwrap();
 
         let lifted_witness = lift_unpacked_mle_coeffs(&circuit.z);
@@ -144,6 +142,8 @@ mod tests {
             SpeedySpartanBasefold::<F, K, MT, Basefold<K, MT>>::prove_non_interactive(
                 preprocessed_circuit.clone(), &lifted_witness, prover.basefold_witness,
             ).unwrap();
+
+        let d = 1;
 
         SpeedySpartanBasefold::<F, K, MT, Basefold<K, MT>>::verify_non_interactive(
             preprocessed_circuit,
