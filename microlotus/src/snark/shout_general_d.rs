@@ -1,6 +1,6 @@
 use crate::{
     field::field::Field,
-    core::{utils::{fold_mle_low_to_high, tensor_expand, Error}, transcript::{ProverTranscript, VerifierTranscript}},
+    core::{utils::{fold_mle_low_to_high, tensor_expand, Error, lerp}, transcript::{ProverTranscript, VerifierTranscript}},
     sumcheck::sumcheck::{check_round_msg_consistency_quadratic, check_round_msg_consistency_deg_generic},
 };
 
@@ -19,11 +19,7 @@ pub struct ShoutReadCheckGeneralD<F: Field> {
 #[allow(non_snake_case)]
 impl <F: Field> ShoutReadCheckGeneralD<F> {
     /// Assumes a commitment has already been made to the address polynomials.
-    pub fn new(
-        val: Vec<F>, addr_M_d: Vec<Vec<F>>, 
-        eval_claim: F, r_cycle: Vec<F>,
-        log_k: usize, log_t: usize, d: usize,
-    ) -> Self {
+    pub fn new(val: Vec<F>, addr_M_d: Vec<Vec<F>>, eval_claim: F, r_cycle: Vec<F>, log_k: usize, log_t: usize, d: usize) -> Self {
         Self { eval_claim, val, addr_M_d, eq_r_cycle: tensor_expand(&r_cycle), log_k, log_t, d }
     }
 
@@ -119,118 +115,121 @@ impl <F: Field> ShoutReadCheckGeneralD<F> {
 
     /// Computes the round message for the first log_k rounds of SHOUT.
     /// 
-    /// The logic here is more complicated than in a standard sumcheck round message computation
-    /// because in the SHOUT general d case, there are d address polynomials and across the first
-    /// log_k rounds, a specific address polynomial is folded per round. The log_k challenges are
-    /// split into d chunks whereby each of the d address polynomials are folded at their specific
-    /// challenge points before the next round polynomial is folded for its chunks.
+    /// The logic here is more complicated than in a more standard sumcheck round message due to the 
+    /// product of d address polynomials within the argument. At each of the log_k rounds, one of the d
+    /// address polynomials is folded. The challenges are split into d chunks, whereby each address poly
+    /// corresponds to one of these chunks, and must be have each of the challenges within the chunk
+    /// folded into it prior to the folding of the next address poly.
     /// 
-    /// Conceptually, this function looks at which address bits have already been folded,
-    /// isolates the current bit to bind, and determines how the remaining bits influence
-    /// the output of the polynomial. 
-    pub fn round_message_k_variables_round(
-        eq_r: &[F],
-        addr_M_d: &Vec<Vec<F>>,
-        z_cur: &[F],
-        i_round: usize,
-        d: usize,
-        d_log_k: usize,
-    ) -> [F; 3] {
+    /// This complicates the round msg computation because at certain rounds, some of the addres polynomials
+    /// still have k_i variables remaining free, whereas others have already been completely folded. This
+    /// is handled in the logic below by first accumulating the product of the address polynomials which have
+    /// been completely folded. Then, for the unfolded address polynomials, it accumulates over the remaining
+    /// k_i variables before incorporating both of these quantities into the lagrange coefficients of the 
+    /// univariate round message. This is loosely the sparse dense sumcheck technique from lasso.
+    pub fn round_message_k_variables_round(eq_r: &[F], addr_M_d: &Vec<Vec<F>>, z: &[F], round_index: usize, d: usize, log_k: usize) -> [F; 3] {
         debug_assert_eq!(addr_M_d.len(), d);
         let two = F::ONE + F::ONE;
 
-        // eq_r isn’t changing during these rounds — it represents the Eq polynomial
+        // eq_r isn’t changing during these rounds it represents the Eq polynomial
         // for the cycle variables (which we’re not touching yet).
         let t = eq_r.len();
 
-        // Figure out which chunk of the address bits we’re working in.
-        // Each chunk handles multiple address bits, so we first find
-        // the chunk index (b) and which bit within that chunk we’re at.
-        let bits_per_chunk = d_log_k / d;            // number of bits per chunk
-        let b = d - 1 - (i_round / bits_per_chunk);  // index of the chunk
-        let within = i_round % bits_per_chunk;       // index of the bit that was folded 
-        let radix = 1 << bits_per_chunk;             // radix of the chunk (related to d-dimension one hot matrix construction)
+        // Determine which challenge chunk we are in based on the current round index,
+        // as well as which index within the challenge chunk we are at.
+        let elements_per_challenge_chunk = log_k / d;              
+        let challenge_chunk_idx = d - 1 - (round_index / elements_per_challenge_chunk); 
+        let index_within_challenge_chunk = round_index % elements_per_challenge_chunk;
 
         // The row width is how many entries the chunk currently has per cycle j.
         // It halves every time a bit in that chunk is folded.
-        let row_len = |b: usize| addr_M_d[b].len() / t;
-        let current_chunk_width = row_len(b);
-        let expected_width = radix >> within;
-        debug_assert_eq!(current_chunk_width, expected_width);
+        let row_len = |challenge_chunk_idx: usize| addr_M_d[challenge_chunk_idx].len() / t;
+        let current_chunk_width = row_len(challenge_chunk_idx);
 
-        // z_cur represents the part of the Val polynomial that still depends
-        // on unfixed bits. As we go through rounds, its length halves each time.
-        debug_assert_eq!(z_cur.len(), 1usize << (d_log_k - i_round));
-
-        // helper func to map a global bit index (i_round) to its chunk.
-        let chunk_of = |phys: usize| d - 1 - (phys / bits_per_chunk);
+        // helper func to map the round index to the current chunk
+        let chunk_of = |phys: usize| d - 1 - (phys / elements_per_challenge_chunk);
 
         // lagrange coefficient accumulators comprising the round msg
         let (mut g0, mut g1, mut g2) = (F::ZERO, F::ZERO, F::ZERO);
-
-        // iterate j across the t cycles, forming g0, g1, g2.
         for j in 0..t {
+
             // eq_r(j) is fixed across the j iter for the first log_k rounds
             let eq_r_j = eq_r[j];
 
-            // build the product of address terms that have already been completely folded 
-            // (i.e. all bits in that chunk are bound).
+            // Here we accumulate the product of the address polynomials which have already been 
+            // completely folded w/ the remaining variables fixed at the current j index. The 
+            // unfolded variables are handled in the downstream loop.
             let mut address_product_fixed = F::ONE;
             for b_idx in 0..d {
-                let chunk_start_bit = (d - 1 - b_idx) * bits_per_chunk;
-                if chunk_start_bit < i_round {
+                let chunk_start_index = (d - 1 - b_idx) * elements_per_challenge_chunk;
 
-                    // This chunk has had at least some of its bits bound already.
-                    let bits_bound_in_chunk = (i_round - chunk_start_bit).min(bits_per_chunk);
-                    let current_width = addr_M_d[b_idx].len() / t;
+                // if the chunk start bit is less than the current round index, it means that the 
+                // variables of this chunk have already been folded. Note that we do not branch if at
+                // the current round index, because it may not have been completely folded yet, and 
+                // still requires accumulation across the remaining k variables for this j point.
+                if chunk_start_index < round_index {
+                    // Here we determine how many variables have already been bound in the chunk.
+                    let variables_bound_in_chunk = (round_index - chunk_start_index).min(elements_per_challenge_chunk);
 
-                    if bits_bound_in_chunk == bits_per_chunk {
-                        // That means this chunk is fully folded — it’s collapsed to
-                        // just one value per row, so we multiply it into w.
-                        debug_assert_eq!(current_width, 1);
+                    // If we enter this branch, it means we have completely folded the k variables of this chunk
+                    // and can accumulate its product into the address product as a constant.
+                    if variables_bound_in_chunk == elements_per_challenge_chunk {
                         address_product_fixed *= addr_M_d[b_idx][j];
                     }
-                    // skip current chunk here, as it is partially folded and are dealt with in the below loop.
                 }
             }
 
-            // retrieve the row of the current chunk for the cycle j. 
-            let row = &addr_M_d[b][j * current_chunk_width .. (j + 1) * current_chunk_width];
+            // retrieve the row of the address polynomial corresponding to the current 
+            // challenge chunk for this cycle j at the current round index.
+            let address_row = &addr_M_d[challenge_chunk_idx][j * current_chunk_width .. (j + 1) * current_chunk_width];
 
-            // seperately accumulate the values where the lsb is 0/1
-            let (address_unfixed_0, address_unfixed_1) = split_row_by_bit_and_accumulate(row, 0);
+            // accumulate the address poly for this challenge chunk where where the lsb is 0/1
+            let (address_unfixed_0, address_unfixed_1) = split_row_by_bit_and_accumulate(address_row, 0);
 
-            // this loop accounts for the remaining unfixed/unfolded bits in the chunk
-            let mut idx_rest = 0usize;
+            // Even though this outer loop iterates over the cycle rows j, we can still infer the k index of 
+            // the dense mle z that corresponds to this row. Each address polynomial is one-hot, meaning every 
+            // row j has exactly one nonzero entry indicating which address bits are active for that row.
+            //
+            // For this round, we’ve already identified which of the d address polynomials is currently being 
+            // folded. The remaining chunks still contain one-hot rows for their unfixed bits, and by reading 
+            // those nonzero positions we can reconstruct the full binary address k marking the z evaluation 
+            // that this row j refers to. Building that bit address gives us the exact position in the dense z 
+            // mle to retireve during round message computation.
+            let mut z_log_k_index_base = 0usize;
             let mut shift = 0usize;
-            for phys in (i_round + 1)..d_log_k {
-                let b_rest = chunk_of(phys);
-                let chunk_width_rest = row_len(b_rest);
-                let row_rest = &addr_M_d[b_rest][j * chunk_width_rest .. (j + 1) * chunk_width_rest];
+            for bit_idx in (round_index + 1)..log_k {
 
-                // If this future bit lives in the same chunk as our current bit,
-                // we need to adjust its position since folding shrinks the chunk.
-                let w_orig = phys % bits_per_chunk;
-                let pos_in_current = if b_rest == b {
-                    debug_assert!(w_orig > within);
-                    w_orig - within
-                } else {
-                    w_orig
+                // determine which address polynomial contains the remaining unfixed variable
+                let challenge_chunk_index_rest = chunk_of(bit_idx);
+
+                // gather the contiguous slice of the address polynomial corresponding to the j index
+                let chunk_width_rest = row_len(challenge_chunk_index_rest);
+                let address_row_rest =
+                     &addr_M_d[challenge_chunk_index_rest][j * chunk_width_rest .. (j + 1) * chunk_width_rest];
+
+                // determine the bit within the address slice corresponding to the unfixed variable
+                let local_bit_index = bit_idx % elements_per_challenge_chunk;
+
+                // if the unfixed variable is the same as the current bit, adjust the index to account for the folding
+                // of the address slice that has already occured.
+                let current_bit_position = match challenge_chunk_index_rest == challenge_chunk_idx { 
+                    true => local_bit_index - index_within_challenge_chunk,
+                    false => local_bit_index,
                 };
 
-                // Each row entry is like a one-hot vector; if the upper half (hi)
-                // is nonzero, it means that bit is “1” in this configuration.
-                let (_lo, hi) = split_row_by_bit_and_accumulate(row_rest, pos_in_current);
-                let bit = if hi != F::ZERO { 1 } else { 0 };
-                idx_rest |= bit << shift;
+                // the remaining portion of the slice, starting at the current bit position is still one-hot,
+                // meaning we can determine the current bit of the k value from the nonzero position.
+                let (_, hi) = split_row_by_bit_and_accumulate(address_row_rest, current_bit_position);
+                let bit_value = if hi != F::ZERO { 1 } else { 0 };
+
+                // build up the bit address of the log k index by incorporating the current bit value into the log base.
+                z_log_k_index_base |= bit_value << shift;
                 shift += 1;
             }
 
-            // Use that index to get the relevant z values for the two
-            // current-bit settings (0 and 1). These represent the “rest of the world”
-            // beyond this bit, holding everything else fixed.
-            let z0 = z_cur[(idx_rest << 1) | 0];
-            let z1 = z_cur[(idx_rest << 1) | 1];
+            // For the given j point, access the value of z where the first variable is fixed at 0/1. 
+            let z0 = z[(z_log_k_index_base << 1) | 0];
+            let z1 = z[(z_log_k_index_base << 1) | 1];
 
             // g0/g1 is the overall sum when lsb is 0/1
             // the inner multiplicative term incorporates both the fixed and unfixed portions 
@@ -239,9 +238,15 @@ impl <F: Field> ShoutReadCheckGeneralD<F> {
             g0 += eq_r_j * (address_product_fixed * address_unfixed_0) * z0;
             g1 += eq_r_j * (address_product_fixed * address_unfixed_1) * z1;
 
-            // here we do the same as above, but interpolated the values at g2
+            // interpolate the value of the z mle w/ first variable fixed at 2, rest at what remains of j
             let z2 = z0 + two * (z1 - z0);
+
+            // interpolate the value of the unfixed portion of the address polynomial for the point j
+            // where the first variable is fixed at 2, rest at what remains of j
             let address_unfixed_2 = address_unfixed_0 + two * (address_unfixed_1 - address_unfixed_0);
+
+            // accumulate into the g(2) lagrange coefficient the value of the overall argument at point j
+            // where the first variable is fixed at 2, rest at what remains of j
             g2 += eq_r_j * address_product_fixed * address_unfixed_2 * z2;
         }
 
@@ -251,43 +256,36 @@ impl <F: Field> ShoutReadCheckGeneralD<F> {
     /// Computes round message for the final log_t rounds. Determines the number of lagrange coefficients 
     /// necessary based on the d parameter. The round message needs d+2 evaluations to interpolate the product 
     /// within the shout sumcheck argument.
-    pub fn round_message_t_variables_generic(
-        eq_r: &[F],
-        rae_chunks: &Vec<Vec<F>>,
-        val_raddr: F,
-    ) -> Vec<F> {
+    pub fn round_message_t_variables_generic(eq_r: &[F], addr_M_d: &Vec<Vec<F>>, val_raddr: F) -> Vec<F> {
         let n = eq_r.len();
-        for c in rae_chunks { debug_assert_eq!(c.len(), n); }
 
         // determine the number of evaluations needed to interpolate the round msg
-        let d = rae_chunks.len();
+        let d = addr_M_d.len();
         let n_evaluations_needed = d + 2; 
 
-        // Precompute integer field elements 0..m-1
+        // points at which to interpolate the round message
         let mut xs = Vec::with_capacity(n_evaluations_needed);
         let mut x = F::ZERO;
         for _ in 0..n_evaluations_needed { xs.push(x); x = x + F::ONE; }
 
         let mut g = vec![F::ZERO; n_evaluations_needed];
 
-        let combo = |a0: F, a1: F, x: F| -> F { a0 + (a1 - a0) * x };
-
         for base in (0..n).step_by(2) {
-            let j0 = base;
-            let j1 = base + 1;
+            let (j_lo, j_hi) = (base, base + 1);
 
-            let (e0, e1) = (eq_r[j0], eq_r[j1]);
+            let (e0, e1) = (eq_r[j_lo], eq_r[j_hi]);
 
             for (k, &x) in xs.iter().enumerate() {
+                
                 // eq interpolation at x
-                let mut prod = combo(e0, e1, x);
+                let mut prod = lerp(e0, e1, x);
 
-                // Multiply d RAE_i interpolations at x into the product of the shout argument
-                for rae in rae_chunks.iter() {
-                    prod = prod * combo(rae[j0], rae[j1], x);
+                // accumulate the product of folded addr polys into the overall argument for this j point
+                for rae in addr_M_d.iter() {
+                    prod = prod * lerp(rae[j_lo], rae[j_hi], x);
                 }
 
-                // accumulate
+                // accumulate into lagrange coeff
                 g[k] = g[k] + val_raddr * prod;
             }
         }
@@ -310,7 +308,7 @@ fn split_row_by_bit_and_accumulate<F: Field>(row: &[F], within: usize) -> (F, F)
     (s0, s1)
 }
 
-
+/// folds an address poly chunk at the slice determined by the given bit position within the chunk.
 fn fold_chunk_by_bit<F: Field>(v: &mut Vec<F>, within: usize, r: F) {
     let stride = 1usize << within;
     let block  = stride << 1;
