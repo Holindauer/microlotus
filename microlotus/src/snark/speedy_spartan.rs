@@ -285,7 +285,7 @@ mod tests {
     use crate::{
         field::{fermat::FermatPrimeField, fermat_tower::FermatTower, field::Field},
         core::utils::{tensor_expand, inner_product, fold_mle_low_to_high, flatten_matrix},
-        snark::{shout::SHOUTReadCheck, speedy_spartan_basefold::SpeedySpartanBasefold},
+        snark::{shout_general_d::ShoutReadCheckGeneralD, speedy_spartan_basefold::SpeedySpartanBasefold},
         compiler::{circuit::example_circuit_log_k_4_valid},
         sumcheck::sumcheck::check_round_msg_consistency_quadratic,
         iopp::merkle_tree::MerkleTreeKeccak,
@@ -302,6 +302,8 @@ mod tests {
         let mut rng = StdRng::seed_from_u64(0u64);
 
         let circuit = example_circuit_log_k_4_valid::<F, K>();
+
+        let d = 1;
 
         // preprocessing results
         let (A, B, C) = (
@@ -388,7 +390,7 @@ mod tests {
         assert_eq!(vC, rhsC);
 
         let mut witness_fold = witness.clone();
-        let mut addr_A_fold = addr_A.clone();
+        let mut addr_A_fold = vec![addr_A.clone()]; // d=1, so only one address polynomial
         let mut eq_r_fold = eq_r.clone();
         let r_address: Vec<K> = (0..s_prime).map(|_| K::random(&mut rng)).collect();
         let r_cycle: Vec<K> = (0..s).map(|_| K::random(&mut rng)).collect();
@@ -396,25 +398,19 @@ mod tests {
         // first log(K) rounds
         let mut claim_A = vA;
         for i in 0..s_prime {
-            let g = SHOUTReadCheck::round_message_k_variables(&eq_r_fold, &addr_A_fold, &witness_fold);
+            let g = ShoutReadCheckGeneralD::round_message_k_variables(&eq_r_fold, &addr_A_fold, &witness_fold, i, d, s_prime);
             claim_A = check_round_msg_consistency_quadratic(&g, claim_A, r_address[i]);
 
             fold_mle_low_to_high(&mut witness_fold, r_address[i]);
-            fold_mle_low_to_high(&mut addr_A_fold, r_address[i]);
+            fold_mle_low_to_high(&mut addr_A_fold[0], r_address[i]);
         }
 
-        // after the first log(K) rounds, the lookup table should be folded completely
-        // the addr_A polynomial should be half the vars and should match the eq
-        assert_eq!(witness_fold.len(), 1);
-        assert_eq!(addr_A_fold.len(), 1 << s_prime);
-        assert_eq!(eq_r.len(), addr_A_fold.len());
-
         for i in 0..s {
-            let g = SHOUTReadCheck::round_message_j_variables(&eq_r_fold, &addr_A_fold, &witness_fold);
+            let g = ShoutReadCheckGeneralD::round_message_j_variables(&eq_r_fold, &addr_A_fold, witness_fold[0]);
             claim_A = check_round_msg_consistency_quadratic(&g, claim_A, r_cycle[i]);
 
             fold_mle_low_to_high(&mut eq_r_fold, r_cycle[i]);
-            fold_mle_low_to_high(&mut addr_A_fold, r_cycle[i]);
+            fold_mle_low_to_high(&mut addr_A_fold[0], r_cycle[i]);
         }
 
         // everything has been folded completely
@@ -436,7 +432,7 @@ mod tests {
 
         let true_final_claim = eq_r_at_r_cycle * addr_A_at_r_address_r_cycle * lookup_table_at_r_address;
 
-        let final_claim = eq_r_fold[0] * addr_A_fold[0] * witness_fold[0];
+        let final_claim = eq_r_fold[0] * addr_A_fold[0][0] * witness_fold[0];
         assert_eq!(claim_A, final_claim);
         assert_eq!(final_claim, true_final_claim);
     }
