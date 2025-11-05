@@ -52,6 +52,8 @@ fn setup_swifft() -> (Vec<F>, Vec<F>, Vec<F>) {
 
 fn main() {
     let args = Args::parse();
+
+    let d = 1;
     
     // swifft msg, output, and parameters to prove
     let (message, fixed_multipliers, expected_output) = setup_swifft();
@@ -79,6 +81,7 @@ fn main() {
             compiled_circuit.clone(), 
             args.inv_log_rate, 
             args.num_fri_queries, 
+            d,
             &encoding_scheme
         ).unwrap();
 

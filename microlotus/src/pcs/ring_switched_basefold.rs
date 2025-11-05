@@ -2,7 +2,7 @@ use crate::{
     field::{extension_field::ExtensionField, field::Field},
     core::{transcript::{ProverTranscript, VerifierTranscript}, utils::{inner_product, tensor_expand, Error}},
     iopp::{random_foldable_code::RandomFoldableCode, merkle_tree::{MerkleTree, KeccakDigest}},
-    pcs::{tensor_algebra::TensorAlgebra, ring_switching::{ring_switch_eq_indicator, unpack_mle, lift_unpacked_mle_coeffs}, pcs::PCSProver, basefold::{verify_basefold_non_interactive_proof, check_fri_sumcheck_consistency, Basefold}},
+    pcs::{tensor_algebra::TensorAlgebra, ring_switching::{ring_switch_eq_indicator, unpack_mle}, pcs::PCSProver, basefold::{verify_basefold_non_interactive_proof, check_fri_sumcheck_consistency, Basefold}},
     profile,
 };
 use std::marker::PhantomData;
@@ -137,6 +137,7 @@ where
         
         #[cfg(debug_assertions)]
         {
+            use crate::pcs::ring_switching::lift_unpacked_mle_coeffs;
             debug_assert_eq!(
                 inner_product(&lift_unpacked_mle_coeffs(&subfield_mle), &tensor_expand(&eval_point)), 
                 eval_claim

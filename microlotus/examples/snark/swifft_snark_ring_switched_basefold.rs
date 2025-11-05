@@ -42,7 +42,7 @@ fn setup_swifft() -> (Vec<F>, Vec<F>, Vec<F>) {
 
     // fixed multipliers will vary depending on the specific 
     // instantiation of the SWIFFT compression function.
-    let fixed_multipliers: Vec<F> = (0..(M*N)).map(|i| F::random(&mut rng)).collect();
+    let fixed_multipliers: Vec<F> = (0..(M*N)).map(|_| F::random(&mut rng)).collect();
 
     // compute the true output of the SWIFFT compression function on the input msg
     let expected_output = swifft(&message, &fixed_multipliers);
@@ -54,6 +54,8 @@ fn main() {
     let args = Args::parse();
 
     println!("starting...");
+
+    let d = 1;
 
     let _guard = tracing_profile::init_tracing().unwrap();
 
@@ -88,6 +90,7 @@ fn main() {
             compiled_circuit.clone(), 
             args.inv_log_rate, 
             args.num_fri_queries, 
+            d,
             &encoding_scheme
         ).unwrap();
     drop(_span);

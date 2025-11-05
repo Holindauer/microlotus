@@ -118,16 +118,13 @@ mod tests {
     const NUM_FRI_QUERIES: usize = 10;
     const RFC_SEED: u64 = 0;
 
-    fn run_snark_proof_and_verify_arithmetic(circuit: Circuit<F, K>) {
+    fn run_snark_proof_and_verify_arithmetic(circuit: Circuit<F, K>, d: usize) {
         let max_fri_log_size = (circuit.A.len().ilog2() as usize) * 2;
         let encoding_scheme = RandomFoldableCode::new(max_fri_log_size, INV_LOG_RATE, RFC_SEED);
 
         let mut preprocessed_circuit: PreprocessedCircuit<F, K, MT, Basefold<K, MT>> = 
             preprocess_circuit_basefold::<F, K, MT, Basefold<K, MT>>(
-                circuit.clone(), 
-                INV_LOG_RATE, 
-                NUM_FRI_QUERIES, 
-                &encoding_scheme
+                circuit.clone(), INV_LOG_RATE, NUM_FRI_QUERIES, d, &encoding_scheme
             ).unwrap();
 
         let lifted_witness = lift_unpacked_mle_coeffs(&circuit.z);
@@ -154,13 +151,32 @@ mod tests {
     }
 
     #[test]
-    fn test_speedy_spartan_arithmetic_basefold_valid_proof() {
-        run_snark_proof_and_verify_arithmetic(example_circuit_log_k_4_valid::<F, K>());
+    fn test_speedy_spartan_arithmetic_d_eq_1_basefold_valid_proof() {
+        run_snark_proof_and_verify_arithmetic(example_circuit_log_k_4_valid::<F, K>(), 1);
     }
 
     #[test]
-    #[should_panic]
-    fn test_speedy_spartan_arithmetic_basefold_invalid_proof() {
-        run_snark_proof_and_verify_arithmetic(example_circuit_log_k_4_invalid::<F, K>());
+    fn test_speedy_spartan_arithmetic_d_eq_2_basefold_valid_proof() {
+        run_snark_proof_and_verify_arithmetic(example_circuit_log_k_4_valid::<F, K>(), 2);
+    }
+
+    #[test]
+    fn test_speedy_spartan_arithmetic_d_eq_4_basefold_valid_proof() {
+        run_snark_proof_and_verify_arithmetic(example_circuit_log_k_4_valid::<F, K>(), 4);
+    }
+
+    #[test] #[should_panic]
+    fn test_speedy_spartan_arithmetic_d_eq_2_basefold_invalid_proof() {
+        run_snark_proof_and_verify_arithmetic(example_circuit_log_k_4_invalid::<F, K>(), 2);
+    }
+
+    #[test] #[should_panic]
+    fn test_speedy_spartan_arithmetic_d_eq_1_basefold_invalid_proof() {
+        run_snark_proof_and_verify_arithmetic(example_circuit_log_k_4_invalid::<F, K>(), 1);
+    }
+
+    #[test] #[should_panic]
+    fn test_speedy_spartan_arithmetic_d_eq_4_basefold_invalid_proof() {
+        run_snark_proof_and_verify_arithmetic(example_circuit_log_k_4_invalid::<F, K>(), 4);
     }
 }

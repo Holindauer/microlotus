@@ -40,7 +40,7 @@ impl <F: Field> ShoutReadCheckGeneralD<F> {
         // first log_k rounds: quadratic messages
         for i in 0..self.log_k {
             // compute round msg, write to transcript
-            let g = Self::round_message_k_variables_round(&fold_eq_r_cycle, &fold_addr_M_d, &fold_val, i, self.d, self.log_k);
+            let g = Self::round_message_k_variables(&fold_eq_r_cycle, &fold_addr_M_d, &fold_val, i, self.d, self.log_k);
             transcript.write_field_vec(&g);
 
             // sample challenge, determine next round claim. Determining the next round claim
@@ -73,7 +73,7 @@ impl <F: Field> ShoutReadCheckGeneralD<F> {
         // final log_t rounds: deg-(d+1) messages
         for j in 0..self.log_t {
             // compute round msg, write to transcript
-            let g = Self::round_message_t_variables_generic(&fold_eq_r_cycle, &fold_addr_M_d, fold_val[0]);
+            let g = Self::round_message_j_variables(&fold_eq_r_cycle, &fold_addr_M_d, fold_val[0]);
             transcript.write_field_vec(&g);
 
             // sample challenge, determine next round claim. Determining the next round claim
@@ -127,7 +127,7 @@ impl <F: Field> ShoutReadCheckGeneralD<F> {
     /// been completely folded. Then, for the unfolded address polynomials, it accumulates over the remaining
     /// k_i variables before incorporating both of these quantities into the lagrange coefficients of the 
     /// univariate round message. This is loosely the sparse dense sumcheck technique from lasso.
-    pub fn round_message_k_variables_round(eq_r: &[F], addr_M_d: &Vec<Vec<F>>, z: &[F], round_index: usize, d: usize, log_k: usize) -> [F; 3] {
+    pub fn round_message_k_variables(eq_r: &[F], addr_M_d: &Vec<Vec<F>>, z: &[F], round_index: usize, d: usize, log_k: usize) -> [F; 3] {
         debug_assert_eq!(addr_M_d.len(), d);
         let two = F::ONE + F::ONE;
 
@@ -256,7 +256,7 @@ impl <F: Field> ShoutReadCheckGeneralD<F> {
     /// Computes round message for the final log_t rounds. Determines the number of lagrange coefficients 
     /// necessary based on the d parameter. The round message needs d+2 evaluations to interpolate the product 
     /// within the shout sumcheck argument.
-    pub fn round_message_t_variables_generic(eq_r: &[F], addr_M_d: &Vec<Vec<F>>, val_raddr: F) -> Vec<F> {
+    pub fn round_message_j_variables(eq_r: &[F], addr_M_d: &Vec<Vec<F>>, val_raddr: F) -> Vec<F> {
         let n = eq_r.len();
 
         // determine the number of evaluations needed to interpolate the round msg
@@ -309,7 +309,7 @@ fn split_row_by_bit_and_accumulate<F: Field>(row: &[F], within: usize) -> (F, F)
 }
 
 /// folds an address poly chunk at the slice determined by the given bit position within the chunk.
-fn fold_chunk_by_bit<F: Field>(v: &mut Vec<F>, within: usize, r: F) {
+pub fn fold_chunk_by_bit<F: Field>(v: &mut Vec<F>, within: usize, r: F) {
     let stride = 1usize << within;
     let block  = stride << 1;
     let one_minus_r = F::ONE - r;
@@ -322,6 +322,33 @@ fn fold_chunk_by_bit<F: Field>(v: &mut Vec<F>, within: usize, r: F) {
         }
     }
     *v = out;
+}
+
+
+#[allow(non_snake_case)]
+pub fn validate_openings_d_log_k<F: Field>(
+    final_sumcheck_claim: F,
+    val_opening: F, 
+    addr_M_d_openings: &Vec<F>,
+    r_cycle: &Vec<F>, 
+    r_cycle_prime: &Vec<F>, 
+) {
+    let d = addr_M_d_openings.len();
+
+    let mut rae_prod = F::ONE;
+    for i in 0..d {
+        rae_prod *= addr_M_d_openings[i];
+    }
+
+    // TODO this can be done succinctly w/ succint eq formula
+    let eq_r_cycle_opening = {
+        let mut v = tensor_expand(&r_cycle);
+        for &r in r_cycle_prime { fold_mle_low_to_high(&mut v, r); }
+        v[0]
+    };
+
+    let opening_check = val_opening * rae_prod * eq_r_cycle_opening;
+    assert_eq!(opening_check, final_sumcheck_claim);
 }
 
 #[allow(non_snake_case)]
@@ -373,7 +400,7 @@ mod tests {
 
         // Optional: reconstruct final claim from openings (same strategy as other tests)
         validate_openings_d_log_k(
-            claim_v, &val, &addr_M_d, &r_cycle, &r_cyc_v, &r_addr_v, log_k, log_t, d
+            claim_v, &val, &addr_M_d, &r_cycle, &r_cyc_v, &r_addr_v, log_k, d
         );
     }
 
@@ -381,7 +408,7 @@ mod tests {
         final_sumcheck_claim: F,
         val: &Vec<F>, addr_M_d: &Vec<Vec<F>>,
         r_cycle: &Vec<F>, r_cycle_prime: &Vec<F>, r_address: &Vec<F>,
-        log_k: usize, log_t: usize, d: usize,
+        log_k: usize, d: usize,
     ) {
         assert_eq!(log_k % d, 0);
         let bits_per = log_k / d;
