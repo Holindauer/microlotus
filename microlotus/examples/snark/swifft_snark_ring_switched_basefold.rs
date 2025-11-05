@@ -70,7 +70,7 @@ fn main() {
     let compiled_circuit: Circuit<F, K> = swifft_gadget.compile();
 
     drop(_span);
-
+    
     // Calculate the packed dimensions for address poly
     let addr_flattened_len = compiled_circuit.A.len() * compiled_circuit.A[0].len(); 
     let addr_packed_len = addr_flattened_len / (1 << K::LOG_DEGREE); 
