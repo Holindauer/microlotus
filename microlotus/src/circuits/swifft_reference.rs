@@ -125,7 +125,7 @@ mod tests {
         let input: Vec<F> = (0..(N * M)).map(|i| 
             if i % 2 == 0 { F::ONE } else { F::ZERO } ).collect();
 
-        let output = swifft(&input, &fixed_multipliers);
+        let _output = swifft(&input, &fixed_multipliers);
     }
 
     #[test]

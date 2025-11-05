@@ -126,7 +126,7 @@ mod tests {
     const INV_LOG_RATE: usize = 2;
     const RFC_SEED: u64 = 0;
 
-    // TODO make generic for pcs
+    // TODO move a generic version of this to test utils
     fn run_snark_proof_and_verify(circuit: Circuit<F, K>, d: usize) {
 
         // Calculate the packed dimensions for address poly
@@ -138,13 +138,8 @@ mod tests {
 
         let mut preprocessed_circuit: PreprocessedCircuit<F, K, MT, RingSwitchedBasefold<F, K, MT>> = 
             preprocess_circuit_ring_switched_basefold::<F, K, MT, RingSwitchedBasefold<F, K, MT>>(
-                circuit.clone(), 
-                INV_LOG_RATE, 
-                NUM_FRI_QUERIES, 
-                d,
-                &encoding_scheme
+                circuit.clone(), INV_LOG_RATE, NUM_FRI_QUERIES, d, &encoding_scheme
             ).unwrap();
-
 
         let witness_lifted = lift_unpacked_mle_coeffs(&circuit.z);
         let witness_packed = pack_mle(&circuit.z);

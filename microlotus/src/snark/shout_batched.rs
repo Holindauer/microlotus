@@ -276,7 +276,7 @@ mod tests {
         
         // verify
         let mut verifier_transcript = prover_transcript.to_verifier();
-       let (claim, r_address, r_cycle, batching_scalars) = SHOUTReadCheckBatched::verify_non_interactive(
+       let (claim, _r_address, r_cycle, batching_scalars) = SHOUTReadCheckBatched::verify_non_interactive(
             log_k, 
             log_t, 
             tilde_rv_A_at_eval_point, 

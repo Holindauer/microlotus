@@ -400,7 +400,7 @@ mod tests {
 
         // Optional: reconstruct final claim from openings (same strategy as other tests)
         validate_openings_d_log_k(
-            claim_v, &val, &addr_M_d, &r_cycle, &r_cyc_v, &r_addr_v, log_k, log_t, d
+            claim_v, &val, &addr_M_d, &r_cycle, &r_cyc_v, &r_addr_v, log_k, d
         );
     }
 
@@ -408,7 +408,7 @@ mod tests {
         final_sumcheck_claim: F,
         val: &Vec<F>, addr_M_d: &Vec<Vec<F>>,
         r_cycle: &Vec<F>, r_cycle_prime: &Vec<F>, r_address: &Vec<F>,
-        log_k: usize, log_t: usize, d: usize,
+        log_k: usize, d: usize,
     ) {
         assert_eq!(log_k % d, 0);
         let bits_per = log_k / d;

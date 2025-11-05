@@ -142,8 +142,6 @@ mod tests {
                 preprocessed_circuit.clone(), &lifted_witness, prover.basefold_witness,
             ).unwrap();
 
-        let d = 1;
-
         SpeedySpartanBasefold::<F, K, MT, Basefold<K, MT>>::verify_non_interactive(
             preprocessed_circuit,
             &mut verifier_transcript, 

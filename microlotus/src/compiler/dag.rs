@@ -77,8 +77,8 @@ mod tests {
         
         let mut c = CircuitDAG::<F, K>::new();
 
-        let one = c.one();
-        let three = c.input(F::from(3));
+        let _one = c.one();
+        let _three = c.input(F::from(3));
         let two = c.input(F::from(2));
         c.assert(two, F::from(2));
  
@@ -92,8 +92,8 @@ mod tests {
         
         let mut c = CircuitDAG::<F, K>::new();
 
-        let one = c.one();
-        let three = c.input(F::from(3));
+        let _one = c.one();
+        let _three = c.input(F::from(3));
         let two = c.input(F::from(2));
         c.assert(two, F::from(3));
  

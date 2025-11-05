@@ -277,6 +277,7 @@ pub fn r_address_chunks_lsb<F: Field>(r_address: &[F], log_k: usize, d: usize) -
     r_address.chunks(log_k / d).rev().map(|chunk| chunk.to_vec()).collect()
 }
 
+#[allow(non_snake_case)]
 #[cfg(test)]
 mod tests {
     use super::*;
