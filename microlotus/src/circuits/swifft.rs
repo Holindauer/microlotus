@@ -70,11 +70,15 @@ impl SWIFFT {
 
     pub fn compile(&mut self) -> Circuit<F, K> {
 
-        // pad remaining gates to next power of two
-        if !self.n_gates().is_power_of_two() {
-            while !self.n_gates().is_power_of_two() {
-                self.c.zero();
-            }
+        // TODO this should be adjusted, it is put here momentarily to enable circuit compilation while other infrastructure is developed
+        let target_log_k: usize = 16;
+        let target_gates: usize = 1 << target_log_k;
+
+        while self.n_gates() < target_gates {
+            self.c.zero();
+        }
+        while !self.n_gates().is_power_of_two() {
+            self.c.zero();
         }
 
         self.c.build()
