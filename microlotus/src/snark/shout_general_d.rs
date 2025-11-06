@@ -2,6 +2,7 @@ use crate::{
     field::field::Field,
     core::{utils::{fold_mle_low_to_high, tensor_expand, Error, lerp}, transcript::{ProverTranscript, VerifierTranscript}},
     sumcheck::sumcheck::{check_round_msg_consistency_quadratic, check_round_msg_consistency_deg_generic},
+    profile,
 };
 
 /// Shout prover for general d
@@ -25,7 +26,8 @@ impl <F: Field> ShoutReadCheckGeneralD<F> {
 
     /// prove SHOUT w/ general d
     pub fn prove_non_interactive(self, transcript: &mut ProverTranscript<F>) -> Result<(F, Vec<F>, Vec<F>), Error> {
-
+        profile!("ShoutReadCheckGeneralD::prove_non_interactive");
+        
         // polynomials to fold
         let (mut fold_val, mut fold_addr_M_d, mut fold_eq_r_cycle) = 
             (self.val, self.addr_M_d, self.eq_r_cycle);
@@ -95,6 +97,8 @@ impl <F: Field> ShoutReadCheckGeneralD<F> {
 
     // Verifies the provers sumcheck proof. Openings must be proven on top of this to verify the sumcheck reduction.
     pub fn verify_non_interactive(eval_claim: F, log_k: usize, log_t: usize, transcript: &mut VerifierTranscript<F>) -> Result<(F, Vec<F>, Vec<F>), Error> {
+        profile!("ShoutReadCheckGeneralD::verify_non_interactive");
+        
         let mut r_address = Vec::with_capacity(log_k);
         let mut r_cycle_prime = Vec::with_capacity(log_t);
         let mut claim = eval_claim;
@@ -128,6 +132,8 @@ impl <F: Field> ShoutReadCheckGeneralD<F> {
     /// k_i variables before incorporating both of these quantities into the lagrange coefficients of the 
     /// univariate round message. This is loosely the sparse dense sumcheck technique from lasso.
     pub fn round_message_k_variables(eq_r: &[F], addr_M_d: &Vec<Vec<F>>, z: &[F], round_index: usize, d: usize, log_k: usize) -> [F; 3] {
+        profile!("ShoutReadCheckGeneralD::round_message_k_variables");
+        
         debug_assert_eq!(addr_M_d.len(), d);
         let two = F::ONE + F::ONE;
 
@@ -257,6 +263,8 @@ impl <F: Field> ShoutReadCheckGeneralD<F> {
     /// necessary based on the d parameter. The round message needs d+2 evaluations to interpolate the product 
     /// within the shout sumcheck argument.
     pub fn round_message_j_variables(eq_r: &[F], addr_M_d: &Vec<Vec<F>>, val_raddr: F) -> Vec<F> {
+        profile!("ShoutReadCheckGeneralD::round_message_j_variables");
+        
         let n = eq_r.len();
 
         // determine the number of evaluations needed to interpolate the round msg
@@ -295,6 +303,8 @@ impl <F: Field> ShoutReadCheckGeneralD<F> {
 
 /// seperately accumulates the values of a row whereby the lsb is 0/1.
 fn split_row_by_bit_and_accumulate<F: Field>(row: &[F], within: usize) -> (F, F) {
+    profile!("split_row_by_bit_and_accumulate");
+    
     let stride = 1usize << within;
     let block  = stride << 1;
     let mut s0 = F::ZERO;
@@ -310,6 +320,8 @@ fn split_row_by_bit_and_accumulate<F: Field>(row: &[F], within: usize) -> (F, F)
 
 /// folds an address poly chunk at the slice determined by the given bit position within the chunk.
 pub fn fold_chunk_by_bit<F: Field>(v: &mut Vec<F>, within: usize, r: F) {
+    profile!("fold_chunk_by_bit");
+    
     let stride = 1usize << within;
     let block  = stride << 1;
     let one_minus_r = F::ONE - r;
@@ -333,6 +345,8 @@ pub fn validate_openings_d_log_k<F: Field>(
     r_cycle: &Vec<F>, 
     r_cycle_prime: &Vec<F>, 
 ) {
+    profile!("validate_openings_d_log_k");
+    
     let d = addr_M_d_openings.len();
 
     let mut rae_prod = F::ONE;

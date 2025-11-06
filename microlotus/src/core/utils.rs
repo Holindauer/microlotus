@@ -19,6 +19,8 @@ pub fn lerp<F: Field>(lo: F, hi: F, x: F) -> F {
 }
 
 pub fn unit_vector<F: Field>(k: usize, index: usize) -> Vec<F> {
+    profile!("unit_vector");
+
     let mut out = vec![F::ZERO; k];
     out[index] = F::ONE;
     out
@@ -26,6 +28,8 @@ pub fn unit_vector<F: Field>(k: usize, index: usize) -> Vec<F> {
 
 /// Kronecker/tensor product of two vectors.
 pub fn kronecker_product<F: Field>(a: &[F], b: &[F]) -> Vec<F> {
+    profile!("kronecker_product");
+
     let mut out = Vec::with_capacity(a.len() * b.len());
     for &ai in a {
         for &bj in b { out.push(ai * bj); }
@@ -35,6 +39,8 @@ pub fn kronecker_product<F: Field>(a: &[F], b: &[F]) -> Vec<F> {
 
 /// n-ary kronecker product of vectors
 pub fn n_ary_kronecker_product<F: Field>(slices: &Vec<Vec<F>>) -> Vec<F> {
+    profile!("n_ary_kronecker_product");
+
     let mut acc: Vec<F> = slices[0].to_vec();
     for s in &slices[1..] {
         acc = kronecker_product(&acc, s);
@@ -43,6 +49,8 @@ pub fn n_ary_kronecker_product<F: Field>(slices: &Vec<Vec<F>>) -> Vec<F> {
 }
 
 pub fn d_dimensional_one_hot<F: Field>(k_total: usize, d: usize, index: usize) -> Vec<Vec<F>> {
+    profile!("d_dimensional_one_hot");
+    
     assert!(k_total.is_power_of_two());
     assert!(d > 0);
     assert!(index < k_total);
@@ -74,6 +82,8 @@ pub fn d_dimensional_one_hot<F: Field>(k_total: usize, d: usize, index: usize) -
 /// an n x m matrix. The slice matrix[:, i, j] refers to the j-th one hot vector component 
 /// of the d-dimensional one hot vector for the i-th index.
 pub fn d_dim_one_hot_matrix<F: Field>(indices: &[usize], k: usize, d: usize) -> Vec<Vec<Vec<F>>> {
+    profile!("d_dim_one_hot_matrix");
+
     assert!(k.is_power_of_two());
     assert!(d > 0);
 
@@ -117,6 +127,8 @@ pub fn interpolate2<F: Field>(points: &[(F, F)], x: F) -> F {
 /// evaluates the eq at a point succinctly
 #[inline(always)]
 pub fn eq_r_eval<F: Field>(x: &[F], r: &[F]) -> F {
+    profile!("eq_r_eval");
+    
     debug_assert_eq!(x.len(), r.len());
     let mut acc = F::ONE;
     for (xi, ri) in x.iter().zip(r) {

@@ -44,6 +44,8 @@ where
     ) -> Result<K, Error>;
 
     fn zerocheck_round_message(z_A: &[K], z_B: &[K], z_C: &[K], q_m: &[K], eq_tau: &[K]) -> Vec<K> {
+        profile!("SpeedySpartanProver::zerocheck_round_message");
+
         let n_half = z_A.len() >> 1;
         let (mut g0, mut g1, mut g2, mut g3, mut g4) = (K::ZERO, K::ZERO, K::ZERO, K::ZERO, K::ZERO);
     
@@ -273,6 +275,8 @@ where
 
 // split r_address into d chunks aligned with shout sumcheck access pattern
 pub fn r_address_chunks_lsb<F: Field>(r_address: &[F], log_k: usize, d: usize) -> Vec<Vec<F>> {
+    profile!("r_address_chunks_lsb");
+    
     debug_assert_eq!(r_address.len(), log_k);
     debug_assert!(log_k % d == 0);
     r_address.chunks(log_k / d).rev().map(|chunk| chunk.to_vec()).collect()
