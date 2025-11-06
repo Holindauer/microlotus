@@ -1,7 +1,7 @@
 use crate::{
     field::{Field, extension_field::ExtensionField},
     sumcheck::sumcheck::check_round_msg_consistency_quartic,
-    core::{transcript::{ProverTranscript, VerifierTranscript}, utils::{Error, tensor_expand, fold_mle_low_to_high, inner_product, lerp}},
+    core::{transcript::{ProverTranscript, VerifierTranscript}, utils::{Error, tensor_expand, fold_mle_low_to_high, inner_product, lerp, eq_r_eval}},
     iopp::{merkle_tree::{MerkleTree, KeccakDigest}, random_foldable_code::RandomFoldableCode},
     snark::{shout_batched_general_d::SHOUTReadCheckGeneralDBatched, preprocessor::PreprocessedCircuit},
     pcs::pcs::PCSProver,
@@ -196,14 +196,14 @@ where
         let eq_tau = tensor_expand(&tau);
     
         // retrieve round msgs and challenges from transcript for initial sumcheck
-        let mut r = Vec::with_capacity(s);
+        let mut r_cycle = Vec::with_capacity(s);
     
         // verify the zerocheck proof from the transcript
         let mut c = K::ZERO;
         for i in 0..s {
             let round_msg = transcript.read_field_vec();
-            r.push(transcript.sample_field_vector(1)[0]);
-            c = check_round_msg_consistency_quartic(&round_msg, c, r[i]);
+            r_cycle.push(transcript.sample_field_vector(1)[0]);
+            c = check_round_msg_consistency_quartic(&round_msg, c, r_cycle[i]);
         }
     
         // read vA, vB, vC from transcript
@@ -212,7 +212,7 @@ where
         let vC = transcript.read_field_elm();
     
         // query the q wiring polynomials and eq_tau at r
-        let eq_r = tensor_expand(&r);
+        let eq_r = tensor_expand(&r_cycle);
         let vm = inner_product(&eq_r, &circuit.q_m);
         let e = inner_product(&eq_r, &eq_tau);
     
@@ -220,7 +220,7 @@ where
         assert_eq!(c, e * ((K::ONE - vm) * (vA + vB - vC) + vm * (vA * vB - vC)));
 
         // Perform shout read checking for each matrix M
-        let (claim, r_address, r_cycle, batching_scalars) = 
+        let (claim, r_address, r_cycle_prime, batching_scalars) = 
             SHOUTReadCheckGeneralDBatched::verify_non_interactive(s_prime, s, vA, vB, vC, transcript)?;
 
         // Verify openings
@@ -233,7 +233,7 @@ where
         let mut addr_M_eval_points = Vec::with_capacity(d);
         for i in 0..d {
             let mut eval_point = r_address_chunks[i].clone();
-            eval_point.extend(&r_cycle);
+            eval_point.extend(&r_cycle_prime);
             addr_M_eval_points.push(eval_point);
         }
 
@@ -256,8 +256,7 @@ where
         let addr_B_openings_product = (0..d).fold(K::ONE, |acc, i| acc * addr_B_d_openings[i]);
         let addr_C_openings_product = (0..d).fold(K::ONE, |acc, i| acc * addr_C_d_openings[i]);
 
-        // TODO this can be done succinctly
-        let eq_r_at_r_cycle = inner_product(&eq_r, &tensor_expand(&r_cycle));
+        let eq_r_at_r_cycle = eq_r_eval(&r_cycle, &r_cycle_prime);
 
         assert_eq!(
             claim, 
@@ -276,7 +275,7 @@ where
 // split r_address into d chunks aligned with shout sumcheck access pattern
 pub fn r_address_chunks_lsb<F: Field>(r_address: &[F], log_k: usize, d: usize) -> Vec<Vec<F>> {
     profile!("r_address_chunks_lsb");
-    
+
     debug_assert_eq!(r_address.len(), log_k);
     debug_assert!(log_k % d == 0);
     r_address.chunks(log_k / d).rev().map(|chunk| chunk.to_vec()).collect()
