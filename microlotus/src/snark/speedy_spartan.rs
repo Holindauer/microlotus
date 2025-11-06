@@ -96,21 +96,20 @@ where
         // retrieve parameters from preprocessed circuit
         let mut transcript = c.transcript;
         let mut q_m = c.q_m;
-        let (raw_addresses_A, raw_addresses_B, raw_addresses_C) = (c.raw_addresses_A, c.raw_addresses_B, c.raw_addresses_C);
         let (m, n, d) = (c.m, c.n, c.d); // num constraints, num witness elms + io
         let (s, s_prime) = (m.ilog2() as usize, n.ilog2() as usize);
 
         // zA, zB, zC are virtual mles representing the matrix vector products Az, Bz, Cz
-        let mut zA = (0..m).map(|i| witness[raw_addresses_A[i]]).collect::<Vec<K>>();
-        let mut zB = (0..m).map(|i| witness[raw_addresses_B[i]]).collect::<Vec<K>>();
-        let mut zC = (0..m).map(|i| witness[raw_addresses_C[i]]).collect::<Vec<K>>();
+        let mut zA = (0..m).map(|i| witness[c.raw_addresses_A[i]]).collect::<Vec<K>>();
+        let mut zB = (0..m).map(|i| witness[c.raw_addresses_B[i]]).collect::<Vec<K>>();
+        let mut zC = (0..m).map(|i| witness[c.raw_addresses_C[i]]).collect::<Vec<K>>();
 
         // verifier samples tau challenge for circuit satisfiability zerocheck
         let tau = transcript.sample_field_vector(s);
         let mut eq_tau = tensor_expand(&tau);
 
         // Invoking the zerocheck protocol on f(x) eq_tau(x) = c demonstrates that the circuit is valid at every gate. 
-        let mut r = Vec::with_capacity(s);
+        let mut r_cycle = Vec::with_capacity(s);
         let mut claim = K::ZERO;
         for i in 0..s {
             // compute the round message and write to transcript
@@ -118,17 +117,17 @@ where
             transcript.write_field_vec(&g);
             
             // sample challenge
-            r.push(transcript.sample_field_vector(1)[0]);
+            r_cycle.push(transcript.sample_field_vector(1)[0]);
 
             // check round message consistency and set the expected claim for the next round
-            claim = check_round_msg_consistency_quartic(&g, claim, r[i]);
+            claim = check_round_msg_consistency_quartic(&g, claim, r_cycle[i]);
 
             // fold each mle
-            fold_mle_low_to_high(&mut zA, r[i]);
-            fold_mle_low_to_high(&mut zB, r[i]);
-            fold_mle_low_to_high(&mut zC, r[i]);
-            fold_mle_low_to_high(&mut q_m, r[i]);
-            fold_mle_low_to_high(&mut eq_tau, r[i]);
+            fold_mle_low_to_high(&mut zA, r_cycle[i]);
+            fold_mle_low_to_high(&mut zB, r_cycle[i]);
+            fold_mle_low_to_high(&mut zC, r_cycle[i]);
+            fold_mle_low_to_high(&mut q_m, r_cycle[i]);
+            fold_mle_low_to_high(&mut eq_tau, r_cycle[i]);
         }
 
         // write vA, vB, vC to transcript
@@ -138,11 +137,11 @@ where
 
         // Next, engage in SHOUT protocol for read checking
         let shout_batched = SHOUTReadCheckGeneralDBatched::new(
-            c.addr_A_d.clone(), c.addr_B_d.clone(), c.addr_C_d.clone(), s_prime, s, witness.clone(), zA[0], zB[0], zC[0], r, d
+            c.addr_A_d.clone(), c.addr_B_d.clone(), c.addr_C_d.clone(), s_prime, s, witness.clone(), zA[0], zB[0], zC[0], r_cycle, d
         );
 
         // addr polynomials opened at (r_addr, r_cycle), witness opened at r_addr
-        let (r_address, r_cycle, addr_A_openings, addr_B_openings, addr_C_openings, witness_opening) = 
+        let (r_address, r_cycle_prime, addr_A_openings, addr_B_openings, addr_C_openings, witness_opening) = 
             shout_batched.prove_non_interactive(&mut transcript)?;
 
         // prove openings
@@ -154,7 +153,7 @@ where
         let mut addr_M_eval_points = Vec::with_capacity(d);
         for i in 0..d {
             let mut eval_point = r_address_chunks[i].clone();
-            eval_point.extend(&r_cycle);
+            eval_point.extend(&r_cycle_prime);
             addr_M_eval_points.push(eval_point);
         }
 

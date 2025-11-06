@@ -1,6 +1,6 @@
 use crate::{
     field::field::Field,
-    core::{utils::{fold_mle_low_to_high, tensor_expand, Error, lerp}, transcript::{ProverTranscript, VerifierTranscript}},
+    core::{utils::{fold_mle_low_to_high, tensor_expand, Error, lerp, eq_r_eval}, transcript::{ProverTranscript, VerifierTranscript}},
     sumcheck::sumcheck::{check_round_msg_consistency_quadratic, check_round_msg_consistency_deg_generic},
     profile,
 };
@@ -158,6 +158,7 @@ impl <F: Field> ShoutReadCheckGeneralD<F> {
         // lagrange coefficient accumulators comprising the round msg
         let (mut g0, mut g1, mut g2) = (F::ZERO, F::ZERO, F::ZERO);
         for j in 0..t {
+            profile!("ShoutReadCheckGeneralD::round_message_k_variables::j");
 
             // eq_r(j) is fixed across the j iter for the first log_k rounds
             let eq_r_j = eq_r[j];
@@ -354,12 +355,7 @@ pub fn validate_openings_d_log_k<F: Field>(
         rae_prod *= addr_M_d_openings[i];
     }
 
-    // TODO this can be done succinctly w/ succint eq formula
-    let eq_r_cycle_opening = {
-        let mut v = tensor_expand(&r_cycle);
-        for &r in r_cycle_prime { fold_mle_low_to_high(&mut v, r); }
-        v[0]
-    };
+    let eq_r_cycle_opening = eq_r_eval(&r_cycle, &r_cycle_prime);
 
     let opening_check = val_opening * rae_prod * eq_r_cycle_opening;
     assert_eq!(opening_check, final_sumcheck_claim);
