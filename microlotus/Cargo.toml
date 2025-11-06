@@ -31,6 +31,16 @@ name = "preprocessor"
 path = "benches/preprocessor.rs"
 harness = false
 
+[[bench]]
+name = "speedy_spartan_basefold"
+path = "benches/speedy_spartan_basefold.rs"
+harness = false
+
+[[bench]]
+name = "speedy_spartan_ring_switched_basefold"
+path = "benches/speedy_spartan_ring_switched_basefold.rs"
+harness = false
+
 [[example]]
 name = "ring_switched_basefold"
 path = "examples/pcs/ring_switched_basefold.rs"
