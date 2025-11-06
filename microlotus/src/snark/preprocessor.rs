@@ -25,16 +25,16 @@ where
     pub pcs_addr_B_d: Vec<PCS>,
     pub pcs_addr_C_d: Vec<PCS>,
 
-    // TODO rm, these are the same information as the addr_A_d, addr_B_d, addr_C_d fields
-    // TODO and can be compute using kronecker product from them
-    pub addr_A: Vec<K>,
-    pub addr_B: Vec<K>,
-    pub addr_C: Vec<K>,
-
     pub addr_A_d: Vec<Vec<K>>,
     pub addr_B_d: Vec<Vec<K>>,
     pub addr_C_d: Vec<Vec<K>>,
     pub q_m: Vec<K>,
+
+    pub raw_addresses_A: Vec<usize>,
+    pub raw_addresses_B: Vec<usize>,
+    pub raw_addresses_C: Vec<usize>,
+
+
     pub m: usize,
     pub n: usize,
     pub d: usize,
@@ -64,13 +64,6 @@ where
     let (A, B, C, q_m) = (circuit.A, circuit.B, circuit.C, circuit.q_m); 
     let (m, n) = (A.len(), A[0].len());  // num constraints, num witness elms + io
 
-    // d=1 addre polynomials
-    let (addr_A, addr_B, addr_C) = (
-        lift_unpacked_mle_coeffs(&flatten_matrix(&A)), 
-        lift_unpacked_mle_coeffs(&flatten_matrix(&B)), 
-        lift_unpacked_mle_coeffs(&flatten_matrix(&C))
-    );  // todo, this can be removed at some point
-
 
     let q_m_lifted = lift_unpacked_mle_coeffs(&q_m);
 
@@ -94,7 +87,6 @@ where
         // instanitate and commit to each of the d addr_M_i polynomials
         pcs_M_d.extend(
             (0..d).map(|i| {
-                println!("addr_M_d[i].len(): {:?}", addr_M_d[i].len().ilog2());
                 let mut pcs = Basefold::<'_, K, MT>::new(addr_A_d[0].len().ilog2() as usize, inv_log_rate, num_fri_queries);
                 pcs.commit(&addr_M_d[i], &random_foldable_code, &mut transcript).unwrap();
                 pcs
@@ -105,9 +97,11 @@ where
     Ok(PreprocessedCircuit { 
         transcript, 
         pcs_addr_A_d, pcs_addr_B_d, pcs_addr_C_d,
-        addr_A, addr_B, addr_C, 
         addr_A_d, addr_B_d, addr_C_d,
         q_m: q_m_lifted,
+        raw_addresses_A: circuit.raw_addresses_A,
+        raw_addresses_B: circuit.raw_addresses_B,
+        raw_addresses_C: circuit.raw_addresses_C,
         m, 
         n, 
         d,
@@ -165,24 +159,26 @@ where
         pcs_M_d.extend(
             (0..d).map(|i| {
                 let mut pcs = RingSwitchedBasefold::<'_, F, K, MT>::new(unpacked_log_n, inv_log_rate, num_fri_queries);
-                pcs.commit(&pack_mle(&addr_M_d[i]), &random_foldable_code, &mut transcript).unwrap();
+                let packed_mle = pack_mle(&addr_M_d[i]);
+                pcs.commit(&packed_mle, &random_foldable_code, &mut transcript).unwrap();
                 pcs
             }).collect::<Vec<RingSwitchedBasefold<'_, F, K, MT>>>()
         );
     }
+
 
     let (addr_A, addr_B, addr_C) = (flatten_matrix(&A), flatten_matrix(&B), flatten_matrix(&C)); 
 
     Ok(PreprocessedCircuit { 
         transcript, 
         pcs_addr_A_d, pcs_addr_B_d, pcs_addr_C_d,
-        addr_A: lift_unpacked_mle_coeffs(&addr_A),
-        addr_B: lift_unpacked_mle_coeffs(&addr_B), 
-        addr_C: lift_unpacked_mle_coeffs(&addr_C),
         addr_A_d: lift_subfield_matrix_elements(&addr_A_d),
         addr_B_d: lift_subfield_matrix_elements(&addr_B_d),
         addr_C_d: lift_subfield_matrix_elements(&addr_C_d),
         q_m: lift_unpacked_mle_coeffs(&q_m), 
+        raw_addresses_A: circuit.raw_addresses_A,
+        raw_addresses_B: circuit.raw_addresses_B,
+        raw_addresses_C: circuit.raw_addresses_C,
         m, n, d,
         _phantom: PhantomData 
     })

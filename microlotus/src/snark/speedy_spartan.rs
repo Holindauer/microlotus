@@ -93,14 +93,15 @@ where
 
         // retrieve parameters from preprocessed circuit
         let mut transcript = c.transcript;
-        let (addr_A, addr_B, addr_C, mut q_m) = (c.addr_A, c.addr_B, c.addr_C, c.q_m);
+        let mut q_m = c.q_m;
+        let (raw_addresses_A, raw_addresses_B, raw_addresses_C) = (c.raw_addresses_A, c.raw_addresses_B, c.raw_addresses_C);
         let (m, n, d) = (c.m, c.n, c.d); // num constraints, num witness elms + io
         let (s, s_prime) = (m.ilog2() as usize, n.ilog2() as usize);
 
         // zA, zB, zC are virtual mles representing the matrix vector products Az, Bz, Cz
-        let mut zA = (0..m).map(|i| (0..n).fold(K::ZERO, |acc, j| acc + addr_A[i*n + j] * witness[j])).collect::<Vec<K>>();
-        let mut zB = (0..m).map(|i| (0..n).fold(K::ZERO, |acc, j| acc + addr_B[i*n + j] * witness[j])).collect::<Vec<K>>();
-        let mut zC = (0..m).map(|i| (0..n).fold(K::ZERO, |acc, j| acc + addr_C[i*n + j] * witness[j])).collect::<Vec<K>>();
+        let mut zA = (0..m).map(|i| witness[raw_addresses_A[i]]).collect::<Vec<K>>();
+        let mut zB = (0..m).map(|i| witness[raw_addresses_B[i]]).collect::<Vec<K>>();
+        let mut zC = (0..m).map(|i| witness[raw_addresses_C[i]]).collect::<Vec<K>>();
 
         // verifier samples tau challenge for circuit satisfiability zerocheck
         let tau = transcript.sample_field_vector(s);

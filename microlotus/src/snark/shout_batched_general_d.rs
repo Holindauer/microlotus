@@ -58,10 +58,10 @@ impl <F: Field> SHOUTReadCheckGeneralDBatched<F> {
         let mut eq_r_fold = tensor_expand(&self.eval_point);
 
         // Next, engage in SHOUT protocol for read checking
-        let mut val_fold = self.val.clone();
-        let mut addr_A_d_fold = self.addr_A_d.clone();
-        let mut addr_B_d_fold = self.addr_B_d.clone();
-        let mut addr_C_d_fold = self.addr_C_d.clone();
+        let mut val_fold = self.val;
+        let mut addr_A_d_fold = self.addr_A_d;
+        let mut addr_B_d_fold = self.addr_B_d;
+        let mut addr_C_d_fold = self.addr_C_d;
 
         let mut r_address = Vec::with_capacity(self.log_k);
         let mut r_cycle = Vec::with_capacity(self.log_t);
