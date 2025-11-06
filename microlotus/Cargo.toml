@@ -26,6 +26,11 @@ name = "random_foldable_code"
 path = "benches/random_foldable_code.rs"
 harness = false
 
+[[bench]]
+name = "preprocessor"
+path = "benches/preprocessor.rs"
+harness = false
+
 [[example]]
 name = "ring_switched_basefold"
 path = "examples/pcs/ring_switched_basefold.rs"
