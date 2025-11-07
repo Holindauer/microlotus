@@ -3,7 +3,7 @@ use microlotus::{
     field::{fermat::FermatPrimeField, fermat_tower::FermatTower, extension_field::ExtensionField},
     iopp::{random_foldable_code::RandomFoldableCode, merkle_tree::MerkleTreeKeccak},
     snark::preprocessor::{preprocess_circuit_basefold, preprocess_circuit_ring_switched_basefold},
-    compiler::circuit::{Circuit, example_circuit_log_k_4, example_circuit_log_k_valid, circuit_satisfiability_check},
+    compiler::circuit::{Circuit, example_circuit_log_k_4, example_circuit_log_k_valid, circuit_satisfiability_check_slow, circuit_satisfiability_check_fast},
     pcs::{basefold::Basefold, ring_switched_basefold::RingSwitchedBasefold},
 };
 
@@ -54,10 +54,18 @@ fn bench_preprocess_ring_switched_basefold(c: &mut Criterion, circuit: Circuit<F
     });
 }
 
-fn bench_circuit_satisfiability_check(c: &mut Criterion, circuit: Circuit<F, K>, name: &str) {
-    c.bench_function(&format!("circuit_satisfiability_check_{}", name), |b| {
+fn bench_circuit_satisfiability_check_slow(c: &mut Criterion, circuit: Circuit<F, K>, name: &str) {
+    c.bench_function(&format!("circuit_satisfiability_check_slow_{}", name), |b| {
         b.iter(|| {
-            circuit_satisfiability_check(&circuit.A, &circuit.B, &circuit.C, &circuit.z, &circuit.q_m)
+            circuit_satisfiability_check_slow(&circuit)
+        })
+    });
+}
+
+fn bench_circuit_satisfiability_check_fast(c: &mut Criterion, circuit: Circuit<F, K>, name: &str) {
+    c.bench_function(&format!("circuit_satisfiability_check_fast_{}", name), |b| {
+        b.iter(|| {
+            circuit_satisfiability_check_fast(&circuit)
         })
     });
 }
@@ -81,8 +89,10 @@ fn preprocessor_bench(c: &mut Criterion) {
     let valid_d_values_for_log_k_8 = get_valid_d_values(log_k_8);
     
     // Benchmark circuit satisfiability check
-    bench_circuit_satisfiability_check(c, circuit_log_k_4.clone(), "log_k_4");
-    bench_circuit_satisfiability_check(c, circuit_log_k_8.clone(), "log_k_8");
+    bench_circuit_satisfiability_check_slow(c, circuit_log_k_4.clone(), "log_k_4");
+    bench_circuit_satisfiability_check_slow(c, circuit_log_k_8.clone(), "log_k_8");
+    bench_circuit_satisfiability_check_fast(c, circuit_log_k_4.clone(), "log_k_4");
+    bench_circuit_satisfiability_check_fast(c, circuit_log_k_8.clone(), "log_k_8");
     
     for &d in &valid_d_values_for_log_k_4 {
         bench_preprocess_basefold(c, circuit_log_k_4.clone(), "log_k_4", d);

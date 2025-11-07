@@ -59,15 +59,19 @@ impl<F: Field, K: ExtensionField<F> + Field> CircuitDAG<F, K> {
         id
     }
 
-    pub fn assert(&mut self, address: Wire, value: F) {
-        self.nodes.push(Gate::assert(address.0, value));
+    pub fn assert_eq_wire_const(&mut self, address: Wire, value: F) {
+        self.nodes.push(Gate::assert_eq_wire_const(address.0, value));
+    }
+
+    pub fn assert_eq_wire_wire(&mut self, left: Wire, right: Wire) {
+        self.nodes.push(Gate::assert_eq_wire_wire(left.0, right.0));
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{field::{fermat::FermatPrimeField, fermat_tower::FermatTower}, compiler::circuit::circuit_satisfiability_check};
+    use crate::{field::{fermat::FermatPrimeField, fermat_tower::FermatTower}, compiler::circuit::circuit_satisfiability_check_slow};
 
     type F = FermatPrimeField;
     type K = FermatTower<FermatPrimeField>;
@@ -80,11 +84,11 @@ mod tests {
         let _one = c.one();
         let _three = c.input(F::from(3));
         let two = c.input(F::from(2));
-        c.assert(two, F::from(2));
+        c.assert_eq_wire_const(two, F::from(2));
  
         let circuit = c.build();
 
-        assert!(circuit_satisfiability_check(&circuit.A, &circuit.B, &circuit.C, &circuit.z, &circuit.q_m));
+        assert!(circuit_satisfiability_check_slow(&circuit));
     }
 
     #[test]
@@ -95,10 +99,10 @@ mod tests {
         let _one = c.one();
         let _three = c.input(F::from(3));
         let two = c.input(F::from(2));
-        c.assert(two, F::from(3));
+        c.assert_eq_wire_const(two, F::from(3));
  
         let circuit = c.build();
 
-        assert!(!circuit_satisfiability_check(&circuit.A, &circuit.B, &circuit.C, &circuit.z, &circuit.q_m));
+        assert!(!circuit_satisfiability_check_slow(&circuit));
     }
 }

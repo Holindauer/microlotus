@@ -1,7 +1,7 @@
 use crate::field::field::Field;
 
 #[derive(Debug, PartialEq, Clone, Copy)]
-pub enum Op { Add, Sub, Mul, IO, Assert }
+pub enum Op { Add, Sub, Mul, IO, AssertEqWireConst, AssertEqWireWire }
 
 #[derive(Debug, Clone, Copy)]
 pub struct Gate<F: Field> {
@@ -49,12 +49,22 @@ impl<F: Field> Gate<F> {
     }
 
     // assert checks that a value at an address is equal to a given value
-    pub fn assert(address: usize, value: F) -> Self {
+    pub fn assert_eq_wire_const(address: usize, value: F) -> Self {
         Self { 
-            op: Op::Assert, 
+            op: Op::AssertEqWireConst, 
             left_address: Some(address), 
             right_address: None, 
             value: Some(value) 
+        }
+    }
+
+    // assert checks that a value at an address is equal to a given value
+    pub fn assert_eq_wire_wire(address_left: usize, address_right: usize) -> Self {
+        Self { 
+            op: Op::AssertEqWireWire, 
+            left_address: Some(address_left), 
+            right_address: Some(address_right), 
+            value: None 
         }
     }
 }

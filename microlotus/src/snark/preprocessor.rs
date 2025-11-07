@@ -109,7 +109,6 @@ where
     })
 }
 
-
 /// Accepts a circuit over the subfield. Commitments are made to the packed aritmetized 
 /// circuit polynomials and are expected to be proven using ring switched basefold.
 /// 
@@ -165,9 +164,6 @@ where
             }).collect::<Vec<RingSwitchedBasefold<'_, F, K, MT>>>()
         );
     }
-
-
-    let (addr_A, addr_B, addr_C) = (flatten_matrix(&A), flatten_matrix(&B), flatten_matrix(&C)); 
 
     Ok(PreprocessedCircuit { 
         transcript, 

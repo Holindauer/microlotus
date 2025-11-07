@@ -120,7 +120,7 @@ impl<F: Field, K: ExtensionField<F> + Field> Circuit<F, K> {
 
                     z.push(z[l] * z[r]);
                 },
-                Op::Assert => {
+                Op::AssertEqWireConst => {
                     let source_address = g.left_address.expect("Output gate missing left_address");
                     let value = g.value.expect("Output gate missing value");
                     assert!(source_address < z.len(), "Assert source address must be prior output");
@@ -144,6 +144,26 @@ impl<F: Field, K: ExtensionField<F> + Field> Circuit<F, K> {
 
                     z.push(value);
                 }
+                Op::AssertEqWireWire => {
+                    let left_address = g.left_address.expect("Output gate missing left_address");
+                    let right_address = g.right_address.expect("Output gate missing right_address");
+                    assert!(left_address < z.len() && right_address < z.len(), "wires must reference prior outputs");
+
+                    // Assert gate is a symbolic assertion that the value at an address is equivalent 
+                    // to a provided value. It does this by checking that q_m * (z[source_address] * 1 - value) == 0
+                    // the value is pushed to the witness as a constant. This way the C matrix is able to access 
+                    // the value as the supposed output value. The A, B, q_m matrices are wired as a multiplication
+                    // of the source address w/ 1. This way, if the value multiplied by 1 is not equal to the provided 
+                    // value, the constraint will fail
+                    q_m[i] = F::ONE;
+                    A[i][left_address] = F::ONE;
+                    B[i][one_idx] = F::ONE;
+                    C[i][right_address] = F::ONE;
+
+                    raw_addresses_A.push(left_address);
+                    raw_addresses_B.push(one_idx);
+                    raw_addresses_C.push(right_address);
+                }
             }
         }
 
@@ -153,24 +173,40 @@ impl<F: Field, K: ExtensionField<F> + Field> Circuit<F, K> {
     }
 }
 
+/// performs a full evaluation of circuit matrices across rows. This is the correct way
+/// to check circuit satisfiability, because each matrix incurrs O(mxn) time for the 
+/// matrix vector product w/ the z vector. This version will signal an invalid circuit
+/// if the circuit matrices themselves do not satisfy the specified computaiton, including
+/// if the matrices are not one hot. If the matrices are trusted to be one hot, it is 
+/// preferable as a sanity check to use the circuit_satisfiability_check_fast function,
+/// which will directly index the raw address of each matrix element.
 #[allow(non_snake_case)]
-pub fn circuit_satisfiability_check<F: Field>(
-    A: &Vec<Vec<F>>,
-    B: &Vec<Vec<F>>,
-    C: &Vec<Vec<F>>,
-    z: &Vec<F>,
-    q_m: &Vec<F>,
+pub fn circuit_satisfiability_check_slow<F: Field, K: ExtensionField<F>>(
+    c: &Circuit<F, K>
 ) -> bool {
-    let m = A.len();
-    let n = z.len();
+    let (m, n) = (c.A.len(), c.z.len());
     for i in 0..m {
         let (mut az, mut bz, mut cz) = (F::ZERO, F::ZERO, F::ZERO);
         for j in 0..n {
-            az += A[i][j] * z[j];
-            bz += B[i][j] * z[j];
-            cz += C[i][j] * z[j];
+            az += c.A[i][j] * c.z[j];
+            bz += c.B[i][j] * c.z[j];
+            cz += c.C[i][j] * c.z[j];
         }
-        let out = (F::ONE - q_m[i]) * (az + bz - cz) + q_m[i] * (az * bz - cz);
+        let out = (F::ONE - c.q_m[i]) * (az + bz - cz) + c.q_m[i] * (az * bz - cz);
+        if out != F::ZERO { return false; }
+    }
+    true
+}
+
+/// Fast version of circuit satisfiability check that does not check booleanity.
+/// Only use this function if the boleanity of M matrices is trusted.
+#[allow(non_snake_case)]
+pub fn circuit_satisfiability_check_fast<F: Field, K: ExtensionField<F> + Field>(c: &Circuit<F, K>) -> bool {
+    let m = c.A.len();
+    for i in 0..m {
+        let out = 
+            (F::ONE - c.q_m[i]) * (c.z[c.raw_addresses_A[i]] + c.z[c.raw_addresses_B[i]] - c.z[c.raw_addresses_C[i]]) +  // add constraint
+            c.q_m[i] * (c.z[c.raw_addresses_A[i]] * c.z[c.raw_addresses_B[i]] - c.z[c.raw_addresses_C[i]]);              // mul constraint
         if out != F::ZERO { return false; }
     }
     true
@@ -212,7 +248,7 @@ pub fn example_circuit_log_k_4<F: Field, K: ExtensionField<F> + Field>() -> Circ
         Gate::<F>::mul(11, 4),  // g12
         Gate::<F>::add(12, 1),  // g13
         Gate::<F>::mul(13, 0),  // g14
-        Gate::<F>::assert(14, g14), // g15
+        Gate::<F>::assert_eq_wire_const(14, g14), // g15
     ];
 
     assert!(gates.len().is_power_of_two());
@@ -238,33 +274,33 @@ pub fn example_circuit_log_k<F: Field, K: ExtensionField<F> + Field>(log_k: usiz
         final_val = final_val + final_val;
     }
 
-    gates.push(Gate::<F>::assert(num_add_gates, final_val));
+    gates.push(Gate::<F>::assert_eq_wire_const(num_add_gates, final_val));
     Circuit::new(gates)
 }
 
 pub fn example_circuit_log_k_4_valid<F: Field, K: ExtensionField<F> + Field>() -> Circuit<F, K> {
     let c = example_circuit_log_k_4::<F, K>();
-    assert!(circuit_satisfiability_check(&c.A, &c.B, &c.C, &c.z, &c.q_m));
+    assert!(circuit_satisfiability_check_fast(&c));
     c
 }
 
 pub fn example_circuit_log_k_4_invalid<F: Field, K: ExtensionField<F> + Field>() -> Circuit<F, K> {
     let mut c = example_circuit_log_k_4::<F, K>();
     c.z[1] = F::ZERO; // corrupt an IO gate
-    assert!(!circuit_satisfiability_check(&c.A, &c.B, &c.C, &c.z, &c.q_m));
+    assert!(!circuit_satisfiability_check_fast(&c));
     c
 }
 
 pub fn example_circuit_log_k_valid<F: Field, K: ExtensionField<F> + Field>(log_k: usize) -> Circuit<F, K> {
     let c = example_circuit_log_k::<F, K>(log_k);
-    assert!(circuit_satisfiability_check(&c.A, &c.B, &c.C, &c.z, &c.q_m));
+    assert!(circuit_satisfiability_check_fast(&c));
     c
 }
 
 pub fn example_circuit_log_k_invalid<F: Field, K: ExtensionField<F> + Field>(log_k: usize) -> Circuit<F, K> {
     let mut c = example_circuit_log_k::<F, K>(log_k);
     c.z[1] = F::ZERO; // corrupt an IO gate
-    assert!(!circuit_satisfiability_check(&c.A, &c.B, &c.C, &c.z, &c.q_m));
+    assert!(!circuit_satisfiability_check_fast(&c));
     c
 }
 
@@ -314,17 +350,5 @@ mod tests {
             assert_eq!(cnt(&c.B[i]), 1);
             assert_eq!(cnt(&c.C[i]), 1);
         }
-    }
-
-    #[test]
-    fn test_circuit_false_asserts_fail() {
-        let circuit = Circuit::<F, K>::new( vec![
-            Gate::<F>::io(F::ONE),   
-            Gate::<F>::add(0, 0), 
-            Gate::<F>::mul(1, 1),
-            Gate::<F>::assert(2, F::ONE),
-        ]);
-
-        assert!(!circuit_satisfiability_check(&circuit.A, &circuit.B, &circuit.C, &circuit.z, &circuit.q_m));
     }
 }

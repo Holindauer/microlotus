@@ -62,7 +62,7 @@ impl SWIFFT {
         
         // verify output matches
         for i in 0..n {
-            c.assert(computed_output[i], output[i]);
+            c.assert_eq_wire_const(computed_output[i], output[i]);
         }
 
         Self { c }
@@ -90,7 +90,7 @@ impl SWIFFT {
         for i in 0..input.len() {
             let squared = c.mul(input[i], input[i]);
             let diff = c.sub(squared, input[i]);
-            c.assert(diff, F::ZERO);
+            c.assert_eq_wire_const(diff, F::ZERO);
         }
     }
 
@@ -213,7 +213,7 @@ impl SWIFFT {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{circuits::swifft_reference::{M, N, OMEGA_2N, OMEGA_N, swifft}, compiler::circuit::circuit_satisfiability_check};
+    use crate::{circuits::swifft_reference::{M, N, OMEGA_2N, OMEGA_N, swifft}, compiler::circuit::circuit_satisfiability_check_fast};
     use rand::{rngs::StdRng, SeedableRng};
 
     type F = FermatPrimeField;
@@ -224,16 +224,12 @@ mod tests {
     }
 
     // builds swifft circuit on the given inputs, returns circuit satisfiability
-    fn swifft_circuit_satisfiability_check(
-        input: Vec<F>, 
-        output: Vec<F>, 
-        fixed_multipliers: Vec<F>
-    ) -> bool {
+    fn swifft_circuit_satisfiability_check(input: Vec<F>, output: Vec<F>, fixed_multipliers: Vec<F>) -> bool {
         let mut swifft = SWIFFT::new(input, output, fixed_multipliers, N, M, OMEGA_N, OMEGA_2N);
         println!("\ngate count: {}\n", swifft.n_gates());
         let circuit = swifft.compile();
         println!("\ntotal gates after padding: {}\n", swifft.n_gates());
-        circuit_satisfiability_check(&circuit.A, &circuit.B, &circuit.C, &circuit.z, &circuit.q_m)
+        circuit_satisfiability_check_fast(&circuit)
     }
 
     #[test]
