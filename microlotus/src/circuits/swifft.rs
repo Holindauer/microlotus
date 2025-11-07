@@ -31,7 +31,6 @@ impl SWIFFT {
         // reusable wires
         let one = c.one();
         let zero = c.zero();
-
         let omega_n_wire = c.input(omega_n);
 
         // commit inputs and fixed multipliers as constants
@@ -54,9 +53,7 @@ impl SWIFFT {
                 &mut c, &post_twiddle_input, &fixed_multipliers_wires, n, m, zero);
         
         // verify output matches
-        for i in 0..n {
-            c.assert_eq_wire_const(computed_output[i], output[i]);
-        }
+        for i in 0..n { c.assert_eq_wire_const(computed_output[i], output[i]); }
 
         Self { c }
     }
@@ -97,34 +94,22 @@ impl SWIFFT {
     }
 
     fn ntt_step(c: &mut CircuitDAG<F, K>, input: &mut Vec<Wire>, omega: Wire, m: usize, n: usize, one: Wire) {
-
         // ntt on each col
         for j in 0..m {
-            // nul id init
-            let mut col = vec![Wire(usize::MAX); n];
 
-            // gather column id nodes, this does not add gates
-            for i in 0..n {
-                col[i] = input[i * m + j];
-            }
+            // gather column id nodes, this does not add gates, just reorganizes
+            let mut col = vec![Wire(usize::MAX); n];
+            for i in 0..n { col[i] = input[i * m + j]; }
+
+            // ntt columns
             Self::ntt(c, &mut col, omega, n, one); // nth root of unity of n-point ntt
 
-            // copy output back to input for in place transform within circuit dag
-            for i in 0..n {
-                input[i * m + j] = col[i];
-            }
+            // copy back to correct position
+            for i in 0..n { input[i * m + j] = col[i]; }
         }
     }
 
-    fn fixed_multiplier_step(
-        c: &mut CircuitDAG<F, K>, 
-        input: &Vec<Wire>, 
-        fixed_multipliers: &Vec<Wire>, 
-        n: usize, 
-        m: usize,
-        zero: Wire
-    ) -> Vec<Wire> {
-
+    fn fixed_multiplier_step(c: &mut CircuitDAG<F, K>, input: &Vec<Wire>, fixed_multipliers: &Vec<Wire>, n: usize, m: usize, zero: Wire) -> Vec<Wire> {
         // null init output wires
         let mut output_wires = vec![Wire(usize::MAX); n];
 
@@ -132,8 +117,7 @@ impl SWIFFT {
         for i in 0..n {
             let mut acc = zero;
             for j in 0..m {
-                let idx = i * m + j;
-                let mul = c.mul(input[idx], fixed_multipliers[idx]);
+                let mul = c.mul(input[i * m + j], fixed_multipliers[i * m + j]);
                 acc = c.add(acc, mul);
             }
             
@@ -150,9 +134,7 @@ impl SWIFFT {
         let bits = (n as u64).ilog2() as u32; 
         for i in 0..n {
             let j = bit_reverse(i, bits);
-            if i < j {
-                vector.swap(i, j);
-            }
+            if i < j { vector.swap(i, j); }
         }
     
         // precompute powers of omega
