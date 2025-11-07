@@ -225,17 +225,20 @@ pub fn example_circuit_log_k_4<F: Field, K: ExtensionField<F> + Field>() -> Circ
     circuit
 }
 
-pub fn example_circuit_log_k_8<F: Field, K: ExtensionField<F> + Field>() -> Circuit<F, K> {
+pub fn example_circuit_log_k<F: Field, K: ExtensionField<F> + Field>(log_k: usize) -> Circuit<F, K> {
+    let total_gates = 1usize << log_k; // 2^log_k
+    let num_add_gates = total_gates - 2; // total_gates - 1 IO - 1 assert
+    
     let g0 = F::ONE;
     let mut gates = vec![Gate::<F>::io(g0)];
     let mut final_val = g0;
 
-    for i in 0..254 {
+    for i in 0..num_add_gates {
         gates.push(Gate::<F>::add(i, i));
         final_val = final_val + final_val;
     }
 
-    gates.push(Gate::<F>::assert(254, final_val));
+    gates.push(Gate::<F>::assert(num_add_gates, final_val));
     Circuit::new(gates)
 }
 
@@ -252,13 +255,14 @@ pub fn example_circuit_log_k_4_invalid<F: Field, K: ExtensionField<F> + Field>()
     c
 }
 
-pub fn example_circuit_log_k_8_valid<F: Field, K: ExtensionField<F> + Field>() -> Circuit<F, K> {
-    let c = example_circuit_log_k_8::<F, K>();
+pub fn example_circuit_log_k_valid<F: Field, K: ExtensionField<F> + Field>(log_k: usize) -> Circuit<F, K> {
+    let c = example_circuit_log_k::<F, K>(log_k);
     assert!(circuit_satisfiability_check(&c.A, &c.B, &c.C, &c.z, &c.q_m));
     c
 }
-pub fn example_circuit_log_k_8_invalid<F: Field, K: ExtensionField<F> + Field>() -> Circuit<F, K> {
-    let mut c = example_circuit_log_k_8::<F, K>();
+
+pub fn example_circuit_log_k_invalid<F: Field, K: ExtensionField<F> + Field>(log_k: usize) -> Circuit<F, K> {
+    let mut c = example_circuit_log_k::<F, K>(log_k);
     c.z[1] = F::ZERO; // corrupt an IO gate
     assert!(!circuit_satisfiability_check(&c.A, &c.B, &c.C, &c.z, &c.q_m));
     c
@@ -286,15 +290,19 @@ mod tests {
     }
 
     #[test]
-    fn test_example_circuit_log_k_8_valid() {
-        let c = example_circuit_log_k_8_valid::<F, K>();
-        assert_eq!(c.A[0].len().ilog2() as usize, 8, "log_k ne 8");
+    fn test_example_circuit_various_log_k_valid() {
+        for i in 4..=8 {
+            let c = example_circuit_log_k_valid::<F, K>(i);
+            assert_eq!(c.A[0].len().ilog2() as usize, i, "log_k ne {}", i);
+        }
     }
 
     #[test]
-    fn test_example_circuit_log_k_8_invalid() {
-        let c = example_circuit_log_k_8_invalid::<F, K>();
-        assert_eq!(c.A[0].len().ilog2() as usize, 8, "log_k ne 8");
+    fn test_example_circuit_various_log_k_invalid() {
+        for i in 4..=8 {
+            let c = example_circuit_log_k_invalid::<F, K>(i);
+            assert_eq!(c.A[0].len().ilog2() as usize, i, "log_k ne {}", i);
+        }
     }
 
     #[test]

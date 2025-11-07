@@ -71,7 +71,7 @@ impl SWIFFT {
     pub fn compile(&mut self) -> Circuit<F, K> {
 
         // TODO this should be adjusted, it is put here momentarily to enable circuit compilation while other infrastructure is developed
-        let target_log_k: usize = 16;
+        let target_log_k: usize = 15;
         let target_gates: usize = 1 << target_log_k;
 
         while self.n_gates() < target_gates {

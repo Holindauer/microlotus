@@ -337,7 +337,6 @@ pub fn fold_chunk_by_bit<F: Field>(v: &mut Vec<F>, within: usize, r: F) {
     *v = out;
 }
 
-
 #[allow(non_snake_case)]
 pub fn validate_openings_d_log_k<F: Field>(
     final_sumcheck_claim: F,
@@ -349,16 +348,10 @@ pub fn validate_openings_d_log_k<F: Field>(
     profile!("validate_openings_d_log_k");
     
     let d = addr_M_d_openings.len();
-
-    let mut rae_prod = F::ONE;
-    for i in 0..d {
-        rae_prod *= addr_M_d_openings[i];
-    }
-
+    let rae_prod = (0..d).fold(F::ONE, |acc, i| acc * addr_M_d_openings[i]);
     let eq_r_cycle_opening = eq_r_eval(&r_cycle, &r_cycle_prime);
 
-    let opening_check = val_opening * rae_prod * eq_r_cycle_opening;
-    assert_eq!(opening_check, final_sumcheck_claim);
+    assert_eq!(val_opening * rae_prod * eq_r_cycle_opening, final_sumcheck_claim);
 }
 
 #[allow(non_snake_case)]
@@ -368,7 +361,7 @@ mod tests {
     use rand::{rngs::StdRng, SeedableRng};
     use crate::{
         field::{fermat::FermatPrimeField, fermat_tower::FermatTower, field::Field},
-        compiler::circuit::{Circuit, example_circuit_log_k_4_valid, example_circuit_log_k_8_valid},
+        compiler::circuit::{Circuit, example_circuit_log_k_4_valid, example_circuit_log_k_valid},
         core::utils::{fold_mle_low_to_high, d_dim_one_hot_matrix, flatten_matrix, tensor_expand, inner_product},
     };
 
@@ -483,14 +476,14 @@ mod tests {
 
     #[test] 
     fn test_shout_log_k_equals_8_with_d_eq_log_k_non_interactive_valid() { 
-        let circuit = example_circuit_log_k_8_valid::<F, K>();
+        let circuit = example_circuit_log_k_valid::<F, K>(8);
         let d = circuit.z.len().ilog2() as usize;
         run_shout_general_d_non_interactive(circuit, d, true); 
     }
 
     #[test] 
     fn test_shout_log_k_equals_8_with_d_le_log_k_non_interactive_valid() { 
-        let circuit = example_circuit_log_k_8_valid::<F, K>();
+        let circuit = example_circuit_log_k_valid::<F, K>(8);
         let d = 2;
         let log_k = circuit.z.len().ilog2() as usize;
         assert_eq!(log_k % d, 0);
@@ -499,7 +492,7 @@ mod tests {
 
     #[test] 
     fn test_shout_log_k_equals_8_with_d_eq_1_non_interactive_valid() { 
-        let circuit = example_circuit_log_k_8_valid::<F, K>();
+        let circuit = example_circuit_log_k_valid::<F, K>(8);
         let d = 1;
         let log_k = circuit.z.len().ilog2() as usize;
         assert_eq!(log_k % d, 0);
@@ -537,7 +530,7 @@ mod tests {
     #[test] 
     #[should_panic] 
     fn test_shout_log_k_equals_8_with_d_eq_log_k_non_interactive_invalid() { 
-        let circuit = example_circuit_log_k_8_valid::<F, K>();
+        let circuit = example_circuit_log_k_valid::<F, K>(8);
         let d = circuit.z.len().ilog2() as usize;
         run_shout_general_d_non_interactive(circuit, d, false); 
     }
@@ -545,7 +538,7 @@ mod tests {
     #[test] 
     #[should_panic] 
     fn test_shout_log_k_equals_8_with_d_le_log_k_non_interactive_invalid() { 
-        let circuit = example_circuit_log_k_8_valid::<F, K>();
+        let circuit = example_circuit_log_k_valid::<F, K>(8);
         let d = 2;
         let log_k = circuit.z.len().ilog2() as usize;
         assert_eq!(log_k % d, 0);
@@ -555,7 +548,7 @@ mod tests {
     #[test] 
     #[should_panic] 
     fn test_shout_log_k_equals_8_with_d_eq_1_non_interactive_invalid() { 
-        let circuit = example_circuit_log_k_8_valid::<F, K>();
+        let circuit = example_circuit_log_k_valid::<F, K>(8);
         let d = 1;
         let log_k = circuit.z.len().ilog2() as usize;
         assert_eq!(log_k % d, 0);

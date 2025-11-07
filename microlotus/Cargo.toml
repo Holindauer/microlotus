@@ -76,3 +76,7 @@ path = "examples/snark/swifft_snark_basefold.rs"
 [[example]]
 name = "swifft_snark_ring_switched_basefold"
 path = "examples/snark/swifft_snark_ring_switched_basefold.rs"
+
+[[example]]
+name = "snark_example_circuit"
+path = "examples/snark/snark_example_circuit.rs"

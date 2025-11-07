@@ -7,7 +7,7 @@ use microlotus::{
         speedy_spartan::SpeedySpartanProver,
         speedy_spartan_ring_switched_basefold::SpeedySpartanRingSwitchedBasefold,
     },
-    compiler::circuit::{Circuit, example_circuit_log_k_4, example_circuit_log_k_8},
+    compiler::circuit::{Circuit, example_circuit_log_k_4, example_circuit_log_k_valid},
     pcs::{ring_switched_basefold::RingSwitchedBasefold, ring_switching::{lift_unpacked_mle_coeffs, pack_mle}},
 };
 
@@ -138,7 +138,7 @@ fn get_valid_d_values(log_k: usize) -> Vec<usize> {
 
 fn speedy_spartan_ring_switched_basefold_bench(c: &mut Criterion) {
     let circuit_log_k_4 = example_circuit_log_k_4::<F, K>();
-    let circuit_log_k_8 = example_circuit_log_k_8::<F, K>();
+    let circuit_log_k_8 = example_circuit_log_k_valid::<F, K>(8);
     
     let log_k_4 = circuit_log_k_4.A[0].len().ilog2() as usize;
     let log_k_8 = circuit_log_k_8.A[0].len().ilog2() as usize;

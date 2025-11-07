@@ -53,7 +53,7 @@ fn setup_swifft() -> (Vec<F>, Vec<F>, Vec<F>) {
 fn main() {
     let args = Args::parse();
 
-    let d = 1;
+    let d = 5;
     
     // swifft msg, output, and parameters to prove
     let (message, fixed_multipliers, expected_output) = setup_swifft();
@@ -85,6 +85,8 @@ fn main() {
             &encoding_scheme
         ).unwrap();
 
+    let _guard = tracing_profile::init_tracing().unwrap();
+    
     let _span = tracing::debug_span!("commit").entered();
 
     // Commit to witness
