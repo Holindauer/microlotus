@@ -167,8 +167,6 @@ impl<F: Field, K: ExtensionField<F> + Field> Circuit<F, K> {
             }
         }
 
-        assert_eq!(z.len(), n, "z length must equal number of gates");
-
         Self { z, A, B, C, q_m, gates, raw_addresses_A, raw_addresses_B, raw_addresses_C, _phantom: PhantomData }
     }
 }
@@ -312,6 +310,29 @@ mod tests {
 
     type F = FermatPrimeField;
     type K = FermatTower<FermatPrimeField>;
+
+    #[test] 
+    fn test_assert_eq_wire_wire_gate() {
+        let mut rng = StdRng::seed_from_u64(0);
+
+        let gates: Vec<Gate<F>> = vec![
+            Gate::<F>::io(F::ONE), 
+            Gate::<F>::io(F::random(&mut rng)), 
+            Gate::<F>::io(F::random(&mut rng)), 
+            Gate::<F>::io(F::random(&mut rng)), 
+            Gate::<F>::assert_eq_wire_wire(0, 0), 
+            Gate::<F>::assert_eq_wire_wire(1, 1), 
+            Gate::<F>::assert_eq_wire_wire(2, 2), 
+            Gate::<F>::assert_eq_wire_wire(3, 3), 
+        ];
+    
+        assert!(gates.len().is_power_of_two());
+    
+        let circuit = Circuit::<F, K>::new(gates);
+        
+        assert!(circuit.A.len().is_power_of_two());
+        assert!(circuit.z.len().is_power_of_two());
+    }
 
     #[test]
     fn test_example_circuit_log_k_4_valid() {

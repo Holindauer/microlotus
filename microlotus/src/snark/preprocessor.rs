@@ -61,8 +61,8 @@ where
 {
     let mut transcript = ProverTranscript::<K>::new(0u64);
 
-    let (A, B, C, q_m) = (circuit.A, circuit.B, circuit.C, circuit.q_m); 
-    let (m, n) = (A.len(), A[0].len());  // num constraints, num witness elms + io
+    let q_m = circuit.q_m; 
+    let (m, n) = (circuit.A.len(), circuit.A[0].len());  // num constraints, num witness elms + io
 
 
     let q_m_lifted = lift_unpacked_mle_coeffs(&q_m);
@@ -130,8 +130,8 @@ where
     let mut transcript = ProverTranscript::<K>::new(0u64);
 
     // get polynomials/matrices from arithmetized circuit
-    let (A, B, C, q_m) = (circuit.A, circuit.B, circuit.C, circuit.q_m); 
-    let (m, n) = (A.len(), A[0].len());  // num constraints, num witness elms + io
+    let q_m = circuit.q_m; 
+    let (m, n) = (circuit.A.len(), circuit.A[0].len());  // num constraints, num witness elms + io
 
     // Derive PCS arities for general-d
     let log_k = n.ilog2() as usize; 
