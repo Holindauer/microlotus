@@ -24,15 +24,7 @@ type K = FermatTower<F>;
 pub struct SWIFFT { c: CircuitDAG<F, K> }
 
 impl SWIFFT {
-    pub fn new(
-        input: Vec<F>,
-        output: Vec<F>,
-        fixed_multipliers: Vec<F>,
-        n: usize,  
-        m: usize, 
-        omega_n: F, 
-        omega_2n: F
-    ) -> Self {
+    pub fn new(input: Vec<F>, output: Vec<F>, fixed_multipliers: Vec<F>, n: usize, m: usize, omega_n: F, omega_2n: F) -> Self {
 
         let mut c = CircuitDAG::<F, K>::new();
 
@@ -60,7 +52,7 @@ impl SWIFFT {
         // final fixed multiplier step
         let computed_output = 
             SWIFFT::fixed_multiplier_step(
-                &mut c, &post_twiddle_input, &fixed_multipliers_wires, n, m);
+                &mut c, &post_twiddle_input, &fixed_multipliers_wires, n, m, zero);
         
         // verify output matches
         for i in 0..n {
@@ -96,14 +88,7 @@ impl SWIFFT {
         }
     }
 
-    fn twiddle_mul_step(
-        c: &mut CircuitDAG<F, K>, 
-        input: &Vec<Wire>, 
-        omega_2n: F,
-        m: usize, 
-        n: usize,
-        one: Wire
-    ) -> Vec<Wire> {
+    fn twiddle_mul_step(c: &mut CircuitDAG<F, K>, input: &Vec<Wire>, omega_2n: F, m: usize, n: usize, one: Wire) -> Vec<Wire> {
 
         // twiddle computation is computed from the input omega_2n wire
         let omega_2n_wire = c.input(omega_2n);
@@ -149,7 +134,8 @@ impl SWIFFT {
         input: &Vec<Wire>, 
         fixed_multipliers: &Vec<Wire>, 
         n: usize, 
-        m: usize
+        m: usize,
+        zero: Wire
     ) -> Vec<Wire> {
 
         // null init output wires
@@ -157,7 +143,7 @@ impl SWIFFT {
 
         // fixed multipliers
         for i in 0..n {
-            let mut acc = c.zero();
+            let mut acc = zero;
             for j in 0..m {
                 let idx = i * m + j;
                 let mul = c.mul(input[idx], fixed_multipliers[idx]);
