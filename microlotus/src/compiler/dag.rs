@@ -77,7 +77,7 @@ mod tests {
     type K = FermatTower<FermatPrimeField>;
 
     #[test]
-    fn test_circuit_dag_simple() {
+    fn test_circuit_dag_assert_eq_wire_const_valid() {
         
         let mut c = CircuitDAG::<F, K>::new();
 
@@ -92,7 +92,7 @@ mod tests {
     }
 
     #[test]
-    fn test_circuit_dag_false_asserts_fail() {
+    fn test_circuit_dag_assert_eq_wire_const_invalid() {
         
         let mut c = CircuitDAG::<F, K>::new();
 
@@ -104,5 +104,20 @@ mod tests {
         let circuit = c.build();
 
         assert!(!circuit_satisfiability_check_slow(&circuit));
+    }
+
+    #[test]
+    fn test_circuit_dag_assert_eq_wire_wire_valid() {
+        
+        let mut c = CircuitDAG::<F, K>::new();
+
+        let _one = c.one();
+        let _three = c.input(F::from(3));
+        let two = c.input(F::from(2));
+        c.assert_eq_wire_wire(two, two);
+ 
+        let circuit = c.build();
+
+        assert!(circuit_satisfiability_check_slow(&circuit));
     }
 }
