@@ -28,19 +28,18 @@ impl SWIFFT {
 
         let mut c = CircuitDAG::<F, K>::new();
 
+        // reusable wires
         let one = c.one();
         let zero = c.zero();
 
         let omega_n_wire = c.input(omega_n);
 
-        // add swifft input and output as constants of the circuit
-        let input_wires: Vec<Wire> = 
-            (0..input.len()).map(|i| c.input(input[i])).collect();
-
+        // commit inputs and fixed multipliers as constants
+        let input_wires: Vec<Wire> = (0..input.len()).map(|i| c.input(input[i])).collect();
         let fixed_multipliers_wires: Vec<Wire> = 
             (0..fixed_multipliers.len()).map(|i| c.input(fixed_multipliers[i])).collect();
 
-        // constrain input to a binary matrix
+        // constrain input message as a binary matrix
         SWIFFT::constrain_input_booleanity(&mut c, &input_wires, zero, one);
 
         // The first step of the SWIFFT compression function is to multiply the input by twiddle powers
@@ -63,18 +62,6 @@ impl SWIFFT {
     }
 
     pub fn compile(&mut self) -> Circuit<F, K> {
-
-        // TODO this should be adjusted, it is put here momentarily to enable circuit compilation while other infrastructure is developed
-        let target_log_k: usize = 15;
-        let target_gates: usize = 1 << target_log_k;
-
-        while self.n_gates() < target_gates {
-            self.c.zero();
-        }
-        while !self.n_gates().is_power_of_two() {
-            self.c.zero();
-        }
-
         self.c.build()
     }
 
@@ -217,7 +204,6 @@ mod tests {
         let mut swifft = SWIFFT::new(input, output, fixed_multipliers, N, M, OMEGA_N, OMEGA_2N);
         println!("\ngate count: {}\n", swifft.n_gates());
         let circuit = swifft.compile();
-        println!("\ntotal gates after padding: {}\n", swifft.n_gates());
         circuit_satisfiability_check_slow(&circuit)
     }
 
