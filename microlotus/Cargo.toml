@@ -41,6 +41,26 @@ name = "speedy_spartan_ring_switched_basefold"
 path = "benches/speedy_spartan_ring_switched_basefold.rs"
 harness = false
 
+[[bench]]
+name = "utils"
+path = "benches/utils.rs"
+harness = false
+
+[[bench]]
+name = "ring_switching"
+path = "benches/ring_switching.rs"
+harness = false
+
+[[bench]]
+name = "fermat_tower_field"
+path = "benches/fermat_tower_field.rs"
+harness = false
+
+[[bench]]
+name = "fermat_prime_field"
+path = "benches/fermat_prime_field.rs"
+harness = false
+
 [[example]]
 name = "ring_switched_basefold"
 path = "examples/pcs/ring_switched_basefold.rs"

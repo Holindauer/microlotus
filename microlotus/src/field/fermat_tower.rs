@@ -101,6 +101,10 @@ impl<SF: Field> ExtensionField<SF> for FermatTower<SF> {
     fn recombine_bases(bases: Vec<SF>) -> Self {
         Self { coeffs: bases.try_into().unwrap() }
     }
+
+    fn first_basis_element(&self) -> SF {
+        self.coeffs[0]  
+    }
 }
 
 impl<SF: Field> Neg for FermatTower<SF> {

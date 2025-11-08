@@ -14,4 +14,6 @@ pub trait ExtensionField<SF: Field>: Field {
 
     // recombines a vector of subfield elements into an extension field element
     fn recombine_bases(bases: Vec<SF>) -> Self;
+
+    fn first_basis_element(&self) -> SF;
 }

@@ -112,7 +112,7 @@ fn bench_speedy_spartan_basefold_verify(c: &mut Criterion, circuit: Circuit<F, K
             
             SpeedySpartanBasefold::<F, K, MT, Basefold<K, MT>>::verify_non_interactive(
                 preprocessed_circuit_clone,
- &mut verifier_transcript,
+                &mut verifier_transcript,
                 NUM_FRI_QUERIES,
                 &encoding_scheme,
             ).unwrap()

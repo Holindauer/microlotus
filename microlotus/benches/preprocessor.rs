@@ -87,13 +87,7 @@ fn preprocessor_bench(c: &mut Criterion) {
     
     let valid_d_values_for_log_k_4 = get_valid_d_values(log_k_4);
     let valid_d_values_for_log_k_8 = get_valid_d_values(log_k_8);
-    
-    // Benchmark circuit satisfiability check
-    bench_circuit_satisfiability_check_slow(c, circuit_log_k_4.clone(), "log_k_4");
-    bench_circuit_satisfiability_check_slow(c, circuit_log_k_8.clone(), "log_k_8");
-    bench_circuit_satisfiability_check_fast(c, circuit_log_k_4.clone(), "log_k_4");
-    bench_circuit_satisfiability_check_fast(c, circuit_log_k_8.clone(), "log_k_8");
-    
+
     for &d in &valid_d_values_for_log_k_4 {
         bench_preprocess_basefold(c, circuit_log_k_4.clone(), "log_k_4", d);
     }
@@ -106,6 +100,11 @@ fn preprocessor_bench(c: &mut Criterion) {
     for &d in &valid_d_values_for_log_k_8 {
         bench_preprocess_ring_switched_basefold(c, circuit_log_k_8.clone(), "log_k_8", d);
     }
+
+    bench_circuit_satisfiability_check_slow(c, circuit_log_k_4.clone(), "log_k_4");
+    bench_circuit_satisfiability_check_fast(c, circuit_log_k_4.clone(), "log_k_4");
+    bench_circuit_satisfiability_check_slow(c, circuit_log_k_8.clone(), "log_k_8");
+    bench_circuit_satisfiability_check_fast(c, circuit_log_k_8.clone(), "log_k_8");
 }
 
 criterion_group!(benches, preprocessor_bench);
