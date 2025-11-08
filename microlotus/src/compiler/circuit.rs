@@ -49,9 +49,9 @@ impl<F: Field, K: ExtensionField<F> + Field> Circuit<F, K> {
         let mut q_m = vec![F::ZERO; m];
         let mut z   = vec![F::ZERO; n];
 
-        let mut raw_addresses_A = vec![];
-        let mut raw_addresses_B = vec![];
-        let mut raw_addresses_C = vec![];
+        let mut raw_addresses_A = Vec::with_capacity(m);
+        let mut raw_addresses_B = Vec::with_capacity(m);
+        let mut raw_addresses_C = Vec::with_capacity(m);
 
         for (i, g) in gates.iter().enumerate() {
 
