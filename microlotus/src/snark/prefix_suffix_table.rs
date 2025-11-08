@@ -101,6 +101,171 @@ mod tests {
     }
 
 
+
+    #[test] 
+    fn test_prefix_suffix_table_logic_one_dimensional_one_hot_sumcheck() {
+        let two = F::ONE + F::ONE;
+
+        let mut rng = StdRng::seed_from_u64(0u64);
+        
+        let log_k = 4;
+        let k = 1 << log_k;
+
+        let dense_mle = (0..k).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
+
+        let indices = (0..k).map(|_| rng.random_range(0..k)).collect::<Vec<usize>>();
+
+        let mut interpolation_factors = vec![F::ONE; k];
+
+        let eval_point = (0..log_k).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
+
+        let rv = (0..k).map(|i| dense_mle[indices[i]]).collect::<Vec<F>>();
+        let eq_eval_point = tensor_expand(&eval_point);
+        let vM = inner_product(&eq_eval_point, &rv);
+
+        let mut claim = vM;
+        let mut fold_dense_mle = dense_mle.clone();
+
+        for k_bit_position in 0..log_k {
+
+            // round msg
+            let (mut g0, mut g1, mut g2) = (F::ZERO, F::ZERO, F::ZERO);
+            for j in 0..(k >> 1) { // t = original k in this case
+
+                let interp_factor_j = interpolation_factors[j];
+
+                let (mut z0, mut z1, mut z2) = (F::ZERO, F::ZERO, F::ZERO);
+
+                for k_idx in 0..(fold_dense_mle.len() >> 2) {
+                    let lo = k_idx * 2;
+                    let hi = lo + 1;
+
+                    let dense_lo = fold_dense_mle[lo];
+                    let dense_hi = fold_dense_mle[hi];
+
+                    z0 += dense_lo;
+                    z1 += dense_hi;
+                    z2 += dense_lo + two * (dense_hi - dense_lo);
+                }
+
+                g0 += interp_factor_j * z0;
+                g1 += interp_factor_j * z1;
+                g2 += interp_factor_j * z2;
+            }
+
+            // update interp factors
+            for (j, factor) in interpolation_factors.iter_mut().enumerate() {
+                *factor *= interp_factor_bit(j, k_bit_position, eval_point[k_bit_position]);
+            }
+
+            fold_mle_low_to_high(&mut fold_dense_mle, eval_point[k_bit_position]);
+
+            break;
+
+        }
+
+        // // verify interp factors work
+        // let mut acc = F::ZERO;
+        // for j in 0..k {
+        //     acc += dense_mle[indices[j]] * interpolation_factors[j];
+        // }
+
+        // assert_eq!(acc, vM);
+    }
+
+
+    // ! 
+    #[test]
+    fn test_prefix_suffix_table_logic_one_dimensional_one_hot_sumcheck_1() {
+        let mut rng = StdRng::seed_from_u64(0u64);
+        
+        let two = F::ONE + F::ONE;
+        let log_k = 4;
+        let k = 1 << log_k;
+    
+        // Dense table over addresses (the "Val" over k)
+        let dense_mle: Vec<F> = (0..k).map(|_| F::random(&mut rng)).collect();
+    
+        // For each cycle row j, pick a one-hot address index
+        let indices: Vec<usize> = (0..k).map(|_| rng.random_range(0..k)).collect();
+    
+        // rv(j) = Val(indices[j]) -- fixed in K-phase
+        let rv: Vec<F> = (0..k).map(|j| dense_mle[indices[j]]).collect();
+    
+        // Use log_k address "challenges" (just reusing name eval_point here)
+        let r_addr: Vec<F> = (0..log_k).map(|_| F::random(&mut rng)).collect();
+    
+        // eq_r_cycle(j) built from the same r_addr bits (toy setting)
+        let eq_eval_point = tensor_expand(&r_addr);
+        let vM = inner_product(&eq_eval_point, &rv); // reference
+    
+        // Invariant: claim should remain equal to Σ_j eq(j) * rv[j]
+        let mut claim = vM;
+    
+        // weights[j] = eq_r_cycle(j) * product of address factors for bits < i
+        let mut weights = eq_eval_point.clone();
+
+
+        let mut fold_dense_mle = dense_mle.clone();
+    
+        for i in 0..log_k {
+            let r = r_addr[i];
+            let mut s0 = F::ZERO;
+            let mut s1 = F::ZERO;
+
+            for j in 0..k {
+                let bit = ((indices[j] >> i) & 1) as u8; // address bit
+                let wj  = weights[j];
+                let vj  = rv[j];
+                if bit == 0 { s0 += wj * vj; } else { s1 += wj * vj; }
+            }
+
+            let g0 = s0;
+            let g1 = s1;
+            let g2 = (F::ONE - two) * s0 + two * s1;
+
+            // now the standard quadratic consistency:
+            claim = check_round_msg_consistency_quadratic(&[g0, g1, g2], claim, r);
+
+            // and update weights for next round:
+            let one_minus_r = F::ONE - r;
+            for j in 0..k {
+                let bit = ((indices[j] >> i) & 1) as u8;
+                weights[j] *= if bit == 0 { one_minus_r } else { r };
+            }
+
+            fold_mle_low_to_high(&mut fold_dense_mle, r);
+        }
+    
+        // At the end of K-phase, claim still equals Σ_j eq(j)*rv[j] (because we never changed rv or eq)
+        // assert_eq!(claim, vM);
+
+        #[inline(always)]
+        fn interp_factor_index<F: Field>(index: usize, eval_point: &[F]) -> F {
+            // eq_addr(index) = ∏_i ((1-r_i) if bit_i(index)=0 else r_i)
+            let mut acc = F::ONE;
+            for (i, &ri) in eval_point.iter().enumerate() {
+                let one_minus_ri = F::ONE - ri;
+                let bit = (index >> i) & 1;
+                acc *= if bit == 0 { one_minus_ri } else { ri };
+            }
+            acc
+        }
+
+        let expected = (0..k).fold(F::ZERO, |acc, j| {
+            acc + eq_eval_point[j] * rv[j] * interp_factor_index::<F>(indices[j], &r_addr)
+        });
+
+        assert_eq!(claim, expected);
+
+
+
+
+        
+    }
+    
+
+
     #[test]
     fn test_final_interpolation_factor_after_logk_rounds() {
         let mut rng = StdRng::seed_from_u64(0u64);
