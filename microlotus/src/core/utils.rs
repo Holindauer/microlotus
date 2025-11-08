@@ -129,7 +129,14 @@ pub fn serialize_field_elements<F: Field>(field_elements: &[F]) -> Vec<Vec<u8>> 
 #[inline(always)]
 pub fn flatten_matrix<F: Field>(matrix: &Vec<Vec<F>>) -> Vec<F> {
     profile!("flatten_matrix");
-    matrix.iter().flatten().cloned().collect()
+
+    // 1 allocation
+    let size_flat = matrix.iter().map(|row| row.len()).sum(); 
+    let mut flat = Vec::with_capacity(size_flat);
+
+    // fill w/ slices
+    for row in matrix { flat.extend(row); }
+    flat
 }
 
 #[inline(always)]
