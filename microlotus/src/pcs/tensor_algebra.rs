@@ -49,7 +49,7 @@ impl<SF: Field> TensorAlgebra<SF> {
         let mut m = vec![vec![SF::ZERO; n]; n];
         for i in 0..n {
             for j in 0..n {
-                m[j][i] = self.matrix[i][j].clone();
+                m[j][i] = self.matrix[i][j];
             }
         }
         Self { matrix: m }
