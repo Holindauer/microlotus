@@ -213,9 +213,11 @@ fn tensor_expand_seq<F: Field>(challenges: &[F]) -> Vec<F> {
     
     let mut eq_r = vec![F::ONE; 1 << challenges.len()];
     for i in 0..challenges.len() {
-        for h in 0..(1 << i) {
-            let temp = eq_r[h] * challenges[i];
-            eq_r[1 << i | h] = temp;
+        let challenge_i = challenges[i];
+        let shift = 1 << i; 
+        for h in 0..shift {
+            let temp = eq_r[h] * challenge_i;
+            eq_r[shift | h] = temp;
             eq_r[h] -= temp;
         }
     }
