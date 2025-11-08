@@ -34,8 +34,12 @@ where
     F: Field,
     K: Field + ExtensionField<F>,
 {
-    profile!("large_to_small_field_mle");
-    packed_mle.iter().flat_map(|&elm| K::basis_decompose(elm)).collect()
+    let expected_size = packed_mle.len() * (1 << K::LOG_DEGREE);
+    let mut result = Vec::with_capacity(expected_size);
+    for &elm in packed_mle {
+        result.extend(K::basis_decompose(elm));
+    }
+    result
 }
 
 /// lifts each coefficient of a small field multilinear extension to the large field
