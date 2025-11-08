@@ -10,22 +10,17 @@ type K = FermatTower<FermatPrimeField>;
 
 fn bench_pack_mle(c: &mut Criterion) {
     let mut rng = StdRng::seed_from_u64(0);
-    let sizes = [
-        1 << (K::LOG_DEGREE + 2),  // Multiple of extension degree
-        1 << (K::LOG_DEGREE + 3),
-        1 << (K::LOG_DEGREE + 4),
-        1 << (K::LOG_DEGREE + 5),
-    ];
-    
+
+    let sizes = [1 << (K::LOG_DEGREE + 2), 1 << (K::LOG_DEGREE + 3), 1 << (K::LOG_DEGREE + 4), 1 << (K::LOG_DEGREE + 5)];
+
     for &size in &sizes {
         let subfield_mle: Vec<F> = (0..size).map(|_| F::random(&mut rng)).collect();
-        
         c.bench_function(&format!("pack_mle_size{}", size), |bench| {
             bench.iter(|| pack_mle::<F, K>(&subfield_mle))
         });
     }
     
-    // Test non-multiple of extension degree
+    // non-multiple of extension degree
     let non_multiple_size = 20;
     let subfield_mle: Vec<F> = (0..non_multiple_size).map(|_| F::random(&mut rng)).collect();
     c.bench_function(&format!("pack_mle_size{}_non_multiple", non_multiple_size), |bench| {
@@ -35,9 +30,8 @@ fn bench_pack_mle(c: &mut Criterion) {
 
 fn bench_unpack_mle(c: &mut Criterion) {
     let mut rng = StdRng::seed_from_u64(0);
-    let packed_sizes = [4, 8, 16, 32];  // Number of packed elements
-    
-    for &packed_size in &packed_sizes {
+
+    for &packed_size in &[4, 8, 16, 32] {
         let packed_mle: Vec<K> = (0..packed_size).map(|_| K::random(&mut rng)).collect();
         
         c.bench_function(&format!("unpack_mle_packed_size{}", packed_size), |bench| {
@@ -48,9 +42,7 @@ fn bench_unpack_mle(c: &mut Criterion) {
 
 fn bench_lift_unpacked_mle_coeffs(c: &mut Criterion) {
     let mut rng = StdRng::seed_from_u64(0);
-    let sizes = [100, 1000, 10000, 100000];
-    
-    for &size in &sizes {
+    for &size in &[100, 1000, 10000, 100000] {
         let subfield_mle: Vec<F> = (0..size).map(|_| F::random(&mut rng)).collect();
         
         c.bench_function(&format!("lift_unpacked_mle_coeffs_size{}", size), |bench| {
@@ -61,9 +53,7 @@ fn bench_lift_unpacked_mle_coeffs(c: &mut Criterion) {
 
 fn bench_unlift_mle_coeffs(c: &mut Criterion) {
     let mut rng = StdRng::seed_from_u64(0);
-    let sizes = [100, 1000, 10000, 100000];
-    
-    for &size in &sizes {
+    for &size in &[100, 1000, 10000, 100000] {
         let lifted_mle: Vec<K> = (0..size).map(|_| K::random(&mut rng)).collect();
         
         c.bench_function(&format!("unlift_mle_coeffs_size{}", size), |bench| {
@@ -74,9 +64,7 @@ fn bench_unlift_mle_coeffs(c: &mut Criterion) {
 
 fn bench_lift_subfield_matrix_elements(c: &mut Criterion) {
     let mut rng = StdRng::seed_from_u64(0);
-    let sizes = [(4, 4), (8, 8), (16, 16), (32, 32)];
-    
-    for &(rows, cols) in &sizes {
+    for &(rows, cols) in &[(4, 4), (8, 8), (16, 16), (32, 32)] {
         let small_field_matrix: Vec<Vec<F>> = (0..rows)
             .map(|_| (0..cols).map(|_| F::random(&mut rng)).collect())
             .collect();
