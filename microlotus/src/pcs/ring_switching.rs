@@ -61,7 +61,7 @@ where
     K: Field + ExtensionField<F>,
 {
     profile!("unlift_large_to_small_field");
-    lifted_mle.iter().map(|&elm| K::basis_decompose(elm).next().unwrap()).collect()
+    lifted_mle.iter().map(|&elm| elm.first_basis_element()).collect()
 }
 
 /// lifts each coefficient of a small field multilinear extension to the large field

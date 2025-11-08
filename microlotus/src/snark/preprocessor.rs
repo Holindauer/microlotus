@@ -34,7 +34,6 @@ where
     pub raw_addresses_B: Vec<usize>,
     pub raw_addresses_C: Vec<usize>,
 
-
     pub m: usize,
     pub n: usize,
     pub d: usize,
@@ -63,7 +62,6 @@ where
 
     let q_m = circuit.q_m; 
     let (m, n) = (circuit.A.len(), circuit.A[0].len());  // num constraints, num witness elms + io
-
 
     let q_m_lifted = lift_unpacked_mle_coeffs(&q_m);
 

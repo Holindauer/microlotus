@@ -39,7 +39,7 @@ impl SWIFFT {
             (0..fixed_multipliers.len()).map(|i| c.input(fixed_multipliers[i])).collect();
 
         // constrain input message as a binary matrix
-        SWIFFT::constrain_input_booleanity(&mut c, &input_wires, zero, one);
+        SWIFFT::constrain_input_booleanity(&mut c, &input_wires, zero);
 
         // The first step of the SWIFFT compression function is to multiply the input by twiddle powers
         let mut post_twiddle_input = SWIFFT::twiddle_mul_step(&mut c, &input_wires, omega_2n, m, n, one);
@@ -64,7 +64,7 @@ impl SWIFFT {
 
     /// SWIFFT expects a binary NxM matrix. The circuit checks this by constraining
     /// each field element in the input by elm^2 - elm == 0
-    fn constrain_input_booleanity(c: &mut CircuitDAG<F, K>, input: &Vec<Wire>, zero: Wire, one: Wire) {
+    fn constrain_input_booleanity(c: &mut CircuitDAG<F, K>, input: &Vec<Wire>, zero: Wire) {
         for i in 0..input.len() {
             let squared = c.mul(input[i], input[i]);
             let diff = c.sub(squared, input[i]);
