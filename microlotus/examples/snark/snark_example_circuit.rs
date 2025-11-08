@@ -31,23 +31,19 @@ const RFC_SEED: u64 = 0;
 fn main() {
     let args = Args::parse();
 
-    let d = 4;
+    let d = 3;
 
     let _guard = tracing_profile::init_tracing().unwrap();
 
-    let compiled_circuit: Circuit<F, K> = example_circuit_log_k_valid::<F, K>(16);
+    let compiled_circuit: Circuit<F, K> = example_circuit_log_k_valid::<F, K>(9);
 
     // Calculate the packed dimensions for address poly
     let addr_flattened_len = compiled_circuit.A.len() * compiled_circuit.A[0].len(); 
     let addr_packed_len = addr_flattened_len / (1 << K::LOG_DEGREE); 
     let addr_packed_log_n = addr_packed_len.ilog2() as usize; 
 
-    let _span = tracing::debug_span!("init encoding scheme").entered();
-
     let encoding_scheme = RandomFoldableCode::new(addr_packed_log_n, args.inv_log_rate, RFC_SEED);
     
-    drop(_span);
-
     let _span = tracing::debug_span!("preprocess").entered();
     let mut preprocessed_circuit: PreprocessedCircuit<F, K, MT, RingSwitchedBasefold<F, K, MT>> = 
         preprocess_circuit_ring_switched_basefold::<F, K, MT, RingSwitchedBasefold<F, K, MT>>(
