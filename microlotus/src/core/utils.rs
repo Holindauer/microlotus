@@ -18,6 +18,7 @@ pub fn lerp<F: Field>(lo: F, hi: F, x: F) -> F {
     lo + x * (hi - lo) 
 }
 
+#[inline(always)]
 pub fn unit_vector<F: Field>(k: usize, index: usize) -> Vec<F> {
     profile!("unit_vector");
 
@@ -27,6 +28,7 @@ pub fn unit_vector<F: Field>(k: usize, index: usize) -> Vec<F> {
 }
 
 /// Kronecker/tensor product of two vectors.
+#[inline(always)]
 pub fn kronecker_product<F: Field>(a: &[F], b: &[F]) -> Vec<F> {
     profile!("kronecker_product");
 
@@ -38,6 +40,7 @@ pub fn kronecker_product<F: Field>(a: &[F], b: &[F]) -> Vec<F> {
 }
 
 /// n-ary kronecker product of vectors
+#[inline(always)]
 pub fn n_ary_kronecker_product<F: Field>(slices: &Vec<Vec<F>>) -> Vec<F> {
     profile!("n_ary_kronecker_product");
 
@@ -48,6 +51,7 @@ pub fn n_ary_kronecker_product<F: Field>(slices: &Vec<Vec<F>>) -> Vec<F> {
     acc
 }
 
+#[inline(always)]
 pub fn d_dimensional_one_hot<F: Field>(k_total: usize, d: usize, index: usize) -> Vec<Vec<F>> {
     profile!("d_dimensional_one_hot");
     
@@ -80,35 +84,49 @@ pub fn d_dimensional_one_hot<F: Field>(k_total: usize, d: usize, index: usize) -
 ///
 /// Along the first dimension of the returned matrix, at each i in 0..d, matrix[i] contains 
 /// an n x m matrix. The slice matrix[:, i, j] refers to the j-th one hot vector component 
-/// of the d-dimensional one hot vector for the i-th index.
+/// of the d-dimensional one hot vector for the i-th index. The kronecker product of these 
+/// slices will reconstruct the one hot vector for the overall index at the j'th cycle.
 pub fn d_dim_one_hot_matrix<F: Field>(indices: &[usize], k: usize, d: usize) -> Vec<Vec<Vec<F>>> {
     profile!("d_dim_one_hot_matrix");
 
-    assert!(k.is_power_of_two());
-    assert!(d > 0);
+    assert!(k.is_power_of_two() && d > 0);
 
-    let mut matrix: Vec<Vec<Vec<F>>> = vec![vec![vec![]; indices.len()]; d];
+    let bits_total = k.ilog2() as usize;
+    assert!(bits_total % d == 0);
+
+    let bits_per = bits_total / d;
+    let radix = 1usize << bits_per;
+    let mask = radix - 1;
+    let n = indices.len();
+
+    // allocate once
+    let mut out: Vec<Vec<Vec<F>>> = (0..d).map(|_| {
+        let mut rows = Vec::with_capacity(n);
+        rows.resize_with(n, || vec![F::ZERO; radix]);
+        rows
+    }).collect();
+
+    // Construct d dim one hot by setting a 1 in each slice, row, digit such that the kronecker 
+    // product method will reconstruct the one hot vector for the index.
     for (j, &idx) in indices.iter().enumerate() {
-        // create the d one hot vectors whose kronecker product is the 1d one hot for the index
-        let one_hot_slices = d_dimensional_one_hot::<F>(k, d, idx);
-
-        debug_assert_eq!(one_hot_slices[0].len(), 1 << (k.ilog2() as usize / d));
-
-        for i in 0..d { 
-            matrix[i][j] = one_hot_slices[i].clone(); 
+        let mut tmp = idx;
+        for r in (0..d).rev() {
+            let digit = tmp & mask;
+            out[r][j][digit] = F::ONE;
+            tmp >>= bits_per;
         }
     }
 
-    // shape is d x n x m
-    // m = 1 << (k.ilog2() as usize / d)
-    matrix 
+    out
 }
 
+#[inline(always)]
 pub fn serialize_field_elements<F: Field>(field_elements: &[F]) -> Vec<Vec<u8>> {
     field_elements.iter().map(|x| x.to_bytes()).collect()
 }
 
 // flattens an m x n matrix into a vector of length m*n
+#[inline(always)]
 pub fn flatten_matrix<F: Field>(matrix: &Vec<Vec<F>>) -> Vec<F> {
     profile!("flatten_matrix");
     matrix.iter().flatten().cloned().collect()
@@ -120,7 +138,7 @@ pub fn interpolate2<F: Field>(points: &[(F, F)], x: F) -> F {
     
     let (a0, a1) = points[0];
     let (b0, b1) = points[1];
-    assert!(a0 != b0);
+    debug_assert!(a0 != b0);
     a1 + (x - a0) * (b1 - a1) * (b0 - a0).invert()
 }
 
@@ -139,6 +157,7 @@ pub fn eq_r_eval<F: Field>(x: &[F], r: &[F]) -> F {
     acc
 }
 
+#[inline(always)]
 pub fn inner_product<F: Field>(a: &[F], b: &[F]) -> F {
     if cfg!(feature = "parallel") {
         inner_product_par(a, b)
@@ -152,7 +171,7 @@ pub fn inner_product<F: Field>(a: &[F], b: &[F]) -> F {
 fn inner_product_seq<F: Field>(a: &[F], b: &[F]) -> F {
     profile!("inner_product");
 
-    assert_eq!(a.len(), b.len());
+    debug_assert_eq!(a.len(), b.len());
     (0..a.len()).fold(F::ZERO, |acc, i| acc + a[i] * b[i])
 }
 
@@ -161,7 +180,7 @@ fn inner_product_seq<F: Field>(a: &[F], b: &[F]) -> F {
 fn inner_product_par<F: Field>(a: &[F], b: &[F]) -> F {
     profile!("inner_product_parallel");
     
-    assert_eq!(a.len(), b.len());
+   debug_assert_eq!(a.len(), b.len());
     a.par_iter()
         .zip(b.par_iter())
         .map(|(&ai, &bi)| {
@@ -171,7 +190,7 @@ fn inner_product_par<F: Field>(a: &[F], b: &[F]) -> F {
         .reduce(|| F::ZERO, |acc, x| acc + x)
 }
 
-
+#[inline(always)]
 pub fn tensor_expand<F: Field>(challenges: &[F]) -> Vec<F> {
     if cfg!(feature = "parallel") {
         tensor_expand_par(challenges)
@@ -220,6 +239,7 @@ fn tensor_expand_par<F: Field + Send + Sync>(challenges: &[F]) -> Vec<F> {
     eq_r
 }
 
+#[inline(always)]
 pub fn fold_mle_low_to_high<F: Field>(mle: &mut Vec<F>, challenge: F) {
     if cfg!(feature = "parallel") {
         fold_mle_low_to_high_inplace_par(mle, challenge);
@@ -262,6 +282,7 @@ fn fold_mle_low_to_high_inplace_par<F: Field>(mle: &mut Vec<F>, challenge: F) {
     *mle = folded_coeffs;
 }
 
+#[inline(always)]
 pub fn fold_mle_high_to_low<F: Field>(mle: &mut Vec<F>, challenge: F) {
     if cfg!(feature = "parallel") {
         fold_mle_high_to_low_par(mle, challenge);
@@ -307,7 +328,7 @@ fn fold_mle_high_to_low_par<F: Field>(mle: &mut Vec<F>, challenge: F) {
     mle.truncate(n_half);
 }
 
-
+#[inline(always)]
 pub fn fold_codeword_high_to_low<F: Field>(
     values: &mut Vec<F>,
     challenge: F,
@@ -322,6 +343,7 @@ pub fn fold_codeword_high_to_low<F: Field>(
     }
 }
 
+#[inline(always)]
 fn fold_codeword_high_to_low_seq<F: Field>(
     values: &mut Vec<F>,
     challenge: F,
@@ -351,6 +373,7 @@ fn fold_codeword_high_to_low_seq<F: Field>(
 }
 
 /// Multi-threaded version of fold_codeword_high_to_low_seq
+#[inline(always)]
 fn fold_codeword_high_to_low_par<F: Field>(
     values: &mut Vec<F>,
     challenge: F,
