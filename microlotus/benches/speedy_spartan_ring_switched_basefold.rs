@@ -139,13 +139,16 @@ fn get_valid_d_values(log_k: usize) -> Vec<usize> {
 fn speedy_spartan_ring_switched_basefold_bench(c: &mut Criterion) {
     let circuit_log_k_4 = example_circuit_log_k_4::<F, K>();
     let circuit_log_k_8 = example_circuit_log_k_valid::<F, K>(8);
+    let circuit_log_k_10 = example_circuit_log_k_valid::<F, K>(10);
     
     let log_k_4 = circuit_log_k_4.A[0].len().ilog2() as usize;
     let log_k_8 = circuit_log_k_8.A[0].len().ilog2() as usize;
-    
+    let log_k_10 = circuit_log_k_10.A[0].len().ilog2() as usize;
+
     let valid_d_values_for_log_k_4 = get_valid_d_values(log_k_4);
     let valid_d_values_for_log_k_8 = get_valid_d_values(log_k_8);
-    
+    let valid_d_values_for_log_k_10 = get_valid_d_values(log_k_10);
+
     for &d in &valid_d_values_for_log_k_4 {
         bench_speedy_spartan_ring_switched_basefold_commit(c, circuit_log_k_4.clone(), "log_k_4", d);
         bench_speedy_spartan_ring_switched_basefold_prove(c, circuit_log_k_4.clone(), "log_k_4", d);
@@ -155,6 +158,11 @@ fn speedy_spartan_ring_switched_basefold_bench(c: &mut Criterion) {
         bench_speedy_spartan_ring_switched_basefold_commit(c, circuit_log_k_8.clone(), "log_k_8", d);
         bench_speedy_spartan_ring_switched_basefold_prove(c, circuit_log_k_8.clone(), "log_k_8", d);
         bench_speedy_spartan_ring_switched_basefold_verify(c, circuit_log_k_8.clone(), "log_k_8", d);
+    }
+    for &d in &valid_d_values_for_log_k_10 {
+        bench_speedy_spartan_ring_switched_basefold_commit(c, circuit_log_k_10.clone(), "log_k_10", d);
+        bench_speedy_spartan_ring_switched_basefold_prove(c, circuit_log_k_10.clone(), "log_k_10", d);
+        bench_speedy_spartan_ring_switched_basefold_verify(c, circuit_log_k_10.clone(), "log_k_10", d);
     }
 }
 
