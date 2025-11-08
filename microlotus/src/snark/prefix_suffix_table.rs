@@ -2,7 +2,7 @@
 #[allow(non_snake_case)]
 #[cfg(test)]
 mod tests {
-    use rand::{rngs::StdRng, SeedableRng};
+    use rand::{rngs::StdRng, SeedableRng, Rng};
     use crate::{
         field::{fermat::FermatPrimeField, fermat_tower::FermatTower, field::Field},
         compiler::circuit::{example_circuit_log_k_valid},
@@ -14,6 +14,140 @@ mod tests {
     type F = FermatPrimeField;
     type K = FermatTower<FermatPrimeField>;
 
+    /// This data structure is what makes the shout general d sumcheck fast. It leverages the fact 
+    /// that the address polynomials are highly structured one hot matrices. In the shout read check, 
+    /// the z vector is the only truly dense polynomial, the others have sparse representations.
+    /// And not only that, but in dense representation, the address polynomials are entirely 1 or 0 
+    /// in terms of their elements. This means that the folding of the eq_r_cycle and address polynomial
+    /// is subjection to optimization using the sparse-dense sumcheck technique from generalized lasso.
+    /// 
+    /// To illustrate this, the information necessary to create eq_r_cycle * \prod_d addr_M_d is only
+    /// r_cycle and the indices that were used to form the one hot matrix M_d. And because M_d is one 
+    /// hot, it only really selects indices from eq_r_cycle related using the indices of M_d. Because
+    /// of this, the summation of eq_r_cycle * \prod_d addr_M_d can be computed succinctly by carefully
+    /// selecting out only the necessary multiplications and additions to make based on the indices and 
+    /// the point r_cycle. This is somewhat complicated by the fact that we are also folding these polynomials
+    /// across rounds. This means that as we progess in rounds, we continue to bind the free variables of 
+    /// these sparse polynomials w/ linear inerpolations. To account for this, while also leveraging the
+    /// sparsity, we can iteratively build up the dense component corresponding to the bound suffix of 
+    /// variable across rounds, and perform the prefix sum computation sparsely.
+    pub struct PrefixSuffixTable<F: Field> {
+        pub raw_indices: Vec<usize>,  // these are the indices which form addr_M_d
+        pub dense_prefix: Vec<F>,
+        pub current_bit: usize,
+        pub bits_per_chunk: usize,
+    }
+
+    impl<F: Field> PrefixSuffixTable<F> {
+
+        /// the dense prefix begins as the eq_r polynomial, which is constant across a j in the first log_k rounds of shout
+        pub fn new(raw_indices: Vec<usize>, eq_r: Vec<F>, log_k: usize, d: usize) -> Self {
+            let bits_per_chunk = log_k / d;
+            Self { raw_indices, dense_prefix: eq_r, current_bit: 0, bits_per_chunk }
+        }
+
+        pub fn update() {
+
+        }
+    }
+
+
+    // determines the interpolation factor of an index at a given bit position
+    #[inline(always)]
+    pub fn interp_factor_bit<F: Field>(index: usize, bit_position: usize, r: F) -> F {
+        let one_minus_r = F::ONE - r;
+        if ((index >> bit_position) & 1) == 0 { one_minus_r } else { r }
+    }
+
+
+    #[test] 
+    fn test_prefix_suffix_table_logic_one_dimensional_one_hot() {
+
+        let mut rng = StdRng::seed_from_u64(0u64);
+        
+        let log_k = 4;
+        let k = 1 << log_k;
+
+        // let d = 2;
+        // let bits_per_chunk = log_k / d;
+        // assert!(log_k % d == 0);
+
+        let dense_mle = (0..k).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
+
+        let indices = (0..k).map(|_| rng.random_range(0..k)).collect::<Vec<usize>>();
+
+        let mut interpolation_factors = vec![F::ONE; k];
+
+        let eval_point = (0..log_k).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
+
+        let rv = (0..k).map(|i| dense_mle[indices[i]]).collect::<Vec<F>>();
+        let eq_eval_point = tensor_expand(&eval_point);
+        let vM = inner_product(&eq_eval_point, &rv);
+
+        // build the interp factors as eq_r_cycle(j)
+        for k_bit_position in 0..log_k {
+            for (j, factor) in interpolation_factors.iter_mut().enumerate() {
+                *factor *= interp_factor_bit(j, k_bit_position, eval_point[k_bit_position]);
+            }
+        }
+
+        // verify interp factors work
+        let mut acc = F::ZERO;
+        for j in 0..k {
+            acc += dense_mle[indices[j]] * interpolation_factors[j];
+        }
+
+        assert_eq!(acc, vM);
+    }
+
+
+    #[test]
+    fn test_final_interpolation_factor_after_logk_rounds() {
+        let mut rng = StdRng::seed_from_u64(0u64);
+        
+        let log_k = 4;
+        let k = 1 << log_k;
+
+        let indices = (0..k).map(|_| rng.random_range(0..k)).collect::<Vec<usize>>();
+        let eval_point = (0..log_k).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
+
+        let mut interpolation_factors = vec![F::ONE; k];
+
+        for k_bit_position in 0..log_k {
+
+            // determine the interpolation factor of the read address at cycle i for the the i'th element of the eval point.
+            for (j, factor) in interpolation_factors.iter_mut().enumerate() {
+                *factor *= interp_factor_bit(indices[j], k_bit_position, eval_point[k_bit_position]);
+            }
+        }
+
+        // expected factor for an index = prod_i interp_factor_bit(index, i, r_i)
+        for j in 0..k {
+            let mut expected = F::ONE;
+            for i in 0..log_k {
+                expected *= interp_factor_bit::<F>(indices[j], i, eval_point[i]);
+            }
+            assert_eq!(interpolation_factors[j], expected);
+        }
+    }
+
+    #[test]
+    fn test_prefix_suffix_table() {
+        let mut rng = StdRng::seed_from_u64(0u64);
+
+        let c = example_circuit_log_k_valid::<F, K>(8);
+        let log_k = c.A[0].len().ilog2() as usize;
+        let indices = c.raw_addresses_A;
+        let k = c.A[0].len();
+        let d = 4;
+
+        let M_d: Vec<Vec<Vec<F>>> = d_dim_one_hot_matrix::<F>(&indices, k, d);
+
+        let r = (0..log_k).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
+        let eq_r = tensor_expand(&r);
+
+        let mut prefix_suffix_table = PrefixSuffixTable::<F>::new(indices, eq_r, log_k, d);
+    }
 
     /// Computes the round message for the first log_k rounds of SHOUT.
     /// 
@@ -156,8 +290,6 @@ mod tests {
         [g0, g1, g2]
     }
 
-
-
     #[test]
     fn test_expanding_table() {
         let mut rng = StdRng::seed_from_u64(0u64);
@@ -175,6 +307,7 @@ mod tests {
         // d-chunked address polynomials
         let M_d = d_dim_one_hot_matrix::<F>(&raw, k, d);
         let addr_M_d = (0..d).map(|i| flatten_matrix(&M_d[i])).collect::<Vec<Vec<F>>>();
+
 
         // r_cycle and eval claim
         let r_cycle = (0..log_t).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
@@ -272,4 +405,30 @@ mod tests {
 
         assert_eq!(claim, eq_r_at_r_cycle * addr_M_openings_product * z_opening);
     }
+
+    #[test]
+    fn test_d_dim_one_hot_booleanity() {
+        let c = example_circuit_log_k_valid::<F, K>(8);
+        let raw = c.raw_addresses_A;
+        let k = c.A[0].len();
+        let d = 4;
+
+        let M_d: Vec<Vec<Vec<F>>> = d_dim_one_hot_matrix::<F>(&raw, k, d);
+
+        for M_i in M_d {     // Vec<Vec<F>>
+            for row in M_i { // Vec<F>
+
+                // check one hotness of each row
+                let mut one_hot_count = 0;
+                for component in row {
+                    if component == F::ONE {
+                        one_hot_count += 1;
+                    }
+                }
+                assert_eq!(one_hot_count, 1);
+            }
+        }
+    }
+
+
 }
