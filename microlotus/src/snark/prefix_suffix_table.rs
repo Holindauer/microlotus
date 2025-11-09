@@ -58,9 +58,10 @@ mod tests {
             }
         }
 
-        // Maintain per-chunk and "done" prefixes
+        // Maintain per-chunk (address polynomial only) and fixed k_i vars prefixes.
+        // Seed the fixed prefix with eq_r_cycle so we don't multiply eq in the hot loop.
         let mut prefix_weights_chunk: Vec<Vec<F>> = vec![vec![F::ONE; t]; d];
-        let mut prefix_wrights_fixed: Vec<F> = vec![F::ONE; t];
+        let mut prefix_fixed: Vec<F> = eq_r_cycle.clone();
 
         // We must also still fold the val poly, addr_M_d poly, and eq_r_cycle, independently.
         // However, in the initial log_k rounds, we do not compute the round msg from them.
@@ -97,7 +98,7 @@ mod tests {
 
                 let bit = (idx_chunk[bit_chunk_idx][j] >> bit_position_in_chunk) & 1;
 
-                let prefix_weight_j = fold_eq_r_cycle[j] * prefix_wrights_fixed[j] * prefix_weights_chunk[bit_chunk_idx][j];
+                let prefix_weight_j = prefix_fixed[j] * prefix_weights_chunk[bit_chunk_idx][j];
 
                 if bit == 0 { 
                     g0 += prefix_weight_j * z0; 
@@ -132,7 +133,7 @@ mod tests {
             // if var chunk complete, roll into prefix weights for the fixed variables
             if bit_position_in_chunk + 1 == bits_per_chunk {
                 for j in 0..t {
-                    prefix_wrights_fixed[j] *= prefix_weights_chunk[bit_chunk_idx][j];
+                    prefix_fixed[j] *= prefix_weights_chunk[bit_chunk_idx][j];
                     prefix_weights_chunk[bit_chunk_idx][j] = F::ONE;
                 }
             }
