@@ -391,40 +391,34 @@ mod tests {
 
     #[test]
     fn test_batched_shout_d_eq_1_valid() { 
-        let d = 1;
-        run_shout_read_check_batched(d, true); 
+        run_shout_read_check_batched(1, true); 
     }
 
     #[test]
     fn test_batched_shout_d_eq_2_valid() { 
-        let d = 2;
-        run_shout_read_check_batched(d, true); 
+        run_shout_read_check_batched(2, true); 
     }
 
     #[test]
     fn test_batched_shout_d_eq_4_valid() { 
-        let d = 4;
-        run_shout_read_check_batched(d, true); 
+        run_shout_read_check_batched(4, true); 
     }
 
     #[test]
     #[should_panic]
     fn test_batched_shout_d_eq_1_invalid() { 
-        let d = 1;
-        run_shout_read_check_batched(d, false); 
+        run_shout_read_check_batched(1, false); 
     }
 
     #[test]
     #[should_panic]
     fn test_batched_shout_d_eq_2_invalid() { 
-        let d = 2;
-        run_shout_read_check_batched(d, false); 
+        run_shout_read_check_batched(2, false); 
     }
 
     #[test]
     #[should_panic]
     fn test_batched_shout_d_eq_4_invalid() { 
-        let d = 4;
-        run_shout_read_check_batched(d, false); 
+        run_shout_read_check_batched(4, false); 
     }
 }

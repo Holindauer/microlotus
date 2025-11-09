@@ -3,7 +3,7 @@ use crate::{
     sumcheck::sumcheck::check_round_msg_consistency_quartic,
     core::{transcript::{ProverTranscript, VerifierTranscript}, utils::{Error, tensor_expand, fold_mle_low_to_high, inner_product, lerp, eq_r_eval}},
     iopp::{merkle_tree::{MerkleTree, KeccakDigest}, random_foldable_code::RandomFoldableCode},
-    snark::{shout_batched_general_d::SHOUTReadCheckGeneralDBatched, preprocessor::PreprocessedCircuit},
+    snark::{shout_batched::SHOUTReadCheckBatched, preprocessor::PreprocessedCircuit},
     pcs::pcs::PCSProver,
     profile,
 };
@@ -136,8 +136,10 @@ where
         transcript.write_field_elm(zC[0]); // vC <- ~zC(r)
 
         // Next, engage in SHOUT protocol for read checking
-        let shout_batched = SHOUTReadCheckGeneralDBatched::new(
-            c.addr_A_d.clone(), c.addr_B_d.clone(), c.addr_C_d.clone(), s_prime, s, witness.clone(), zA[0], zB[0], zC[0], r_cycle, d
+        let shout_batched = SHOUTReadCheckBatched::new(
+            c.addr_A_d.clone(), c.addr_B_d.clone(), c.addr_C_d.clone(), 
+            c.raw_addresses_A.clone(), c.raw_addresses_B.clone(), c.raw_addresses_C.clone(), 
+            s_prime, s, witness.clone(), zA[0], zB[0], zC[0], r_cycle, d
         );
 
         // addr polynomials opened at (r_addr, r_cycle), witness opened at r_addr
@@ -220,7 +222,7 @@ where
 
         // Perform shout read checking for each matrix M
         let (claim, r_address, r_cycle_prime, batching_scalars) = 
-            SHOUTReadCheckGeneralDBatched::verify_non_interactive(s_prime, s, vA, vB, vC, transcript)?;
+            SHOUTReadCheckBatched::verify_non_interactive(s_prime, s, vA, vB, vC, transcript)?;
 
         // Verify openings
         let z_opening = Self::verify_opening(
