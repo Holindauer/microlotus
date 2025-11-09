@@ -2,12 +2,59 @@ use rand::{rngs::StdRng, SeedableRng, Rng};
 use crate::{
     field::{fermat::FermatPrimeField, fermat_tower::FermatTower, field::Field},
     compiler::circuit::{example_circuit_log_k_valid},
-    core::{utils::{fold_mle_low_to_high, d_dim_one_hot_matrix, flatten_matrix, tensor_expand, inner_product, eq_r_eval, lerp}, transcript::{ProverTranscript, VerifierTranscript}},
+    core::{utils::{fold_mle_low_to_high, d_dim_one_hot_matrix, flatten_matrix, tensor_expand, inner_product, eq_r_eval, lerp, Error}, transcript::{ProverTranscript, VerifierTranscript}},
     snark::{shout_general_d::{ShoutReadCheckGeneralD}, speedy_spartan::{r_address_chunks_lsb}},
     sumcheck::sumcheck::{check_round_msg_consistency_quadratic, check_round_msg_consistency_deg_generic},
     profile,
 };
 
+pub struct PrefixSuffixTable<F: Field> {
+    pub prefix_weights_free: Vec<Vec<F>>,
+    pub prefix_weights_fixed: Vec<F>,
+    pub indices: Vec<usize>,
+    pub idx_chunks: Vec<Vec<usize>>,
+    pub t: usize,
+    pub d: usize,
+    pub bits_per_chunk: usize
+}
+
+impl <F: Field> PrefixSuffixTable<F> {
+    pub fn new(eq_r_cycle: Vec<F>, indices: Vec<usize>, t: usize, d: usize, log_k: usize) -> Self {
+
+        // Maintain per-chunk (address polynomial only) and fixed k_i vars prefixes.
+        // Seed the fixed prefix with eq_r_cycle so we don't multiply eq in the hot loop.
+        let prefix_weights_free: Vec<Vec<F>> = vec![vec![F::ONE; t]; d];
+        let prefix_weights_fixed: Vec<F> = eq_r_cycle.clone();
+
+        let bits_per_chunk = log_k / d;
+        let mask = (1usize << bits_per_chunk) - 1;
+
+        // d dimensional idx chunks
+        let mut idx_chunks: Vec<Vec<usize>> = vec![vec![0; t]; d]; // [b_lsb][j]
+        for j in 0..t {
+            for b_lsb in 0..d {
+                idx_chunks[b_lsb][j] = (indices[j] >> (b_lsb * bits_per_chunk)) & mask;
+            }
+        }
+
+        Self { prefix_weights_free, prefix_weights_fixed, indices, idx_chunks, t, d, bits_per_chunk }
+    }
+
+    pub fn update(&mut self, r: F, bit_chunk_idx: usize, bit_position_in_chunk: usize) {
+        let one_minus_r = F::ONE - r;
+        for j in 0..self.t {
+            let bit = (self.idx_chunks[bit_chunk_idx][j] >> bit_position_in_chunk) & 1;
+            self.prefix_weights_free[bit_chunk_idx][j] *= if bit == 0 { one_minus_r } else { r };
+        }
+    }
+
+    pub fn roll_into_fixed_prefix_weights(&mut self, bit_chunk_idx: usize) {
+        for j in 0..self.t {
+            self.prefix_weights_fixed[j] *= self.prefix_weights_free[bit_chunk_idx][j];
+            self.prefix_weights_free[bit_chunk_idx][j] = F::ONE;
+        }
+    }
+}
 
 /// Shout prover for general d
 #[allow(non_snake_case)]
@@ -29,10 +76,9 @@ impl <F: Field> ShoutReadCheck<F> {
     }
 
     /// prove SHOUT w/ general d
-    pub fn prove_non_interactive(self, transcript: &mut ProverTranscript<F>
-    ) {
-    // ) -> Result<(F, Vec<F>, Vec<F>), Error> {
-//         profile!("ShoutReadCheckGeneralD::prove_non_interactive");
+    pub fn prove_non_interactive(self, transcript: &mut ProverTranscript<F>) {
+    // -> Result<(F, Vec<F>, Vec<F>), Error> {
+        profile!("ShoutReadCheckGeneralD::prove_non_interactive");
         
 //         // polynomials to fold
 //         let (mut fold_val, mut fold_addr_M_d, mut fold_eq_r_cycle) = 
@@ -99,43 +145,38 @@ impl <F: Field> ShoutReadCheck<F> {
 //         }
 
 //         Ok((claim, r_address, r_cycle_prime))
-//     }
+    }
 
-//     // Verifies the provers sumcheck proof. Openings must be proven on top of this to verify the sumcheck reduction.
-//     pub fn verify_non_interactive(eval_claim: F, log_k: usize, log_t: usize, transcript: &mut VerifierTranscript<F>) -> Result<(F, Vec<F>, Vec<F>), Error> {
-//         profile!("ShoutReadCheckGeneralD::verify_non_interactive");
+    // Verifies the provers sumcheck proof. Openings must be proven on top of this to verify the sumcheck reduction.
+    pub fn verify_non_interactive(eval_claim: F, log_k: usize, log_t: usize, transcript: &mut VerifierTranscript<F>) -> Result<(F, Vec<F>, Vec<F>), Error> {
+        profile!("ShoutReadCheckGeneralD::verify_non_interactive");
         
-//         let mut r_address = Vec::with_capacity(log_k);
-//         let mut r_cycle_prime = Vec::with_capacity(log_t);
-//         let mut claim = eval_claim;
+        let mut r_address = Vec::with_capacity(log_k);
+        let mut r_cycle_prime = Vec::with_capacity(log_t);
+        let mut claim = eval_claim;
 
-//         for _ in 0..log_k {
-//             let round_msg = transcript.read_field_vec();
-//             r_address.push(transcript.sample_field_vector(1)[0]);
-//             claim = check_round_msg_consistency_quadratic(&round_msg, claim, *r_address.last().unwrap());
-//         }
-//         for _ in 0..log_t {
-//             let round_msg = transcript.read_field_vec();
-//             r_cycle_prime.push(transcript.sample_field_vector(1)[0]);
-//             claim = check_round_msg_consistency_deg_generic(&round_msg, claim, *r_cycle_prime.last().unwrap());
-//         }
+        for _ in 0..log_k {
+            let round_msg = transcript.read_field_vec();
+            r_address.push(transcript.sample_field_vector(1)[0]);
+            claim = check_round_msg_consistency_quadratic(&round_msg, claim, *r_address.last().unwrap());
+        }
+        for _ in 0..log_t {
+            let round_msg = transcript.read_field_vec();
+            r_cycle_prime.push(transcript.sample_field_vector(1)[0]);
+            claim = check_round_msg_consistency_deg_generic(&round_msg, claim, *r_cycle_prime.last().unwrap());
+        }
 
-//         Ok((claim, r_address, r_cycle_prime))
+        Ok((claim, r_address, r_cycle_prime))
     }
 
 
     #[inline(always)]
     fn round_message_k_variables(
         val: &Vec<F>, 
-        idx_chunk: &Vec<Vec<usize>>, 
-        prefix_fixed: &Vec<F>, 
-        prefix_weights_chunk: &Vec<Vec<F>>, 
+        prefix_suffix_table: &PrefixSuffixTable<F>,
         bit_chunk_idx: usize, 
         bit_position_in_chunk: usize, 
         i_global: usize, 
-        d: usize, 
-        bits_per_chunk: usize, 
-        t: usize
     ) -> [F; 3] {
         
         let two = F::ONE + F::ONE;
@@ -143,13 +184,13 @@ impl <F: Field> ShoutReadCheck<F> {
         
         // compute round msg
         let (mut g0, mut g1, mut g2) = (F::ZERO, F::ZERO, F::ZERO);
-        for j in 0..t {
+        for j in 0..prefix_suffix_table.t {
             // reconstruct full index from LSB-first chunk indices
             // idx_chunk[b][j] is the value of chunk b (LSB-first) for row j
             let u = {
                 let mut full_idx = 0usize;
-                for b_lsb in 0..d {
-                    full_idx |= idx_chunk[b_lsb][j] << (b_lsb * bits_per_chunk);
+                for b_lsb in 0..prefix_suffix_table.d {
+                    full_idx |= prefix_suffix_table.idx_chunks[b_lsb][j] << (b_lsb * prefix_suffix_table.bits_per_chunk);
                 }
                 full_idx >> i_global
             };
@@ -158,9 +199,9 @@ impl <F: Field> ShoutReadCheck<F> {
             let z0 = val[base];
             let z1 = val[base + 1];
 
-            let bit = (idx_chunk[bit_chunk_idx][j] >> bit_position_in_chunk) & 1;
+            let bit = (prefix_suffix_table.idx_chunks[bit_chunk_idx][j] >> bit_position_in_chunk) & 1;
 
-            let prefix_weight_j = prefix_fixed[j] * prefix_weights_chunk[bit_chunk_idx][j];
+            let prefix_weight_j = prefix_suffix_table.prefix_weights_fixed[j] * prefix_suffix_table.prefix_weights_free[bit_chunk_idx][j];
 
             if bit == 0 { 
                 g0 += prefix_weight_j * z0; 
@@ -237,23 +278,22 @@ impl <F: Field> ShoutReadCheck<F> {
         }
         *v = out;
     }
-}
 
-#[allow(non_snake_case)]
-pub fn validate_openings_d_log_k<F: Field>(
-    final_sumcheck_claim: F,
-    val_opening: F, 
-    addr_M_d_openings: &Vec<F>,
-    r_cycle: &Vec<F>, 
-    r_cycle_prime: &Vec<F>, 
-) {
-    profile!("validate_openings_d_log_k");
-    
-    let d = addr_M_d_openings.len();
-    let rae_prod = (0..d).fold(F::ONE, |acc, i| acc * addr_M_d_openings[i]);
-    let eq_r_cycle_opening = eq_r_eval(&r_cycle, &r_cycle_prime);
+    pub fn validate_openings_d_log_k(
+        final_sumcheck_claim: F,
+        val_opening: F, 
+        addr_M_d_openings: &Vec<F>,
+        r_cycle: &Vec<F>, 
+        r_cycle_prime: &Vec<F>, 
+    ) {
+        profile!("validate_openings_d_log_k");
+        
+        let d = addr_M_d_openings.len();
+        let rae_prod = (0..d).fold(F::ONE, |acc, i| acc * addr_M_d_openings[i]);
+        let eq_r_cycle_opening = eq_r_eval(&r_cycle, &r_cycle_prime);
 
-    assert_eq!(val_opening * rae_prod * eq_r_cycle_opening, final_sumcheck_claim);
+        assert_eq!(val_opening * rae_prod * eq_r_cycle_opening, final_sumcheck_claim);
+    }
 }
 
 #[allow(non_snake_case)]
@@ -308,17 +348,9 @@ mod tests {
         let bits_per_chunk = log_k / d;
         let mask = (1usize << bits_per_chunk) - 1;
 
-        let mut idx_chunk: Vec<Vec<usize>> = vec![vec![0; t]; d]; // [b_lsb][j]
-        for j in 0..t {
-            for b_lsb in 0..d {
-                idx_chunk[b_lsb][j] = (indices[j] >> (b_lsb * bits_per_chunk)) & mask;
-            }
-        }
-
         // Maintain per-chunk (address polynomial only) and fixed k_i vars prefixes.
         // Seed the fixed prefix with eq_r_cycle so we don't multiply eq in the hot loop.
-        let mut prefix_weights_chunk: Vec<Vec<F>> = vec![vec![F::ONE; t]; d];
-        let mut prefix_fixed: Vec<F> = eq_r_cycle.clone();
+        let mut prefix_suffix_table = PrefixSuffixTable::new(eq_r_cycle.clone(), indices, t, d, log_k);
 
         // We must also still fold the val poly, addr_M_d poly, and eq_r_cycle, independently.
         // However, in the initial log_k rounds, we do not compute the round msg from them.
@@ -329,47 +361,27 @@ mod tests {
         // set initial sumcheck claim
         let mut claim = vM;
         
-        for i_global in 0..log_k {
-            let one_minus_r = F::ONE - r_address[i_global];
+        for k_idx in 0..log_k {
             
-            let bit_chunk_idx = i_global / bits_per_chunk;
-            let bit_position_in_chunk = i_global % bits_per_chunk;
+            let bit_chunk_idx = k_idx / bits_per_chunk;
+            let bit_position_in_chunk = k_idx % bits_per_chunk;
 
             let g = ShoutReadCheck::round_message_k_variables(
-                &fold_val, 
-                &idx_chunk,
-                &prefix_fixed, 
-                &prefix_weights_chunk, 
-                bit_chunk_idx, 
-                bit_position_in_chunk, 
-                i_global, 
-                d, 
-                bits_per_chunk, 
-                t
-            );
+                &fold_val, &prefix_suffix_table, bit_chunk_idx, bit_position_in_chunk, k_idx);
 
-            claim = check_round_msg_consistency_quadratic(&g, claim, r_address[i_global]);
+            claim = check_round_msg_consistency_quadratic(&g, claim, r_address[k_idx]);
 
             // update prefix for the active chunk
-            for j in 0..t {
-                let bit = (idx_chunk[bit_chunk_idx][j] >> bit_position_in_chunk) & 1;
-                prefix_weights_chunk[bit_chunk_idx][j] *= if bit == 0 { 
-                    one_minus_r 
-                } else { 
-                    r_address[i_global] 
-                };
-            }
+            prefix_suffix_table.update(r_address[k_idx], bit_chunk_idx, bit_position_in_chunk);
+
             // fold (these are used later in the log_t rounds)
-            fold_mle_low_to_high(&mut fold_val, r_address[i_global]);
+            fold_mle_low_to_high(&mut fold_val, r_address[k_idx]);
             let b_msb = d - 1 - bit_chunk_idx;
-            ShoutReadCheck::fold_chunk_by_bit(&mut fold_addr_M_d[b_msb], 0, r_address[i_global]);
+            ShoutReadCheck::fold_chunk_by_bit(&mut fold_addr_M_d[b_msb], 0, r_address[k_idx]);
 
             // if var chunk complete, roll into prefix weights for the fixed variables
             if bit_position_in_chunk + 1 == bits_per_chunk {
-                for j in 0..t {
-                    prefix_fixed[j] *= prefix_weights_chunk[bit_chunk_idx][j];
-                    prefix_weights_chunk[bit_chunk_idx][j] = F::ONE;
-                }
+                prefix_suffix_table.roll_into_fixed_prefix_weights(bit_chunk_idx);
             }
         }
 
@@ -403,20 +415,15 @@ mod tests {
         }
 
         // verify openings of each addr_M_d poly
-        // note: the openings are written to the transcript within the opening proof, thesea returned and collected
+        // note: the openings are written to the transcript within the opening proof, these returned and collected
         let mut addr_M_d_openings = Vec::with_capacity(d);
         for i in 0..d {
             let eq_addr_M_eval_point = tensor_expand(&addr_M_eval_points[i]);
             addr_M_d_openings.push(inner_product(&addr_M_d[i], &eq_addr_M_eval_point));
         }
 
-        // compute the products of each addr_M_d within the argument
-        let addr_M_openings_product = (0..d).fold(F::ONE, |acc, i| acc * addr_M_d_openings[i]);
-
-        let eq_r_at_r_cycle = eq_r_eval(&r_cycle, &r_cycle_prime);
-
-        let opening_check_expected = eq_r_at_r_cycle * addr_M_openings_product * z_opening;
-        assert_eq!(claim, opening_check_expected);
+        ShoutReadCheck::validate_openings_d_log_k(
+            claim, z_opening, &addr_M_d_openings, &r_cycle, &r_cycle_prime);
     }
 
     #[test]
