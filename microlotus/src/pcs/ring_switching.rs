@@ -34,8 +34,12 @@ where
     F: Field,
     K: Field + ExtensionField<F>,
 {
-    profile!("large_to_small_field_mle");
-    packed_mle.iter().flat_map(|&elm| K::basis_decompose(elm)).collect()
+    let expected_size = packed_mle.len() * (1 << K::LOG_DEGREE);
+    let mut result = Vec::with_capacity(expected_size);
+    for &elm in packed_mle {
+        result.extend(K::basis_decompose(elm));
+    }
+    result
 }
 
 /// lifts each coefficient of a small field multilinear extension to the large field
@@ -57,7 +61,7 @@ where
     K: Field + ExtensionField<F>,
 {
     profile!("unlift_large_to_small_field");
-    lifted_mle.iter().map(|&elm| K::basis_decompose(elm).next().unwrap()).collect()
+    lifted_mle.iter().map(|&elm| elm.first_basis_element()).collect()
 }
 
 /// lifts each coefficient of a small field multilinear extension to the large field
@@ -72,22 +76,33 @@ where
         |row| row.iter().map(|&elm| K::lift(elm)).collect()).collect()
 }
 
+// specific to fermat tower, pack_mle is only used in this context though
+// regardless, it would be a good idea to generalize this...
+const EXTENSION_DEGREE: usize = 16;
+
 pub fn pack_mle<F, K>(subfield_mle: &[F]) -> Vec<K>
 where
     F: Field,
     K: Field + ExtensionField<F>,
 {
     profile!("pack_mle");
+
     let chunk_size = 1 << K::LOG_DEGREE;
-    subfield_mle.chunks(chunk_size).map(|chunk| {
+    let num_chunks = (subfield_mle.len() + chunk_size - 1) / chunk_size;
+    let mut result = Vec::with_capacity(num_chunks);
+
+    for chunk in subfield_mle.chunks(chunk_size) {
         if chunk.len() == chunk_size {
-            K::recombine_bases(chunk.to_vec())
+            // slice to arr w/o vec alloc
+            let arr: [F; EXTENSION_DEGREE] = chunk.try_into().unwrap();
+            result.push(K::recombine_bases(arr.into()));
         } else {
-            let mut padded_chunk = chunk.to_vec();
-            padded_chunk.resize(chunk_size, F::ZERO);
-            K::recombine_bases(padded_chunk)
+            let mut padded = chunk.to_vec();
+            padded.resize(chunk_size, F::ZERO);
+            result.push(K::recombine_bases(padded));
         }
-    }).collect()
+    }
+    result
 }
 
 #[cfg(test)]

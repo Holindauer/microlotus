@@ -55,7 +55,7 @@ fn main() {
 
     println!("starting...");
 
-    let d = 1;
+    let d = 5;
 
     let _guard = tracing_profile::init_tracing().unwrap();
 

@@ -3,6 +3,7 @@ use crate::{
     core::{utils::{tensor_expand, fold_mle_low_to_high, Error}, transcript::{ProverTranscript, VerifierTranscript}}, 
     sumcheck::sumcheck::{check_round_msg_consistency_quadratic, check_round_msg_consistency_deg_generic},
     snark::shout_general_d::{ShoutReadCheckGeneralD, fold_chunk_by_bit},
+    profile,
 };
 
 #[allow(non_snake_case)]
@@ -53,15 +54,16 @@ impl <F: Field> SHOUTReadCheckGeneralDBatched<F> {
     /// eq(r, r_address, r_cycle) * tilde_ra(r_address, r_cycle) * tilde_val(r_address)
     /// the prover is expected to prove these openings as well.
     pub fn prove_non_interactive(self, transcript: &mut ProverTranscript<F>) -> Result<(Vec<F>, Vec<F>, Vec<F>, Vec<F>, Vec<F>, F), Error> {
+        profile!("SHOUTReadCheckGeneralDBatched::prove_non_interactive");
 
         // evaluation point
         let mut eq_r_fold = tensor_expand(&self.eval_point);
 
         // Next, engage in SHOUT protocol for read checking
-        let mut val_fold = self.val.clone();
-        let mut addr_A_d_fold = self.addr_A_d.clone();
-        let mut addr_B_d_fold = self.addr_B_d.clone();
-        let mut addr_C_d_fold = self.addr_C_d.clone();
+        let mut val_fold = self.val;
+        let mut addr_A_d_fold = self.addr_A_d;
+        let mut addr_B_d_fold = self.addr_B_d;
+        let mut addr_C_d_fold = self.addr_C_d;
 
         let mut r_address = Vec::with_capacity(self.log_k);
         let mut r_cycle = Vec::with_capacity(self.log_t);
@@ -160,6 +162,7 @@ impl <F: Field> SHOUTReadCheckGeneralDBatched<F> {
         tilde_rv_C_at_eval_point: F,
         transcript: &mut VerifierTranscript<F>
     ) -> Result<(F, Vec<F>, Vec<F>, Vec<F>), Error> {
+        profile!("SHOUTReadCheckGeneralDBatched::verify_non_interactive");
 
         let batching_scalars = transcript.sample_field_vector(3);
 

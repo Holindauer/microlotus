@@ -26,6 +26,41 @@ name = "random_foldable_code"
 path = "benches/random_foldable_code.rs"
 harness = false
 
+[[bench]]
+name = "preprocessor"
+path = "benches/preprocessor.rs"
+harness = false
+
+[[bench]]
+name = "speedy_spartan_basefold"
+path = "benches/speedy_spartan_basefold.rs"
+harness = false
+
+[[bench]]
+name = "speedy_spartan_ring_switched_basefold"
+path = "benches/speedy_spartan_ring_switched_basefold.rs"
+harness = false
+
+[[bench]]
+name = "utils"
+path = "benches/utils.rs"
+harness = false
+
+[[bench]]
+name = "ring_switching"
+path = "benches/ring_switching.rs"
+harness = false
+
+[[bench]]
+name = "fermat_tower_field"
+path = "benches/fermat_tower_field.rs"
+harness = false
+
+[[bench]]
+name = "fermat_prime_field"
+path = "benches/fermat_prime_field.rs"
+harness = false
+
 [[example]]
 name = "ring_switched_basefold"
 path = "examples/pcs/ring_switched_basefold.rs"
@@ -61,3 +96,7 @@ path = "examples/snark/swifft_snark_basefold.rs"
 [[example]]
 name = "swifft_snark_ring_switched_basefold"
 path = "examples/snark/swifft_snark_ring_switched_basefold.rs"
+
+[[example]]
+name = "snark_example_circuit"
+path = "examples/snark/snark_example_circuit.rs"

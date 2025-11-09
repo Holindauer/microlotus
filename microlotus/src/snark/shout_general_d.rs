@@ -1,7 +1,8 @@
 use crate::{
     field::field::Field,
-    core::{utils::{fold_mle_low_to_high, tensor_expand, Error, lerp}, transcript::{ProverTranscript, VerifierTranscript}},
+    core::{utils::{fold_mle_low_to_high, tensor_expand, Error, lerp, eq_r_eval}, transcript::{ProverTranscript, VerifierTranscript}},
     sumcheck::sumcheck::{check_round_msg_consistency_quadratic, check_round_msg_consistency_deg_generic},
+    profile,
 };
 
 /// Shout prover for general d
@@ -25,7 +26,8 @@ impl <F: Field> ShoutReadCheckGeneralD<F> {
 
     /// prove SHOUT w/ general d
     pub fn prove_non_interactive(self, transcript: &mut ProverTranscript<F>) -> Result<(F, Vec<F>, Vec<F>), Error> {
-
+        profile!("ShoutReadCheckGeneralD::prove_non_interactive");
+        
         // polynomials to fold
         let (mut fold_val, mut fold_addr_M_d, mut fold_eq_r_cycle) = 
             (self.val, self.addr_M_d, self.eq_r_cycle);
@@ -95,6 +97,8 @@ impl <F: Field> ShoutReadCheckGeneralD<F> {
 
     // Verifies the provers sumcheck proof. Openings must be proven on top of this to verify the sumcheck reduction.
     pub fn verify_non_interactive(eval_claim: F, log_k: usize, log_t: usize, transcript: &mut VerifierTranscript<F>) -> Result<(F, Vec<F>, Vec<F>), Error> {
+        profile!("ShoutReadCheckGeneralD::verify_non_interactive");
+        
         let mut r_address = Vec::with_capacity(log_k);
         let mut r_cycle_prime = Vec::with_capacity(log_t);
         let mut claim = eval_claim;
@@ -128,6 +132,8 @@ impl <F: Field> ShoutReadCheckGeneralD<F> {
     /// k_i variables before incorporating both of these quantities into the lagrange coefficients of the 
     /// univariate round message. This is loosely the sparse dense sumcheck technique from lasso.
     pub fn round_message_k_variables(eq_r: &[F], addr_M_d: &Vec<Vec<F>>, z: &[F], round_index: usize, d: usize, log_k: usize) -> [F; 3] {
+        profile!("ShoutReadCheckGeneralD::round_message_k_variables");
+        
         debug_assert_eq!(addr_M_d.len(), d);
         let two = F::ONE + F::ONE;
 
@@ -152,6 +158,7 @@ impl <F: Field> ShoutReadCheckGeneralD<F> {
         // lagrange coefficient accumulators comprising the round msg
         let (mut g0, mut g1, mut g2) = (F::ZERO, F::ZERO, F::ZERO);
         for j in 0..t {
+            profile!("ShoutReadCheckGeneralD::round_message_k_variables::j");
 
             // eq_r(j) is fixed across the j iter for the first log_k rounds
             let eq_r_j = eq_r[j];
@@ -257,6 +264,8 @@ impl <F: Field> ShoutReadCheckGeneralD<F> {
     /// necessary based on the d parameter. The round message needs d+2 evaluations to interpolate the product 
     /// within the shout sumcheck argument.
     pub fn round_message_j_variables(eq_r: &[F], addr_M_d: &Vec<Vec<F>>, val_raddr: F) -> Vec<F> {
+        profile!("ShoutReadCheckGeneralD::round_message_j_variables");
+        
         let n = eq_r.len();
 
         // determine the number of evaluations needed to interpolate the round msg
@@ -295,6 +304,8 @@ impl <F: Field> ShoutReadCheckGeneralD<F> {
 
 /// seperately accumulates the values of a row whereby the lsb is 0/1.
 fn split_row_by_bit_and_accumulate<F: Field>(row: &[F], within: usize) -> (F, F) {
+    profile!("split_row_by_bit_and_accumulate");
+    
     let stride = 1usize << within;
     let block  = stride << 1;
     let mut s0 = F::ZERO;
@@ -310,6 +321,8 @@ fn split_row_by_bit_and_accumulate<F: Field>(row: &[F], within: usize) -> (F, F)
 
 /// folds an address poly chunk at the slice determined by the given bit position within the chunk.
 pub fn fold_chunk_by_bit<F: Field>(v: &mut Vec<F>, within: usize, r: F) {
+    profile!("fold_chunk_by_bit");
+    
     let stride = 1usize << within;
     let block  = stride << 1;
     let one_minus_r = F::ONE - r;
@@ -324,7 +337,6 @@ pub fn fold_chunk_by_bit<F: Field>(v: &mut Vec<F>, within: usize, r: F) {
     *v = out;
 }
 
-
 #[allow(non_snake_case)]
 pub fn validate_openings_d_log_k<F: Field>(
     final_sumcheck_claim: F,
@@ -333,22 +345,13 @@ pub fn validate_openings_d_log_k<F: Field>(
     r_cycle: &Vec<F>, 
     r_cycle_prime: &Vec<F>, 
 ) {
+    profile!("validate_openings_d_log_k");
+    
     let d = addr_M_d_openings.len();
+    let rae_prod = (0..d).fold(F::ONE, |acc, i| acc * addr_M_d_openings[i]);
+    let eq_r_cycle_opening = eq_r_eval(&r_cycle, &r_cycle_prime);
 
-    let mut rae_prod = F::ONE;
-    for i in 0..d {
-        rae_prod *= addr_M_d_openings[i];
-    }
-
-    // TODO this can be done succinctly w/ succint eq formula
-    let eq_r_cycle_opening = {
-        let mut v = tensor_expand(&r_cycle);
-        for &r in r_cycle_prime { fold_mle_low_to_high(&mut v, r); }
-        v[0]
-    };
-
-    let opening_check = val_opening * rae_prod * eq_r_cycle_opening;
-    assert_eq!(opening_check, final_sumcheck_claim);
+    assert_eq!(val_opening * rae_prod * eq_r_cycle_opening, final_sumcheck_claim);
 }
 
 #[allow(non_snake_case)]
@@ -358,7 +361,7 @@ mod tests {
     use rand::{rngs::StdRng, SeedableRng};
     use crate::{
         field::{fermat::FermatPrimeField, fermat_tower::FermatTower, field::Field},
-        compiler::circuit::{Circuit, example_circuit_log_k_4_valid, example_circuit_log_k_8_valid},
+        compiler::circuit::{Circuit, example_circuit_log_k_4_valid, example_circuit_log_k_valid},
         core::utils::{fold_mle_low_to_high, d_dim_one_hot_matrix, flatten_matrix, tensor_expand, inner_product},
     };
 
@@ -473,14 +476,14 @@ mod tests {
 
     #[test] 
     fn test_shout_log_k_equals_8_with_d_eq_log_k_non_interactive_valid() { 
-        let circuit = example_circuit_log_k_8_valid::<F, K>();
+        let circuit = example_circuit_log_k_valid::<F, K>(8);
         let d = circuit.z.len().ilog2() as usize;
         run_shout_general_d_non_interactive(circuit, d, true); 
     }
 
     #[test] 
     fn test_shout_log_k_equals_8_with_d_le_log_k_non_interactive_valid() { 
-        let circuit = example_circuit_log_k_8_valid::<F, K>();
+        let circuit = example_circuit_log_k_valid::<F, K>(8);
         let d = 2;
         let log_k = circuit.z.len().ilog2() as usize;
         assert_eq!(log_k % d, 0);
@@ -489,7 +492,7 @@ mod tests {
 
     #[test] 
     fn test_shout_log_k_equals_8_with_d_eq_1_non_interactive_valid() { 
-        let circuit = example_circuit_log_k_8_valid::<F, K>();
+        let circuit = example_circuit_log_k_valid::<F, K>(8);
         let d = 1;
         let log_k = circuit.z.len().ilog2() as usize;
         assert_eq!(log_k % d, 0);
@@ -527,7 +530,7 @@ mod tests {
     #[test] 
     #[should_panic] 
     fn test_shout_log_k_equals_8_with_d_eq_log_k_non_interactive_invalid() { 
-        let circuit = example_circuit_log_k_8_valid::<F, K>();
+        let circuit = example_circuit_log_k_valid::<F, K>(8);
         let d = circuit.z.len().ilog2() as usize;
         run_shout_general_d_non_interactive(circuit, d, false); 
     }
@@ -535,7 +538,7 @@ mod tests {
     #[test] 
     #[should_panic] 
     fn test_shout_log_k_equals_8_with_d_le_log_k_non_interactive_invalid() { 
-        let circuit = example_circuit_log_k_8_valid::<F, K>();
+        let circuit = example_circuit_log_k_valid::<F, K>(8);
         let d = 2;
         let log_k = circuit.z.len().ilog2() as usize;
         assert_eq!(log_k % d, 0);
@@ -545,7 +548,7 @@ mod tests {
     #[test] 
     #[should_panic] 
     fn test_shout_log_k_equals_8_with_d_eq_1_non_interactive_invalid() { 
-        let circuit = example_circuit_log_k_8_valid::<F, K>();
+        let circuit = example_circuit_log_k_valid::<F, K>(8);
         let d = 1;
         let log_k = circuit.z.len().ilog2() as usize;
         assert_eq!(log_k % d, 0);

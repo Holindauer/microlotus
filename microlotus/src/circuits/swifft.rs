@@ -1,6 +1,6 @@
 use crate::{
     compiler::{dag::{CircuitDAG, Wire}, circuit::Circuit},
-    field::{fermat::FermatPrimeField, fermat_tower::FermatTower, field::Field},
+    field::{fermat::FermatPrimeField, fermat_tower::FermatTower},
     circuits::swifft_reference::bit_reverse,
 };
 
@@ -24,83 +24,59 @@ type K = FermatTower<F>;
 pub struct SWIFFT { c: CircuitDAG<F, K> }
 
 impl SWIFFT {
-    pub fn new(
-        input: Vec<F>,
-        output: Vec<F>,
-        fixed_multipliers: Vec<F>,
-        n: usize,  
-        m: usize, 
-        omega_n: F, 
-        omega_2n: F
-    ) -> Self {
+    pub fn new(input: Vec<F>, output: Vec<F>, fixed_multipliers: Vec<F>, n: usize, m: usize, omega_n: F, omega_2n: F) -> Self {
 
         let mut c = CircuitDAG::<F, K>::new();
 
-        let _one = c.one();
+        // reusable wires
+        let one = c.one();
+        let zero = c.zero();
         let omega_n_wire = c.input(omega_n);
 
-        // add swifft input and output as constants of the circuit
-        let input_wires: Vec<Wire> = 
-            (0..input.len()).map(|i| c.input(input[i])).collect();
-
+        // commit inputs and fixed multipliers as constants
+        let input_wires: Vec<Wire> = (0..input.len()).map(|i| c.input(input[i])).collect();
         let fixed_multipliers_wires: Vec<Wire> = 
             (0..fixed_multipliers.len()).map(|i| c.input(fixed_multipliers[i])).collect();
 
-        // constrain input to a binary matrix
-        SWIFFT::constrain_input_booleanity(&mut c, &input_wires);
+        // constrain input message as a binary matrix
+        SWIFFT::constrain_input_booleanity(&mut c, &input_wires, zero);
 
         // The first step of the SWIFFT compression function is to multiply the input by twiddle powers
-        let mut post_twiddle_input = SWIFFT::twiddle_mul_step(&mut c, &input_wires, omega_2n, m, n);
+        let mut post_twiddle_input = SWIFFT::twiddle_mul_step(&mut c, &input_wires, omega_2n, m, n, one);
 
         // ntt on each col
-        SWIFFT::ntt_step(&mut c, &mut post_twiddle_input, omega_n_wire, m, n);
+        SWIFFT::ntt_step(&mut c, &mut post_twiddle_input, omega_n_wire, m, n, one);
 
         // final fixed multiplier step
         let computed_output = 
             SWIFFT::fixed_multiplier_step(
-                &mut c, &post_twiddle_input, &fixed_multipliers_wires, n, m);
+                &mut c, &post_twiddle_input, &fixed_multipliers_wires, n, m, zero);
         
         // verify output matches
-        for i in 0..n {
-            c.assert(computed_output[i], output[i]);
-        }
+        for i in 0..n { c.assert_eq_wire_const(computed_output[i], output[i]); }
 
         Self { c }
     }
 
     pub fn compile(&mut self) -> Circuit<F, K> {
-
-        // pad remaining gates to next power of two
-        if !self.n_gates().is_power_of_two() {
-            while !self.n_gates().is_power_of_two() {
-                self.c.zero();
-            }
-        }
-
         self.c.build()
     }
 
     /// SWIFFT expects a binary NxM matrix. The circuit checks this by constraining
     /// each field element in the input by elm^2 - elm == 0
-    fn constrain_input_booleanity(c: &mut CircuitDAG<F, K>, input: &Vec<Wire>) {
+    fn constrain_input_booleanity(c: &mut CircuitDAG<F, K>, input: &Vec<Wire>, zero: Wire) {
         for i in 0..input.len() {
             let squared = c.mul(input[i], input[i]);
             let diff = c.sub(squared, input[i]);
-            c.assert(diff, F::ZERO);
+            c.assert_eq_wire_wire(diff, zero);
         }
     }
 
-    fn twiddle_mul_step(
-        c: &mut CircuitDAG<F, K>, 
-        input: &Vec<Wire>, 
-        omega_2n: F,
-        m: usize, 
-        n: usize
-    ) -> Vec<Wire> {
+    fn twiddle_mul_step(c: &mut CircuitDAG<F, K>, input: &Vec<Wire>, omega_2n: F, m: usize, n: usize, one: Wire) -> Vec<Wire> {
 
         // twiddle computation is computed from the input omega_2n wire
         let omega_2n_wire = c.input(omega_2n);
-        let mut twiddle_wire = c.one();  // omega^0
+        let mut twiddle_wire = one;  // omega^0
 
         // init w/ null node ids
         let mut post_twiddle_input = vec![Wire(usize::MAX); n * m];
@@ -117,43 +93,31 @@ impl SWIFFT {
 
     }
 
-    fn ntt_step(c: &mut CircuitDAG<F, K>, input: &mut Vec<Wire>, omega: Wire, m: usize, n: usize) {
-
+    fn ntt_step(c: &mut CircuitDAG<F, K>, input: &mut Vec<Wire>, omega: Wire, m: usize, n: usize, one: Wire) {
         // ntt on each col
         for j in 0..m {
-            // nul id init
+
+            // gather column id nodes, this does not add gates, just reorganizes
             let mut col = vec![Wire(usize::MAX); n];
+            for i in 0..n { col[i] = input[i * m + j]; }
 
-            // gather column id nodes, this does not add gates
-            for i in 0..n {
-                col[i] = input[i * m + j];
-            }
-            Self::ntt(c, &mut col, omega, n); // nth root of unity of n-point ntt
+            // ntt columns
+            Self::ntt(c, &mut col, omega, n, one); // nth root of unity of n-point ntt
 
-            // copy output back to input for in place transform within circuit dag
-            for i in 0..n {
-                input[i * m + j] = col[i];
-            }
+            // copy back to correct position
+            for i in 0..n { input[i * m + j] = col[i]; }
         }
     }
 
-    fn fixed_multiplier_step(
-        c: &mut CircuitDAG<F, K>, 
-        input: &Vec<Wire>, 
-        fixed_multipliers: &Vec<Wire>, 
-        n: usize, 
-        m: usize
-    ) -> Vec<Wire> {
-
+    fn fixed_multiplier_step(c: &mut CircuitDAG<F, K>, input: &Vec<Wire>, fixed_multipliers: &Vec<Wire>, n: usize, m: usize, zero: Wire) -> Vec<Wire> {
         // null init output wires
         let mut output_wires = vec![Wire(usize::MAX); n];
 
         // fixed multipliers
         for i in 0..n {
-            let mut acc = c.zero();
+            let mut acc = zero;
             for j in 0..m {
-                let idx = i * m + j;
-                let mul = c.mul(input[idx], fixed_multipliers[idx]);
+                let mul = c.mul(input[i * m + j], fixed_multipliers[i * m + j]);
                 acc = c.add(acc, mul);
             }
             
@@ -163,20 +127,18 @@ impl SWIFFT {
         output_wires
     }
 
-    fn ntt(c: &mut CircuitDAG<F, K>, vector: &mut Vec<Wire>, omega: Wire, n: usize) {
+    fn ntt(c: &mut CircuitDAG<F, K>, vector: &mut Vec<Wire>, omega: Wire, n: usize, one: Wire) {
         assert!(n.is_power_of_two());
     
         // bit rev perm, note this does not add gates
         let bits = (n as u64).ilog2() as u32; 
         for i in 0..n {
             let j = bit_reverse(i, bits);
-            if i < j {
-                vector.swap(i, j);
-            }
+            if i < j { vector.swap(i, j); }
         }
     
         // precompute powers of omega
-        let mut omega_pows = vec![c.one()];
+        let mut omega_pows = vec![one];
         for t in 1..n {
             omega_pows.push(c.mul(omega_pows[t - 1], omega));
         }
@@ -209,7 +171,7 @@ impl SWIFFT {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{circuits::swifft_reference::{M, N, OMEGA_2N, OMEGA_N, swifft}, compiler::circuit::circuit_satisfiability_check};
+    use crate::{field::field::Field, circuits::swifft_reference::{M, N, OMEGA_2N, OMEGA_N, swifft}, compiler::circuit::circuit_satisfiability_check_slow};
     use rand::{rngs::StdRng, SeedableRng};
 
     type F = FermatPrimeField;
@@ -220,16 +182,11 @@ mod tests {
     }
 
     // builds swifft circuit on the given inputs, returns circuit satisfiability
-    fn swifft_circuit_satisfiability_check(
-        input: Vec<F>, 
-        output: Vec<F>, 
-        fixed_multipliers: Vec<F>
-    ) -> bool {
+    fn swifft_circuit_satisfiability_check(input: Vec<F>, output: Vec<F>, fixed_multipliers: Vec<F>) -> bool {
         let mut swifft = SWIFFT::new(input, output, fixed_multipliers, N, M, OMEGA_N, OMEGA_2N);
         println!("\ngate count: {}\n", swifft.n_gates());
         let circuit = swifft.compile();
-        println!("\ntotal gates after padding: {}\n", swifft.n_gates());
-        circuit_satisfiability_check(&circuit.A, &circuit.B, &circuit.C, &circuit.z, &circuit.q_m)
+        circuit_satisfiability_check_slow(&circuit)
     }
 
     #[test]
