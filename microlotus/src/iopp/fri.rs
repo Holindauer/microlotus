@@ -260,7 +260,7 @@ pub fn verify_fri_non_interactive<F: Field>(
     let mut commitment_digests = vec![initial_commit];
     let mut fold_challenges = Vec::new();
     for _ in 0..fri.round_codewords.len() - 1 {
-        fold_challenges.push(transcript.sample_field_vector(1)[0]);
+        fold_challenges.push(transcript.sample_field_elm());
         commitment_digests.push(KeccakDigest(transcript.read_bytes().try_into().unwrap()));
     }
 
@@ -338,7 +338,7 @@ mod tests {
         fri.commit(&polynomial, &mut transcript).unwrap();
         for _ in challenges.clone() {
 
-            let challenge = transcript.sample_field_vector(1)[0];
+            let challenge = transcript.sample_field_elm();
             fri.fold(challenge, &mut transcript).unwrap();
         }
         let _output = fri.finalize(&mut transcript).unwrap();
@@ -369,7 +369,7 @@ mod tests {
         // run FRI protocol
         fri.commit(&mle, &mut transcript).unwrap();
         for _ in 0..log_n {
-            let challenge = transcript.sample_field_vector(1)[0];
+            let challenge = transcript.sample_field_elm();
             fri.fold(challenge, &mut transcript).unwrap();
         }
         let final_fri_oracle = fri.finalize(&mut transcript).unwrap();
@@ -402,7 +402,7 @@ mod tests {
         // Run a valid FRI proof for the correct polynomial
         fri.commit(&correct_polynomial, &mut transcript).unwrap();
         for _ in challenges.clone() {
-            let challenge = transcript.sample_field_vector(1)[0];
+            let challenge = transcript.sample_field_elm();
             fri.fold(challenge, &mut transcript).unwrap();
         }
         let _output = fri.finalize(&mut transcript).unwrap();
@@ -430,7 +430,7 @@ mod tests {
         let mut commitment_digests = vec![invalid_commitment];
         let mut fold_challenges = Vec::new();
         for _ in 0..fri.round_codewords.len() - 1 {
-            fold_challenges.push(verifier_transcript.sample_field_vector(1)[0]);
+            fold_challenges.push(verifier_transcript.sample_field_elm());
             commitment_digests.push(KeccakDigest(verifier_transcript.read_bytes().try_into().unwrap()));
         }
 

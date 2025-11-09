@@ -61,6 +61,11 @@ name = "fermat_prime_field"
 path = "benches/fermat_prime_field.rs"
 harness = false
 
+[[bench]]
+name = "transcript"
+path = "benches/transcript.rs"
+harness = false
+
 [[example]]
 name = "ring_switched_basefold"
 path = "examples/pcs/ring_switched_basefold.rs"

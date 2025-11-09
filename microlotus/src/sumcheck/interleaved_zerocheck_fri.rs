@@ -88,7 +88,7 @@ where
 
             transcript.write_field_vec(&round_msg);
 
-            let challenge = transcript.sample_field_vector(1)[0];
+            let challenge = transcript.sample_field_elm();
 
             let next_claim = check_round_msg_consistency_quadratic(&round_msg, claim, challenge);
 
@@ -174,7 +174,7 @@ pub fn verify_interleaved_zerocheck_fri_non_interactive_proof<F: Field, K: Exten
 
     for _ in 0..log_n {
         round_msgs.push(transcript.read_field_vec());
-        basefold_challenges.push(transcript.sample_field_vector(1)[0]);
+        basefold_challenges.push(transcript.sample_field_elm());
 
         fri_a_commits.push(KeccakDigest(transcript.read_bytes().try_into().unwrap()));
         fri_b_commits.push(KeccakDigest(transcript.read_bytes().try_into().unwrap()));

@@ -91,7 +91,7 @@ where
 
             transcript.write_field_vec(&round_msg);
 
-            let challenge = transcript.sample_field_vector(1)[0];
+            let challenge = transcript.sample_field_elm();
 
             claim = check_round_msg_consistency_quadratic(&round_msg, claim, challenge);
 
@@ -104,7 +104,7 @@ where
         assert_eq!(round_codeword.len(), 2 * (1 << self.fri.inv_log_rate));
 
         // ! todo: remove this, may require refactor to FRI
-        let final_challenge = transcript.sample_field_vector(1)[0];
+        let final_challenge = transcript.sample_field_elm();
         self.fold(final_challenge, transcript).unwrap();
 
         // prove FRI queries for each mle in the composition
@@ -157,7 +157,7 @@ pub fn verify_interleaved_sumcheck_fri_batched<F: Field, K: ExtensionField<F>>(
 
     for _ in 0..log_n {
         round_msgs.push(transcript.read_field_vec());
-        challenges.push(transcript.sample_field_vector(1)[0]);
+        challenges.push(transcript.sample_field_elm());
         fri_commits.push(KeccakDigest(transcript.read_bytes().try_into().unwrap()));
     }
 
@@ -165,7 +165,7 @@ pub fn verify_interleaved_sumcheck_fri_batched<F: Field, K: ExtensionField<F>>(
     let fri_final_oracle = transcript.read_field_vec();
 
     // ! todo: remove this, may require refactor to FRI
-    let final_challenge = transcript.sample_field_vector(1)[0];
+    let final_challenge = transcript.sample_field_elm();
     challenges.push(final_challenge);
     fri_commits.push(KeccakDigest(transcript.read_bytes().try_into().unwrap()));
 
