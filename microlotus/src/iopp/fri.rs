@@ -135,9 +135,9 @@ impl<'a, F: Field, MT: MerkleTree> FRIProver<F, MT> for FRI<'a, F, MT>
 
                 // write merkle inclusion proofs to the transcript
                 transcript.write_bytes(
-                    &self.merkle_trees[round_idx].inclusion_proof(&low.to_bytes()).to_bytes());
+                    &self.merkle_trees[round_idx].inclusion_proof_by_index(low_idx).to_bytes());
                 transcript.write_bytes(
-                    &self.merkle_trees[round_idx].inclusion_proof(&high.to_bytes()).to_bytes());
+                    &self.merkle_trees[round_idx].inclusion_proof_by_index(high_idx).to_bytes());
 
                 // random foldable code level
                 let stage_idx = self.encoding_scheme.log_rate + (self.log_n - 1 - round_idx);
@@ -153,7 +153,7 @@ impl<'a, F: Field, MT: MerkleTree> FRIProver<F, MT> for FRI<'a, F, MT>
                 let next_value = self.round_codewords[round_idx + 1][low_idx];
                 transcript.write_field_elm(next_value);
 
-                let next_proof = self.merkle_trees[round_idx + 1].inclusion_proof(&next_value.to_bytes());
+                let next_proof = self.merkle_trees[round_idx + 1].inclusion_proof_by_index(low_idx);
                 transcript.write_bytes(&next_proof.to_bytes());
 
                 // Sanity check that folded value matches the next round's codeword
