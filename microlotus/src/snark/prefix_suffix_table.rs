@@ -1,9 +1,6 @@
-use rand::{rngs::StdRng, SeedableRng, Rng};
 use crate::{
-    field::{fermat::FermatPrimeField, fermat_tower::FermatTower, field::Field},
-    compiler::circuit::{example_circuit_log_k_valid},
-    core::{utils::{fold_mle_low_to_high, d_dim_one_hot_matrix, flatten_matrix, tensor_expand, inner_product, eq_r_eval, lerp, Error}, transcript::{ProverTranscript, VerifierTranscript}},
-    snark::{shout_general_d::{ShoutReadCheckGeneralD}, speedy_spartan::{r_address_chunks_lsb}},
+    field::field::Field,
+    core::{utils::{fold_mle_low_to_high, tensor_expand, eq_r_eval, lerp, Error}, transcript::{ProverTranscript, VerifierTranscript}},
     sumcheck::sumcheck::{check_round_msg_consistency_quadratic, check_round_msg_consistency_deg_generic},
     profile,
 };
@@ -63,6 +60,7 @@ pub struct ShoutReadCheck<F: Field> {
     pub val: Vec<F>,
     pub addr_M_d: Vec<Vec<F>>,
     pub eq_r_cycle: Vec<F>,
+    pub prefix_suffix_table: PrefixSuffixTable<F>,
     pub log_k: usize,
     pub log_t: usize,
     pub d: usize,
@@ -71,80 +69,90 @@ pub struct ShoutReadCheck<F: Field> {
 #[allow(non_snake_case)]
 impl <F: Field> ShoutReadCheck<F> {
     /// Assumes a commitment has already been made to the address polynomials.
-    pub fn new(val: Vec<F>, addr_M_d: Vec<Vec<F>>, eval_claim: F, r_cycle: Vec<F>, log_k: usize, log_t: usize, d: usize) -> Self {
-        Self { eval_claim, val, addr_M_d, eq_r_cycle: tensor_expand(&r_cycle), log_k, log_t, d }
+    pub fn new(
+        val: Vec<F>, 
+        addr_M_d: Vec<Vec<F>>, 
+        indices: Vec<usize>,
+        eval_claim: F, 
+        r_cycle: Vec<F>, 
+        log_k: usize,
+        log_t: usize, 
+        d: usize
+    ) -> Self {
+        let t = 1 << log_t;
+
+        // Maintain per-chunk (address polynomial only) and fixed k_i vars prefixes.
+        // Seed the fixed prefix with eq_r_cycle so we don't multiply eq in the hot loop.
+        let eq_r_cycle = tensor_expand(&r_cycle);
+        let  prefix_suffix_table = PrefixSuffixTable::new(eq_r_cycle.clone(), indices, t, d, log_k);
+
+        Self { eval_claim, val, addr_M_d, eq_r_cycle, prefix_suffix_table, log_k, log_t, d }
     }
 
     /// prove SHOUT w/ general d
-    pub fn prove_non_interactive(self, transcript: &mut ProverTranscript<F>) {
-    // -> Result<(F, Vec<F>, Vec<F>), Error> {
+    pub fn prove_non_interactive(mut self, transcript: &mut ProverTranscript<F>) -> Result<(F, Vec<F>, Vec<F>), Error> {
         profile!("ShoutReadCheckGeneralD::prove_non_interactive");
-        
-//         // polynomials to fold
-//         let (mut fold_val, mut fold_addr_M_d, mut fold_eq_r_cycle) = 
-//             (self.val, self.addr_M_d, self.eq_r_cycle);
 
-//         // set initial sumcheck claim
-//         let mut claim = self.eval_claim;
+        let bits_per_chunk = self.log_k / self.d;
+       
+        // We still fold the val poly, addr_M_d poly, and eq_r_cycle, independently.
+        // However, in the initial log_k rounds, we use the prefix suffix table to compute the round msg.
+        let (mut fold_val, mut fold_addr_M_d, mut fold_eq_r_cycle) = 
+            (self.val, self.addr_M_d, self.eq_r_cycle);
 
-//         // holds challenges sampled across sumcheck rounds
-//         let mut r_address = Vec::with_capacity(self.log_k);     // first log_k rounds
-//         let mut r_cycle_prime = Vec::with_capacity(self.log_t); // final log_t rounds
+        // holds challenges sampled across sumcheck rounds
+        let mut r_address = Vec::with_capacity(self.log_k);     // first log_k rounds
+        let mut r_cycle_prime = Vec::with_capacity(self.log_t); // final log_t rounds
 
-//         // first log_k rounds: quadratic messages
-//         for i in 0..self.log_k {
-//             // compute round msg, write to transcript
-//             let g = Self::round_message_k_variables(&fold_eq_r_cycle, &fold_addr_M_d, &fold_val, i, self.d, self.log_k);
-//             transcript.write_field_vec(&g);
+        // set initial sumcheck claim
+        let mut claim = self.eval_claim;
+        for k_idx in 0..self.log_k {
+            
+            let bit_chunk_idx = k_idx / bits_per_chunk;
+            let bit_position_in_chunk = k_idx % bits_per_chunk;
 
-//             // sample challenge, determine next round claim. Determining the next round claim
-//             // is more of a sanity check, not strictly necessary on the prover side.
-//             r_address.push(transcript.sample_field_vector(1)[0]);
-//             claim = check_round_msg_consistency_quadratic(&g, claim, r_address[i]);
+            let g = ShoutReadCheck::round_message_k_variables(
+                &fold_val, &self.prefix_suffix_table, bit_chunk_idx, bit_position_in_chunk, k_idx);
+            transcript.write_field_vec(&g);
 
-//             // val is log_k vars, folding is straighforward
-//             fold_mle_low_to_high(&mut fold_val, r_address[i]);
+            r_address.push(transcript.sample_field_vector(1)[0]);
 
-//             // The exact place to fold the address polynomials here is a bit subtle. Firstly, we 
-//             // have to determine which address polynomial we must fold. This depends on the current
-//             // index i \in {0,1}^log_k. The r_address point is split into d chunks, meaning that
-//             // for the location of the index that falls into these chunks, we must fold those points
-//             // of the affected address polynomial prior to moving on to the next.
-//             // 
-//             // The choice of which address polynomial is selected msb first, progressing through the
-//             // affected bits prior to mobing on. However, because of how the chunking is set up,
-//             // we must map the i index to the correct chunk. Which means mapping the msb indices to 
-//             // lsb indices as well as applying the chunking scheme.
-//             let bits_per_chunk = self.log_k / self.d;
-//             let b = self.d - 1 - (i / bits_per_chunk);
+            claim = check_round_msg_consistency_quadratic(&g, claim, r_address[k_idx]);
 
-//             // Now that we have selected the correct address polynomial, we must also fold it at
-//             // the correct variable position, which in this case is always 0.
-//             let fold_position_in_chunk = 0;
-//             fold_chunk_by_bit(&mut fold_addr_M_d[b], fold_position_in_chunk, r_address[i]);
-//         }
+            // update prefix for the active chunk
+            self.prefix_suffix_table.update(r_address[k_idx], bit_chunk_idx, bit_position_in_chunk);
 
-//         // final log_t rounds: deg-(d+1) messages
-//         for j in 0..self.log_t {
-//             // compute round msg, write to transcript
-//             let g = Self::round_message_j_variables(&fold_eq_r_cycle, &fold_addr_M_d, fold_val[0]);
-//             transcript.write_field_vec(&g);
+            // fold (these are used later in the log_t rounds)
+            fold_mle_low_to_high(&mut fold_val, r_address[k_idx]);
+            let b_msb = self.d - 1 - bit_chunk_idx;
+            ShoutReadCheck::fold_addr_chunk_by_bit(&mut fold_addr_M_d[b_msb], 0, r_address[k_idx]);
 
-//             // sample challenge, determine next round claim. Determining the next round claim
-//             // is more of a sanity check, not strictly necessary on the prover side.
-//             r_cycle_prime.push(transcript.sample_field_vector(1)[0]);
-//             claim = check_round_msg_consistency_deg_generic(&g, claim, r_cycle_prime[j]);
+            // if var chunk complete, roll into prefix weights for the fixed variables
+            if bit_position_in_chunk + 1 == bits_per_chunk {
+                self.prefix_suffix_table.roll_into_fixed_prefix_weights(bit_chunk_idx);
+            }
+        }
 
-//             // folding for the final log_t rounds is more straightforward that the first log_k rounds.
-//             // This is becasue we have already dealt with the tricky indexing/selection logic in the 
-//             // first log_k rounds, collapsing all of the k_i variables via interpolation. This does mean 
-//             // that the degree of the folded polynomials now is larger, which is why we determine the 
-//             // number of lagrange coefficients necessary based on the d parameter.
-//             for i in 0..self.d { fold_mle_low_to_high(&mut fold_addr_M_d[i], r_cycle_prime[j]); }
-//             fold_mle_low_to_high(&mut fold_eq_r_cycle, r_cycle_prime[j]);
-//         }
+        // at this point, we have folded all of the k variables in val and addr_M
+        // the eq_r_cycle is also baked into that of the addr_M poly.
+        for j in 0..self.log_t {
+            let g = ShoutReadCheck::round_message_j_variables(&fold_eq_r_cycle, &fold_addr_M_d, fold_val[0]);
+            transcript.write_field_vec(&g);
 
-//         Ok((claim, r_address, r_cycle_prime))
+            r_cycle_prime.push(transcript.sample_field_vector(1)[0]);
+
+            claim = check_round_msg_consistency_deg_generic(&g, claim, r_cycle_prime[j]);
+
+            // folding for the final log_t rounds is more straightforward that the first log_k rounds.
+            // This is becasue we have already dealt with the tricky indexing/selection logic in the 
+            // first log_k rounds, collapsing all of the k_i variables via interpolation. This does mean 
+            // that the degree of the folded polynomials now is larger, which is why we determine the 
+            // number of lagrange coefficients necessary based on the d parameter.
+            for i in 0..self.d { fold_mle_low_to_high(&mut fold_addr_M_d[i], r_cycle_prime[j]); }
+            fold_mle_low_to_high(&mut fold_eq_r_cycle, r_cycle_prime[j]);
+        }
+
+        Ok((claim, r_address, r_cycle_prime))
     }
 
     // Verifies the provers sumcheck proof. Openings must be proven on top of this to verify the sumcheck reduction.
@@ -185,19 +193,11 @@ impl <F: Field> ShoutReadCheck<F> {
         // compute round msg
         let (mut g0, mut g1, mut g2) = (F::ZERO, F::ZERO, F::ZERO);
         for j in 0..prefix_suffix_table.t {
-            // reconstruct full index from LSB-first chunk indices
-            // idx_chunk[b][j] is the value of chunk b (LSB-first) for row j
-            let u = {
-                let mut full_idx = 0usize;
-                for b_lsb in 0..prefix_suffix_table.d {
-                    full_idx |= prefix_suffix_table.idx_chunks[b_lsb][j] << (b_lsb * prefix_suffix_table.bits_per_chunk);
-                }
-                full_idx >> i_global
-            };
 
-            let base = (u >> 1) << 1;
-            let z0 = val[base];
-            let z1 = val[base + 1];
+            let u = prefix_suffix_table.indices[j] >> i_global;
+            let base = ((u >> 1) << 1) as usize;
+
+            let (z0, z1) = (val[base], val[base + 1]);
 
             let bit = (prefix_suffix_table.idx_chunks[bit_chunk_idx][j] >> bit_position_in_chunk) & 1;
 
@@ -262,7 +262,7 @@ impl <F: Field> ShoutReadCheck<F> {
     }
 
     /// folds an address poly chunk at the slice determined by the given bit position within the chunk.
-    pub fn fold_chunk_by_bit(v: &mut Vec<F>, within: usize, r: F) {
+    pub fn fold_addr_chunk_by_bit(v: &mut Vec<F>, within: usize, r: F) {
         profile!("ShoutReadCheck::fold_chunk_by_bit");
         
         let stride = 1usize << within;
@@ -304,7 +304,7 @@ mod tests {
     use crate::{
         field::{fermat::FermatPrimeField, fermat_tower::FermatTower, field::Field},
         compiler::circuit::{example_circuit_log_k_valid},
-        core::utils::{fold_mle_low_to_high, d_dim_one_hot_matrix, flatten_matrix, tensor_expand, inner_product, eq_r_eval},
+        core::utils::{fold_mle_low_to_high, d_dim_one_hot_matrix, flatten_matrix, tensor_expand, inner_product},
         snark::speedy_spartan::{r_address_chunks_lsb},
         sumcheck::sumcheck::{check_round_msg_consistency_quadratic, check_round_msg_consistency_deg_generic},
     };
@@ -312,14 +312,78 @@ mod tests {
     type F = FermatPrimeField;
     type K = FermatTower<FermatPrimeField>;
 
-    // determines the interpolation factor of an index at a given bit position
-    #[inline(always)]
-    pub fn interp_factor_bit<F: Field>(index: usize, bit_position: usize, r: F) -> F {
-        let one_minus_r = F::ONE - r;
-        if ((index >> bit_position) & 1) == 0 { one_minus_r } else { r }
+
+    fn run_shout_prefix_suffix_table_non_interactive(d: usize) {
+        let mut rng = StdRng::seed_from_u64(0u64);
+
+        // params
+        let c = example_circuit_log_k_valid::<F, K>(8);
+        let (k, t) = (c.A[0].len(), c.A.len());
+        let (log_k, log_t) = (k.ilog2() as usize, t.ilog2() as usize);
+        assert_eq!(log_k % d, 0, "log_k must be divisible by d");
+
+        // polynomias in SHOUT
+        let M_d = d_dim_one_hot_matrix::<F>(&c.raw_addresses_A, k, d);
+        let addr_M_d = (0..d).map(|i| flatten_matrix(&M_d[i])).collect::<Vec<Vec<F>>>();
+        let indices = c.raw_addresses_A;
+        let val = c.z;
+
+        // eval point for SHOUT read check
+        let r_cycle: Vec<F> = (0..log_t).map(|_| F::random(&mut rng)).collect();
+
+        // eval virtual poly rv at r_cycle
+        let rv: Vec<F> = (0..t).map(|j| val[ indices[j] ]).collect(); 
+        let eq_r_cycle = tensor_expand(&r_cycle);
+        let vM = inner_product(&eq_r_cycle, &rv); 
+
+        let mut prover_transcript = ProverTranscript::<F>::new(0u64);
+        let prover = ShoutReadCheck::new(val.clone(), addr_M_d.clone(), indices, vM, r_cycle.clone(), log_k, log_t, d);
+
+        let (claim, r_address, r_cycle_prime) = 
+            prover.prove_non_interactive(&mut prover_transcript).unwrap();
+
+        // Verify openings
+        let eq_r_address = tensor_expand(&r_address);
+        let z_opening = inner_product(&eq_r_address, &val);
+
+        let r_address_chunks = r_address_chunks_lsb::<F>(&r_address, log_k, d);
+
+        // point to open for each addr_M_i poly
+        let mut addr_M_eval_points = Vec::with_capacity(d);
+        for i in 0..d {
+            let mut eval_point = r_address_chunks[i].clone();
+            eval_point.extend(&r_cycle_prime);
+            addr_M_eval_points.push(eval_point);
+        }
+
+        // verify openings of each addr_M_d poly
+        // note: the openings are written to the transcript within the opening proof, these returned and collected
+        let mut addr_M_d_openings = Vec::with_capacity(d);
+        for i in 0..d {
+            let eq_addr_M_eval_point = tensor_expand(&addr_M_eval_points[i]);
+            addr_M_d_openings.push(inner_product(&addr_M_d[i], &eq_addr_M_eval_point));
+        }
+
+        ShoutReadCheck::validate_openings_d_log_k(
+            claim, z_opening, &addr_M_d_openings, &r_cycle, &r_cycle_prime);
     }
 
-    fn run_shout_prefix_suffix_table(d: usize) {
+    #[test]
+    fn test_shout_prefix_suffix_table_non_interactive_d1() {
+        run_shout_prefix_suffix_table_non_interactive(1);
+    }   
+
+    #[test]
+    fn test_shout_prefix_suffix_table_non_interactive_d2() {
+        run_shout_prefix_suffix_table_non_interactive(2);
+    }
+
+    #[test]
+    fn test_shout_prefix_suffix_table_non_interactive_d4() {
+        run_shout_prefix_suffix_table_non_interactive(4);
+    }
+
+    fn run_shout_prefix_suffix_table_algebra(d: usize) {
         let mut rng = StdRng::seed_from_u64(0u64);
 
         // params
@@ -344,9 +408,7 @@ mod tests {
         let eq_r_cycle = tensor_expand(&r_cycle);
         let vM = inner_product(&eq_r_cycle, &rv); 
 
-        // replace the row-scan that builds idx_chunk with:
         let bits_per_chunk = log_k / d;
-        let mask = (1usize << bits_per_chunk) - 1;
 
         // Maintain per-chunk (address polynomial only) and fixed k_i vars prefixes.
         // Seed the fixed prefix with eq_r_cycle so we don't multiply eq in the hot loop.
@@ -377,7 +439,7 @@ mod tests {
             // fold (these are used later in the log_t rounds)
             fold_mle_low_to_high(&mut fold_val, r_address[k_idx]);
             let b_msb = d - 1 - bit_chunk_idx;
-            ShoutReadCheck::fold_chunk_by_bit(&mut fold_addr_M_d[b_msb], 0, r_address[k_idx]);
+            ShoutReadCheck::fold_addr_chunk_by_bit(&mut fold_addr_M_d[b_msb], 0, r_address[k_idx]);
 
             // if var chunk complete, roll into prefix weights for the fixed variables
             if bit_position_in_chunk + 1 == bits_per_chunk {
@@ -427,18 +489,25 @@ mod tests {
     }
 
     #[test]
-    fn test_shout_prefix_suffix_table_d1() {
-        run_shout_prefix_suffix_table(1);
+    fn test_shout_prefix_suffix_table_algebra_d1() {
+        run_shout_prefix_suffix_table_algebra(1);
     }
 
     #[test]
-    fn test_shout_prefix_suffix_table_d2() {
-        run_shout_prefix_suffix_table(2);
+    fn test_shout_prefix_suffix_table_algebra_d2() {
+        run_shout_prefix_suffix_table_algebra(2);
     }
 
     #[test]
-    fn test_shout_prefix_suffix_table_d4() {
-        run_shout_prefix_suffix_table(4);
+    fn test_shout_prefix_suffix_table_algebra_d4() {
+        run_shout_prefix_suffix_table_algebra(4);
+    }
+
+    // determines the interpolation factor of an index at a given bit position
+    #[inline(always)]
+    pub fn interp_factor_bit<F: Field>(index: usize, bit_position: usize, r: F) -> F {
+        let one_minus_r = F::ONE - r;
+        if ((index >> bit_position) & 1) == 0 { one_minus_r } else { r }
     }
 
     #[test]
