@@ -75,18 +75,24 @@ impl<F: Field> ProverTranscript<F> {
         self.log.push(Entry::Data(buf));
     }
 
+    pub fn sample_field_elm(&mut self) -> F {
+        profile!("ProverTranscript::sample_field_elm");
+        let bytes = rng_bytes::<F>(&mut self.rng);
+        self.log.push(Entry::Challenge(bytes.clone()));
+        F::from_bytes(&bytes)
+    }
+
     pub fn sample_field_vector(&mut self, k: usize) -> Vec<F> {
         profile!("ProverTranscript::sample_field_vector");
-        
-        let mut v = Vec::with_capacity(k);
-
-        for _ in 0..k {
-            let field_elm_bytes = rng_bytes::<F>(&mut self.rng);
-            let f = F::from_bytes(&field_elm_bytes);
-            self.log.push(Entry::Challenge(field_elm_bytes));
-            v.push(f);
+        let bytes_len = k * F::N_BYTES;
+        let mut buf = vec![0u8; bytes_len];
+        self.rng.fill_bytes(&mut buf);
+        self.log.push(Entry::Challenge(buf.clone()));
+        let mut out = Vec::with_capacity(k);
+        for chunk in buf.chunks_exact(F::N_BYTES) {
+            out.push(F::from_bytes(chunk));
         }
-        v
+        out
     }
 
     pub fn sample_usize(&mut self) -> usize {
@@ -144,22 +150,27 @@ impl<F: Field> VerifierTranscript<F> {
         bytes.chunks(F::N_BYTES).map(|chunk| F::from_bytes(chunk)).collect()
     }
 
+    pub fn sample_field_elm(&mut self) -> F {
+        profile!("VerifierTranscript::sample_field_elm");
+        F::from_bytes(&self.read_bytes())
+    }
+
     pub fn sample_field_vector(&mut self, k: usize) -> Vec<F> {
         profile!("VerifierTranscript::sample_field_vector");
-        
-        let mut v = Vec::with_capacity(k);
-        for _ in 0..k {
-            let exp_bytes = match self.log.get(self.position) {
-                Some(Entry::Challenge(bytes)) => bytes.clone(),
-                Some(Entry::Data(_)) => panic!("expected challenge, got data"),
-                None => panic!("unexpected end of transcript"),
-            };
 
-            let f = F::from_bytes(&exp_bytes);
-            self.position += 1;
-            v.push(f);
+        let bytes = match self.log.get(self.position) {
+            Some(Entry::Challenge(bytes)) => bytes,
+            Some(Entry::Data(_)) => panic!("expected challenge, got data"),
+            None => panic!("unexpected end of transcript"),
+        };
+        debug_assert_eq!(bytes.len(), k * F::N_BYTES);
+        self.position += 1;
+    
+        let mut out = Vec::with_capacity(k);
+        for chunk in bytes.chunks_exact(F::N_BYTES) {
+            out.push(F::from_bytes(chunk));
         }
-        v
+        out
     }
 
     pub fn sample_usize(&mut self) -> usize {
