@@ -66,15 +66,13 @@ impl<F: Field> ProverTranscript<F> {
         self.write_bytes(&element.to_bytes());
     }
 
-    // serilize field vector to bytes and write to transcript
     pub fn write_field_vec(&mut self, vector: &[F]) {
         profile!("ProverTranscript::write_field_vec");
-        self.write_bytes(
-            &vector
-                .iter()
-                .flat_map(|x| x.to_bytes())
-                .collect::<Vec<u8>>(),
-        );
+        let mut buf = Vec::with_capacity(vector.len() * F::N_BYTES);
+        for x in vector {
+            buf.extend_from_slice(&x.to_bytes());
+        }
+        self.log.push(Entry::Data(buf));
     }
 
     pub fn sample_field_vector(&mut self, k: usize) -> Vec<F> {
