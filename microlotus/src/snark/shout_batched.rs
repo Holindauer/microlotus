@@ -2,17 +2,20 @@ use crate::{
     field::Field, 
     core::{utils::{tensor_expand, fold_mle_low_to_high, Error}, transcript::{ProverTranscript, VerifierTranscript}}, 
     sumcheck::sumcheck::{check_round_msg_consistency_quadratic, check_round_msg_consistency_deg_generic},
-    snark::shout_general_d::{ShoutReadCheckGeneralD, fold_chunk_by_bit},
+    snark::shout::{ShoutReadCheck, PrefixSuffixTable},
     profile,
 };
 
 #[allow(non_snake_case)]
-pub struct SHOUTReadCheckGeneralDBatched<F: Field> {
+pub struct SHOUTReadCheckBatched<F: Field> {
     val: Vec<F>,
     addr_A_d: Vec<Vec<F>>,
     addr_B_d: Vec<Vec<F>>,
     addr_C_d: Vec<Vec<F>>,
-    eval_point: Vec<F>,
+    prefix_suffix_table_A: PrefixSuffixTable<F>,
+    prefix_suffix_table_B: PrefixSuffixTable<F>,
+    prefix_suffix_table_C: PrefixSuffixTable<F>,
+    r_cycle: Vec<F>,
     eval_claim_A: F,
     eval_claim_B: F,
     eval_claim_C: F,
@@ -22,27 +25,43 @@ pub struct SHOUTReadCheckGeneralDBatched<F: Field> {
 }
 
 #[allow(non_snake_case)]
-impl <F: Field> SHOUTReadCheckGeneralDBatched<F> {
+impl <F: Field> SHOUTReadCheckBatched<F> {
     // Assume a commitment has already been made to ~ra_M
     pub fn new(
         addr_A_d: Vec<Vec<F>>, 
         addr_B_d: Vec<Vec<F>>,
         addr_C_d: Vec<Vec<F>>,
+        indices_A: Vec<usize>,
+        indices_B: Vec<usize>,
+        indices_C: Vec<usize>,
         log_k: usize,
         log_t: usize,
         val: Vec<F>,
         eval_claim_A: F,
         eval_claim_B: F,
         eval_claim_C: F,
-        eval_point: Vec<F>,
+        r_cycle: Vec<F>,
         d: usize
     ) -> Self {
-        assert!(addr_A_d.len() == d);
-        assert!(addr_B_d.len() == d);
-        assert!(addr_C_d.len() == d);
+        debug_assert!(addr_A_d.len() == d);
+        debug_assert!(addr_B_d.len() == d);
+        debug_assert!(addr_C_d.len() == d);
+
+        let t = 1 << log_t;
+
+        // Maintain per-chunk (address polynomial only) and fixed k_i vars prefixes.
+        // Seed the fixed prefix with eq_r_cycle so we don't multiply eq in the hot loop.
+        let eq_r_cycle = tensor_expand(&r_cycle);
+        let  prefix_suffix_table_A = PrefixSuffixTable::new(eq_r_cycle.clone(), indices_A, t, d, log_k);
+        let  prefix_suffix_table_B = PrefixSuffixTable::new(eq_r_cycle.clone(), indices_B, t, d, log_k);
+        let  prefix_suffix_table_C = PrefixSuffixTable::new(eq_r_cycle, indices_C, t, d, log_k);
+
         Self { 
             val, addr_A_d, addr_B_d, addr_C_d, 
-            eval_point, eval_claim_A, eval_claim_B, eval_claim_C, 
+            prefix_suffix_table_A,
+            prefix_suffix_table_B,
+            prefix_suffix_table_C,
+            r_cycle, eval_claim_A, eval_claim_B, eval_claim_C, 
             log_k, log_t, d
         }
     }
@@ -53,11 +72,13 @@ impl <F: Field> SHOUTReadCheckGeneralDBatched<F> {
     /// protocol, this reduces to the following eval claim:
     /// eq(r, r_address, r_cycle) * tilde_ra(r_address, r_cycle) * tilde_val(r_address)
     /// the prover is expected to prove these openings as well.
-    pub fn prove_non_interactive(self, transcript: &mut ProverTranscript<F>) -> Result<(Vec<F>, Vec<F>, Vec<F>, Vec<F>, Vec<F>, F), Error> {
+    pub fn prove_non_interactive(mut self, transcript: &mut ProverTranscript<F>) -> Result<(Vec<F>, Vec<F>, Vec<F>, Vec<F>, Vec<F>, F), Error> {
         profile!("SHOUTReadCheckGeneralDBatched::prove_non_interactive");
 
+        let bits_per_chunk = self.log_k / self.d;
+
         // evaluation point
-        let mut eq_r_fold = tensor_expand(&self.eval_point);
+        let mut eq_r_fold = tensor_expand(&self.r_cycle);
 
         // Next, engage in SHOUT protocol for read checking
         let mut val_fold = self.val;
@@ -76,11 +97,15 @@ impl <F: Field> SHOUTReadCheckGeneralDBatched<F> {
             batching_scalars[1] * self.eval_claim_B + 
             batching_scalars[2] * self.eval_claim_C;
 
-        for i in 0..self.log_k {
+        for k_idx in 0..self.log_k {
+                        
+            let bit_chunk_idx = k_idx / bits_per_chunk;
+            let bit_position_in_chunk = k_idx % bits_per_chunk;
+
             // write round msgs to transcript
-            let g_A = ShoutReadCheckGeneralD::round_message_k_variables(&eq_r_fold, &addr_A_d_fold, &val_fold, i, self.d, self.log_k);
-            let g_B = ShoutReadCheckGeneralD::round_message_k_variables(&eq_r_fold, &addr_B_d_fold, &val_fold, i, self.d, self.log_k);
-            let g_C = ShoutReadCheckGeneralD::round_message_k_variables(&eq_r_fold, &addr_C_d_fold, &val_fold, i, self.d, self.log_k);
+            let g_A = ShoutReadCheck::round_message_k_variables(&val_fold, &self.prefix_suffix_table_A, bit_chunk_idx, bit_position_in_chunk, k_idx);
+            let g_B = ShoutReadCheck::round_message_k_variables(&val_fold, &self.prefix_suffix_table_B, bit_chunk_idx, bit_position_in_chunk, k_idx);
+            let g_C = ShoutReadCheck::round_message_k_variables(&val_fold, &self.prefix_suffix_table_C, bit_chunk_idx, bit_position_in_chunk, k_idx);
 
             let g_batched = [
                 batching_scalars[0]*g_A[0] + batching_scalars[1]*g_B[0] + batching_scalars[2]*g_C[0],
@@ -94,25 +119,36 @@ impl <F: Field> SHOUTReadCheckGeneralDBatched<F> {
             r_address.push(transcript.sample_field_vector(1)[0]);
 
             // check round msg consistency
-            claim_batched = check_round_msg_consistency_quadratic(&g_batched, claim_batched, r_address[i]);
+            claim_batched = check_round_msg_consistency_quadratic(&g_batched, claim_batched, r_address[k_idx]);
+
+            // update prefix for the active chunk
+            self.prefix_suffix_table_A.update(r_address[k_idx], bit_chunk_idx, bit_position_in_chunk);
+            self.prefix_suffix_table_B.update(r_address[k_idx], bit_chunk_idx, bit_position_in_chunk);
+            self.prefix_suffix_table_C.update(r_address[k_idx], bit_chunk_idx, bit_position_in_chunk);
 
             // fold val
-            fold_mle_low_to_high(&mut val_fold, r_address[i]);
+            fold_mle_low_to_high(&mut val_fold, r_address[k_idx]);
 
             // Now that we have selected the correct address polynomial, we must also fold it at
             // the correct variable position, which in this case is always 0.
-            let bits_per_chunk = self.log_k / self.d;
-            let b = self.d - 1 - (i / bits_per_chunk);
+            let b = self.d - 1 - bit_chunk_idx;
             let fold_position_in_chunk = 0;
-            fold_chunk_by_bit(&mut addr_A_d_fold[b], fold_position_in_chunk, r_address[i]);
-            fold_chunk_by_bit(&mut addr_B_d_fold[b], fold_position_in_chunk, r_address[i]);
-            fold_chunk_by_bit(&mut addr_C_d_fold[b], fold_position_in_chunk, r_address[i]);
+            ShoutReadCheck::fold_addr_chunk_by_bit(&mut addr_A_d_fold[b], fold_position_in_chunk, r_address[k_idx]);
+            ShoutReadCheck::fold_addr_chunk_by_bit(&mut addr_B_d_fold[b], fold_position_in_chunk, r_address[k_idx]);
+            ShoutReadCheck::fold_addr_chunk_by_bit(&mut addr_C_d_fold[b], fold_position_in_chunk, r_address[k_idx]);
+
+            // if var chunk complete, roll into prefix weights for the fixed variables
+            if bit_position_in_chunk + 1 == bits_per_chunk {
+                self.prefix_suffix_table_A.roll_into_fixed_prefix_weights(bit_chunk_idx);
+                self.prefix_suffix_table_B.roll_into_fixed_prefix_weights(bit_chunk_idx);
+                self.prefix_suffix_table_C.roll_into_fixed_prefix_weights(bit_chunk_idx);
+            }
         }
         for i in 0..self.log_t {
             // write round msgs to transcript
-            let g_A = ShoutReadCheckGeneralD::round_message_j_variables(&eq_r_fold, &addr_A_d_fold, val_fold[0]);
-            let g_B = ShoutReadCheckGeneralD::round_message_j_variables(&eq_r_fold, &addr_B_d_fold, val_fold[0]);
-            let g_C = ShoutReadCheckGeneralD::round_message_j_variables(&eq_r_fold, &addr_C_d_fold, val_fold[0]);
+            let g_A = ShoutReadCheck::round_message_j_variables(&eq_r_fold, &addr_A_d_fold, val_fold[0]);
+            let g_B = ShoutReadCheck::round_message_j_variables(&eq_r_fold, &addr_B_d_fold, val_fold[0]);
+            let g_C = ShoutReadCheck::round_message_j_variables(&eq_r_fold, &addr_C_d_fold, val_fold[0]);
 
             // batch round msgs and write to transcript
             let mut g_batched = vec![F::ZERO; g_A.len()];
@@ -256,10 +292,13 @@ mod tests {
         };
 
         // init prover
-        let shout = SHOUTReadCheckGeneralDBatched::new(
+        let shout = SHOUTReadCheckBatched::new(
             addr_A_d.clone(), 
             addr_B_d.clone(), 
             addr_C_d.clone(), 
+            circuit.raw_addresses_A.clone(),
+            circuit.raw_addresses_B.clone(),
+            circuit.raw_addresses_C.clone(),
             log_k,
             log_t,
             tilde_val.clone(), 
@@ -315,7 +354,7 @@ mod tests {
         
         // verify
         let mut verifier_transcript = prover_transcript.to_verifier();
-       let (claim, _r_address, r_cycle, batching_scalars) = SHOUTReadCheckGeneralDBatched::verify_non_interactive(
+       let (claim, _r_address, r_cycle, batching_scalars) = SHOUTReadCheckBatched::verify_non_interactive(
             log_k, 
             log_t, 
             tilde_rv_A_at_eval_point, 
@@ -352,40 +391,34 @@ mod tests {
 
     #[test]
     fn test_batched_shout_d_eq_1_valid() { 
-        let d = 1;
-        run_shout_read_check_batched(d, true); 
+        run_shout_read_check_batched(1, true); 
     }
 
     #[test]
     fn test_batched_shout_d_eq_2_valid() { 
-        let d = 2;
-        run_shout_read_check_batched(d, true); 
+        run_shout_read_check_batched(2, true); 
     }
 
     #[test]
     fn test_batched_shout_d_eq_4_valid() { 
-        let d = 4;
-        run_shout_read_check_batched(d, true); 
+        run_shout_read_check_batched(4, true); 
     }
 
     #[test]
     #[should_panic]
     fn test_batched_shout_d_eq_1_invalid() { 
-        let d = 1;
-        run_shout_read_check_batched(d, false); 
+        run_shout_read_check_batched(1, false); 
     }
 
     #[test]
     #[should_panic]
     fn test_batched_shout_d_eq_2_invalid() { 
-        let d = 2;
-        run_shout_read_check_batched(d, false); 
+        run_shout_read_check_batched(2, false); 
     }
 
     #[test]
     #[should_panic]
     fn test_batched_shout_d_eq_4_invalid() { 
-        let d = 4;
-        run_shout_read_check_batched(d, false); 
+        run_shout_read_check_batched(4, false); 
     }
 }

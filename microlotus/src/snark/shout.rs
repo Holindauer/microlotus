@@ -179,12 +179,12 @@ impl <F: Field> ShoutReadCheck<F> {
 
 
     #[inline(always)]
-    fn round_message_k_variables(
+    pub fn round_message_k_variables(
         val: &Vec<F>, 
         prefix_suffix_table: &PrefixSuffixTable<F>,
         bit_chunk_idx: usize, 
         bit_position_in_chunk: usize, 
-        i_global: usize, 
+        k_idx: usize, 
     ) -> [F; 3] {
         
         let two = F::ONE + F::ONE;
@@ -194,7 +194,7 @@ impl <F: Field> ShoutReadCheck<F> {
         let (mut g0, mut g1, mut g2) = (F::ZERO, F::ZERO, F::ZERO);
         for j in 0..prefix_suffix_table.t {
 
-            let u = prefix_suffix_table.indices[j] >> i_global;
+            let u = prefix_suffix_table.indices[j] >> k_idx;
             let base = ((u >> 1) << 1) as usize;
 
             let (z0, z1) = (val[base], val[base + 1]);
