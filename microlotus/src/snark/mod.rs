@@ -4,3 +4,4 @@ pub mod speedy_spartan_ring_switched_basefold;
 pub mod shout_general_d;
 pub mod shout_batched_general_d;
 pub mod preprocessor;
+pub mod prefix_suffix_table;

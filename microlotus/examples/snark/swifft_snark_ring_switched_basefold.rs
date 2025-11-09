@@ -70,6 +70,7 @@ fn main() {
         message, expected_output, fixed_multipliers, N, M, OMEGA_N, OMEGA_2N);
 
     let compiled_circuit: Circuit<F, K> = swifft_gadget.compile();
+    println!("compiled circuit: {}", compiled_circuit.z.len());
 
     drop(_span);
     
