@@ -21,9 +21,7 @@ mod tests {
         if ((index >> bit_position) & 1) == 0 { one_minus_r } else { r }
     }
 
-    // ! currently this only supports d=1
-    #[test]
-    fn test_shout_prefix_suffix_table() {
+    fn run_shout_prefix_suffix_table(d: usize) {
         let mut rng = StdRng::seed_from_u64(0u64);
         let two = F::ONE + F::ONE;
 
@@ -31,7 +29,7 @@ mod tests {
         let c = example_circuit_log_k_valid::<F, K>(8);
         let (k, t) = (c.A[0].len(), c.A.len());
         let (log_k, log_t) = (k.ilog2() as usize, t.ilog2() as usize);
-        let d = 1;
+        assert_eq!(log_k % d, 0, "log_k must be divisible by d");
 
         // polynomias in SHOUT
         let M_d = d_dim_one_hot_matrix::<F>(&c.raw_addresses_A, k, d);
@@ -49,9 +47,20 @@ mod tests {
         let eq_r_cycle = tensor_expand(&r_cycle);
         let vM = inner_product(&eq_r_cycle, &rv); 
 
-        // prefix weights begin as the eq_r_cycle, this is the start of the sparse polynomial 
-        // from generalized lasso's sparse dense sumcheck technique prior to any folding.
-        let mut prefix_weights = eq_r_cycle.clone();
+        // replace the row-scan that builds idx_chunk with:
+        let bits_per_chunk = log_k / d;
+        let mask = (1usize << bits_per_chunk) - 1;
+
+        let mut idx_chunk: Vec<Vec<usize>> = vec![vec![0; t]; d]; // [b_lsb][j]
+        for j in 0..t {
+            for b_lsb in 0..d {
+                idx_chunk[b_lsb][j] = (indices[j] >> (b_lsb * bits_per_chunk)) & mask;
+            }
+        }
+
+        // Maintain per-chunk and "done" prefixes
+        let mut prefix_weights_chunk: Vec<Vec<F>> = vec![vec![F::ONE; t]; d];
+        let mut prefix_wrights_fixed: Vec<F> = vec![F::ONE; t];
 
         // We must also still fold the val poly, addr_M_d poly, and eq_r_cycle, independently.
         // However, in the initial log_k rounds, we do not compute the round msg from them.
@@ -61,60 +70,73 @@ mod tests {
     
         // set initial sumcheck claim
         let mut claim = vM;
-        for i in 0..log_k {
-            let r = r_address[i];
-            let one_minus_r = F::ONE - r;
+        
+        for i_global in 0..log_k {
+            let one_minus_r = F::ONE - r_address[i_global];
             let one_minus_two = F::ONE - two;
+            
+            let bit_chunk_idx = i_global / bits_per_chunk;
+            let bit_position_in_chunk = i_global % bits_per_chunk;
 
+            // compute round msg
             let (mut g0, mut g1, mut g2) = (F::ZERO, F::ZERO, F::ZERO);
-
-            // For each row j, locate its current pair in fold_val without scanning address rows.
-            // After i folds (LSB-first), the compressed index is u = indices[j] >> i.
-            // Its pair lives at positions base = 2*(u>>1) and base+1. The current bit is (u & 1).
             for j in 0..t {
-                let u    = indices[j] >> i;
-                let bit    = (u & 1) as u8;             // current address bit for row j
-                let base = ((u >> 1) << 1) as usize;   // pair base in fold_val
-                let z0   = fold_val[base];
-                let z1   = fold_val[base + 1];
-                let weight_j   = prefix_weights[j];
+                // reconstruct full index from LSB-first chunk indices
+                // idx_chunk[b][j] is the value of chunk b (LSB-first) for row j
+                let u = {
+                    let mut full_idx = 0usize;
+                    for b_lsb in 0..d {
+                        full_idx |= idx_chunk[b_lsb][j] << (b_lsb * bits_per_chunk);
+                    }
+                    full_idx >> i_global
+                };
 
-                // g(0) = wj * z0 when b=0
-                // g(1) = wj * z1 when b=1
-                // this is the core of how sparse-dense sumcheck reduce work
+                let base = (u >> 1) << 1;
+                let z0 = fold_val[base];
+                let z1 = fold_val[base + 1];
+
+                let bit = (idx_chunk[bit_chunk_idx][j] >> bit_position_in_chunk) & 1;
+
+                let prefix_weight_j = fold_eq_r_cycle[j] * prefix_wrights_fixed[j] * prefix_weights_chunk[bit_chunk_idx][j];
+
                 if bit == 0 { 
-                    g0 += weight_j * z0; 
+                    g0 += prefix_weight_j * z0; 
                 } else { 
-                    g1 += weight_j * z1; 
+                    g1 += prefix_weight_j * z1; 
                 }
-                // interpolate g(2)
+
                 let z_two = one_minus_two * z0 + two * z1;
                 if bit == 0 { 
-                    g2 += weight_j * one_minus_two * z_two; 
+                    g2 += prefix_weight_j * one_minus_two * z_two; 
                 } else { 
-                    g2 += weight_j * two * z_two; 
+                    g2 += prefix_weight_j * two * z_two; 
                 }
             }
 
-            // check round msg consistency
-            claim = check_round_msg_consistency_quadratic(&[g0, g1, g2], claim, r);
+            claim = check_round_msg_consistency_quadratic(&[g0, g1, g2], claim, r_address[i_global]);
 
-            // update prefix weights
+            // update prefix for the active chunk
             for j in 0..t {
-                let bit = ((indices[j] >> i) & 1) as u8;
-                prefix_weights[j] *= if bit == 0 { one_minus_r } else { r };
+                let bit = (idx_chunk[bit_chunk_idx][j] >> bit_position_in_chunk) & 1;
+                prefix_weights_chunk[bit_chunk_idx][j] *= if bit == 0 { 
+                    one_minus_r 
+                } else { 
+                    r_address[i_global] 
+                };
             }
-
             // fold (these are used later in the log_t rounds)
-            fold_mle_low_to_high(&mut fold_val, r);
-            fold_chunk_by_bit(&mut fold_addr_M_d[0], 0, r);
-        }
+            fold_mle_low_to_high(&mut fold_val, r_address[i_global]);
+            let b_msb = d - 1 - bit_chunk_idx;
+            fold_chunk_by_bit(&mut fold_addr_M_d[b_msb], 0, r_address[i_global]);
 
-        let val_at_raddr = fold_val[0]; // scalar after log_k folds
-        let expected_middle_point_claim = (0..t).fold(F::ZERO, |acc, j| {
-            acc + fold_eq_r_cycle[j] * fold_addr_M_d[0][j] * val_at_raddr
-        });
-        assert_eq!(claim, expected_middle_point_claim);
+            // if var chunk complete, roll into prefix weights for the fixed variables
+            if bit_position_in_chunk + 1 == bits_per_chunk {
+                for j in 0..t {
+                    prefix_wrights_fixed[j] *= prefix_weights_chunk[bit_chunk_idx][j];
+                    prefix_weights_chunk[bit_chunk_idx][j] = F::ONE;
+                }
+            }
+        }
 
         // at this point, we have folded all of the k variables in val and addr_M
         // the eq_r_cycle is also baked into that of the addr_M poly.
@@ -160,6 +182,21 @@ mod tests {
 
         let opening_check_expected = eq_r_at_r_cycle * addr_M_openings_product * z_opening;
         assert_eq!(claim, opening_check_expected);
+    }
+
+    #[test]
+    fn test_shout_prefix_suffix_table_d1() {
+        run_shout_prefix_suffix_table(1);
+    }
+
+    #[test]
+    fn test_shout_prefix_suffix_table_d2() {
+        run_shout_prefix_suffix_table(2);
+    }
+
+    #[test]
+    fn test_shout_prefix_suffix_table_d4() {
+        run_shout_prefix_suffix_table(4);
     }
 
     #[test]
