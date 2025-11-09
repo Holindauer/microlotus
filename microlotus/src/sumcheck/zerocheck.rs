@@ -75,7 +75,7 @@ where
 
             transcript.write_field_vec(&round_msg);
 
-            let challenge = transcript.sample_field_vector(1)[0];
+            let challenge = transcript.sample_field_elm();
             fold_challenges.push(challenge);
 
             let next_claim = check_round_msg_consistency_quadratic(&round_msg, claim, challenge);
@@ -226,7 +226,7 @@ where
     // Read round messages and challenges from transcript
     for _ in 0..num_vars {
         let round_msg = transcript.read_field_vec();
-        let challenge = transcript.sample_field_vector(1)[0];
+        let challenge = transcript.sample_field_elm();
         fold_challenges.push(challenge);
         
         let next_claim = check_round_msg_consistency_quadratic(&round_msg, claim, challenge);

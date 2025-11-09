@@ -115,7 +115,7 @@ impl <F: Field> ShoutReadCheck<F> {
                 &fold_val, &self.prefix_suffix_table, bit_chunk_idx, bit_position_in_chunk, k_idx);
             transcript.write_field_vec(&g);
 
-            r_address.push(transcript.sample_field_vector(1)[0]);
+            r_address.push(transcript.sample_field_elm());
 
             claim = check_round_msg_consistency_quadratic(&g, claim, r_address[k_idx]);
 
@@ -139,7 +139,7 @@ impl <F: Field> ShoutReadCheck<F> {
             let g = ShoutReadCheck::round_message_j_variables(&fold_eq_r_cycle, &fold_addr_M_d, fold_val[0]);
             transcript.write_field_vec(&g);
 
-            r_cycle_prime.push(transcript.sample_field_vector(1)[0]);
+            r_cycle_prime.push(transcript.sample_field_elm());
 
             claim = check_round_msg_consistency_deg_generic(&g, claim, r_cycle_prime[j]);
 
@@ -165,12 +165,12 @@ impl <F: Field> ShoutReadCheck<F> {
 
         for _ in 0..log_k {
             let round_msg = transcript.read_field_vec();
-            r_address.push(transcript.sample_field_vector(1)[0]);
+            r_address.push(transcript.sample_field_elm());
             claim = check_round_msg_consistency_quadratic(&round_msg, claim, *r_address.last().unwrap());
         }
         for _ in 0..log_t {
             let round_msg = transcript.read_field_vec();
-            r_cycle_prime.push(transcript.sample_field_vector(1)[0]);
+            r_cycle_prime.push(transcript.sample_field_elm());
             claim = check_round_msg_consistency_deg_generic(&round_msg, claim, *r_cycle_prime.last().unwrap());
         }
 

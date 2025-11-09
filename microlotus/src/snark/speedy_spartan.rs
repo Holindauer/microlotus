@@ -117,7 +117,7 @@ where
             transcript.write_field_vec(&g);
             
             // sample challenge
-            r_cycle.push(transcript.sample_field_vector(1)[0]);
+            r_cycle.push(transcript.sample_field_elm());
 
             // check round message consistency and set the expected claim for the next round
             claim = check_round_msg_consistency_quartic(&g, claim, r_cycle[i]);
@@ -203,7 +203,7 @@ where
         let mut c = K::ZERO;
         for i in 0..s {
             let round_msg = transcript.read_field_vec();
-            r_cycle.push(transcript.sample_field_vector(1)[0]);
+            r_cycle.push(transcript.sample_field_elm());
             c = check_round_msg_consistency_quartic(&round_msg, c, r_cycle[i]);
         }
     

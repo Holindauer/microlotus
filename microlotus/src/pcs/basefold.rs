@@ -84,7 +84,7 @@ impl<'a, F: Field, MT: MerkleTree>PCSProver<'a, F, MT> for Basefold<'a, F, MT> {
 
             transcript.write_field_vec(&round_msg);
 
-            let challenge = transcript.sample_field_vector(1)[0];
+            let challenge = transcript.sample_field_elm();
 
             claim = check_round_msg_consistency_quadratic(&round_msg, claim, challenge);
 
@@ -152,7 +152,7 @@ pub fn verify_basefold_non_interactive_proof<F: Field>(
     let (mut basefold_challenges, mut round_msgs, mut fri_commits) = (vec![], vec![], vec![initial_fri_commitment]);
     for _ in 0..log_n {
         round_msgs.push(transcript.read_field_vec());
-        basefold_challenges.push(transcript.sample_field_vector(1)[0]);
+        basefold_challenges.push(transcript.sample_field_elm());
         fri_commits.push(KeccakDigest(transcript.read_bytes().try_into().unwrap()));
     }
 

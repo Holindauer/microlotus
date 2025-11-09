@@ -116,7 +116,7 @@ impl <F: Field> SHOUTReadCheckBatched<F> {
             transcript.write_field_vec(&g_batched);
 
             // sample challenge
-            r_address.push(transcript.sample_field_vector(1)[0]);
+            r_address.push(transcript.sample_field_elm());
 
             // check round msg consistency
             claim_batched = check_round_msg_consistency_quadratic(&g_batched, claim_batched, r_address[k_idx]);
@@ -158,7 +158,7 @@ impl <F: Field> SHOUTReadCheckBatched<F> {
             transcript.write_field_vec(&g_batched);
             
             // sample challenge
-            r_cycle.push(transcript.sample_field_vector(1)[0]);
+            r_cycle.push(transcript.sample_field_elm());
 
             // next round claim (mainly a sanity check)
             claim_batched = check_round_msg_consistency_deg_generic(&g_batched, claim_batched, r_cycle[i]);
@@ -216,12 +216,12 @@ impl <F: Field> SHOUTReadCheckBatched<F> {
         // inital log(K) rounds
         for _ in 0..log_k {
             round_msgs_k_rounds.push(transcript.read_field_vec());
-            r_address.push(transcript.sample_field_vector(1)[0]);
+            r_address.push(transcript.sample_field_elm());
         }
         // next log(T) rounds
         for _ in 0..log_t {
             round_msgs_j_rounds.push(transcript.read_field_vec());
-            r_cycle.push(transcript.sample_field_vector(1)[0]);
+            r_cycle.push(transcript.sample_field_elm());
         }
         
         // Next verify the SHOUT proof 

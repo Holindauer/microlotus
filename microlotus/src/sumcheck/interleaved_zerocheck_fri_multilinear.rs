@@ -88,7 +88,7 @@ where
             let round_msg = self.execute().unwrap();
             transcript.write_field_vec(&round_msg);
 
-            let challenge = transcript.sample_field_vector(1)[0];
+            let challenge = transcript.sample_field_elm();
 
             claim = check_round_msg_consistency_quadratic(&round_msg, claim, challenge);
 
@@ -103,7 +103,7 @@ where
         // ! todo: remove this, may require refactor to FRI
         // ! fold the remaining variables of the codeword
         for _ in 0..2 {
-            let final_challenge = transcript.sample_field_vector(1)[0];
+            let final_challenge = transcript.sample_field_elm();
             self.fold(final_challenge, transcript).unwrap();
         }
 
@@ -163,7 +163,7 @@ pub fn verify_interleaved_zerocheck_fri_non_interactive_batched_proof<F: Field, 
 
     for _ in 0..log_n {
         round_msgs.push(transcript.read_field_vec());
-        challenges.push(transcript.sample_field_vector(1)[0]);
+        challenges.push(transcript.sample_field_elm());
         fri_commits.push(KeccakDigest(transcript.read_bytes().try_into().unwrap()));
     }
 
@@ -173,7 +173,7 @@ pub fn verify_interleaved_zerocheck_fri_non_interactive_batched_proof<F: Field, 
     // ! todo: remove this, may require refactor to FRI
     // ! read the remaining 2 fri rounds
     for _ in 0..2 {
-        challenges.push(transcript.sample_field_vector(1)[0]);
+        challenges.push(transcript.sample_field_elm());
         fri_commits.push(KeccakDigest(transcript.read_bytes().try_into().unwrap()));
     }
     
