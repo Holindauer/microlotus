@@ -303,7 +303,7 @@ impl <F: Field> ShoutReadCheckGeneralD<F> {
 }
 
 /// seperately accumulates the values of a row whereby the lsb is 0/1.
-fn split_row_by_bit_and_accumulate<F: Field>(row: &[F], within: usize) -> (F, F) {
+pub fn split_row_by_bit_and_accumulate<F: Field>(row: &[F], within: usize) -> (F, F) {
     profile!("split_row_by_bit_and_accumulate");
     
     let stride = 1usize << within;

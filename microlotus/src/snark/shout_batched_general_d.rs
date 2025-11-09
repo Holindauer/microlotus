@@ -37,9 +37,9 @@ impl <F: Field> SHOUTReadCheckGeneralDBatched<F> {
         eval_point: Vec<F>,
         d: usize
     ) -> Self {
-        assert!(addr_A_d.len() == d);
-        assert!(addr_B_d.len() == d);
-        assert!(addr_C_d.len() == d);
+        debug_assert!(addr_A_d.len() == d);
+        debug_assert!(addr_B_d.len() == d);
+        debug_assert!(addr_C_d.len() == d);
         Self { 
             val, addr_A_d, addr_B_d, addr_C_d, 
             eval_point, eval_claim_A, eval_claim_B, eval_claim_C, 
