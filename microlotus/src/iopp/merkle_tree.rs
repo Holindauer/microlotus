@@ -10,7 +10,6 @@ pub trait MerkleTree {
     fn build_tree(&mut self);
     fn compute_root(&mut self) -> Self::Digest;
     fn inclusion_proof(&mut self, data: &[u8]) -> InclusionProof;
-    fn inclusion_proof_by_index(&mut self, idx: usize) -> InclusionProof;
     fn verify_inclusion_proof(data: &[u8], proof: &InclusionProof, root: &Self::Digest) -> bool;
     fn digest_to_bytes(&self, digest: &Self::Digest) -> Vec<u8>;
 }
@@ -145,7 +144,6 @@ impl MerkleTree for MerkleTreeKeccak {
         digest.0.to_vec()
     }
     
-    #[inline(always)]
     fn inclusion_proof(&mut self, data: &[u8]) -> InclusionProof {
         profile!("MerkleTreeKeccak::inclusion_proof");
         self.build_tree();
@@ -167,34 +165,6 @@ impl MerkleTree for MerkleTreeKeccak {
             idx >>= 1;
         }
         
-        InclusionProof { path }
-    }
-
-    #[inline(always)]
-    fn inclusion_proof_by_index(&mut self, mut idx: usize) -> InclusionProof {
-        profile!("MerkleTreeKeccak::inclusion_proof_by_index");
-        self.build_tree();
-
-        // sanity: must be within leaves
-        debug_assert!(!self.levels.is_empty() && idx < self.levels[0].len());
-
-        let mut path = Vec::with_capacity(self.levels.len().saturating_sub(1));
-        for level in 0..self.levels.len() - 1 {
-            let cur = &self.levels[level];
-            let is_left = (idx & 1) == 0;
-
-            if is_left {
-                let sib = idx + 1;
-                if sib < cur.len() {
-                    path.push((cur[sib], Side::Right));
-                }
-            } else {
-                let sib = idx - 1;
-                path.push((cur[sib], Side::Left));
-            }
-
-            idx >>= 1;
-        }
         InclusionProof { path }
     }
     
@@ -457,81 +427,6 @@ mod tests {
                 let proof_seq = tree_seq.inclusion_proof(item);
                 let proof_par = tree_par.inclusion_proof(item);
                 assert_eq!(proof_seq, proof_par);
-            }
-        }
-    }
-
-    #[test]
-    fn test_inclusion_proof_by_index() {
-        let data = generate_random_data(8);
-        let refs: Vec<&[u8]> = data.iter().map(|v| v.as_slice()).collect();
-
-        let mut tree = MerkleTreeKeccak::new();
-        tree.ingest_data(&refs);
-        let root = tree.compute_root();
-
-        // Test all indices
-        for idx in 0..data.len() {
-            let mut tree_clone = tree.clone();
-            let proof_by_index = tree_clone.inclusion_proof_by_index(idx);
-            
-            // Get proof using the data-based method
-            let mut tree_data = tree.clone();
-            let proof_by_data = tree_data.inclusion_proof(&data[idx]);
-            
-            // Both proofs should be identical
-            assert_eq!(proof_by_index, proof_by_data);
-            
-            // Both proofs should verify
-            assert!(MerkleTreeKeccak::verify_inclusion_proof(&data[idx], &proof_by_index, &root));
-            assert!(MerkleTreeKeccak::verify_inclusion_proof(&data[idx], &proof_by_data, &root));
-        }
-    }
-
-    #[test]
-    fn test_inclusion_proof_by_index_incomplete_tree() {
-        let data = generate_random_data(7);
-        let refs: Vec<&[u8]> = data.iter().map(|v| v.as_slice()).collect();
-
-        let mut tree = MerkleTreeKeccak::new();
-        tree.ingest_data(&refs);
-        let root = tree.compute_root();
-
-        // test all indices
-        for idx in 0..data.len() {
-            let mut tree_clone = tree.clone();
-            let proof_by_index = tree_clone.inclusion_proof_by_index(idx);
-            
-            let mut tree_data = tree.clone();
-            let proof_by_data = tree_data.inclusion_proof(&data[idx]);
-            
-            assert_eq!(proof_by_index, proof_by_data);
-            assert!(MerkleTreeKeccak::verify_inclusion_proof(&data[idx], &proof_by_index, &root));
-        }
-    }
-
-    #[test]
-    fn test_inclusion_proof_by_index_edge_cases() {
-        for size in [1, 2, 3, 4, 5, 15, 16, 17] {
-            let data = generate_random_data(size);
-            let refs: Vec<&[u8]> = data.iter().map(|v| v.as_slice()).collect();
-
-            let mut tree = MerkleTreeKeccak::new();
-            tree.ingest_data(&refs);
-            let root = tree.compute_root();
-
-            // Test first, middle, and last indices
-            let test_indices = if size > 0 { vec![0, size / 2, size - 1] } else { vec![] };
-
-            for idx in test_indices {
-                let mut tree_clone = tree.clone();
-                let proof_by_index = tree_clone.inclusion_proof_by_index(idx);
-                
-                let mut tree_data = tree.clone();
-                let proof_by_data = tree_data.inclusion_proof(&data[idx]);
-                
-                assert_eq!(proof_by_index, proof_by_data);
-                assert!(MerkleTreeKeccak::verify_inclusion_proof(&data[idx], &proof_by_index, &root));
             }
         }
     }
