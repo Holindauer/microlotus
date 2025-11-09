@@ -66,6 +66,16 @@ name = "transcript"
 path = "benches/transcript.rs"
 harness = false
 
+[[bench]]
+name = "merkle_tree"
+path = "benches/merkle_tree.rs"
+harness = false
+
+[[bench]]
+name = "fri"
+path = "benches/fri.rs"
+harness = false
+
 [[example]]
 name = "ring_switched_basefold"
 path = "examples/pcs/ring_switched_basefold.rs"
