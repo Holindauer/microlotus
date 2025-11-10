@@ -13,7 +13,6 @@ pub trait FRIProver<F: Field, MT: MerkleTree> {
     fn finalize(&self, transcript: &mut ProverTranscript<F>) -> Result<F, Error>;
 }
 
-
 /// FRI prover for polynomials over a field F
 #[derive(Clone, Debug)]
 pub struct FRI<'a, F: Field, MT: MerkleTree> {
@@ -25,6 +24,8 @@ pub struct FRI<'a, F: Field, MT: MerkleTree> {
     pub round: usize,
     pub fold_challenges: Vec<F>,
     pub folding_arities: Vec<usize>,
+    pub next_commit_at: usize, 
+    pub arity_cursor: usize,
     _phantom: PhantomData<MT>,
 }
 
@@ -43,6 +44,9 @@ impl<'a, F: Field, MT: MerkleTree> FRI<'a, F, MT> {
         let sum_arities = folding_arities.iter().sum::<usize>();
         debug_assert!(sum_arities == log_n);
 
+        let next_commit_at = folding_arities.get(0).copied().unwrap_or(0);
+        let arity_cursor = 0;
+
         Self {
             log_n,
             inv_log_rate,
@@ -52,6 +56,8 @@ impl<'a, F: Field, MT: MerkleTree> FRI<'a, F, MT> {
             round: 0,
             fold_challenges: Vec::new(),
             folding_arities,
+            next_commit_at,
+            arity_cursor,
             _phantom: PhantomData,
         }
     }
@@ -109,13 +115,12 @@ impl<'a, F: Field, MT: MerkleTree> FRIProver<F, MT> for FRI<'a, F, MT>
         self.round += 1;
 
         // Determine if this round reqires a merkle commitment based on the folding arities
-        let mut folds_so_far = 0;
         let mut is_commit_round = false;
-        for &a_i in &self.folding_arities {
-            folds_so_far += a_i;
-            if self.round == folds_so_far {
-                is_commit_round = true;
-                break;
+        if self.round == self.next_commit_at {
+            is_commit_round = true;
+            self.arity_cursor += 1;
+            if let Some(&next_a) = self.folding_arities.get(self.arity_cursor) {
+                self.next_commit_at += next_a;
             }
         }
 
