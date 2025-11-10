@@ -112,6 +112,7 @@ fn main() {
         args.n_vars,
         args.inv_log_rate,
         args.num_fri_queries,
+        None,
     );
     pcs_prover_a.commit(&a_packed, &encoding_scheme, &mut prover_transcript).unwrap();
     pcs_prover_a.set_eval_claim(final_msg[0]);
@@ -123,6 +124,7 @@ fn main() {
         args.n_vars,
         args.inv_log_rate,
         args.num_fri_queries,
+        None,
     );
     pcs_prover_b.commit(&b_packed, &encoding_scheme, &mut prover_transcript).unwrap();
     pcs_prover_b.set_eval_claim(final_msg[1]);
@@ -134,6 +136,7 @@ fn main() {
         args.n_vars,
         args.inv_log_rate,
         args.num_fri_queries,
+        None,
     );
     pcs_prover_c.commit(&c_packed, &encoding_scheme, &mut prover_transcript).unwrap();
     pcs_prover_c.set_eval_claim(final_msg[2]);
@@ -161,6 +164,7 @@ fn main() {
         a_packed_commit,
         &mut verifier_transcript, 
         &encoding_scheme, 
+        None,
         args.num_fri_queries
     ).unwrap();
 
@@ -169,6 +173,7 @@ fn main() {
         b_packed_commit,
         &mut verifier_transcript, 
         &encoding_scheme, 
+        None,
         args.num_fri_queries
     ).unwrap();
 
@@ -177,6 +182,7 @@ fn main() {
         c_packed_commit,
         &mut verifier_transcript, 
         &encoding_scheme, 
+        None,
         args.num_fri_queries
     ).unwrap();
 }

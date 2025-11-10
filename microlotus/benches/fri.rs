@@ -37,7 +37,7 @@ fn bench_fri_commit(c: &mut Criterion) {
         group.bench_function(BenchmarkId::from_parameter(log_n), |b| {
             b.iter_batched(
                 || {
-                    let fri = FRI::<F, MT>::new(log_n, INV_LOG_RATE, &enc);
+                    let fri = FRI::<F, MT>::new(log_n, INV_LOG_RATE, None, &enc);
                     let tr = ProverTranscript::<F>::new(0);
                     (fri, tr)
                 },
@@ -70,7 +70,7 @@ fn bench_fri_fold(c: &mut Criterion) {
         group.bench_function(BenchmarkId::from_parameter(log_n), |b| {
             b.iter_batched(
                 || {
-                    let mut fri = FRI::<F, MT>::new(log_n, INV_LOG_RATE, &enc);
+                    let mut fri = FRI::<F, MT>::new(log_n, INV_LOG_RATE, None, &enc);
                     let mut tr = ProverTranscript::<F>::new(0);
                     fri.commit(&polynomial, &mut tr).unwrap();
                     (fri, tr)
@@ -103,7 +103,7 @@ fn bench_fri_finalize(c: &mut Criterion) {
         group.bench_function(BenchmarkId::from_parameter(log_n), |b| {
             b.iter_batched(
                 || {
-                    let mut fri = FRI::<F, MT>::new(log_n, INV_LOG_RATE, &enc);
+                    let mut fri = FRI::<F, MT>::new(log_n, INV_LOG_RATE, None, &enc);
                     let mut tr = ProverTranscript::<F>::new(0);
                     fri.commit(&polynomial, &mut tr).unwrap();
                     for _ in 0..log_n {
@@ -145,7 +145,7 @@ fn bench_fri_prove_queries(c: &mut Criterion) {
             group.bench_function(BenchmarkId::new("prove_queries", id), |b| {
                 b.iter_batched(
                     || {
-                        let mut fri = FRI::<F, MT>::new(log_n, INV_LOG_RATE, &enc);
+                        let mut fri = FRI::<F, MT>::new(log_n, INV_LOG_RATE, None, &enc);
                         let mut tr = ProverTranscript::<F>::new(0);
                         fri.commit(&polynomial, &mut tr).unwrap();
                         for _ in 0..log_n {
@@ -180,9 +180,9 @@ fn bench_verify_fri_queries(c: &mut Criterion) {
         let n = 1 << log_n;
         let polynomial: Vec<F> = (0..n).map(|_| F::random(&mut rng)).collect();
         let enc = RandomFoldableCode::<F>::new(log_n, INV_LOG_RATE, RFC_SEED);
-
+        
         // Build a single full proof to rehydrate verifier state for each iter
-        let mut fri = FRI::<F, MT>::new(log_n, INV_LOG_RATE, &enc);
+        let mut fri = FRI::<F, MT>::new(log_n, INV_LOG_RATE, None, &enc);
         let mut prover_tr = ProverTranscript::<F>::new(0);
         fri.commit(&polynomial, &mut prover_tr).unwrap();
 
@@ -228,6 +228,7 @@ fn bench_verify_fri_queries(c: &mut Criterion) {
                         &fold_challenges,
                         q,
                         log_n,
+                        &fri.folding_arities,
                         &enc,
                     ));
                 })
@@ -254,7 +255,7 @@ fn bench_verify_fri_non_interactive(c: &mut Criterion) {
 
         for &q in &num_queries_list {
             // Build a full transcript once; verifier will be rebuilt per iter
-            let mut fri = FRI::<F, MT>::new(log_n, INV_LOG_RATE, &enc);
+            let mut fri = FRI::<F, MT>::new(log_n, INV_LOG_RATE, None, &enc);
             let mut prover_tr = ProverTranscript::<F>::new(0);
             fri.commit(&polynomial, &mut prover_tr).unwrap();
             for _ in 0..log_n {

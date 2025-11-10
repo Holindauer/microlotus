@@ -13,6 +13,7 @@ pub trait FRIProver<F: Field, MT: MerkleTree> {
     fn finalize(&self, transcript: &mut ProverTranscript<F>) -> Result<F, Error>;
 }
 
+
 /// FRI prover for polynomials over a field F
 #[derive(Clone, Debug)]
 pub struct FRI<'a, F: Field, MT: MerkleTree> {
@@ -23,16 +24,24 @@ pub struct FRI<'a, F: Field, MT: MerkleTree> {
     pub merkle_trees: Vec<MT>,
     pub round: usize,
     pub fold_challenges: Vec<F>,
+    pub folding_arities: Vec<usize>,
     _phantom: PhantomData<MT>,
 }
 
 impl<'a, F: Field, MT: MerkleTree> FRI<'a, F, MT> {
+    /// If no foldingn arities are provided, it is assumed the default arity is 1 across rounds
     pub fn new(
         log_n: usize,  
         inv_log_rate: usize,  
+        folding_arities: Option<Vec<usize>>,
         encoding_scheme: &'a RandomFoldableCode<F>
     ) -> Self {
         profile!("FRI::new");
+
+        let folding_arities = folding_arities.unwrap_or(vec![1; log_n]);
+
+        let sum_arities = folding_arities.iter().sum::<usize>();
+        debug_assert!(sum_arities == log_n);
 
         Self {
             log_n,
@@ -42,6 +51,7 @@ impl<'a, F: Field, MT: MerkleTree> FRI<'a, F, MT> {
             merkle_trees: Vec::new(),
             round: 0,
             fold_challenges: Vec::new(),
+            folding_arities,
             _phantom: PhantomData,
         }
     }
@@ -98,10 +108,23 @@ impl<'a, F: Field, MT: MerkleTree> FRIProver<F, MT> for FRI<'a, F, MT>
         fold_codeword_high_to_low(&mut round_codeword, challenge, &self.encoding_scheme, self.round, self.log_n);
         self.round += 1;
 
-        // commit to round codeword 
+        // Determine if this round reqires a merkle commitment based on the folding arities
+        let mut folds_so_far = 0;
+        let mut is_commit_round = false;
+        for &a_i in &self.folding_arities {
+            folds_so_far += a_i;
+            if self.round == folds_so_far {
+                is_commit_round = true;
+                break;
+            }
+        }
+
+        // commit to round codeword if this is a commit round
+        if is_commit_round {
         let mut merkle_tree = MT::new();
         commit_codeword(&round_codeword, transcript, &mut merkle_tree)?;
         self.merkle_trees.push(merkle_tree);
+        }
 
         // save round codeword for query phase
         self.round_codewords.push(round_codeword);
@@ -115,53 +138,67 @@ impl<'a, F: Field, MT: MerkleTree> FRIProver<F, MT> for FRI<'a, F, MT>
         for _ in 0..num_queries {
             profile!("proving single fri query");
 
+            let initial_folding_arity = *self.folding_arities.get(0).unwrap_or(&1);
+
             // Sample challenge index from transcript
-            let mut challenge_idx = transcript.sample_usize() % (self.round_codewords[0].len() >> 1);
+            let mut challenge_idx = transcript.sample_usize() % (self.round_codewords[0].len() >> initial_folding_arity);
 
-            for round_idx in 0..self.round_codewords.len() - 1{
-                let challenge = self.fold_challenges[round_idx];
-                let n_curr = self.round_codewords[round_idx].len();
-                
-                let half = n_curr >> 1;
-                let low_idx = challenge_idx;
-                let high_idx = challenge_idx + half;
+            let mut codeword_idx = 0; 
+            let mut round_idx = 0;
+            let mut commit_round = 0;
+            
+            for &arity_i in self.folding_arities.iter() {
 
-                // high to low fold pair
-                let (low, high) = (self.round_codewords[round_idx][low_idx], self.round_codewords[round_idx][high_idx]);
+                // retrieve current and next codeword
+                let codeword_curr    = &self.round_codewords[codeword_idx];
+                let codeword_next = &self.round_codewords[codeword_idx + arity_i];
 
-                // write low and high values to the transcript
-                transcript.write_field_elm(low);
-                transcript.write_field_elm(high);
+                let codeword_curr_len = codeword_curr.len();
 
-                // write merkle inclusion proofs to the transcript
-                transcript.write_bytes(
-                    &self.merkle_trees[round_idx].inclusion_proof_by_index(low_idx).to_bytes());
-                transcript.write_bytes(
-                    &self.merkle_trees[round_idx].inclusion_proof_by_index(high_idx).to_bytes());
+                // Update challenge index to new round
+                challenge_idx = challenge_idx % (codeword_curr_len >> arity_i);
 
-                // random foldable code level
-                let stage_idx = self.encoding_scheme.log_rate + (self.log_n - 1 - round_idx);
-                let rfc_level_elm = self.encoding_scheme.get_level_elm(stage_idx, low_idx);
-                
-                // fold
-                let expected_folded = interpolate2(
-                    &[(rfc_level_elm, low), (-rfc_level_elm, high)],
-                    challenge,
+                // determine all indices/points necessary for the current arity
+                // the verifier will need to read and fold these points and verify that after 
+                // arity_i folds, the interpolated value matches the inclusion proof
+                let interp_indices = determine_interp_indices(challenge_idx, codeword_curr_len, arity_i);
+                let mut interp_vals = Vec::with_capacity(interp_indices.len());
+                for &k in &interp_indices { 
+                    interp_vals.push(codeword_curr[k]); 
+                }
+
+                // write vals need for interpolation on verifier side 
+                transcript.write_field_vec(&interp_vals);
+
+                // write Merkle proofs (per index; replace with batched coset proof if available)
+                // merkle_trees[commit_round] is the commitment for the codeword at codeword_idx
+                for &k in &interp_indices {
+                    transcript.write_bytes(&self.merkle_trees[commit_round].inclusion_proof_by_index(k).to_bytes());
+                }
+
+                // fold those points
+                let challenges_i = &self.fold_challenges[round_idx .. round_idx + arity_i];
+                let interpolated_val = interp_from_challenge_points(
+                    interp_vals,
+                    &interp_indices,
+                    arity_i,
+                    round_idx,
+                    self.log_n,
+                    self.encoding_scheme.log_rate,
+                    self.encoding_scheme,
+                    challenges_i,
                 );
-                
-                // open same index in next round
-                let next_value = self.round_codewords[round_idx + 1][low_idx];
-                transcript.write_field_elm(next_value);
 
-                let next_proof = self.merkle_trees[round_idx + 1].inclusion_proof_by_index(low_idx);
-                transcript.write_bytes(&next_proof.to_bytes());
+                // retrieve the actual value at the challenge idx which should match the interpolated value
+                let v_next = codeword_next[challenge_idx];
+                transcript.write_field_elm(v_next);
+                transcript.write_bytes(&self.merkle_trees[commit_round + 1].inclusion_proof_by_index(challenge_idx).to_bytes());
+                debug_assert_eq!(interpolated_val, v_next);
 
-                // Sanity check that folded value matches the next round's codeword
-                assert_eq!(expected_folded, next_value);
-
-                // The challenge index always defines the low index for the fold pair, therefore it must 
-                // always be <= half the length of the next round codeword.
-                challenge_idx = challenge_idx % (half >> 1);
+                // advance indices to next round
+                codeword_idx += arity_i;
+                round_idx += arity_i;
+                commit_round += 1;
             }
         }
 
@@ -191,6 +228,7 @@ pub fn verify_fri_queries<F: Field>(
     fold_challenges: &[F],
     num_queries: usize,
     log_n: usize,
+    folding_arities: &[usize],
     encoding_scheme: &RandomFoldableCode<F>,
 ) {
     profile!("verify_fri_queries");
@@ -198,50 +236,64 @@ pub fn verify_fri_queries<F: Field>(
     let initial_codeword_len = 1 << (log_n + encoding_scheme.log_rate);
 
     for _ in 0..num_queries {
+        let initial_folding_arity = *folding_arities.get(0).unwrap_or(&1);
+        
         // Sample challenge index from transcript
-        let mut challenge_idx = transcript.sample_usize() % (initial_codeword_len >> 1);
+        let mut challenge_idx = transcript.sample_usize() % (initial_codeword_len >> initial_folding_arity);
 
-        for round_idx in 0..log_n {
-            let n_curr = initial_codeword_len >> round_idx;
-            let half = n_curr >> 1;
-            
-            let low_idx = challenge_idx;
-            let _high_idx = challenge_idx + half;
+        let mut round_idx = 0;
+        let mut commit_round = 0;
+        
+        for &arity_i in folding_arities.iter() {
+            let codeword_curr_len = initial_codeword_len >> round_idx;
 
-            // read low and high values from the transcript
-            let low = transcript.read_field_elm();
-            let high = transcript.read_field_elm();
+            // Update challenge index to new round
+            challenge_idx = challenge_idx % (codeword_curr_len >> arity_i);
 
-            // read inclusion proofs for folding pair from the transcript
-            let low_inclusion_proof = InclusionProof::from_bytes(&transcript.read_bytes());
-            let high_inclusion_proof = InclusionProof::from_bytes(&transcript.read_bytes());
+            // determine all indices/points necessary for the current arity
+            // the verifier will need to read and fold these points and verify that after 
+            // arity_i folds, the interpolated value matches the inclusion proof
+            let interp_indices = determine_interp_indices(challenge_idx, codeword_curr_len, arity_i);
+            let interp_vals = transcript.read_field_vec();
+            debug_assert_eq!(interp_vals.len(), 1usize << arity_i);
 
-            // This assertion verifies that the low and high values are included in the commitment of the current round
-            assert!(MerkleTreeKeccak::verify_inclusion_proof(&low.to_bytes(), &low_inclusion_proof, &commitment_digests[round_idx]));
-            assert!(MerkleTreeKeccak::verify_inclusion_proof(&high.to_bytes(), &high_inclusion_proof, &commitment_digests[round_idx]));
+            // verify inclusion proofs for each index under commitment_digests[commit_round]
+            // (commitment_digests[0] is initial, commitment_digests[i] is after commit round i-1)
+            for j in 0..interp_indices.len() {
+                let proof = InclusionProof::from_bytes(&transcript.read_bytes());
+                assert!(MerkleTreeKeccak::verify_inclusion_proof(
+                    &interp_vals[j].to_bytes(),
+                    &proof,
+                    &commitment_digests[commit_round],
+                ));
+            }
 
-            // random foldable code level
-            let stage_idx = encoding_scheme.log_rate + (log_n - 1 - round_idx);
-            let rfc_level_elm = encoding_scheme.get_level_elm(stage_idx, low_idx);
-                            
-            // relive fold
-            let expected_folded = interpolate2(
-                &[(rfc_level_elm, low), (-rfc_level_elm, high)],
-                fold_challenges[round_idx],
+            // fold those points
+            let challenges_i = &fold_challenges[round_idx .. round_idx + arity_i];
+            let interpolated_val = interp_from_challenge_points(
+                interp_vals,
+                &interp_indices,
+                arity_i,
+                round_idx,
+                log_n,
+                encoding_scheme.log_rate,
+                encoding_scheme,
+                challenges_i,
             );
 
-            // read next value + proof, verify it under next root
-            let next_value = transcript.read_field_elm();
+            // retrieve the actual value at the challenge idx which should match the interpolated value
+            let v_next = transcript.read_field_elm();
             let next_proof = InclusionProof::from_bytes(&transcript.read_bytes());
+            assert!(MerkleTreeKeccak::verify_inclusion_proof(
+                &v_next.to_bytes(),
+                &next_proof,
+                &commitment_digests[commit_round + 1],
+            ));
+            assert_eq!(interpolated_val, v_next);
 
-            // This assertion verifies that the next value is included in the commitment of the next round
-            assert!(MerkleTreeKeccak::verify_inclusion_proof(&next_value.to_bytes(), &next_proof, &commitment_digests[round_idx + 1]));
-            
-            // This assertion verifies the cross round consistency of folding across commitments
-            assert_eq!(expected_folded, next_value);
-
-            // advance
-            challenge_idx = challenge_idx % (half >> 1);
+            // advance indices to next round
+            round_idx += arity_i;
+            commit_round += 1;
         }
     }
 }
@@ -257,10 +309,19 @@ pub fn verify_fri_non_interactive<F: Field>(
     let initial_commit = KeccakDigest(transcript.read_bytes().try_into().unwrap());
 
     // Read round codeword commitments and the challenges for their folding
+    // We have one commitment per commit round (initial + one per folding_arity entry)
+    // The prover writes: initial commit, then for each folding_arity: a_i challenges, then 1 commitment
     let mut commitment_digests = vec![initial_commit];
     let mut fold_challenges = Vec::new();
-    for _ in 0..fri.round_codewords.len() - 1 {
-        fold_challenges.push(transcript.sample_field_elm());
+    
+    // Read challenges and commitments in the same order as the prover writes them
+    // For each folding_arity, read a_i challenges, then read the commitment for that commit round
+    for &a_i in &fri.folding_arities {
+        // Read a_i challenges for this commit round
+        for _ in 0..a_i {
+            fold_challenges.push(transcript.sample_field_elm());
+        }
+        // Read the commitment for this commit round (written after the last fold of the round)
         commitment_digests.push(KeccakDigest(transcript.read_bytes().try_into().unwrap()));
     }
 
@@ -274,8 +335,60 @@ pub fn verify_fri_non_interactive<F: Field>(
         &fold_challenges, 
         num_queries, 
         fri.log_n,
+        &fri.folding_arities,
         &fri.encoding_scheme,
     );
+}
+
+fn determine_interp_indices(idx: usize, n_i: usize, arity_i: usize) -> Vec<usize> {
+    let m = 1usize << arity_i;
+    let mut out = Vec::with_capacity(m);
+    for mask in 0..m {
+        let mut off = 0usize;
+        for t in 0..arity_i {
+            let bit = (mask >> t) & 1;
+            off += bit * (n_i >> (t + 1));
+        }
+        let computed_idx = idx + off;
+        debug_assert!(computed_idx < n_i);
+        out.push(computed_idx);
+    }
+    out
+}
+
+fn interp_from_challenge_points<F: Field>(
+    mut vals: Vec<F>,
+    block_idxs: &[usize],
+    arity_i: usize,
+    round_idx_start: usize,
+    log_n: usize,
+    log_rate: usize,
+    encoding_scheme: &RandomFoldableCode<F>,
+    challenges_over_arity_rounds: &[F],
+) -> F {
+    debug_assert_eq!(vals.len(), 1usize << arity_i);
+    debug_assert_eq!(block_idxs.len(), vals.len());
+    debug_assert_eq!(challenges_over_arity_rounds.len(), arity_i);
+
+    for t in 0..arity_i {
+        let r = round_idx_start + t;
+        let stage_idx = log_rate + (log_n - 1 - r);
+
+        for mask in 0..(1usize << arity_i) {
+            if ((mask >> t) & 1) == 0 {
+                let lo_pos = mask;
+                let hi_pos = mask | (1usize << t);
+
+                let lo_idx = block_idxs[lo_pos];
+                let rfc = encoding_scheme.get_level_elm(stage_idx, lo_idx);
+
+                let lo = vals[lo_pos];
+                let hi = vals[hi_pos];
+                vals[lo_pos] = interpolate2(&[(rfc, lo), (-rfc, hi)], challenges_over_arity_rounds[t]);
+            }
+        }
+    }
+    vals[0]
 }
 
 pub fn manual_encoded_fri_eval<F: Field>(
@@ -318,28 +431,29 @@ mod tests {
     const NUM_QUERIES: usize = 20;
     const RFC_SEED: u64 = 0;
 
-    #[test]
-    fn test_fri_composable() {
+    fn run_fri_composable(log_n: usize, folding_arities: Vec<usize>) {
         let mut rng = StdRng::seed_from_u64(0);
-        let log_n = 5;
         let inv_log_rate = 2;
         let n = 1 << log_n;
 
         // setup input and challenges
         let polynomial = (0..n).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
-        let challenges = (0..log_n).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
 
         // setup protocol
         let encoding_scheme = RandomFoldableCode::new(log_n, inv_log_rate, RFC_SEED);
-        let mut fri = FRI::<F, MT>::new(log_n, inv_log_rate, &encoding_scheme);
+        let mut fri = FRI::<F, MT>::new(log_n, inv_log_rate, Some(folding_arities.clone()), &encoding_scheme);
         let mut transcript = ProverTranscript::new(0);
 
         // FRI commit phase
         fri.commit(&polynomial, &mut transcript).unwrap();
-        for _ in challenges.clone() {
 
+        // Fold according to folding_arities pattern
+        // The fold function internally determines commit rounds based on folding_arities
+        for &a_i in &folding_arities {
+            for _arity_idx in 0..a_i {
             let challenge = transcript.sample_field_elm();
             fri.fold(challenge, &mut transcript).unwrap();
+            }
         }
         let _output = fri.finalize(&mut transcript).unwrap();
 
@@ -352,25 +466,56 @@ mod tests {
     }
 
     #[test]
+    fn test_fri_composable_arity_all_ones() {
+        let (log_n, folding_arities) = (5, vec![1, 1, 1, 1, 1]);
+        run_fri_composable(log_n, folding_arities);
+    }
+
+    #[test]
+    fn test_fri_composable_arity_2_2_1() {
+        let (log_n, folding_arities) = (5, vec![2, 2, 1]);
+        run_fri_composable(log_n, folding_arities);
+    }
+
+    #[test]
+    fn test_fri_composable_arity_2_1_2() {
+        let (log_n, folding_arities) = (5, vec![2, 1, 2]);
+        run_fri_composable(log_n, folding_arities);
+    }
+
+    #[test]
+    fn test_fri_composable_arity_1_4() {
+        let (log_n, folding_arities) = (5, vec![1, 4]);
+        run_fri_composable(log_n, folding_arities);
+    }
+
+    #[test]
     fn test_fri_output_is_mle_evaluation() {
         let mut rng = StdRng::seed_from_u64(0);
         let log_n = 5;
         let inv_log_rate = 2;
         let n = 1 << log_n;
 
+        let folding_arities = vec![1, 1, 1, 1, 1];
+
         let mle = (0..n).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
 
         // init FRI prover
         let encoding_scheme = RandomFoldableCode::new(log_n, inv_log_rate, RFC_SEED);
-        let mut fri = FRI::<F, MT>::new(log_n, inv_log_rate, &encoding_scheme);
+        let mut fri = FRI::<F, MT>::new(log_n, inv_log_rate, Some(folding_arities.clone()), &encoding_scheme);
 
         let mut transcript = ProverTranscript::new(0);
         
         // run FRI protocol
         fri.commit(&mle, &mut transcript).unwrap();
-        for _ in 0..log_n {
+        
+        // Fold according to folding_arities pattern
+        // The fold function internally determines commit rounds based on folding_arities
+        for &a_i in &folding_arities {
+            for _arity_idx in 0..a_i {
             let challenge = transcript.sample_field_elm();
             fri.fold(challenge, &mut transcript).unwrap();
+            }
         }
         let final_fri_oracle = fri.finalize(&mut transcript).unwrap();
 
@@ -390,20 +535,26 @@ mod tests {
         let inv_log_rate = 2;
         let n = 1 << log_n;
 
+        let folding_arities = vec![1, 1, 1, 1, 1];
+
         // setup input and challenges
         let correct_polynomial = (0..n).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
-        let challenges = (0..log_n).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
 
         // setup protocol
         let encoding_scheme = RandomFoldableCode::new(log_n, inv_log_rate, RFC_SEED);
-        let mut fri = FRI::<F, MT>::new(log_n, inv_log_rate, &encoding_scheme);
+        let mut fri = FRI::<F, MT>::new(log_n, inv_log_rate, Some(folding_arities.clone()), &encoding_scheme);
         let mut transcript = ProverTranscript::new(0);
 
         // Run a valid FRI proof for the correct polynomial
         fri.commit(&correct_polynomial, &mut transcript).unwrap();
-        for _ in challenges.clone() {
+        
+        // Fold according to folding_arities pattern
+        // The fold function internally determines commit rounds based on folding_arities
+        for &a_i in &folding_arities {
+            for _arity_idx in 0..a_i {
             let challenge = transcript.sample_field_elm();
             fri.fold(challenge, &mut transcript).unwrap();
+            }
         }
         let _output = fri.finalize(&mut transcript).unwrap();
         fri.prove_queries(NUM_QUERIES, &mut transcript).unwrap();
@@ -429,8 +580,15 @@ mod tests {
         // one. This should fail the FRI query verification.
         let mut commitment_digests = vec![invalid_commitment];
         let mut fold_challenges = Vec::new();
-        for _ in 0..fri.round_codewords.len() - 1 {
+        
+        // Read challenges and commitments in the same order as the prover writes them
+        // For each folding_arity, read a_i challenges, then read the commitment for that commit round
+        for &a_i in &fri.folding_arities {
+            // Read a_i challenges for this commit round
+            for _ in 0..a_i {
             fold_challenges.push(verifier_transcript.sample_field_elm());
+            }
+            // Read the commitment for this commit round (written after the last fold of the round)
             commitment_digests.push(KeccakDigest(verifier_transcript.read_bytes().try_into().unwrap()));
         }
 
@@ -444,6 +602,7 @@ mod tests {
             &fold_challenges, 
             NUM_QUERIES, 
             fri.log_n,
+            &fri.folding_arities,
             &fri.encoding_scheme,
         );
     }

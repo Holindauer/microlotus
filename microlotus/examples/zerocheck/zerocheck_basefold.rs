@@ -95,19 +95,19 @@ fn main() {
     let eval_point_tensor = tensor_expand(&fold_challenges);
 
     // prove a opening
-    let mut basefold_a_prover = Basefold::<'_, K, MT>::new(args.n_vars, args.inv_log_rate, args.num_fri_queries);
-    basefold_a_prover.commit(&a_lifted, &encoding_scheme, &mut transcript).unwrap();
+    let mut basefold_a_prover = Basefold::<'_, K, MT>::new(args.n_vars, args.inv_log_rate, args.num_fri_queries, None);
+    basefold_a_prover.commit(&a_lifted, &encoding_scheme, &mut transcript).unwrap();    
     basefold_a_prover.setup_sumcheck(final_msg[0], a_lifted, eval_point_tensor.clone());
     basefold_a_prover.prove_non_interactive(&mut transcript).unwrap();
 
     // prove b opening
-    let mut basefold_b_prover = Basefold::<'_, K, MT>::new(args.n_vars, args.inv_log_rate, args.num_fri_queries);
+    let mut basefold_b_prover = Basefold::<'_, K, MT>::new(args.n_vars, args.inv_log_rate, args.num_fri_queries, None);
     basefold_b_prover.commit(&b_lifted, &encoding_scheme, &mut transcript).unwrap();
     basefold_b_prover.setup_sumcheck(final_msg[1], b_lifted, eval_point_tensor.clone());
     basefold_b_prover.prove_non_interactive(&mut transcript).unwrap();
 
     // prove c opening
-    let mut basefold_c_prover = Basefold::<'_, K, MT>::new(args.n_vars, args.inv_log_rate, args.num_fri_queries);
+    let mut basefold_c_prover = Basefold::<'_, K, MT>::new(args.n_vars, args.inv_log_rate, args.num_fri_queries, None);
     basefold_c_prover.commit(&c_lifted, &encoding_scheme, &mut transcript).unwrap();
     basefold_c_prover.setup_sumcheck(final_msg[2], c_lifted, eval_point_tensor.clone());
     basefold_c_prover.prove_non_interactive(&mut transcript).unwrap();
@@ -131,6 +131,7 @@ fn main() {
         verified_final_msg[0], 
         args.n_vars, 
         args.num_fri_queries, 
+        None,
         &encoding_scheme, 
         &mut verifier_transcript,
         a_commitment,
@@ -141,6 +142,7 @@ fn main() {
         verified_final_msg[1], 
         args.n_vars, 
         args.num_fri_queries, 
+        None,
         &encoding_scheme, 
         &mut verifier_transcript,
         b_commitment,
@@ -151,6 +153,7 @@ fn main() {
         verified_final_msg[2], 
         args.n_vars, 
         args.num_fri_queries, 
+        None,
         &encoding_scheme, 
         &mut verifier_transcript,
         c_commitment,

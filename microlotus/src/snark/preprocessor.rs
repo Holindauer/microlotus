@@ -49,6 +49,7 @@ pub fn preprocess_circuit_basefold<'a, F, K, MT, PCS>(
     circuit: Circuit<F, K>,
     inv_log_rate: usize,
     num_fri_queries: usize,
+    fri_folding_arities: Option<Vec<usize>>,
     d: usize,
     random_foldable_code: &'a RandomFoldableCode<K>
 ) -> Result<PreprocessedCircuit<'a, F, K, MT, Basefold<'a, K, MT>>, Error> 
@@ -85,7 +86,7 @@ where
         // instanitate and commit to each of the d addr_M_i polynomials
         pcs_M_d.extend(
             (0..d).map(|i| {
-                let mut pcs = Basefold::<'_, K, MT>::new(addr_A_d[0].len().ilog2() as usize, inv_log_rate, num_fri_queries);
+                let mut pcs = Basefold::<'_, K, MT>::new(addr_A_d[0].len().ilog2() as usize, inv_log_rate, num_fri_queries, fri_folding_arities.clone());
                 pcs.commit(&addr_M_d[i], &random_foldable_code, &mut transcript).unwrap();
                 pcs
             }).collect::<Vec<Basefold<'_, K, MT>>>()
@@ -116,6 +117,7 @@ pub fn preprocess_circuit_ring_switched_basefold<'a, F, K, MT, PCS>(
     circuit: Circuit<F, K>,
     inv_log_rate: usize,
     num_fri_queries: usize,
+    fri_folding_arities: Option<Vec<usize>>,
     d: usize,
     random_foldable_code: &'a RandomFoldableCode<K>
 ) -> Result<PreprocessedCircuit<'a, F, K, MT, RingSwitchedBasefold<'a, F, K, MT>>, Error> 
@@ -155,7 +157,7 @@ where
         // instanitate and commit to each of the d addr_M_i polynomials
         pcs_M_d.extend(
             (0..d).map(|i| {
-                let mut pcs = RingSwitchedBasefold::<'_, F, K, MT>::new(unpacked_log_n, inv_log_rate, num_fri_queries);
+                let mut pcs = RingSwitchedBasefold::<'_, F, K, MT>::new(unpacked_log_n, inv_log_rate, num_fri_queries, fri_folding_arities.clone());
                 let packed_mle = pack_mle(&addr_M_d[i]);
                 pcs.commit(&packed_mle, &random_foldable_code, &mut transcript).unwrap();
                 pcs

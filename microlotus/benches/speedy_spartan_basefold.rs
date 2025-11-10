@@ -22,11 +22,12 @@ const RFC_SEED: u64 = 0;
 fn bench_speedy_spartan_basefold_commit(c: &mut Criterion, circuit: Circuit<F, K>, name: &str, d: usize) {
     let addr_poly_log_size = (circuit.A.len().ilog2() as usize) + circuit.A[0].len().ilog2() as usize;
     let encoding_scheme = RandomFoldableCode::<K>::new(addr_poly_log_size, INV_LOG_RATE, RFC_SEED);
-    
+
     let preprocessed_circuit = preprocess_circuit_basefold::<F, K, MT, Basefold<K, MT>>(
         circuit.clone(),
         INV_LOG_RATE,
         NUM_FRI_QUERIES,
+        None,
         d,
         &encoding_scheme
     ).unwrap();
@@ -41,7 +42,8 @@ fn bench_speedy_spartan_basefold_commit(c: &mut Criterion, circuit: Circuit<F, K
                 INV_LOG_RATE,
                 &encoding_scheme,
                 &mut transcript,
-                NUM_FRI_QUERIES
+                NUM_FRI_QUERIES,
+                None
             )
         })
     });
@@ -50,11 +52,12 @@ fn bench_speedy_spartan_basefold_commit(c: &mut Criterion, circuit: Circuit<F, K
 fn bench_speedy_spartan_basefold_prove(c: &mut Criterion, circuit: Circuit<F, K>, name: &str, d: usize) {
     let addr_poly_log_size = (circuit.A.len().ilog2() as usize) + circuit.A[0].len().ilog2() as usize;
     let encoding_scheme = RandomFoldableCode::<K>::new(addr_poly_log_size, INV_LOG_RATE, RFC_SEED);
-    
+
     let preprocessed_circuit = preprocess_circuit_basefold::<F, K, MT, Basefold<K, MT>>(
         circuit.clone(),
         INV_LOG_RATE,
         NUM_FRI_QUERIES,
+        None,
         d,
         &encoding_scheme
     ).unwrap();
@@ -65,7 +68,8 @@ fn bench_speedy_spartan_basefold_prove(c: &mut Criterion, circuit: Circuit<F, K>
         INV_LOG_RATE,
         &encoding_scheme,
         &mut preprocessed_circuit.transcript.clone(),
-        NUM_FRI_QUERIES
+        NUM_FRI_QUERIES,
+        None
     );
     
     c.bench_function(&format!("speedy_spartan_basefold_prove_{}_d{}", name, d), |b| {
@@ -82,7 +86,6 @@ fn bench_speedy_spartan_basefold_prove(c: &mut Criterion, circuit: Circuit<F, K>
 fn bench_speedy_spartan_basefold_verify(c: &mut Criterion, circuit: Circuit<F, K>, name: &str, d: usize) {
     let addr_poly_log_size = (circuit.A.len().ilog2() as usize) + circuit.A[0].len().ilog2() as usize;
     let encoding_scheme = RandomFoldableCode::<K>::new(addr_poly_log_size, INV_LOG_RATE, RFC_SEED);
-    
     let lifted_witness = lift_unpacked_mle_coeffs(&circuit.z);
     
     c.bench_function(&format!("speedy_spartan_basefold_verify_{}_d{}", name, d), |b| {
@@ -92,6 +95,7 @@ fn bench_speedy_spartan_basefold_verify(c: &mut Criterion, circuit: Circuit<F, K
                 circuit.clone(),
                 INV_LOG_RATE,
                 NUM_FRI_QUERIES,
+                None,
                 d,
                 &encoding_scheme
             ).unwrap();
@@ -101,7 +105,8 @@ fn bench_speedy_spartan_basefold_verify(c: &mut Criterion, circuit: Circuit<F, K
                 INV_LOG_RATE,
                 &encoding_scheme,
                 &mut preprocessed_circuit_clone.transcript,
-                NUM_FRI_QUERIES
+                NUM_FRI_QUERIES,
+                None
             );
             
             let mut verifier_transcript = SpeedySpartanBasefold::<F, K, MT, Basefold<K, MT>>::prove_non_interactive(
@@ -114,6 +119,8 @@ fn bench_speedy_spartan_basefold_verify(c: &mut Criterion, circuit: Circuit<F, K
                 preprocessed_circuit_clone,
                 &mut verifier_transcript,
                 NUM_FRI_QUERIES,
+                None,
+                None,
                 &encoding_scheme,
             ).unwrap()
         })

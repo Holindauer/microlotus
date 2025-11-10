@@ -57,7 +57,7 @@ fn main() {
     let mut transcript: ProverTranscript<L> = ProverTranscript::new(0u64);
 
     let mut basefold_prover = Basefold::<'_, L, MerkleTreeKeccak>::new(
-        args.log_n, args.inv_log_rate, args.num_fri_queries);
+        args.log_n, args.inv_log_rate, args.num_fri_queries, None);
 
     // commit
     let _span = tracing::debug_span!("commit").entered();
@@ -85,6 +85,7 @@ fn main() {
             eval_claim, 
             args.log_n, 
             args.num_fri_queries,
+            None,
             &encoding_scheme, 
             &mut verifier_transcript,
             commitment,

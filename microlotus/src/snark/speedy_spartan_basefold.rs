@@ -37,12 +37,13 @@ where
         random_foldable_code: &'a RandomFoldableCode<K>,
         transcript: &mut ProverTranscript<K>,
         num_fri_queries: usize,
+        fri_folding_arities: Option<Vec<usize>>,
     ) -> Self {
         profile!("SpeedySpartanBasefold::commit");
 
         // commit to witness - single commitment only
         let mut basefold_witness = Basefold::<'_, K, MT>::new(
-            witness.len().ilog2() as usize, inv_log_rate, num_fri_queries);
+            witness.len().ilog2() as usize, inv_log_rate, num_fri_queries, fri_folding_arities);
 
         basefold_witness.commit(&witness, &random_foldable_code, transcript).unwrap();
 
@@ -76,6 +77,7 @@ where
         eval_point: &Vec<K>,
         log_n: usize,
         num_fri_queries: usize,
+        fri_folding_arities: Option<Vec<usize>>,
         encoding_scheme: &RandomFoldableCode<K>,
         transcript: &mut VerifierTranscript<K>,
         commitment: KeccakDigest,
@@ -86,7 +88,7 @@ where
     
         let (final_fri_oracle_witness, final_sumcheck_claim_witness, basefold_challenges_witness) = 
             verify_basefold_non_interactive_proof(
-                eval_claim, log_n, num_fri_queries, encoding_scheme, transcript, commitment);
+                eval_claim, log_n, num_fri_queries, fri_folding_arities, encoding_scheme, transcript, commitment);
     
         // fri folds high to low atm so we need to reverse the challenges
         let mut rev_basefold_challenges: Vec<K> = basefold_challenges_witness.to_vec();
@@ -124,17 +126,19 @@ mod tests {
 
         let mut preprocessed_circuit: PreprocessedCircuit<F, K, MT, Basefold<K, MT>> = 
             preprocess_circuit_basefold::<F, K, MT, Basefold<K, MT>>(
-                circuit.clone(), INV_LOG_RATE, NUM_FRI_QUERIES, d, &encoding_scheme
+                circuit.clone(), INV_LOG_RATE, NUM_FRI_QUERIES, None, d, &encoding_scheme
             ).unwrap();
 
         let lifted_witness = lift_unpacked_mle_coeffs(&circuit.z);
+
         let prover = 
             SpeedySpartanBasefold::<F, K, MT, Basefold<K, MT>>::commit(
                 lifted_witness.clone(),
                 INV_LOG_RATE, 
                 &encoding_scheme,
                 &mut preprocessed_circuit.transcript,
-                NUM_FRI_QUERIES
+                NUM_FRI_QUERIES,
+                None
             );
 
         let mut verifier_transcript = 
@@ -146,6 +150,8 @@ mod tests {
             preprocessed_circuit,
             &mut verifier_transcript, 
             NUM_FRI_QUERIES, 
+            None,
+            None,
             &encoding_scheme,
         ).unwrap();
     }

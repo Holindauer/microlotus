@@ -20,6 +20,7 @@ where
     small_field_log_n: usize,
     inv_log_rate: usize,
     num_fri_queries: usize,
+    fri_folding_arities: Option<Vec<usize>>,
     basefold_prover: Option<Basefold<'a, K, MT>>,
     _phantom: PhantomData<(F, K)>,
 }
@@ -38,6 +39,7 @@ where
         small_field_log_n: usize,
         inv_log_rate: usize,
         num_fri_queries: usize,
+        fri_folding_arities: Option<Vec<usize>>,
     ) -> Self {
         Self {
             packed_mle: None,   
@@ -46,6 +48,7 @@ where
             small_field_log_n,
             inv_log_rate,
             num_fri_queries,
+            fri_folding_arities,
             basefold_prover: None, // wait to create basefold prover util commitment is made
             _phantom: PhantomData,
         }
@@ -90,7 +93,7 @@ where
 
         // make commitment to packed mle
         self.basefold_prover = Some(Basefold::<'a, K, MT>::new(
-            large_field_log_n, self.inv_log_rate, self.num_fri_queries));
+            large_field_log_n, self.inv_log_rate, self.num_fri_queries, self.fri_folding_arities.clone()));
             
         self.basefold_prover.as_mut().unwrap().commit(packed_mle, encoding_scheme, transcript)?;
 
@@ -181,6 +184,7 @@ pub fn verify_ring_switched_pcs_non_interactive<'a, F, K, MT>(
     packed_mle_commitment: KeccakDigest,
     transcript: &mut VerifierTranscript<K>,
     encoding_scheme: &'a RandomFoldableCode<K>,
+    fri_folding_arities: Option<Vec<usize>>,
     num_fri_queries: usize,
 ) -> Result<(K, Vec<K>, KeccakDigest), Error>
 where
@@ -234,6 +238,7 @@ where
         verifier_computed_sumcheck_claim,
         large_field_log_n,
         num_fri_queries,
+        fri_folding_arities,
         &encoding_scheme,
         transcript,
         packed_mle_commitment
@@ -289,7 +294,7 @@ mod tests {
         
         let encoding_scheme: RandomFoldableCode<K> =
             RandomFoldableCode::new(LARGE_FIELD_LOG_N, INV_LOG_RATE, RFC_SEED);
-
+        
         let packed_mle = (0..(1 << large_field_log_n))
             .map(|_| K::random(&mut rng)).collect::<Vec<K>>();
 
@@ -308,7 +313,7 @@ mod tests {
 
         println!("small field log n: {:?}", SMALL_FIELD_LOG_N);
         let mut pcs = RingSwitchedBasefold::<'_, F, K, MT>::new(
-            SMALL_FIELD_LOG_N, INV_LOG_RATE, NUM_FRI_QUERIES);
+            SMALL_FIELD_LOG_N, INV_LOG_RATE, NUM_FRI_QUERIES, None);
 
         // commit 
         let mut prover_transcript = ProverTranscript::new(0u64);
@@ -329,7 +334,7 @@ mod tests {
 
         let (verified_eval_claim, verified_eval_point, _verified_packed_mle_commitment) = 
             verify_ring_switched_pcs_non_interactive::<F, K, MT>(
-                packed_mle_commitment, &mut verifier_transcript, &encoding_scheme, NUM_FRI_QUERIES).unwrap();
+                packed_mle_commitment, &mut verifier_transcript, &encoding_scheme, None, NUM_FRI_QUERIES).unwrap();
 
         assert_eq!(verified_eval_claim, eval_claim);
         assert_eq!(verified_eval_point, eval_point);
