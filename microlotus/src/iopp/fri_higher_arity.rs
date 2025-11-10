@@ -429,9 +429,8 @@ mod tests {
     const NUM_QUERIES: usize = 20;
     const RFC_SEED: u64 = 0;
 
-    fn run_fri_composable(folding_arities: Vec<usize>) {
+    fn run_fri_composable(log_n: usize, folding_arities: Vec<usize>) {
         let mut rng = StdRng::seed_from_u64(0);
-        let log_n = 5;
         let inv_log_rate = 2;
         let n = 1 << log_n;
 
@@ -466,14 +465,26 @@ mod tests {
 
     #[test]
     fn test_fri_composable_arity_all_ones() {
-        let folding_arities = vec![1, 1, 1, 1, 1];
-        run_fri_composable(folding_arities);
+        let (log_n, folding_arities) = (5, vec![1, 1, 1, 1, 1]);
+        run_fri_composable(log_n, folding_arities);
     }
 
     #[test]
     fn test_fri_composable_arity_2_2_1() {
-        let folding_arities = vec![2, 2, 1];
-        run_fri_composable(folding_arities);
+        let (log_n, folding_arities) = (5, vec![2, 2, 1]);
+        run_fri_composable(log_n, folding_arities);
+    }
+
+    #[test]
+    fn test_fri_composable_arity_2_1_2() {
+        let (log_n, folding_arities) = (5, vec![2, 1, 2]);
+        run_fri_composable(log_n, folding_arities);
+    }
+
+    #[test]
+    fn test_fri_composable_arity_1_4() {
+        let (log_n, folding_arities) = (5, vec![1, 4]);
+        run_fri_composable(log_n, folding_arities);
     }
 
     #[test]
