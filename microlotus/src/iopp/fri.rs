@@ -126,9 +126,9 @@ impl<'a, F: Field, MT: MerkleTree> FRIProver<F, MT> for FRI<'a, F, MT>
 
         // commit to round codeword if this is a commit round
         if is_commit_round {
-        let mut merkle_tree = MT::new();
-        commit_codeword(&round_codeword, transcript, &mut merkle_tree)?;
-        self.merkle_trees.push(merkle_tree);
+            let mut merkle_tree = MT::new();
+            commit_codeword(&round_codeword, transcript, &mut merkle_tree)?;
+            self.merkle_trees.push(merkle_tree);
         }
 
         // save round codeword for query phase
@@ -155,7 +155,7 @@ impl<'a, F: Field, MT: MerkleTree> FRIProver<F, MT> for FRI<'a, F, MT>
             for &arity_i in self.folding_arities.iter() {
 
                 // retrieve current and next codeword
-                let codeword_curr    = &self.round_codewords[codeword_idx];
+                let codeword_curr = &self.round_codewords[codeword_idx];
                 let codeword_next = &self.round_codewords[codeword_idx + arity_i];
 
                 let codeword_curr_len = codeword_curr.len();
@@ -346,6 +346,8 @@ pub fn verify_fri_non_interactive<F: Field>(
 }
 
 fn determine_interp_indices(idx: usize, n_i: usize, arity_i: usize) -> Vec<usize> {
+    profile!("determine_interp_indices");
+
     let m = 1usize << arity_i;
     let mut out = Vec::with_capacity(m);
     for mask in 0..m {

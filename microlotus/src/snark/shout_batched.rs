@@ -52,9 +52,9 @@ impl <F: Field> SHOUTReadCheckBatched<F> {
         // Maintain per-chunk (address polynomial only) and fixed k_i vars prefixes.
         // Seed the fixed prefix with eq_r_cycle so we don't multiply eq in the hot loop.
         let eq_r_cycle = tensor_expand(&r_cycle);
-        let  prefix_suffix_table_A = PrefixSuffixTable::new(eq_r_cycle.clone(), indices_A, t, d, log_k);
-        let  prefix_suffix_table_B = PrefixSuffixTable::new(eq_r_cycle.clone(), indices_B, t, d, log_k);
-        let  prefix_suffix_table_C = PrefixSuffixTable::new(eq_r_cycle, indices_C, t, d, log_k);
+        let prefix_suffix_table_A = PrefixSuffixTable::new(eq_r_cycle.clone(), indices_A, t, d, log_k);
+        let prefix_suffix_table_B = PrefixSuffixTable::new(eq_r_cycle.clone(), indices_B, t, d, log_k);
+        let prefix_suffix_table_C = PrefixSuffixTable::new(eq_r_cycle, indices_C, t, d, log_k);
 
         Self { 
             val, addr_A_d, addr_B_d, addr_C_d, 

@@ -17,6 +17,7 @@ pub struct PrefixSuffixTable<F: Field> {
 
 impl <F: Field> PrefixSuffixTable<F> {
     pub fn new(eq_r_cycle: Vec<F>, indices: Vec<usize>, t: usize, d: usize, log_k: usize) -> Self {
+        profile!("PrefixSuffixTable::new");
 
         // Maintain per-chunk (address polynomial only) and fixed k_i vars prefixes.
         // Seed the fixed prefix with eq_r_cycle so we don't multiply eq in the hot loop.
@@ -38,6 +39,8 @@ impl <F: Field> PrefixSuffixTable<F> {
     }
 
     pub fn update(&mut self, r: F, bit_chunk_idx: usize, bit_position_in_chunk: usize) {
+        profile!("PrefixSuffixTable::update");
+
         let one_minus_r = F::ONE - r;
         for j in 0..self.t {
             let bit = (self.idx_chunks[bit_chunk_idx][j] >> bit_position_in_chunk) & 1;
@@ -46,6 +49,8 @@ impl <F: Field> PrefixSuffixTable<F> {
     }
 
     pub fn roll_into_fixed_prefix_weights(&mut self, bit_chunk_idx: usize) {
+        profile!("PrefixSuffixTable::roll_into_fixed_prefix_weights");
+
         for j in 0..self.t {
             self.prefix_weights_fixed[j] *= self.prefix_weights_free[bit_chunk_idx][j];
             self.prefix_weights_free[bit_chunk_idx][j] = F::ONE;
@@ -186,6 +191,7 @@ impl <F: Field> ShoutReadCheck<F> {
         bit_position_in_chunk: usize, 
         k_idx: usize, 
     ) -> [F; 3] {
+        profile!("ShoutReadCheckGeneralD::round_message_k_variables");
         
         let two = F::ONE + F::ONE;
         let one_minus_two = F::ONE - two;
