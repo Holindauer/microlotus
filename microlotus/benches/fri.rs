@@ -203,8 +203,11 @@ fn bench_verify_fri_queries(c: &mut Criterion) {
             let mut vt = prover_tr_q.clone().to_verifier();
             let initial_commit = KeccakDigest(vt.read_bytes().try_into().unwrap());
             let mut commitment_digests = vec![initial_commit];
-            for _ in 0..fri.round_codewords.len() - 1 {
-                vt.sample_field_elm();
+            // Number of commit rounds is equal to number of folding_arities (one commit per arity)
+            for &arity in &fri.folding_arities {
+                for _ in 0..arity {
+                    vt.sample_field_elm();
+                }
                 commitment_digests.push(KeccakDigest(vt.read_bytes().try_into().unwrap()));
             }
             vt.read_field_elm(); // final oracle
@@ -216,9 +219,11 @@ fn bench_verify_fri_queries(c: &mut Criterion) {
 
                     // Skip to queries portion deterministically
                     transcript.read_bytes(); // initial commit
-                    for _ in 0..fri.round_codewords.len() - 1 {
-                        transcript.sample_field_elm();
-                        transcript.read_bytes();
+                    for &arity in &fri.folding_arities {
+                        for _ in 0..arity {
+                            transcript.sample_field_elm();
+                        }
+                        transcript.read_bytes(); // commitment
                     }
                     transcript.read_field_elm(); // final oracle
 
@@ -311,14 +316,86 @@ fn bench_manual_encoded_fri_eval(c: &mut Criterion) {
     group.finish();
 }
 
+fn bench_fri_composable(c: &mut Criterion) {
+    let mut rng = StdRng::seed_from_u64(0);
+    let num_queries_list = [10];
+
+    let mut group = c.benchmark_group("fri_composable");
+    group.sample_size(20);
+    group.measurement_time(Duration::from_secs(10));
+    group.warm_up_time(Duration::from_secs(2));
+
+    for &log_n in &[8, 10, 12] {
+        let n = 1 << log_n;
+        let polynomial: Vec<F> = (0..n).map(|_| F::random(&mut rng)).collect();
+        let enc = RandomFoldableCode::<F>::new(log_n, INV_LOG_RATE, RFC_SEED);
+
+        for &q in &num_queries_list {
+            let id = format!("log_n{}_queries{}", log_n, q);
+
+            group.bench_function(BenchmarkId::new("prove", id.clone()), |b| {
+                b.iter_batched(
+                    || {
+                        let mut fri = FRI::<F, MT>::new(log_n, INV_LOG_RATE, None, &enc);
+                        let mut tr = ProverTranscript::<F>::new(0);
+                        fri.commit(&polynomial, &mut tr).unwrap();
+                        
+                        for _ in 0..log_n {
+                            let ch = tr.sample_field_elm();
+                            fri.fold(ch, &mut tr).unwrap();
+                        }
+                        fri.finalize(&mut tr).unwrap();
+                        (fri, tr)
+                    },
+                    |(mut fri, mut tr)| {
+                        black_box(fri.prove_queries(q, &mut tr).unwrap());
+                    },
+                    BatchSize::SmallInput,
+                )
+            });
+
+            group.bench_function(BenchmarkId::new("verify", id.clone()), |b| {
+                b.iter_batched(
+                    || {
+                        let mut fri = FRI::<F, MT>::new(log_n, INV_LOG_RATE, None, &enc);
+                        let mut prover_tr = ProverTranscript::<F>::new(0);
+                        fri.commit(&polynomial, &mut prover_tr).unwrap();
+                        
+                        let mut fold_challenges = Vec::new();
+                        for _ in 0..log_n {
+                            let ch = prover_tr.sample_field_elm();
+                            fold_challenges.push(ch);
+                            fri.fold(ch, &mut prover_tr).unwrap();
+                        }
+                        fri.finalize(&mut prover_tr).unwrap();
+                        fri.prove_queries(q, &mut prover_tr).unwrap();
+                        
+                        let fri_clone = fri.clone();
+                        let prover_tr_clone = prover_tr.clone();
+                        (fri_clone, prover_tr_clone, fold_challenges)
+                    },
+                    |(fri, prover_tr, _fold_challenges)| {
+                        let mut vt = prover_tr.to_verifier();
+                        black_box(verify_fri_non_interactive(&mut vt, &fri, q));
+                    },
+                    BatchSize::SmallInput,
+                )
+            });
+        }
+    }
+
+    group.finish();
+}
+
 fn fri_bench(c: &mut Criterion) {
-    bench_fri_commit(c);
-    bench_fri_fold(c);
-    bench_fri_finalize(c);
-    bench_fri_prove_queries(c);
-    bench_verify_fri_queries(c);
-    bench_verify_fri_non_interactive(c);
-    bench_manual_encoded_fri_eval(c);
+    // bench_fri_commit(c);
+    // bench_fri_fold(c);
+    // bench_fri_finalize(c);
+    // bench_fri_prove_queries(c);
+    // bench_verify_fri_queries(c);
+    // bench_verify_fri_non_interactive(c);
+    // bench_manual_encoded_fri_eval(c);
+    bench_fri_composable(c);
 }
 
 criterion_group!(benches, fri_bench);
