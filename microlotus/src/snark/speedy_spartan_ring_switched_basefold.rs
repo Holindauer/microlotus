@@ -37,6 +37,7 @@ where
         random_foldable_code: &'a RandomFoldableCode<K>,
         transcript: &mut ProverTranscript<K>,
         num_fri_queries: usize,
+        fri_folding_arities: Option<Vec<usize>>,
     ) -> Self {
         profile!("SpeedySpartanRingSwitchedBasefold::commit");
 
@@ -45,7 +46,7 @@ where
 
         // commit to witness
         let mut rs_basefold_witness = RingSwitchedBasefold::<'_, F, K, MT>::new(
-            unpacked_log_n, inv_log_rate, num_fri_queries);
+            unpacked_log_n, inv_log_rate, num_fri_queries, fri_folding_arities);    
 
         rs_basefold_witness.commit(&packed_witness, &random_foldable_code, transcript).unwrap();
 
@@ -85,6 +86,7 @@ where
         eval_point: &Vec<K>,
         log_n: usize,
         num_fri_queries: usize,
+        fri_folding_arities: Option<Vec<usize>>,
         encoding_scheme: &RandomFoldableCode<K>,
         transcript: &mut VerifierTranscript<K>,
         commitment: KeccakDigest,
@@ -95,7 +97,7 @@ where
 
         let (verified_eval_claim, verified_eval_point, _verified_packed_mle_commit) = 
             verify_ring_switched_pcs_non_interactive::<F, K, MT>(
-                commitment, transcript, encoding_scheme, num_fri_queries)?;
+                commitment, transcript, encoding_scheme, fri_folding_arities, num_fri_queries)?;
 
         // sanity checks
         assert_eq!(verified_eval_point.len(), log_n);
@@ -138,7 +140,7 @@ mod tests {
 
         let mut preprocessed_circuit: PreprocessedCircuit<F, K, MT, RingSwitchedBasefold<F, K, MT>> = 
             preprocess_circuit_ring_switched_basefold::<F, K, MT, RingSwitchedBasefold<F, K, MT>>(
-                circuit.clone(), INV_LOG_RATE, NUM_FRI_QUERIES, d, &encoding_scheme
+                circuit.clone(), INV_LOG_RATE, NUM_FRI_QUERIES, None, d, &encoding_scheme
             ).unwrap();
 
         let witness_lifted = lift_unpacked_mle_coeffs(&circuit.z);
@@ -150,7 +152,8 @@ mod tests {
                 INV_LOG_RATE, 
                 &encoding_scheme,
                 &mut preprocessed_circuit.transcript,
-                NUM_FRI_QUERIES
+                NUM_FRI_QUERIES,
+                None
             );
 
         let mut verifier_transcript = 
@@ -164,6 +167,8 @@ mod tests {
             preprocessed_circuit,
             &mut verifier_transcript, 
             NUM_FRI_QUERIES, 
+            None,
+            None,
             &encoding_scheme,
         ).unwrap();
     }

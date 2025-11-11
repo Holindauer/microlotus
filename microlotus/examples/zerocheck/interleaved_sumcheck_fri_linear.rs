@@ -55,6 +55,7 @@ fn main() {
         claim,
         FoldDirection::HighToLow, 
         args.num_fri_queries, 
+        None,
         args.inv_log_rate, 
         &encoding_scheme, 
         &mut prover_transcript
@@ -77,6 +78,7 @@ fn main() {
         &mut verifier_transcript, 
         encoding_scheme, 
         args.num_fri_queries, 
+        None,
         args.n_vars
     );
     drop(_span);

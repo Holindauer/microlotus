@@ -29,6 +29,7 @@ fn bench_speedy_spartan_ring_switched_basefold_commit(c: &mut Criterion, circuit
         circuit.clone(),
         INV_LOG_RATE,
         NUM_FRI_QUERIES,
+        None,
         d,
         &encoding_scheme
     ).unwrap();
@@ -43,7 +44,8 @@ fn bench_speedy_spartan_ring_switched_basefold_commit(c: &mut Criterion, circuit
                 INV_LOG_RATE,
                 &encoding_scheme,
                 &mut transcript,
-                NUM_FRI_QUERIES
+                NUM_FRI_QUERIES,
+                None
             )
         })
     });
@@ -54,11 +56,11 @@ fn bench_speedy_spartan_ring_switched_basefold_prove(c: &mut Criterion, circuit:
     let addr_packed_len = addr_flattened_len / (1 << K::LOG_DEGREE);
     let addr_packed_log_n = addr_packed_len.ilog2() as usize;
     let encoding_scheme = RandomFoldableCode::<K>::new(addr_packed_log_n, INV_LOG_RATE, RFC_SEED);
-    
     let preprocessed_circuit = preprocess_circuit_ring_switched_basefold::<F, K, MT, RingSwitchedBasefold<F, K, MT>>(
         circuit.clone(),
         INV_LOG_RATE,
         NUM_FRI_QUERIES,
+        None,
         d,
         &encoding_scheme
     ).unwrap();
@@ -70,7 +72,8 @@ fn bench_speedy_spartan_ring_switched_basefold_prove(c: &mut Criterion, circuit:
         INV_LOG_RATE,
         &encoding_scheme,
         &mut preprocessed_circuit.transcript.clone(),
-        NUM_FRI_QUERIES
+        NUM_FRI_QUERIES,
+        None
     );
     
     c.bench_function(&format!("speedy_spartan_ring_switched_basefold_prove_{}_d{}", name, d), |b| {
@@ -89,7 +92,7 @@ fn bench_speedy_spartan_ring_switched_basefold_verify(c: &mut Criterion, circuit
     let addr_packed_len = addr_flattened_len / (1 << K::LOG_DEGREE);
     let addr_packed_log_n = addr_packed_len.ilog2() as usize;
     let encoding_scheme = RandomFoldableCode::<K>::new(addr_packed_log_n, INV_LOG_RATE, RFC_SEED);
-    
+
     let witness_lifted = lift_unpacked_mle_coeffs(&circuit.z);
     let witness_packed = pack_mle(&circuit.z);
     
@@ -100,6 +103,7 @@ fn bench_speedy_spartan_ring_switched_basefold_verify(c: &mut Criterion, circuit
                 circuit.clone(),
                 INV_LOG_RATE,
                 NUM_FRI_QUERIES,
+                None,
                 d,
                 &encoding_scheme
             ).unwrap();
@@ -109,7 +113,8 @@ fn bench_speedy_spartan_ring_switched_basefold_verify(c: &mut Criterion, circuit
                 INV_LOG_RATE,
                 &encoding_scheme,
                 &mut preprocessed_circuit.transcript,
-                NUM_FRI_QUERIES
+                NUM_FRI_QUERIES,
+                None
             );
             
             let mut verifier_transcript = SpeedySpartanRingSwitchedBasefold::<F, K, MT, RingSwitchedBasefold<F, K, MT>>::prove_non_interactive(
@@ -122,6 +127,8 @@ fn bench_speedy_spartan_ring_switched_basefold_verify(c: &mut Criterion, circuit
                 preprocessed_circuit,
                 &mut verifier_transcript,
                 NUM_FRI_QUERIES,
+                None,
+                None,
                 &encoding_scheme,
             ).unwrap()
         })

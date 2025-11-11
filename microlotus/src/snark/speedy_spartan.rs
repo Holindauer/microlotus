@@ -23,6 +23,7 @@ where
         random_foldable_code: &'a RandomFoldableCode<K>,
         transcript: &mut ProverTranscript<K>,
         num_fri_queries: usize,
+        witness_fri_folding_arities: Option<Vec<usize>>,
     ) -> Self; 
 
     fn prove_opening( 
@@ -38,6 +39,7 @@ where
         eval_point: &Vec<K>,
         log_n: usize,
         num_fri_queries: usize,
+        fri_folding_arities: Option<Vec<usize>>,
         encoding_scheme: &RandomFoldableCode<K>,
         transcript: &mut VerifierTranscript<K>,
         commitment: KeccakDigest
@@ -176,6 +178,8 @@ where
         circuit: PreprocessedCircuit<'a, F, K, MT, PCS>,
         transcript: &mut VerifierTranscript<K>,
         num_fri_queries: usize,
+        witness_fri_folding_arities: Option<Vec<usize>>,
+        addr_fri_folding_arities: Option<Vec<usize>>,
         encoding_scheme: &RandomFoldableCode<K>,
     ) -> Result<(), Error> {
         profile!("speedy_spartan::verify_non_interactive");
@@ -226,7 +230,7 @@ where
 
         // Verify openings
         let z_opening = Self::verify_opening(
-            &r_address, s_prime, num_fri_queries, encoding_scheme, transcript, witness_commit)?;
+            &r_address, s_prime, num_fri_queries, witness_fri_folding_arities, encoding_scheme, transcript, witness_commit)?;
 
         let r_address_chunks = r_address_chunks_lsb::<K>(&r_address, s_prime, d);
 
@@ -245,11 +249,11 @@ where
             (Vec::with_capacity(d), Vec::with_capacity(d), Vec::with_capacity(d));
         for i in 0..d {
             addr_A_d_openings.push(Self::verify_opening(
-                &addr_M_eval_points[i], log_n, num_fri_queries, encoding_scheme, transcript, addr_A_d_commits[i])?);
+                &addr_M_eval_points[i], log_n, num_fri_queries, addr_fri_folding_arities.clone(), encoding_scheme, transcript, addr_A_d_commits[i])?);
             addr_B_d_openings.push(Self::verify_opening(
-                &addr_M_eval_points[i], log_n, num_fri_queries, encoding_scheme, transcript, addr_B_d_commits[i])?);
+                &addr_M_eval_points[i], log_n, num_fri_queries, addr_fri_folding_arities.clone(), encoding_scheme, transcript, addr_B_d_commits[i])?);
             addr_C_d_openings.push(Self::verify_opening(
-                &addr_M_eval_points[i], log_n, num_fri_queries, encoding_scheme, transcript, addr_C_d_commits[i])?);
+                &addr_M_eval_points[i], log_n, num_fri_queries, addr_fri_folding_arities.clone(), encoding_scheme, transcript, addr_C_d_commits[i])?);
         }
 
         // compute the products of each addr_M_d within the argument

@@ -37,6 +37,7 @@ where
         c: Vec<K>,
         fold_direction: FoldDirection,
         num_fri_queries: usize,
+        fri_folding_arities: Option<Vec<usize>>,
         inv_log_rate: usize,
         encoding_scheme: &'a RandomFoldableCode<K>,
         transcript: &mut ProverTranscript<K>
@@ -52,9 +53,9 @@ where
         let eq_zerocheck_challenge = tensor_expand(&zerocheck_challenges);
 
         // FRI commitment on each mle in the composition
-        let mut fri_a = FRI::new(log_n, inv_log_rate, &encoding_scheme);
-        let mut fri_b = FRI::new(log_n, inv_log_rate, &encoding_scheme);
-        let mut fri_c = FRI::new(log_n, inv_log_rate, &encoding_scheme);
+        let mut fri_a = FRI::new(log_n, inv_log_rate, fri_folding_arities.clone(), &encoding_scheme);
+        let mut fri_b = FRI::new(log_n, inv_log_rate, fri_folding_arities.clone(), &encoding_scheme);
+        let mut fri_c = FRI::new(log_n, inv_log_rate, fri_folding_arities, &encoding_scheme);
 
         fri_a.commit(&a, transcript).unwrap();
         fri_b.commit(&b, transcript).unwrap();
@@ -155,8 +156,16 @@ pub fn verify_interleaved_zerocheck_fri_non_interactive_proof<F: Field, K: Exten
     transcript: &mut VerifierTranscript<K>,
     encoding_scheme: RandomFoldableCode<K>,
     num_fri_queries: usize,
+    fri_folding_arities: Option<Vec<usize>>,
     log_n: usize,
 ) {
+
+    let fri_folding_arities = fri_folding_arities.unwrap_or(vec![1; log_n]);
+    
+    // Verify that folding_arities sums to log_n
+    let total_folds: usize = fri_folding_arities.iter().sum();
+    debug_assert_eq!(total_folds, log_n, "folding_arities must sum to log_n");
+    
     // sample zerocheck challenges from transcript
     let zerocheck_challenges = transcript.sample_field_vector(log_n);
 
@@ -166,29 +175,52 @@ pub fn verify_interleaved_zerocheck_fri_non_interactive_proof<F: Field, K: Exten
     let initial_fri_c_commit = KeccakDigest(transcript.read_bytes().try_into().unwrap());
 
     // read round commits/msgs/challenges from transcript
+    // Note: FRI commitments are written only on commit rounds, not after every fold
+    // We need to read them interleaved with challenges based on folding_arities
     let mut basefold_challenges = vec![];
     let mut round_msgs = vec![];
     let mut fri_a_commits = vec![initial_fri_a_commit];
     let mut fri_b_commits = vec![initial_fri_b_commit];
     let mut fri_c_commits = vec![initial_fri_c_commit];
 
+    // Track which commit round we're in to know when to read commitments
+    let mut commit_round_idx = 0;
+    let mut folds_in_current_round = 0;
+
     for _ in 0..log_n {
         round_msgs.push(transcript.read_field_vec());
         basefold_challenges.push(transcript.sample_field_elm());
 
-        fri_a_commits.push(KeccakDigest(transcript.read_bytes().try_into().unwrap()));
-        fri_b_commits.push(KeccakDigest(transcript.read_bytes().try_into().unwrap()));
-        fri_c_commits.push(KeccakDigest(transcript.read_bytes().try_into().unwrap()));
+        // FRI fold happens here
+        folds_in_current_round += 1;
+
+        // Check if this round makes a commit
+        if commit_round_idx < fri_folding_arities.len() {
+            let arity = fri_folding_arities[commit_round_idx];
+            if folds_in_current_round == arity {
+                // This fold completed a commit round, read the commitments for all three FRI instances
+                fri_a_commits.push(KeccakDigest(transcript.read_bytes().try_into().unwrap()));
+                fri_b_commits.push(KeccakDigest(transcript.read_bytes().try_into().unwrap()));
+                fri_c_commits.push(KeccakDigest(transcript.read_bytes().try_into().unwrap()));
+                commit_round_idx += 1;
+                folds_in_current_round = 0;
+            }
+        }
     }
+
+    // Verify we read all expected commitments
+    debug_assert_eq!(fri_a_commits.len(), 1 + fri_folding_arities.len(), "Should have read all FRI commitments for a");
+    debug_assert_eq!(fri_b_commits.len(), 1 + fri_folding_arities.len(), "Should have read all FRI commitments for b");
+    debug_assert_eq!(fri_c_commits.len(), 1 + fri_folding_arities.len(), "Should have read all FRI commitments for c");
 
     // read final sumcheck claim and fri oracle from transcript
     let fri_a_final_oracle = transcript.read_field_elm();
     let fri_b_final_oracle = transcript.read_field_elm();
     let fri_c_final_oracle = transcript.read_field_elm();
 
-    verify_fri_queries(transcript, &fri_a_commits, &basefold_challenges, num_fri_queries, log_n, &encoding_scheme);
-    verify_fri_queries(transcript, &fri_b_commits, &basefold_challenges, num_fri_queries, log_n, &encoding_scheme);
-    verify_fri_queries(transcript, &fri_c_commits, &basefold_challenges, num_fri_queries, log_n, &encoding_scheme);
+    verify_fri_queries(transcript, &fri_a_commits, &basefold_challenges, num_fri_queries, log_n, &fri_folding_arities, &encoding_scheme);
+    verify_fri_queries(transcript, &fri_b_commits, &basefold_challenges, num_fri_queries, log_n, &fri_folding_arities, &encoding_scheme);
+    verify_fri_queries(transcript, &fri_c_commits, &basefold_challenges, num_fri_queries, log_n, &fri_folding_arities, &encoding_scheme);
 
     // verify basefold main loop from each round msg and challenge read
     let mut claim = K::ZERO;
@@ -229,7 +261,8 @@ mod tests {
     fn setup_zerocheck_valid(
         fold_direction: FoldDirection,
         encoding_scheme: &RandomFoldableCode<K>,
-        valid_claim: bool
+        valid_claim: bool,
+        fri_folding_arities: Option<Vec<usize>>
     ) -> (InterleavedZerocheckFRIProver<'_, F, K, MT>, Vec<K>, ProverTranscript<K>) {
         let mut rng = StdRng::seed_from_u64(0);
 
@@ -264,7 +297,7 @@ mod tests {
 
         let mut transcript = ProverTranscript::<K>::new(0);
         let prover = InterleavedZerocheckFRIProver::new(
-            a_lifted, b_lifted, c_lifted, fold_direction, NUM_FRI_QUERIES, INV_LOG_RATE, &encoding_scheme, &mut transcript);
+            a_lifted, b_lifted, c_lifted, fold_direction, NUM_FRI_QUERIES, fri_folding_arities.clone(), INV_LOG_RATE, &encoding_scheme, &mut transcript);
 
         (prover, fold_challenges, transcript)
     }
@@ -273,7 +306,7 @@ mod tests {
         let encoding_scheme = RandomFoldableCode::new(N_VARS, INV_LOG_RATE, RFC_SEED);
 
         let (mut prover, _, mut transcript) =  setup_zerocheck_valid(
-            fold_direction, &encoding_scheme, valid_claim);
+            fold_direction, &encoding_scheme, valid_claim, None);
 
         prover.prove_non_interactive(&mut transcript).unwrap();
 
@@ -283,6 +316,7 @@ mod tests {
             &mut verifier_transcript,
             encoding_scheme,
             NUM_FRI_QUERIES,
+            None,
             N_VARS
         );
     }

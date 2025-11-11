@@ -77,6 +77,7 @@ fn main() {
         c_lifted, 
         FOLD_DIRECTION,
         args.num_fri_queries, 
+        None,
         args.inv_log_rate, 
         &encoding_scheme, 
         &mut transcript
@@ -98,6 +99,7 @@ fn main() {
         &mut verifier_transcript,
         encoding_scheme,
         args.num_fri_queries,
+        None,
         args.n_vars
     );
     drop(_span);

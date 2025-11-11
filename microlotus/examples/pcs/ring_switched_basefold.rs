@@ -62,7 +62,7 @@ fn main() {
 	let _guard = tracing_profile::init_tracing().unwrap();
 
     let mut pcs = RingSwitchedBasefold::<'_, F, K, MT>::new( // TODO: should this be outside of the commit span?
-        args.log_n, args.inv_log_rate, args.num_fri_queries);
+        args.log_n, args.inv_log_rate, args.num_fri_queries, None);
 
     pcs.set_eval_claim(eval_claim);
     pcs.set_eval_point(eval_point);
@@ -94,7 +94,8 @@ fn main() {
         packed_mle_commit,
         &mut verifier_transcript, 
         &encoding_scheme, 
-        args.num_fri_queries
+        None,
+        args.num_fri_queries,
     ).unwrap();
 
     drop(_span);

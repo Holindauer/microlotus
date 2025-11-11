@@ -82,7 +82,7 @@ fn main() {
     let _span = tracing::debug_span!("init encoding scheme").entered();
 
     let encoding_scheme = RandomFoldableCode::new(addr_packed_log_n, args.inv_log_rate, RFC_SEED);
-    
+
     drop(_span);
 
     let _span = tracing::debug_span!("preprocess").entered();
@@ -91,6 +91,7 @@ fn main() {
             compiled_circuit.clone(), 
             args.inv_log_rate, 
             args.num_fri_queries, 
+            None,
             d,
             &encoding_scheme
         ).unwrap();
@@ -108,7 +109,8 @@ fn main() {
             args.inv_log_rate, 
             &encoding_scheme,
             &mut preprocessed_circuit.transcript,
-            args.num_fri_queries
+            args.num_fri_queries,
+            None
         );
     drop(_span);
 
@@ -131,6 +133,8 @@ fn main() {
         preprocessed_circuit,
         &mut verifier_transcript, 
         args.num_fri_queries, 
+        None,
+        None,
         &encoding_scheme,
     ).unwrap();
     drop(_span);

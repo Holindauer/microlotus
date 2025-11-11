@@ -27,8 +27,9 @@ fn bench_preprocess_basefold(c: &mut Criterion, circuit: Circuit<F, K>, name: &s
                 circuit.clone(),
                 INV_LOG_RATE,
                 NUM_FRI_QUERIES,
+                None,
                 d,
-                &encoding_scheme
+                &encoding_scheme,
             ).unwrap()
         })
     });
@@ -40,13 +41,14 @@ fn bench_preprocess_ring_switched_basefold(c: &mut Criterion, circuit: Circuit<F
     let addr_packed_log_n = addr_packed_len.ilog2() as usize;
     
     let encoding_scheme = RandomFoldableCode::<K>::new(addr_packed_log_n, INV_LOG_RATE, RFC_SEED);
-    
+
     c.bench_function(&format!("preprocess_ring_switched_basefold_{}_d{}", name, d), |b| {
         b.iter(|| {
             preprocess_circuit_ring_switched_basefold::<F, K, MT, RingSwitchedBasefold<F, K, MT>>(
                 circuit.clone(),
                 INV_LOG_RATE,
                 NUM_FRI_QUERIES,
+                None,
                 d,
                 &encoding_scheme
             ).unwrap()
