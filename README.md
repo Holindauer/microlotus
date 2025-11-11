@@ -36,7 +36,7 @@ SNARK
     - [x] Preprocesor
     - [x] Basefold Backend
     - [x] Ring Switched Basefold Backend
-    - [x] Packed Basefold Backend
+    - [ ] Packed Basefold Backend
 
 - [ ] Packed Speedy Spartan
 
