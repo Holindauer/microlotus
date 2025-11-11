@@ -37,7 +37,7 @@ SNARK
     - [x] Basefold Backend
     - [x] Ring Switched Basefold Backend
 
-- [] Packed Speedy Spartan
+- [ ] Packed Speedy Spartan
 
 Codes:
 - [x] Random Foldable Code
