@@ -2,6 +2,61 @@
 
 ![Nelumbo nucifera](nelumbo-nucifera.jpg)
 
+# Features
+
+Fields:
+- [x] Fermat Prime $\mathbb{Z_{257}}$
+- [x] Fermat Tower $\mathbb{Z_{257^{16}}}$
+    - [x] Karatsuba Multiplication
+- [x] Baby Bear
+- [ ] Univiarate Extension
+
+IOP:
+- [x] Sumcheck
+    - [x] Interleaved + Packing
+- [x] Bivariate MLE Check
+- [x] Zerocheck
+    - [x] Interleaved + Packing
+- [x] SHOUT
+    - [x] General d
+    - [x] Sparse-Dense Sumcheck
+- [ ] Packed Sumcheck
+ 
+IOPP:
+- [x] FRI
+  - [x] Higher Arity Folding
+
+PCS:
+- [x] Basefold
+- [x] Ring Switched Basefold (FRI-Binius over $\mathbb{Z_{257^{16}}}$)
+- [ ] Packed Basefold
+
+SNARK
+- [x] Speedy Spartan
+    - [x] Preprocesor
+    - [x] Basefold Backend
+    - [x] Ring Switched Basefold Backend
+
+- [] Packed Speedy Spartan
+
+Codes:
+- [x] Random Foldable Code
+    - [x] ChaCha20 Streaming of Table
+
+Merkle Tree:
+- [x] Keccak
+- [x] Tree Caching
+
+Compiler
+- [x] Circuit DAG Compiler API
+    - [x] Subfield Arithmetization
+
+Gadgets
+- [x] SWIFFT Compression Function
+
+Non Interactive Transcript
+- [ ] Fiat Shamir
+
 # Build
 
 ### Rust flags and Environment Variables
