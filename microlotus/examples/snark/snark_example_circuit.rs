@@ -31,36 +31,36 @@ const RFC_SEED: u64 = 0;
 fn main() {
     let args = Args::parse();
 
-    let d = 3;
+    let d = 5;
 
     let _guard = tracing_profile::init_tracing().unwrap();
 
-    let compiled_circuit: Circuit<F, K> = example_circuit_log_k_valid::<F, K>(9);
+    let compiled_circuit: Circuit<F, K> = example_circuit_log_k_valid::<F, K>(15);
 
     // Calculate the packed dimensions for address poly
     let addr_flattened_len = compiled_circuit.A.len() * compiled_circuit.A[0].len(); 
     let addr_packed_len = addr_flattened_len / (1 << K::LOG_DEGREE); 
     let addr_packed_log_n = addr_packed_len.ilog2() as usize; 
 
+    let witness_lifted = lift_unpacked_mle_coeffs(&compiled_circuit.z);
+    let witness_packed = pack_mle(&compiled_circuit.z);
+
+    let witness_fri_folding_arities = Some(vec![2, 2, 1]);
+    let address_fri_folding_arities = Some(vec![2, 2, 2, 2, 2, 2, 2]);
+
     let encoding_scheme = RandomFoldableCode::new(addr_packed_log_n, args.inv_log_rate, RFC_SEED);
 
-    
     let _span = tracing::debug_span!("preprocess").entered();
     let mut preprocessed_circuit: PreprocessedCircuit<F, K, MT, RingSwitchedBasefold<F, K, MT>> = 
         preprocess_circuit_ring_switched_basefold::<F, K, MT, RingSwitchedBasefold<F, K, MT>>(
             compiled_circuit.clone(), 
             args.inv_log_rate, 
             args.num_fri_queries, 
-            None,
+            address_fri_folding_arities.clone(),
             d,
             &encoding_scheme
         ).unwrap();
     drop(_span);
-    
-
-    let witness_lifted = lift_unpacked_mle_coeffs(&compiled_circuit.z);
-    let witness_packed = pack_mle(&compiled_circuit.z);
-
 
     // Commit to witness
     let _span = tracing::debug_span!("commit").entered();
@@ -71,7 +71,7 @@ fn main() {
             &encoding_scheme,
             &mut preprocessed_circuit.transcript,
             args.num_fri_queries,
-            None
+            witness_fri_folding_arities.clone()
         );
     drop(_span);
 
@@ -94,8 +94,8 @@ fn main() {
         preprocessed_circuit,
         &mut verifier_transcript, 
         args.num_fri_queries, 
-        None,
-        None,
+        witness_fri_folding_arities,
+        address_fri_folding_arities,
         &encoding_scheme,
     ).unwrap();
     drop(_span);

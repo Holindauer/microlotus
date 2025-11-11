@@ -147,19 +147,27 @@ where
     let addr_B_d = (0..d).map(|i| flatten_matrix(&B_d[i])).collect::<Vec<Vec<F>>>();
     let addr_C_d = (0..d).map(|i| flatten_matrix(&C_d[i])).collect::<Vec<Vec<F>>>();
 
+    let packed_addr_A_d = (0..d).map(|i| pack_mle(&addr_A_d[i])).collect::<Vec<Vec<K>>>();
+    let packed_addr_B_d = (0..d).map(|i| pack_mle(&addr_B_d[i])).collect::<Vec<Vec<K>>>();
+    let packed_addr_C_d = (0..d).map(|i| pack_mle(&addr_C_d[i])).collect::<Vec<Vec<K>>>();
+
+    if let Some(fri_folding_arities) = fri_folding_arities.clone() {
+        let sum_arities = fri_folding_arities.iter().sum::<usize>();
+        assert_eq!(1 << sum_arities, packed_addr_B_d[0].len());
+    }
+
     // for each matrix M, commit to each of the d addr_M_i polynomials
     let unpacked_log_n = addr_A_d[0].len().ilog2() as usize;
 
     let (mut pcs_addr_A_d, mut pcs_addr_B_d, mut pcs_addr_C_d) = 
         (Vec::with_capacity(d), Vec::with_capacity(d), Vec::with_capacity(d));
 
-    for (addr_M_d, pcs_M_d) in [(&addr_A_d, &mut pcs_addr_A_d), (&addr_B_d, &mut pcs_addr_B_d), (&addr_C_d, &mut pcs_addr_C_d)] {
+    for (packed_addr_M_d, pcs_M_d) in [(&packed_addr_A_d, &mut pcs_addr_A_d), (&packed_addr_B_d, &mut pcs_addr_B_d), (&packed_addr_C_d, &mut pcs_addr_C_d)] {
         // instanitate and commit to each of the d addr_M_i polynomials
         pcs_M_d.extend(
             (0..d).map(|i| {
                 let mut pcs = RingSwitchedBasefold::<'_, F, K, MT>::new(unpacked_log_n, inv_log_rate, num_fri_queries, fri_folding_arities.clone());
-                let packed_mle = pack_mle(&addr_M_d[i]);
-                pcs.commit(&packed_mle, &random_foldable_code, &mut transcript).unwrap();
+                pcs.commit(&packed_addr_M_d[i], &random_foldable_code, &mut transcript).unwrap();
                 pcs
             }).collect::<Vec<RingSwitchedBasefold<'_, F, K, MT>>>()
         );
