@@ -70,13 +70,17 @@ impl<'a, F: Field, MT: MerkleTree> BatchedFRI<'a, F, MT> {
 
     // set batching scalars as powers of a random field elm 
     pub fn set_lambda_powers(&mut self, transcript: &mut ProverTranscript<F>, num_polynomials: usize) {
-        let lambda0 = transcript.sample_field_elm();
-        let mut lambda_powers = Vec::with_capacity(num_polynomials);
-        let mut pow = F::ONE;
-        for _ in 0..num_polynomials {
-            lambda_powers.push(pow);
-            pow = pow * lambda0;
-        }
+        // let lambda0 = transcript.sample_field_elm();
+        // let mut lambda_powers = Vec::with_capacity(num_polynomials);
+        // let mut pow = F::ONE;
+        // for _ in 0..num_polynomials {
+        //     lambda_powers.push(pow);
+        //     pow = pow * lambda0;
+        // }
+
+        let lambda = transcript.sample_field_elm();
+        let lambda_powers = (0..num_polynomials).fold(vec![lambda], |mut acc, i| { acc.push(acc[i] * lambda); acc });
+
         self.lambda_powers = Some(lambda_powers);
     }
 }
@@ -217,13 +221,18 @@ pub fn verify_batched_fri_non_interactive<F: Field>(
         poly_commitments.push(KeccakDigest(transcript.read_bytes().try_into().unwrap()));
     }
 
+    // let lambda = transcript.sample_field_elm();
+    // let mut lambda_pows = Vec::with_capacity(num_polynomials);
+    // let mut pow = F::ONE;
+    // for _ in 0..num_polynomials {
+    //     lambda_pows.push(pow);
+    //     pow = pow * lambda;
+    // }
+
+
     let lambda = transcript.sample_field_elm();
-    let mut lambda_pows = Vec::with_capacity(num_polynomials);
-    let mut pow = F::ONE;
-    for _ in 0..num_polynomials {
-        lambda_pows.push(pow);
-        pow = pow * lambda;
-    }
+    let lambda_powers = (0..num_polynomials).fold(vec![lambda], |mut acc, i| { acc.push(acc[i] * lambda); acc });
+
 
     // read aggregate commitments
     let mut aggregate_commitments = Vec::new();
@@ -251,7 +260,7 @@ pub fn verify_batched_fri_non_interactive<F: Field>(
         num_polynomials,
         num_queries,
         &poly_commitments,
-        &lambda_pows,
+        &lambda_powers,
         &aggregate_commitments,
         &fold_challenges,
         final_fri_oracle,

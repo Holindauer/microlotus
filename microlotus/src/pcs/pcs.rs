@@ -44,8 +44,8 @@ where
     
     // For modularity, the eval claim, mle, and eval point can be set up independently, or all at 
     // once if an inner product argument is being made (for example: basefold).
-    fn set_eval_claim(&mut self, eval_claim: F);
-    fn set_mle(&mut self, mles: Vec<Vec<F>>);
+    fn set_eval_claims(&mut self, eval_claims: Vec<F>);
+    fn set_mles(&mut self, mles: Vec<Vec<F>>);
     fn set_eval_point(&mut self, eval_point: Vec<F>);
     fn setup_sumcheck(&mut self, eval_claims: Vec<F>, mles: Vec<Vec<F>>, transparent_mle: Vec<F>);
 

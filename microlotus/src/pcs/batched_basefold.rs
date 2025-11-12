@@ -48,7 +48,6 @@ impl<'a, F: Field, MT: MerkleTree> BatchedBasefold<'a, F, MT> {
     }
 }
 
-
 impl<'a, F: Field, MT: MerkleTree> BatchedPCSProver<'a, F, MT> for BatchedBasefold<'a, F, MT> {
     fn commit(
         &mut self,
@@ -69,8 +68,8 @@ impl<'a, F: Field, MT: MerkleTree> BatchedPCSProver<'a, F, MT> for BatchedBasefo
         Ok(())
     }
 
-    fn set_eval_claim(&mut self, _eval_claim: F) { unimplemented!(); }
-    fn set_mle(&mut self, _mles: Vec<Vec<F>>) { unimplemented!(); }
+    fn set_eval_claims(&mut self, _eval_claim: Vec<F>) { unimplemented!(); }
+    fn set_mles(&mut self, _mles: Vec<Vec<F>>) { unimplemented!(); }
     fn set_eval_point(&mut self, _eval_point: Vec<F>) { unimplemented!(); }
 
     fn setup_sumcheck(&mut self, eval_claims: Vec<F>, mles: Vec<Vec<F>>, transparent_mle: Vec<F>) {
@@ -171,8 +170,28 @@ pub fn check_fri_sumcheck_consistency<F: Field>(
     assert_eq!(fri_final_oracle * eq_at_r, sumcheck_final_claim, "basefold fri/sumcheck inconsistent");
 }
 
+pub fn read_aggregate_commitment<F: Field>(
+    num_polynomials: usize,transcript: &mut VerifierTranscript<F>
+) -> Result<(Vec<KeccakDigest>, KeccakDigest, Vec<F>), Error> {
+        
+        // read unaggregated polynomial commitments
+        let mut unaggregated_poly_commitments = Vec::with_capacity(num_polynomials);
+        for _ in 0..num_polynomials {
+            unaggregated_poly_commitments.push(KeccakDigest(transcript.read_bytes().try_into().unwrap()));
+        }
+    
+        let lambda = transcript.sample_field_elm();
+        let lambda_powers = (0..num_polynomials).fold(vec![lambda], |mut acc, i| { acc.push(acc[i] * lambda); acc });
+        
+        let initial_aggregate_commitment = KeccakDigest(transcript.read_bytes().try_into().unwrap());
+
+        Ok((unaggregated_poly_commitments, initial_aggregate_commitment, lambda_powers))
+}
 
 pub fn verify_batched_basefold_non_interactive_proof<F: Field>(
+    unaggregated_poly_commitments: &Vec<KeccakDigest>,
+    initial_aggregate_commitment: KeccakDigest,
+    lambda_powers: Vec<F>,
     eval_claims: Vec<F>,
     log_n: usize,
     inv_log_rate: usize,
@@ -181,33 +200,18 @@ pub fn verify_batched_basefold_non_interactive_proof<F: Field>(
     fri_folding_arities: Option<Vec<usize>>,
     encoding_scheme: &RandomFoldableCode<F>,
     transcript: &mut VerifierTranscript<F>,
-) -> (F, F, Vec<F>) {
+) -> Result<(F, F, Vec<F>), Error> {
     let fri_folding_arities = fri_folding_arities.unwrap_or(vec![1; log_n]);
 
-    // read unaggregated polynomial commitments
-    let mut unaggregated_poly_commitments = Vec::with_capacity(num_polynomials);
-    for _ in 0..num_polynomials {
-        unaggregated_poly_commitments.push(KeccakDigest(transcript.read_bytes().try_into().unwrap()));
-    }
-
-    // sample batching scalars
-    let lambda = transcript.sample_field_elm();
-    let mut lambda_pows = Vec::with_capacity(num_polynomials);
-    let mut pow = F::ONE;
-    for _ in 0..num_polynomials {
-        lambda_pows.push(pow);
-        pow = pow * lambda;
-    }
-    
     // Compute aggregate eval_claim
     let mut aggregate_eval_claim = F::ZERO;
     for (i, &eval_claim) in eval_claims.iter().enumerate() {
-        aggregate_eval_claim += lambda_pows[i] * eval_claim;
+        aggregate_eval_claim += lambda_powers[i] * eval_claim;
     }
 
     // read aggregate commitment
     let mut aggregate_commitments = Vec::new();
-    aggregate_commitments.push(KeccakDigest(transcript.read_bytes().try_into().unwrap()));
+    aggregate_commitments.push(initial_aggregate_commitment);
 
     // Read round messages, challenges, and aggregate commitments
     let mut basefold_challenges = Vec::with_capacity(log_n);
@@ -263,13 +267,13 @@ pub fn verify_batched_basefold_non_interactive_proof<F: Field>(
         num_polynomials,
         num_fri_queries,
         &unaggregated_poly_commitments,
-        &lambda_pows,
+        &lambda_powers,
         &aggregate_commitments,
         &fold_challenges,
         fri_final_oracle,
     );
 
-    (fri_final_oracle, sumcheck_final_claim, basefold_challenges)
+    Ok((fri_final_oracle, sumcheck_final_claim, basefold_challenges))
 }
 
 #[cfg(test)]
@@ -316,7 +320,16 @@ mod tests {
 
         let mut verifier_transcript = transcript.to_verifier();
 
+        let (
+            unaggregated_poly_commitments,
+            initial_aggregate_commitment,
+            lambda_powers
+        ) = read_aggregate_commitment(NUM_MLES, &mut verifier_transcript).unwrap();
+
         let (fri_final_oracle, sumcheck_final_claim, basefold_challenges) = verify_batched_basefold_non_interactive_proof(
+            &unaggregated_poly_commitments,
+            initial_aggregate_commitment,
+            lambda_powers,
             eval_claims,
             LOG_N,
             INV_LOG_RATE,
@@ -325,7 +338,7 @@ mod tests {
             None,
             &encoding_scheme,
             &mut verifier_transcript,
-        );
+        ).unwrap();
 
         // fri folds high to low atm so we need to reverse the challenges
         let mut rev_basefold_challenges: Vec<F> = basefold_challenges.to_vec();
