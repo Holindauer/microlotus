@@ -303,7 +303,7 @@ pub fn verify_batched_fri_queries<F: Field>(
             // codeword matches the linear combo of unaggregated codewords
             if commit_round == 0 {
                 for pos in 0..interp_indices.len() {
-                    let mut lin = F::ZERO;
+                    let mut linear_combo = F::ZERO;
                     for j in 0..num_polynomials {
 
                         // claimed value
@@ -314,9 +314,9 @@ pub fn verify_batched_fri_queries<F: Field>(
                         assert!(MerkleTreeKeccak::verify_inclusion_proof(&unnagregated_value.to_bytes(), &inclusion_proof, &unaggregated_poly_commitments[j]));
                         
                         // build linear combination
-                        lin = lin + lambda_powers[j] * unnagregated_value;
+                        linear_combo += lambda_powers[j] * unnagregated_value;
                     }
-                    assert_eq!(lin, interp_vals[pos]);
+                    assert_eq!(linear_combo, interp_vals[pos]);
                 }
             }
 
