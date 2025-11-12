@@ -69,7 +69,7 @@ impl<'a, F: Field, MT: MerkleTree> BatchedFRI<'a, F, MT> {
     }
 
     // set batching scalars as powers of a random field elm 
-    fn set_lambda_powers(&mut self, transcript: &mut ProverTranscript<F>, num_polynomials: usize) {
+    pub fn set_lambda_powers(&mut self, transcript: &mut ProverTranscript<F>, num_polynomials: usize) {
         let lambda0 = transcript.sample_field_elm();
         let mut lambda_powers = Vec::with_capacity(num_polynomials);
         let mut pow = F::ONE;
