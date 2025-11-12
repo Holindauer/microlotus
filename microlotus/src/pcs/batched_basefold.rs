@@ -4,10 +4,9 @@ use crate::{
     sumcheck::mlecheck::MleCheckProver,
     core::{transcript::{ProverTranscript, VerifierTranscript}, utils::Error},
     iopp::{
-        batched_fri::{BatchedFRI, BatchedFRIProver},
-        fri::{interp_from_challenge_points, determine_interp_indices},
+        batched_fri::{BatchedFRI, BatchedFRIProver, verify_batched_fri_queries},
         random_foldable_code::RandomFoldableCode,
-        merkle_tree::{MerkleTree, KeccakDigest, InclusionProof, MerkleTreeKeccak},
+        merkle_tree::{MerkleTree, KeccakDigest},
     },
     pcs::{pcs::BatchedPCSProver, basefold::BasefoldProver},
     profile,
@@ -129,8 +128,7 @@ impl<'a, F: Field, MT: MerkleTree> BatchedPCSProver<'a, F, MT> for BatchedBasefo
 
         // get final fri oracle
         let batched_fri = self.batched_fri.as_ref().unwrap();
-        let fri_final_oracle = batched_fri.fri.round_codewords.last().expect("codeword not found")[0];
-        transcript.write_field_elm(fri_final_oracle);
+        let _fri_final_oracle = batched_fri.finalize(transcript).unwrap();
 
         // Prove batched FRI queries
         let batched_fri = self.batched_fri.as_mut().unwrap();
@@ -177,6 +175,7 @@ pub fn check_fri_sumcheck_consistency<F: Field>(
 pub fn verify_batched_basefold_non_interactive_proof<F: Field>(
     eval_claims: Vec<F>,
     log_n: usize,
+    inv_log_rate: usize,
     num_polynomials: usize,
     num_fri_queries: usize,
     fri_folding_arities: Option<Vec<usize>>,
@@ -238,9 +237,15 @@ pub fn verify_batched_basefold_non_interactive_proof<F: Field>(
         }
     }
 
-    // Read final sumcheck claim and FRI oracle
+    // Read final sumcheck claim
     let sumcheck_final_claim = transcript.read_field_elm();
-    let fri_final_oracle = transcript.read_field_elm();
+    
+    // verify final fri oracle is a codeword
+    let final_fri_oracle_codeword = transcript.read_field_vec();
+    let final_codeword_len = 1 << inv_log_rate;
+    assert_eq!(final_fri_oracle_codeword.len(), final_codeword_len);
+    assert!(final_fri_oracle_codeword.iter().all(|&x| x == final_fri_oracle_codeword[0]));
+    let fri_final_oracle = final_fri_oracle_codeword[0];
 
     // verify sumcheck
     let mut claim = aggregate_eval_claim;
@@ -250,68 +255,19 @@ pub fn verify_batched_basefold_non_interactive_proof<F: Field>(
     }
     assert_eq!(claim, sumcheck_final_claim, "final sumcheck claim inconsistent");
 
-    // 7) Verify FRI queries (including aggregation check at layer-0)
-    let initial_codeword_len = 1 << (log_n + encoding_scheme.log_rate);
-    let initial_folding_arity = *fri_folding_arities.get(0).unwrap_or(&1);
-
-    for _ in 0..num_fri_queries {
-        let mut round_idx = 0usize;
-        let mut commit_round = 0usize;
-        let mut challenge_idx = transcript.sample_usize() % (initial_codeword_len >> initial_folding_arity);
-
-        for &arity_i in &fri_folding_arities {
-            let codeword_curr_len = initial_codeword_len >> round_idx;
-            challenge_idx = challenge_idx % (codeword_curr_len >> arity_i);
-
-            let interp_indices = determine_interp_indices(challenge_idx, codeword_curr_len, arity_i);
-            let interp_vals = transcript.read_field_vec();
-
-            // Verify aggregate proofs at layer commit_round
-            for j in 0..interp_indices.len() {
-                let proof = InclusionProof::from_bytes(&transcript.read_bytes());
-                assert!(MerkleTreeKeccak::verify_inclusion_proof(
-                    &interp_vals[j].to_bytes(), &proof, &aggregate_commitments[commit_round]));
-            }
-
-            // Aggregation check only at layer 0
-            if commit_round == 0 {
-                for pos in 0..interp_indices.len() {
-                    let mut lin = F::ZERO;
-                    for j in 0..num_polynomials {
-                        let unaggregated_value = transcript.read_field_elm();
-                        let inclusion_proof = InclusionProof::from_bytes(&transcript.read_bytes());
-                        assert!(MerkleTreeKeccak::verify_inclusion_proof(
-                            &unaggregated_value.to_bytes(), &inclusion_proof, &unaggregated_poly_commitments[j]));
-                        lin = lin + lambda_pows[j] * unaggregated_value;
-                    }
-                    assert_eq!(lin, interp_vals[pos]);
-                }
-            }
-
-            // Interpolate the expected next value from the fold challenge
-            let challenges_i = &fold_challenges[round_idx .. round_idx + arity_i];
-            let interpolated_value = interp_from_challenge_points(
-                interp_vals,
-                &interp_indices,
-                arity_i,
-                round_idx,
-                log_n,
-                encoding_scheme.log_rate,
-                encoding_scheme,
-                challenges_i,
-            );
-
-            let claimed_next_value = transcript.read_field_elm();
-            let next_inclusion_proof = InclusionProof::from_bytes(&transcript.read_bytes());
-
-            assert!(MerkleTreeKeccak::verify_inclusion_proof(
-                &claimed_next_value.to_bytes(), &next_inclusion_proof, &aggregate_commitments[commit_round + 1]));
-            assert_eq!(interpolated_value, claimed_next_value);
-
-            round_idx += arity_i;
-            commit_round += 1;
-        }
-    }
+    verify_batched_fri_queries(
+        transcript,
+        log_n,
+        &fri_folding_arities,
+        encoding_scheme,
+        num_polynomials,
+        num_fri_queries,
+        &unaggregated_poly_commitments,
+        &lambda_pows,
+        &aggregate_commitments,
+        &fold_challenges,
+        fri_final_oracle,
+    );
 
     (fri_final_oracle, sumcheck_final_claim, basefold_challenges)
 }
@@ -363,6 +319,7 @@ mod tests {
         let (fri_final_oracle, sumcheck_final_claim, basefold_challenges) = verify_batched_basefold_non_interactive_proof(
             eval_claims,
             LOG_N,
+            INV_LOG_RATE,
             NUM_MLES,
             NUM_FRI_QUERIES,
             None,

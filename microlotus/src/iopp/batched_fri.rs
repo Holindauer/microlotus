@@ -189,13 +189,21 @@ impl<'a, F: Field, MT: MerkleTree> BatchedFRIProver<F, MT> for BatchedFRI<'a, F,
 
     fn finalize(&self, transcript: &mut ProverTranscript<F>) -> Result<F, Error> {
         profile!("BatchedFRI::finalize");
-        self.fri.finalize(transcript)
+        let final_fri_oracle = self.fri.round_codewords.last().unwrap();
+        
+        assert!(final_fri_oracle.len() == 1 << self.inv_log_rate);
+        assert!(final_fri_oracle.iter().all(|&x| x == final_fri_oracle[0]));
+        
+        transcript.write_field_vec(final_fri_oracle);
+        
+        Ok(final_fri_oracle[0])
     }
 }
 
 pub fn verify_batched_fri_non_interactive<F: Field>(
     transcript: &mut VerifierTranscript<F>,
     log_n: usize,
+    inv_log_rate: usize,
     folding_arities: &[usize],
     encoding_scheme: &RandomFoldableCode<F>,
     num_polynomials: usize, 
@@ -203,22 +211,21 @@ pub fn verify_batched_fri_non_interactive<F: Field>(
 ) {
     profile!("verify_batched_fri_non_interactive");
 
-    // 1) read m per-poly commitments
+    // read unaggregated polynomial commitments
     let mut poly_commitments = Vec::with_capacity(num_polynomials);
     for _ in 0..num_polynomials {
         poly_commitments.push(KeccakDigest(transcript.read_bytes().try_into().unwrap()));
     }
 
-    // 2) sample λ0 and precompute pow
-    let lambda0 = transcript.sample_field_elm();
+    let lambda = transcript.sample_field_elm();
     let mut lambda_pows = Vec::with_capacity(num_polynomials);
     let mut pow = F::ONE;
     for _ in 0..num_polynomials {
         lambda_pows.push(pow);
-        pow = pow * lambda0;
+        pow = pow * lambda;
     }
 
-    // 3) read aggregate commitments (initial + per commit round)
+    // read aggregate commitments
     let mut aggregate_commitments = Vec::new();
     aggregate_commitments.push(KeccakDigest(transcript.read_bytes().try_into().unwrap()));
     let mut fold_challenges = Vec::new();
@@ -229,10 +236,43 @@ pub fn verify_batched_fri_non_interactive<F: Field>(
         aggregate_commitments.push(KeccakDigest(transcript.read_bytes().try_into().unwrap()));
     }
 
-    // 4) read final FRI oracle from transcript (before queries, matching prover order)
-    let _final_fri_oracle = transcript.read_field_elm();
+    // read entire final FRI oracle codeword
+    let final_fri_oracle_codeword = transcript.read_field_vec();
+    let final_codeword_len = 1 << inv_log_rate;
+    assert_eq!(final_fri_oracle_codeword.len(), final_codeword_len);
+    assert!(final_fri_oracle_codeword.iter().all(|&x| x == final_fri_oracle_codeword[0]));
+    let final_fri_oracle = final_fri_oracle_codeword[0];
 
-    // 5) queries (like single-FRI verifier, plus aggregation check at commit_round==0)
+    verify_batched_fri_queries(
+        transcript,
+        log_n,
+        folding_arities,
+        encoding_scheme,
+        num_polynomials,
+        num_queries,
+        &poly_commitments,
+        &lambda_pows,
+        &aggregate_commitments,
+        &fold_challenges,
+        final_fri_oracle,
+    );
+}
+
+pub fn verify_batched_fri_queries<F: Field>(
+    transcript: &mut VerifierTranscript<F>,
+    log_n: usize,
+    folding_arities: &[usize],
+    encoding_scheme: &RandomFoldableCode<F>,
+    num_polynomials: usize,
+    num_queries: usize,
+    unaggregated_poly_commitments: &[KeccakDigest],
+    lambda_powers: &[F],
+    aggregate_commitments: &[KeccakDigest],
+    fold_challenges: &[F],
+    final_fri_oracle: F,
+) {
+    profile!("verify_batched_fri_queries");
+    
     let initial_codeword_len = 1 << (log_n + encoding_scheme.log_rate);
     let initial_folding_arity = *folding_arities.get(0).unwrap_or(&1);
 
@@ -240,6 +280,7 @@ pub fn verify_batched_fri_non_interactive<F: Field>(
         let mut round_idx = 0usize;
         let mut commit_round = 0usize;
         let mut challenge_idx = transcript.sample_usize() % (initial_codeword_len >> initial_folding_arity);
+        let mut final_value = None;
 
         for &arity_i in folding_arities {
 
@@ -270,10 +311,10 @@ pub fn verify_batched_fri_non_interactive<F: Field>(
 
                         // verify inclusion
                         let inclusion_proof = InclusionProof::from_bytes(&transcript.read_bytes());
-                        assert!(MerkleTreeKeccak::verify_inclusion_proof(&unnagregated_value.to_bytes(), &inclusion_proof, &poly_commitments[j]));
+                        assert!(MerkleTreeKeccak::verify_inclusion_proof(&unnagregated_value.to_bytes(), &inclusion_proof, &unaggregated_poly_commitments[j]));
                         
                         // build linear combination
-                        lin = lin + lambda_pows[j] * unnagregated_value;
+                        lin = lin + lambda_powers[j] * unnagregated_value;
                     }
                     assert_eq!(lin, interp_vals[pos]);
                 }
@@ -300,7 +341,10 @@ pub fn verify_batched_fri_non_interactive<F: Field>(
 
             round_idx += arity_i;
             commit_round += 1;
+            final_value = Some(claimed_next_value);
         }
+        
+        assert_eq!(final_value.unwrap(), final_fri_oracle, "inconsistent final FRI oracle");
     }
 }
 
@@ -366,6 +410,7 @@ mod tests {
         verify_batched_fri_non_interactive(
             &mut verifier_transcript,
             fri.log_n,
+            fri.inv_log_rate,
             &fri.folding_arities,
             fri.encoding_scheme,
             NUM_MLES,
@@ -397,7 +442,6 @@ mod tests {
         run_fri_composable(log_n, folding_arities, true);
     }
 
-    // Invalid proof detection tests for all parametrizations
     #[test]
     #[should_panic]
     fn test_fri_composable_arity_all_ones_invalid() {
