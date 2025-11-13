@@ -183,8 +183,6 @@ pub fn verify_batched_ring_switched_pcs_non_interactive<'a, F, K, MT>(
     unaggregated_packed_mle_commitments: &Vec<KeccakDigest>,
     initial_aggregate_commitment: KeccakDigest,
     lambda_powers: Vec<K>,
-
-    // packed_mle_commitments: &Vec<KeccakDigest>,
     transcript: &mut VerifierTranscript<K>,
     encoding_scheme: &'a RandomFoldableCode<K>,
     inv_log_rate: usize,
@@ -222,7 +220,6 @@ where
         inner_product(s_hat_v, &eval_point_lower_tensor)).collect::<Vec<K>>();
 
     // The verifier checks that s_hat_v is consistent with the eval claim.
-    // assert_eq!(eval_claim_via_s_hat_v, eval_claim);
     for (i, eval_claim) in eval_claims.iter().enumerate() {
         assert_eq!(eval_claims_via_s_hat_vs[i], *eval_claim);
     }
