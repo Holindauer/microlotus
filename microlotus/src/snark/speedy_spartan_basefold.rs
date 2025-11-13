@@ -4,7 +4,7 @@ use crate::{
     iopp::{merkle_tree::{MerkleTree, KeccakDigest}, random_foldable_code::RandomFoldableCode},
     pcs::{
         basefold::{check_fri_sumcheck_consistency, Basefold, verify_basefold_non_interactive_proof}, 
-        batched_basefold::{BatchedBasefold, verify_batched_basefold_non_interactive_proof},
+        batched_basefold::verify_batched_basefold_non_interactive_proof,
         pcs::{PCSProver, BatchedPCSProver}
     },
     snark::speedy_spartan::SpeedySpartanProver,
@@ -133,7 +133,6 @@ where
         num_polynomials: usize,
         num_fri_queries: usize,
         inv_log_rate: usize,
-        fri_folding_arities: Option<Vec<usize>>,
         encoding_scheme: &RandomFoldableCode<K>,
         transcript: &mut VerifierTranscript<K>,
         unaggregated_poly_commitments: &Vec<KeccakDigest>,
@@ -143,11 +142,6 @@ where
         profile!("SpeedySpartanBasefold::verify_opening");
 
         let eval_claims = transcript.read_field_vec();
-    
-        // let (final_fri_oracle_witness, final_sumcheck_claim_witness, basefold_challenges_witness) = 
-        //     verify_batched_basefold_non_interactive_proof(
-        //         eval_claim, log_n, num_fri_queries, fri_folding_arities, encoding_scheme, transcript, commitment);
-
 
         let (fri_final_oracle, sumcheck_final_claim, basefold_challenges) = verify_batched_basefold_non_interactive_proof(
             &unaggregated_poly_commitments,
@@ -182,7 +176,7 @@ mod tests {
         snark::{preprocessor::{preprocess_circuit_basefold, PreprocessedCircuit}},
         compiler::circuit::{Circuit, example_circuit_log_k_4_valid, example_circuit_log_k_4_invalid},
         iopp::merkle_tree::MerkleTreeKeccak,
-        pcs::ring_switching::lift_unpacked_mle_coeffs,
+        pcs::{ring_switching::lift_unpacked_mle_coeffs, batched_basefold::BatchedBasefold},
     };
 
     type F = FermatPrimeField;

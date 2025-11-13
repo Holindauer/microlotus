@@ -6,7 +6,7 @@ use crate::{
         ring_switched_basefold::{RingSwitchedBasefold, verify_ring_switched_pcs_non_interactive}, 
         pcs::{PCSProver, BatchedPCSProver},
         ring_switching::{unlift_mle_coeffs, pack_mle},
-        batched_ring_switched_basefold::BatchedRingSwitchedBasefold
+        batched_ring_switched_basefold::verify_batched_ring_switched_pcs_non_interactive
     },
     snark::speedy_spartan::SpeedySpartanProver,
     profile,
@@ -95,10 +95,22 @@ where
         pcs_prover: BatchedPCS,
         transcript: &mut ProverTranscript<K>,
     ) -> Result<(), Error> {
-
         let mut pcs_prover = pcs_prover;
-        
 
+        let unpacked_mles: Vec<Vec<F>> = mles.iter().map(|mle| unlift_mle_coeffs(mle)).collect();
+        let packed_mles = unpacked_mles.iter().map(|unpacked_mle| pack_mle(unpacked_mle)).collect::<Vec<Vec<K>>>();
+
+        // set eval claim internally in pcs prover
+        pcs_prover.set_eval_claims(eval_claims.clone());
+        pcs_prover.set_mles(packed_mles);
+        pcs_prover.set_eval_point(eval_point.clone());
+
+        // write claim to transcript
+        transcript.write_field_vec(&eval_claims);
+
+        // prove eval claim
+        pcs_prover.prove_non_interactive(transcript)?;
+        
         Ok(())
     }
 
@@ -108,7 +120,6 @@ where
         num_polynomials: usize,
         num_fri_queries: usize,
         inv_log_rate: usize,
-        fri_folding_arities: Option<Vec<usize>>,
         encoding_scheme: &RandomFoldableCode<K>,
         transcript: &mut VerifierTranscript<K>,
         unaggregated_poly_commitments: &Vec<KeccakDigest>,
@@ -116,10 +127,20 @@ where
         lambda_powers: Vec<K>,
     ) -> Result<Vec<K>, Error> {
 
-        Ok(vec![K::ZERO]) // ! Placeholder
+        let eval_claims = transcript.read_field_vec();
+
+        let (verified_eval_claim, verified_eval_point) = 
+            verify_batched_ring_switched_pcs_non_interactive::<F, K, MT>(
+                &unaggregated_poly_commitments, initial_aggregate_commitment, lambda_powers,
+                transcript, &encoding_scheme, inv_log_rate, None, num_fri_queries).unwrap();
+
+        // sanity checks
+        assert_eq!(verified_eval_point.len(), log_n);
+        for i in 0..num_polynomials { assert_eq!(verified_eval_claim[i], eval_claims[i]); }
+        assert_eq!(verified_eval_point, *eval_point);
+
+        Ok(eval_claims)
     }
-
-
 
     // Returns the verified opening if successful, otherwise returns an error
     fn verify_opening(
@@ -155,7 +176,7 @@ mod tests {
     use crate::{
         field::{fermat::FermatPrimeField, fermat_tower::FermatTower},
         iopp::merkle_tree::MerkleTreeKeccak,
-        pcs::ring_switching::{lift_unpacked_mle_coeffs, pack_mle},
+        pcs::{ring_switching::{lift_unpacked_mle_coeffs, pack_mle}, batched_ring_switched_basefold::BatchedRingSwitchedBasefold},
         snark::{preprocessor::{preprocess_circuit_ring_switched_basefold, PreprocessedCircuit}},
         compiler::{circuit::{Circuit, example_circuit_log_k_valid, example_circuit_log_k_invalid}}, 
     };
