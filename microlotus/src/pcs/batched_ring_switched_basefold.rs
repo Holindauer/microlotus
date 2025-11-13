@@ -203,12 +203,6 @@ where
 
     let num_mles = unaggregated_packed_mle_commitments.len();
 
-    // let lambda = transcript.sample_field_elm();
-
-    // let lambda_powers = (0..num_mles).fold(vec![lambda], |mut acc, i| { acc.push(acc[i] * lambda); acc });
-
-    // let aggregate_commitment = BatchedBasefold::<K, MT>::read_commitment(transcript)?;
-
     // read eval claim and eval point from transcript
     let eval_claims = transcript.read_field_vec();
     let eval_point = transcript.read_field_vec();
@@ -356,10 +350,6 @@ mod tests {
 
         // verify
         let mut verifier_transcript = prover_transcript.to_verifier();
-
-        // let packed_mle_commitments = (0..NUM_MLES).map(|_|
-        //     BatchedRingSwitchedBasefold::<F, K, MT>::read_commitment(
-        //         &mut verifier_transcript).unwrap()).collect::<Vec<KeccakDigest>>();
 
         let (
             unaggregated_poly_commitments,
