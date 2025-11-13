@@ -2,31 +2,38 @@ use crate::{
     field::{Field, extension_field::ExtensionField},
     core::{transcript::{ProverTranscript, VerifierTranscript}, utils::Error},
     iopp::{merkle_tree::{MerkleTree, KeccakDigest}, random_foldable_code::RandomFoldableCode},
-    pcs::{ring_switched_basefold::{RingSwitchedBasefold, verify_ring_switched_pcs_non_interactive}, pcs::PCSProver, ring_switching::{unlift_mle_coeffs, pack_mle}},
+    pcs::{
+        ring_switched_basefold::{RingSwitchedBasefold, verify_ring_switched_pcs_non_interactive}, 
+        pcs::{PCSProver, BatchedPCSProver},
+        ring_switching::{unlift_mle_coeffs, pack_mle},
+        batched_ring_switched_basefold::BatchedRingSwitchedBasefold
+    },
     snark::speedy_spartan::SpeedySpartanProver,
     profile,
 };
 use std::marker::PhantomData;
 
 #[allow(non_snake_case)]
-pub struct SpeedySpartanRingSwitchedBasefold<'a, F, K, MT, PCS>
+pub struct SpeedySpartanRingSwitchedBasefold<'a, F, K, MT, PCS, BatchedPCS>
 where   
     F: Field,
     K: ExtensionField<F> + Field,
     MT: MerkleTree,
     PCS: PCSProver<'a, K, MT>,
+    BatchedPCS: BatchedPCSProver<'a, K, MT>,
 {
     pub rs_basefold_witness: RingSwitchedBasefold<'a, F, K, MT>,
-    _phantom: PhantomData<(PCS, F)>,
+    _phantom: PhantomData<(PCS, BatchedPCS, F)>,
 }
 
 #[allow(non_snake_case)]
-impl<'a, F, K, MT, PCS> SpeedySpartanProver<'a, F, K, MT, PCS> for SpeedySpartanRingSwitchedBasefold<'a, F, K, MT, PCS> 
+impl<'a, F, K, MT, PCS, BatchedPCS> SpeedySpartanProver<'a, F, K, MT, PCS, BatchedPCS> for SpeedySpartanRingSwitchedBasefold<'a, F, K, MT, PCS, BatchedPCS> 
 where 
     F: Field,
     K: ExtensionField<F> + Field,
     MT: MerkleTree,
     PCS: PCSProver<'a, K, MT>,
+    BatchedPCS: BatchedPCSProver<'a, K, MT>,
 {
     /// Makes a FRI commitment to the witness. Commitments to the circuit 
     /// polynomials are handled during the preprocessing phase.
@@ -80,6 +87,39 @@ where
 
         Ok(())
     }
+
+    fn prove_batched_openings( 
+        eval_claims: Vec<K>,
+        mles: Vec<Vec<K>>, 
+        eval_point: &Vec<K>,
+        pcs_prover: BatchedPCS,
+        transcript: &mut ProverTranscript<K>,
+    ) -> Result<(), Error> {
+
+        let mut pcs_prover = pcs_prover;
+        
+
+        Ok(())
+    }
+
+    fn verify_batched_opening(
+        eval_point: &Vec<K>,
+        log_n: usize,
+        num_polynomials: usize,
+        num_fri_queries: usize,
+        inv_log_rate: usize,
+        fri_folding_arities: Option<Vec<usize>>,
+        encoding_scheme: &RandomFoldableCode<K>,
+        transcript: &mut VerifierTranscript<K>,
+        unaggregated_poly_commitments: &Vec<KeccakDigest>,
+        initial_aggregate_commitment: KeccakDigest,
+        lambda_powers: Vec<K>,
+    ) -> Result<Vec<K>, Error> {
+
+        Ok(vec![K::ZERO]) // ! Placeholder
+    }
+
+
 
     // Returns the verified opening if successful, otherwise returns an error
     fn verify_opening(
@@ -138,7 +178,7 @@ mod tests {
         
         let encoding_scheme = RandomFoldableCode::new(addr_packed_log_n, INV_LOG_RATE, RFC_SEED);
 
-        let mut preprocessed_circuit: PreprocessedCircuit<F, K, MT, RingSwitchedBasefold<F, K, MT>> = 
+        let mut preprocessed_circuit: PreprocessedCircuit<F, K, MT, RingSwitchedBasefold<F, K, MT>, BatchedRingSwitchedBasefold<F, K, MT>> = 
             preprocess_circuit_ring_switched_basefold::<F, K, MT, RingSwitchedBasefold<F, K, MT>>(
                 circuit.clone(), INV_LOG_RATE, NUM_FRI_QUERIES, None, d, &encoding_scheme
             ).unwrap();
@@ -147,7 +187,7 @@ mod tests {
         let witness_packed = pack_mle(&circuit.z);
 
         let prover = 
-            SpeedySpartanRingSwitchedBasefold::<F, K, MT, RingSwitchedBasefold<F, K, MT>>::commit(
+            SpeedySpartanRingSwitchedBasefold::<F, K, MT, RingSwitchedBasefold<F, K, MT>, BatchedRingSwitchedBasefold<F, K, MT>>::commit(
                 witness_packed,
                 INV_LOG_RATE, 
                 &encoding_scheme,
@@ -157,13 +197,13 @@ mod tests {
             );
 
         let mut verifier_transcript = 
-            SpeedySpartanRingSwitchedBasefold::<F, K, MT, RingSwitchedBasefold<F, K, MT>>::prove_non_interactive(
+            SpeedySpartanRingSwitchedBasefold::<F, K, MT, RingSwitchedBasefold<F, K, MT>, BatchedRingSwitchedBasefold<F, K, MT>>::prove_non_interactive(
                 preprocessed_circuit.clone(),
                 &witness_lifted,
                 prover.rs_basefold_witness,
             ).unwrap();
 
-        SpeedySpartanRingSwitchedBasefold::<F, K, MT, RingSwitchedBasefold<F, K, MT>>::verify_non_interactive(
+        SpeedySpartanRingSwitchedBasefold::<F, K, MT, RingSwitchedBasefold<F, K, MT>, BatchedRingSwitchedBasefold<F, K, MT>>::verify_non_interactive(
             preprocessed_circuit,
             &mut verifier_transcript, 
             NUM_FRI_QUERIES, 

@@ -170,24 +170,6 @@ pub fn check_fri_sumcheck_consistency<F: Field>(
     assert_eq!(fri_final_oracle * eq_at_r, sumcheck_final_claim, "basefold fri/sumcheck inconsistent");
 }
 
-pub fn read_aggregate_commitment<F: Field>(
-    num_polynomials: usize,transcript: &mut VerifierTranscript<F>
-) -> Result<(Vec<KeccakDigest>, KeccakDigest, Vec<F>), Error> {
-        
-        // read unaggregated polynomial commitments
-        let mut unaggregated_poly_commitments = Vec::with_capacity(num_polynomials);
-        for _ in 0..num_polynomials {
-            unaggregated_poly_commitments.push(KeccakDigest(transcript.read_bytes().try_into().unwrap()));
-        }
-    
-        let lambda = transcript.sample_field_elm();
-        let lambda_powers = (0..num_polynomials).fold(vec![lambda], |mut acc, i| { acc.push(acc[i] * lambda); acc });
-        
-        let initial_aggregate_commitment = KeccakDigest(transcript.read_bytes().try_into().unwrap());
-
-        Ok((unaggregated_poly_commitments, initial_aggregate_commitment, lambda_powers))
-}
-
 pub fn verify_batched_basefold_non_interactive_proof<F: Field>(
     unaggregated_poly_commitments: &Vec<KeccakDigest>,
     initial_aggregate_commitment: KeccakDigest,
@@ -324,7 +306,7 @@ mod tests {
             unaggregated_poly_commitments,
             initial_aggregate_commitment,
             lambda_powers
-        ) = read_aggregate_commitment(NUM_MLES, &mut verifier_transcript).unwrap();
+        ) = BatchedBasefold::<'_, F, MT>::read_aggregate_commitment(NUM_MLES, &mut verifier_transcript).unwrap();
 
         let (fri_final_oracle, sumcheck_final_claim, basefold_challenges) = verify_batched_basefold_non_interactive_proof(
             &unaggregated_poly_commitments,

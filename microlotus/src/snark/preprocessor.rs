@@ -3,7 +3,14 @@ use crate::{
     core::{transcript::ProverTranscript, utils::{flatten_matrix, Error, d_dim_one_hot_matrix}},
     iopp::{merkle_tree::MerkleTree, random_foldable_code::RandomFoldableCode},
     compiler::circuit::Circuit,
-    pcs::{basefold::Basefold, ring_switched_basefold::RingSwitchedBasefold, pcs::PCSProver, ring_switching::{pack_mle, lift_unpacked_mle_coeffs, lift_subfield_matrix_elements}},
+    pcs::{
+        basefold::Basefold, 
+        batched_basefold::BatchedBasefold,
+        ring_switched_basefold::RingSwitchedBasefold, 
+        batched_ring_switched_basefold::BatchedRingSwitchedBasefold,
+        pcs::{PCSProver, BatchedPCSProver},
+        ring_switching::{pack_mle, lift_unpacked_mle_coeffs, lift_subfield_matrix_elements}
+    },
 };
 use std::{marker::PhantomData, usize};
 
@@ -13,17 +20,20 @@ use std::{marker::PhantomData, usize};
 /// Commitments made by the preprocessor are assumed to be correct for a given circuit.
 #[derive(Clone)]
 #[allow(non_snake_case)]
-pub struct PreprocessedCircuit<'a, F, K, MT, PCS>
+pub struct PreprocessedCircuit<'a, F, K, MT, PCS, BatchedPCS>
 where
     F: Field,
     K: ExtensionField<F> + Field,
     MT: MerkleTree,
     PCS: PCSProver<'a, K, MT>,
+    BatchedPCS: BatchedPCSProver<'a, K, MT>,
 {
     pub transcript: ProverTranscript<K>,
     pub pcs_addr_A_d: Vec<PCS>,
     pub pcs_addr_B_d: Vec<PCS>,
     pub pcs_addr_C_d: Vec<PCS>,
+
+    pub batched_pcs_provers: Vec<BatchedPCS>,
 
     pub addr_A_d: Vec<Vec<K>>,
     pub addr_B_d: Vec<Vec<K>>,
@@ -45,14 +55,14 @@ where
 /// generated the commitments. The prover recieves the transcript and pcs provers at the
 /// start of the online proof generation phase.
 #[allow(non_snake_case)]
-pub fn preprocess_circuit_basefold<'a, F, K, MT, PCS>(
+pub fn preprocess_circuit_basefold<'a, F, K, MT, PCS, BatchedPCS>(
     circuit: Circuit<F, K>,
     inv_log_rate: usize,
     num_fri_queries: usize,
     fri_folding_arities: Option<Vec<usize>>,
     d: usize,
-    random_foldable_code: &'a RandomFoldableCode<K>
-) -> Result<PreprocessedCircuit<'a, F, K, MT, Basefold<'a, K, MT>>, Error> 
+    encoding_scheme: &'a RandomFoldableCode<K>
+) -> Result<PreprocessedCircuit<'a, F, K, MT, Basefold<'a, K, MT>, BatchedBasefold<'a, K, MT>>, Error> 
 where
     F: Field,
     K: ExtensionField<F> + Field,
@@ -75,27 +85,48 @@ where
     let C_d = d_dim_one_hot_matrix::<F>(&circuit.raw_addresses_C, m, d);
 
     // flatten and lift each M_d into d addr_M polynomials
-    let addr_A_d = (0..d).map(|i| lift_unpacked_mle_coeffs(&flatten_matrix(&A_d[i]))).collect::<Vec<Vec<K>>>();
-    let addr_B_d = (0..d).map(|i| lift_unpacked_mle_coeffs(&flatten_matrix(&B_d[i]))).collect::<Vec<Vec<K>>>();
-    let addr_C_d = (0..d).map(|i| lift_unpacked_mle_coeffs(&flatten_matrix(&C_d[i]))).collect::<Vec<Vec<K>>>();
+    let addr_A_d: Vec<Vec<K>> = (0..d).map(|i| lift_unpacked_mle_coeffs(&flatten_matrix(&A_d[i]))).collect::<Vec<Vec<K>>>();
+    let addr_B_d: Vec<Vec<K>> = (0..d).map(|i| lift_unpacked_mle_coeffs(&flatten_matrix(&B_d[i]))).collect::<Vec<Vec<K>>>();
+    let addr_C_d: Vec<Vec<K>> = (0..d).map(|i| lift_unpacked_mle_coeffs(&flatten_matrix(&C_d[i]))).collect::<Vec<Vec<K>>>();
 
-    let (mut pcs_addr_A_d, mut pcs_addr_B_d, mut pcs_addr_C_d) = 
-        (Vec::with_capacity(d), Vec::with_capacity(d), Vec::with_capacity(d));
+    // let (mut pcs_addr_A_d, mut pcs_addr_B_d, mut pcs_addr_C_d) = 
+    //     (Vec::with_capacity(d), Vec::with_capacity(d), Vec::with_capacity(d));
 
-    for (addr_M_d, pcs_M_d) in [(&addr_A_d, &mut pcs_addr_A_d), (&addr_B_d, &mut pcs_addr_B_d), (&addr_C_d, &mut pcs_addr_C_d)] {
-        // instanitate and commit to each of the d addr_M_i polynomials
-        pcs_M_d.extend(
-            (0..d).map(|i| {
-                let mut pcs = Basefold::<'_, K, MT>::new(addr_A_d[0].len().ilog2() as usize, inv_log_rate, num_fri_queries, fri_folding_arities.clone());
-                pcs.commit(&addr_M_d[i], &random_foldable_code, &mut transcript).unwrap();
-                pcs
-            }).collect::<Vec<Basefold<'_, K, MT>>>()
+    // for (addr_M_d, pcs_M_d) in [(&addr_A_d, &mut pcs_addr_A_d), (&addr_B_d, &mut pcs_addr_B_d), (&addr_C_d, &mut pcs_addr_C_d)] {
+    //     // instanitate and commit to each of the d addr_M_i polynomials
+    //     pcs_M_d.extend(
+    //         (0..d).map(|i| {
+    //             let mut pcs = Basefold::<'_, K, MT>::new(addr_A_d[0].len().ilog2() as usize, inv_log_rate, num_fri_queries, fri_folding_arities.clone());
+    //             pcs.commit(&addr_M_d[i], &encoding_scheme, &mut transcript).unwrap();
+    //             pcs
+    //         }).collect::<Vec<Basefold<'_, K, MT>>>()
+    //     );
+    // }
+
+
+    let mut batched_pcs_provers = Vec::with_capacity(d);
+
+    for i in 0..d {
+
+        let mut batched_basefold_prover = BatchedBasefold::<'_, K, MT>::new(
+            addr_A_d[0].len().ilog2() as usize, 
+            inv_log_rate, 
+            num_fri_queries, 
+            fri_folding_arities.clone()
         );
+
+        let mles = vec![addr_A_d[i].clone(), addr_B_d[i].clone(), addr_C_d[i].clone()];
+
+        batched_basefold_prover.commit(&mles, &encoding_scheme, &mut transcript).unwrap();
+
+        batched_pcs_provers.push(batched_basefold_prover);
     }
+
 
     Ok(PreprocessedCircuit { 
         transcript, 
-        pcs_addr_A_d, pcs_addr_B_d, pcs_addr_C_d,
+        pcs_addr_A_d: vec![], pcs_addr_B_d: vec![], pcs_addr_C_d: vec![], // ! remove this
+        batched_pcs_provers,
         addr_A_d, addr_B_d, addr_C_d,
         q_m: q_m_lifted,
         raw_addresses_A: circuit.raw_addresses_A,
@@ -120,7 +151,7 @@ pub fn preprocess_circuit_ring_switched_basefold<'a, F, K, MT, PCS>(
     fri_folding_arities: Option<Vec<usize>>,
     d: usize,
     random_foldable_code: &'a RandomFoldableCode<K>
-) -> Result<PreprocessedCircuit<'a, F, K, MT, RingSwitchedBasefold<'a, F, K, MT>>, Error> 
+) -> Result<PreprocessedCircuit<'a, F, K, MT, RingSwitchedBasefold<'a, F, K, MT>, BatchedRingSwitchedBasefold<'a, F, K, MT>>, Error> 
 where
     F: Field,
     K: ExtensionField<F> + Field,
@@ -173,9 +204,14 @@ where
         );
     }
 
+    let mut batched_pcs_provers = Vec::with_capacity(d);
+
+
+
     Ok(PreprocessedCircuit { 
         transcript, 
         pcs_addr_A_d, pcs_addr_B_d, pcs_addr_C_d,
+        batched_pcs_provers,
         addr_A_d: lift_subfield_matrix_elements(&addr_A_d),
         addr_B_d: lift_subfield_matrix_elements(&addr_B_d),
         addr_C_d: lift_subfield_matrix_elements(&addr_C_d),

@@ -1,21 +1,24 @@
+use rand::rand_core::le;
+
 use crate::{
     field::{Field, extension_field::ExtensionField},
     sumcheck::sumcheck::check_round_msg_consistency_quartic,
     core::{transcript::{ProverTranscript, VerifierTranscript}, utils::{Error, tensor_expand, fold_mle_low_to_high, inner_product, lerp, eq_r_eval}},
     iopp::{merkle_tree::{MerkleTree, KeccakDigest}, random_foldable_code::RandomFoldableCode},
     snark::{shout_batched::SHOUTReadCheckBatched, preprocessor::PreprocessedCircuit},
-    pcs::pcs::PCSProver,
+    pcs::pcs::{PCSProver, BatchedPCSProver},
     profile,
 };
 
 /// SpeedySpartan SNARK prover trait
 #[allow(non_snake_case)]
-pub trait SpeedySpartanProver<'a, F, K, MT, PCS> 
+pub trait SpeedySpartanProver<'a, F, K, MT, PCS, BatchedPCS> 
 where 
     F: Field,
     K: ExtensionField<F> + Field,
     MT: MerkleTree,
     PCS: PCSProver<'a, K, MT>,
+    BatchedPCS: BatchedPCSProver<'a, K, MT>,
 {
     fn commit(
         witness: Vec<K>,
@@ -33,6 +36,28 @@ where
         pcs_prover: PCS,
         transcript: &mut ProverTranscript<K>,
     ) -> Result<(), Error>;
+
+    fn prove_batched_openings( 
+        eval_claims: Vec<K>,
+        mles: Vec<Vec<K>>, 
+        eval_point: &Vec<K>,
+        pcs_prover: BatchedPCS,
+        transcript: &mut ProverTranscript<K>,
+    ) -> Result<(), Error>;
+
+    fn verify_batched_opening(
+        eval_point: &Vec<K>,
+        log_n: usize,
+        num_polynomials: usize,
+        num_fri_queries: usize,
+        inv_log_rate: usize,
+        fri_folding_arities: Option<Vec<usize>>,
+        encoding_scheme: &RandomFoldableCode<K>,
+        transcript: &mut VerifierTranscript<K>,
+        unaggregated_poly_commitments: &Vec<KeccakDigest>,
+        initial_aggregate_commitment: KeccakDigest,
+        lambda_powers: Vec<K>,
+    ) -> Result<Vec<K>, Error>;
 
     // Returns the verified opening if successful, otherwise returns an error
     fn verify_opening(
@@ -89,7 +114,7 @@ where
     }
 
     fn prove_non_interactive(
-        c: PreprocessedCircuit<'a, F, K, MT, PCS>,
+        c: PreprocessedCircuit<'a, F, K, MT, PCS, BatchedPCS>,
         witness: &Vec<K>,
         pcs_witness: PCS,
     ) -> Result<VerifierTranscript<K>, Error> {
@@ -161,21 +186,35 @@ where
             addr_M_eval_points.push(eval_point);
         }
 
-        let (mut pcs_addr_A_d, mut pcs_addr_B_d, mut pcs_addr_C_d) = 
-            (c.pcs_addr_A_d, c.pcs_addr_B_d, c.pcs_addr_C_d);
+        // let (mut pcs_addr_A_d, mut pcs_addr_B_d, mut pcs_addr_C_d) = 
+        //     (c.pcs_addr_A_d, c.pcs_addr_B_d, c.pcs_addr_C_d);
+
+        let mut batched_pcs_provers = c.batched_pcs_provers;
 
         // note: the openings are written to the transcript within the opening proof
         for i in 0..d {
-            Self::prove_opening(addr_A_openings[i], c.addr_A_d[i].clone(), &addr_M_eval_points[i], pcs_addr_A_d.remove(0), &mut transcript)?;
-            Self::prove_opening(addr_B_openings[i], c.addr_B_d[i].clone(), &addr_M_eval_points[i], pcs_addr_B_d.remove(0), &mut transcript)?;
-            Self::prove_opening(addr_C_openings[i], c.addr_C_d[i].clone(), &addr_M_eval_points[i], pcs_addr_C_d.remove(0), &mut transcript)?;
+            
+            let eval_claims = vec![addr_A_openings[i], addr_B_openings[i], addr_C_openings[i]];
+            let mles = vec![c.addr_A_d[i].clone(), c.addr_B_d[i].clone(), c.addr_C_d[i].clone()];
+
+            Self::prove_batched_openings(
+                eval_claims,
+                mles,
+                &addr_M_eval_points[i], 
+                batched_pcs_provers.remove(0),
+                &mut transcript
+            )?;
+        //     Self::prove_opening(addr_A_openings[i], c.addr_A_d[i].clone(), &addr_M_eval_points[i], pcs_addr_A_d.remove(0), &mut transcript)?;
+        //     Self::prove_opening(addr_B_openings[i], c.addr_B_d[i].clone(), &addr_M_eval_points[i], pcs_addr_B_d.remove(0), &mut transcript)?;
+        //     Self::prove_opening(addr_C_openings[i], c.addr_C_d[i].clone(), &addr_M_eval_points[i], pcs_addr_C_d.remove(0), &mut transcript)?;
+
         }
 
         Ok(transcript.to_verifier())
     }
 
     fn verify_non_interactive(
-        circuit: PreprocessedCircuit<'a, F, K, MT, PCS>,
+        circuit: PreprocessedCircuit<'a, F, K, MT, PCS, BatchedPCS>,
         transcript: &mut VerifierTranscript<K>,
         num_fri_queries: usize,
         witness_fri_folding_arities: Option<Vec<usize>>,
@@ -188,10 +227,27 @@ where
         let (s, s_prime) = (m.ilog2() as usize, n.ilog2() as usize);
         let d = circuit.d;
 
-        // read the commitments made to each of the d addr_A_i, addr_B_i, addr_C_i polynomials
-        let addr_A_d_commits = (0..d).map(|_| PCS::read_commitment(transcript).unwrap()).collect::<Vec<_>>();
-        let addr_B_d_commits = (0..d).map(|_| PCS::read_commitment(transcript).unwrap()).collect::<Vec<_>>();
-        let addr_C_d_commits = (0..d).map(|_| PCS::read_commitment(transcript).unwrap()).collect::<Vec<_>>();
+        let mut unaggregated_addr_poly_commitments = Vec::with_capacity(d);
+        let mut lambda_powers = Vec::with_capacity(d);
+        let mut aggregate_commitments = Vec::with_capacity(d);
+
+        let num_addr_polys = 3; // TODO rm magic number
+        for i in 0..d {
+            let (unaggregated_commitments, aggregate_commitment, lambda_pows) = 
+                BatchedPCS::read_aggregate_commitment(num_addr_polys , transcript)?;
+
+            unaggregated_addr_poly_commitments.push(unaggregated_commitments);
+            aggregate_commitments.push(aggregate_commitment);
+            lambda_powers.push(lambda_pows);
+        }
+
+
+        // // read the commitments made to each of the d addr_A_i, addr_B_i, addr_C_i polynomials
+        // let addr_A_d_commits = (0..d).map(|_| PCS::read_commitment(transcript).unwrap()).collect::<Vec<_>>();
+        // let addr_B_d_commits = (0..d).map(|_| PCS::read_commitment(transcript).unwrap()).collect::<Vec<_>>();
+        // let addr_C_d_commits = (0..d).map(|_| PCS::read_commitment(transcript).unwrap()).collect::<Vec<_>>();
+
+
     
         // read the witness committed to by the prover
         let witness_commit = PCS::read_commitment(transcript)?;
@@ -245,21 +301,37 @@ where
         // verify openings of each addr_M_d poly
         // note: the openings are written to the transcript within the opening proof, thesea returned and collected
         let log_n = addr_M_eval_points[0].len();
-        let (mut addr_A_d_openings, mut addr_B_d_openings, mut addr_C_d_openings) = 
-            (Vec::with_capacity(d), Vec::with_capacity(d), Vec::with_capacity(d));
+        // let (mut addr_A_d_openings, mut addr_B_d_openings, mut addr_C_d_openings) = 
+        //     (Vec::with_capacity(d), Vec::with_capacity(d), Vec::with_capacity(d));
+        let mut addr_M_openings = Vec::with_capacity(d);
         for i in 0..d {
-            addr_A_d_openings.push(Self::verify_opening(
-                &addr_M_eval_points[i], log_n, num_fri_queries, addr_fri_folding_arities.clone(), encoding_scheme, transcript, addr_A_d_commits[i])?);
-            addr_B_d_openings.push(Self::verify_opening(
-                &addr_M_eval_points[i], log_n, num_fri_queries, addr_fri_folding_arities.clone(), encoding_scheme, transcript, addr_B_d_commits[i])?);
-            addr_C_d_openings.push(Self::verify_opening(
-                &addr_M_eval_points[i], log_n, num_fri_queries, addr_fri_folding_arities.clone(), encoding_scheme, transcript, addr_C_d_commits[i])?);
+            addr_M_openings.push(Self::verify_batched_opening(
+                &addr_M_eval_points[i],
+                log_n,
+                num_addr_polys,
+                num_fri_queries,
+                encoding_scheme.log_rate,
+                addr_fri_folding_arities.clone(),
+                encoding_scheme,
+                transcript,
+                &unaggregated_addr_poly_commitments[i],
+                aggregate_commitments[i],
+                lambda_powers[i].clone(),
+            ).unwrap());
+            // addr_A_d_openings.push(Self::verify_opening(
+            //     &addr_M_eval_points[i], log_n, num_fri_queries, addr_fri_folding_arities.clone(), encoding_scheme, transcript, addr_A_d_commits[i])?);
+            // addr_B_d_openings.push(Self::verify_opening(
+            //     &addr_M_eval_points[i], log_n, num_fri_queries, addr_fri_folding_arities.clone(), encoding_scheme, transcript, addr_B_d_commits[i])?);
+            // addr_C_d_openings.push(Self::verify_opening(
+            //     &addr_M_eval_points[i], log_n, num_fri_queries, addr_fri_folding_arities.clone(), encoding_scheme, transcript, addr_C_d_commits[i])?);
+        
+        
         }
 
         // compute the products of each addr_M_d within the argument
-        let addr_A_openings_product = (0..d).fold(K::ONE, |acc, i| acc * addr_A_d_openings[i]);
-        let addr_B_openings_product = (0..d).fold(K::ONE, |acc, i| acc * addr_B_d_openings[i]);
-        let addr_C_openings_product = (0..d).fold(K::ONE, |acc, i| acc * addr_C_d_openings[i]);
+        let addr_A_openings_product = (0..d).fold(K::ONE, |acc, i| acc * addr_M_openings[i][0]);
+        let addr_B_openings_product = (0..d).fold(K::ONE, |acc, i| acc * addr_M_openings[i][1]);
+        let addr_C_openings_product = (0..d).fold(K::ONE, |acc, i| acc * addr_M_openings[i][2]);
 
         let eq_r_at_r_cycle = eq_r_eval(&r_cycle, &r_cycle_prime);
 

@@ -14,7 +14,7 @@ use crate::{
 use std::marker::PhantomData;
 
 #[derive(Clone, Debug)]
-pub struct PackedRingSwitchedBasefold<'a, F, K, MT>
+pub struct BatchedRingSwitchedBasefold<'a, F, K, MT>
 where
     F: Field,
     K: Field + ExtensionField<F>,
@@ -31,7 +31,7 @@ where
     _phantom: PhantomData<(F, K)>,
 }
 
-impl<'a, F, K, MT> PackedRingSwitchedBasefold<'a, F, K, MT>
+impl<'a, F, K, MT> BatchedRingSwitchedBasefold<'a, F, K, MT>
 where
     F: Field,
     K: Field + ExtensionField<F>,
@@ -83,7 +83,7 @@ where
     }
 }
 
-impl<'a, F, K, MT> BatchedPCSProver<'a, K, MT> for PackedRingSwitchedBasefold<'a, F, K, MT>
+impl<'a, F, K, MT> BatchedPCSProver<'a, K, MT> for BatchedRingSwitchedBasefold<'a, F, K, MT>
 where
     F: Field,
     K: Field + ExtensionField<F>,
@@ -145,20 +145,6 @@ where
         // partial eval of the small field mle at the upper variables
         let s_hat_vs = subfield_mles.iter().map(|subfield_mle| 
             Self::compute_s_hat_v(subfield_mle, eval_point_upper, self.small_field_log_n)).collect::<Vec<Vec<K>>>();
-            // &subfield_mles, eval_point_upper, self.small_field_log_n);
-        
-        // #[cfg(debug_assertions)]
-        // {
-        //     use crate::pcs::ring_switching::lift_unpacked_mle_coeffs;
-        //     debug_assert_eq!(
-        //         inner_product(&lift_unpacked_mle_coeffs(&subfield_mle), &tensor_expand(&eval_point)), 
-        //         eval_claim
-        //     );
-        //     debug_assert_eq!(
-        //         inner_product(&s_hat_v, &tensor_expand(&eval_point[..K::LOG_DEGREE])), 
-        //         eval_claim
-        //     );
-        // }
 
         // write s_hat_v to transcript
         for s_hat_v in &s_hat_vs {
@@ -183,12 +169,7 @@ where
 
         let rs_eq_mle = ring_switch_eq_indicator(&eval_point_upper, &batching_scalars);
 
-        // // prove basefold 
-        // self.basefold_prover.as_mut().unwrap().setup_sumcheck(
-        //     verifier_computed_sumcheck_claim, packed_mle, rs_eq_mle);
-
-        // self.basefold_prover.take().unwrap().prove_non_interactive(transcript)?;
-
+        // prove batched basefold 
         self.batched_basefold_prover.as_mut().unwrap().setup_sumcheck(
             verifier_computed_sumcheck_claims, packed_mles, rs_eq_mle);
         self.batched_basefold_prover.take().unwrap().prove_non_interactive(transcript)?;
@@ -199,7 +180,11 @@ where
 
 // Returns the verified eval claim if successful, otherwise returns an error
 pub fn verify_batched_ring_switched_pcs_non_interactive<'a, F, K, MT>(
-    packed_mle_commitments: &Vec<KeccakDigest>,
+    unaggregated_packed_mle_commitments: &Vec<KeccakDigest>,
+    initial_aggregate_commitment: KeccakDigest,
+    lambda_powers: Vec<K>,
+
+    // packed_mle_commitments: &Vec<KeccakDigest>,
     transcript: &mut VerifierTranscript<K>,
     encoding_scheme: &'a RandomFoldableCode<K>,
     inv_log_rate: usize,
@@ -216,13 +201,13 @@ where
     let kappa = K::LOG_DEGREE;
     let relative_degree = 1 << K::LOG_DEGREE; 
 
-    let num_mles = packed_mle_commitments.len();
+    let num_mles = unaggregated_packed_mle_commitments.len();
 
-    let lambda = transcript.sample_field_elm();
+    // let lambda = transcript.sample_field_elm();
 
-    let lambda_powers = (0..num_mles).fold(vec![lambda], |mut acc, i| { acc.push(acc[i] * lambda); acc });
+    // let lambda_powers = (0..num_mles).fold(vec![lambda], |mut acc, i| { acc.push(acc[i] * lambda); acc });
 
-    let aggregate_commitment = BatchedBasefold::<K, MT>::read_commitment(transcript)?;
+    // let aggregate_commitment = BatchedBasefold::<K, MT>::read_commitment(transcript)?;
 
     // read eval claim and eval point from transcript
     let eval_claims = transcript.read_field_vec();
@@ -271,19 +256,9 @@ where
     let large_field_log_n = small_field_log_n - kappa;
 
     // verify interleaved fri sumcheck
-    // let (fri_final_oracle, sumcheck_final_claim, challenges) = verify_basefold_non_interactive_proof(
-    //     verifier_computed_sumcheck_claim,
-    //     large_field_log_n,
-    //     num_fri_queries,
-    //     fri_folding_arities,
-    //     &encoding_scheme,
-    //     transcript,
-    //     packed_mle_commitment
-    // );
-
    let (fri_final_oracle, sumcheck_final_claim, basefold_challenges) = verify_batched_basefold_non_interactive_proof(
-        &packed_mle_commitments,
-        aggregate_commitment,
+        &unaggregated_packed_mle_commitments,
+        initial_aggregate_commitment,
         lambda_powers,
         verifier_computed_sumcheck_claims,
         large_field_log_n,
@@ -365,7 +340,7 @@ mod tests {
         if !valid_proof { eval_claims[0] = eval_claims[0] + K::ONE; }
 
         println!("small field log n: {:?}", SMALL_FIELD_LOG_N);
-        let mut pcs = PackedRingSwitchedBasefold::<'_, F, K, MT>::new(
+        let mut pcs = BatchedRingSwitchedBasefold::<'_, F, K, MT>::new(
             SMALL_FIELD_LOG_N, INV_LOG_RATE, NUM_FRI_QUERIES, None);
 
         // commit 
@@ -382,13 +357,21 @@ mod tests {
         // verify
         let mut verifier_transcript = prover_transcript.to_verifier();
 
-        let packed_mle_commitments = (0..NUM_MLES).map(|_|
-            PackedRingSwitchedBasefold::<F, K, MT>::read_commitment(
-                &mut verifier_transcript).unwrap()).collect::<Vec<KeccakDigest>>();
+        // let packed_mle_commitments = (0..NUM_MLES).map(|_|
+        //     BatchedRingSwitchedBasefold::<F, K, MT>::read_commitment(
+        //         &mut verifier_transcript).unwrap()).collect::<Vec<KeccakDigest>>();
+
+        let (
+            unaggregated_poly_commitments,
+            initial_aggregate_commitment,
+            lambda_powers
+        ) = BatchedRingSwitchedBasefold::<'_, F, K, MT>::read_aggregate_commitment(NUM_MLES, &mut verifier_transcript).unwrap();
+
 
         let (verified_eval_claim, verified_eval_point) = 
         verify_batched_ring_switched_pcs_non_interactive::<F, K, MT>(
-                &packed_mle_commitments, &mut verifier_transcript, &encoding_scheme, INV_LOG_RATE, None, NUM_FRI_QUERIES).unwrap();
+            &unaggregated_poly_commitments, initial_aggregate_commitment, lambda_powers,
+            &mut verifier_transcript, &encoding_scheme, INV_LOG_RATE, None, NUM_FRI_QUERIES).unwrap();
 
         // assert_eq!(verified_eval_claim, eval_claim);
         for (i, eval_claim) in verified_eval_claim.iter().enumerate() {
