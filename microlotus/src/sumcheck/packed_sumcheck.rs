@@ -1,5 +1,6 @@
 #[cfg(test)]
 mod tests {
+    use super::*;
     use crate::{
         field::{fermat::FermatPrimeField, univariate_extension::UnivariateExtension, extension_field::ExtensionField, field::Field},
         pcs::ring_switching::unpack_mle,
@@ -14,6 +15,36 @@ mod tests {
     const KAPPA: usize = K::LOG_DEGREE;
     const SMALL_FIELD_LOG_N: usize = 12;
     const PACKED_LOG_N: usize = SMALL_FIELD_LOG_N - KAPPA;
+
+    // Build univariate extension field elm w/ negative powers
+    // b_0 + b_1 * x^-1 + b_2 * x^-2 + ... + b_15 * x^-15
+    //
+    // in our univariate extension field, all operations are modulo x^16 - 3
+    // which gives the identity x^16 = 3. Though, for different constant terms
+    // in the binomial modulus, this can be adjusted so long as x^16 - c remains
+    // irreducible.
+    //
+    // So for the negative powers,
+    //
+    // x^16 = 3
+    // (x^16)^-1 = 3^-1
+    // x^-16 = 3^-1
+    //
+    // x^-1 = x^(15 - 16) = x^15 * x^-16 = x^15 * 3^-1
+    // x^2 = x^(14 - 16) = x^14 * x^-16 = x^14 * 3^-1
+    // ...
+    // x^15 = x^(1 - 16) = x^1 * x^-16 = x^1 * 3^-1
+    //
+    // Or more generally,
+    // x^i = x^(-i mod 16) * 3^-1
+    fn invert_univariate_extension_powers(x: K, inverse_binomial_modulus_constant_term: F) -> K {
+        let mut coeffs = [F::ZERO; 1 << K::LOG_DEGREE]; 
+        coeffs[0] = x.coeffs[0]; // Y^0 term unaffected
+        for i in 1..(1 << K::LOG_DEGREE) {
+            coeffs[16 - i] = inverse_binomial_modulus_constant_term * x.coeffs[i];
+        }
+        K::new(coeffs)
+    }
 
     #[test]
     fn test_packed_sum() {
@@ -30,15 +61,8 @@ mod tests {
         let three_inv = (F::ONE + F::ONE + F::ONE).invert();
         let mut packed_mle_b_negative_powers = vec![K::ZERO; 1 << PACKED_LOG_N];
         for i in 0..(1 << PACKED_LOG_N) {
-            let b_positive_powers = packed_mle_b_positive_powers[i];
-
-            let mut coeffs_neg = [F::ZERO; 1 << K::LOG_DEGREE]; // 16
-            coeffs_neg[0] = b_positive_powers.coeffs[0]; // Y^0 term unaffected
-            for i in 1..(1 << K::LOG_DEGREE) {
-                coeffs_neg[16 - i] = three_inv * b_positive_powers.coeffs[i];
-            }
-
-            packed_mle_b_negative_powers[i] = K::new(coeffs_neg);
+            packed_mle_b_negative_powers[i] = 
+                invert_univariate_extension_powers(packed_mle_b_positive_powers[i], three_inv);
         }
 
         let packed_sum_negative_powers: K = inner_product(&packed_mle_a, &packed_mle_b_negative_powers);
@@ -86,33 +110,8 @@ mod tests {
         let a = K::random(&mut rng);
         let b_positive_powers = K::random(&mut rng);
     
-        // construct the version of b w/ negative powers
-        // b_0 + b_1 * x^-1 + b_2 * x^-2 + ... + b_15 * x^-15
-        //
-        // in the univariate extension field, all operations are modulo x^16 - 3
-        // which gives the identity x^16 = 3
-        //
-        // So for the negative powers,
-        //
-        // x^16 = 3
-        // (x^16)^-1 = 3^-1
-        // x^-16 = 3^-1
-        //
-        // x^-1 = x^(15 - 16) = x^15 * x^-16 = x^15 * 3^-1
-        // x^2 = x^(14 - 16) = x^14 * x^-16 = x^14 * 3^-1
-        // ...
-        // x^15 = x^(1 - 16) = x^1 * x^-16 = x^1 * 3^-1
-        //
-        // Or more generally,
-        // x^i = x^(-i mod 16) * 3^-1
         let three_inv = (F::ONE + F::ONE + F::ONE).invert();
-    
-        let mut coeffs_neg = [F::ZERO; 1 << K::LOG_DEGREE]; // 16
-        coeffs_neg[0] = b_positive_powers.coeffs[0]; // Y^0 term unaffected
-        for i in 1..(1 << K::LOG_DEGREE) {
-            coeffs_neg[16 - i] = three_inv * b_positive_powers.coeffs[i];
-        }
-        let b_negative_powers = K::new(coeffs_neg);
+        let b_negative_powers = invert_univariate_extension_powers(b_positive_powers, three_inv);
 
         // multiply the pos/neg power a b elements
         let product = a * b_negative_powers;
