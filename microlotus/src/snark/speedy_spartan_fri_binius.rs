@@ -3,10 +3,10 @@ use crate::{
     core::{transcript::{ProverTranscript, VerifierTranscript}, utils::Error},
     iopp::{merkle_tree::{MerkleTree, KeccakDigest}, random_foldable_code::RandomFoldableCode},
     pcs::{
-        ring_switched_basefold::{RingSwitchedBasefold, verify_ring_switched_pcs_non_interactive}, 
+        fri_binius::{FRIBinius, verify_fri_binius_non_interactive}, 
         pcs::{PCSProver, BatchedPCSProver},
         ring_switching::{unlift_mle_coeffs, pack_mle},
-        batched_ring_switched_basefold::verify_batched_ring_switched_pcs_non_interactive
+        batched_fri_binius::verify_batched_fri_binius_non_interactive
     },
     snark::speedy_spartan::SpeedySpartanProver,
     profile,
@@ -14,7 +14,7 @@ use crate::{
 use std::marker::PhantomData;
 
 #[allow(non_snake_case)]
-pub struct SpeedySpartanRingSwitchedBasefold<'a, F, K, MT, PCS, BatchedPCS>
+pub struct SpeedySpartanFRIBinius<'a, F, K, MT, PCS, BatchedPCS>
 where   
     F: Field,
     K: ExtensionField<F> + Field,
@@ -22,12 +22,12 @@ where
     PCS: PCSProver<'a, K, MT>,
     BatchedPCS: BatchedPCSProver<'a, K, MT>,
 {
-    pub rs_basefold_witness: RingSwitchedBasefold<'a, F, K, MT>,
+    pub fri_binius_witness: FRIBinius<'a, F, K, MT>,
     _phantom: PhantomData<(PCS, BatchedPCS, F)>,
 }
 
 #[allow(non_snake_case)]
-impl<'a, F, K, MT, PCS, BatchedPCS> SpeedySpartanProver<'a, F, K, MT, PCS, BatchedPCS> for SpeedySpartanRingSwitchedBasefold<'a, F, K, MT, PCS, BatchedPCS> 
+impl<'a, F, K, MT, PCS, BatchedPCS> SpeedySpartanProver<'a, F, K, MT, PCS, BatchedPCS> for SpeedySpartanFRIBinius<'a, F, K, MT, PCS, BatchedPCS> 
 where 
     F: Field,
     K: ExtensionField<F> + Field,
@@ -46,18 +46,18 @@ where
         num_fri_queries: usize,
         fri_folding_arities: Option<Vec<usize>>,
     ) -> Self {
-        profile!("SpeedySpartanRingSwitchedBasefold::commit");
+        profile!("SpeedySpartanFRIBinius::commit");
 
         let packed_log_n = packed_witness.len().ilog2() as usize;
         let unpacked_log_n = packed_log_n + K::LOG_DEGREE;
 
         // commit to witness
-        let mut rs_basefold_witness = RingSwitchedBasefold::<'_, F, K, MT>::new(
+        let mut fri_binius_witness = FRIBinius::<'_, F, K, MT>::new(
             unpacked_log_n, inv_log_rate, num_fri_queries, fri_folding_arities);    
 
-        rs_basefold_witness.commit(&packed_witness, &random_foldable_code, transcript).unwrap();
+        fri_binius_witness.commit(&packed_witness, &random_foldable_code, transcript).unwrap();
 
-        Self { rs_basefold_witness, _phantom: PhantomData }
+        Self { fri_binius_witness, _phantom: PhantomData }
     }
 
     fn prove_opening(
@@ -67,7 +67,7 @@ where
         pcs_prover: PCS,
         transcript: &mut ProverTranscript<K>,
     ) -> Result<(), Error> {
-        profile!("SpeedySpartanRingSwitchedBasefold::prove_opening");
+        profile!("SpeedySpartanFRIBinius::prove_opening");
         
         let mut pcs_prover = pcs_prover;
 
@@ -130,7 +130,7 @@ where
         let eval_claims = transcript.read_field_vec();
 
         let (verified_eval_claim, verified_eval_point) = 
-            verify_batched_ring_switched_pcs_non_interactive::<F, K, MT>(
+            verify_batched_fri_binius_non_interactive::<F, K, MT>(
                 &unaggregated_poly_commitments, initial_aggregate_commitment, lambda_powers,
                 transcript, &encoding_scheme, inv_log_rate, None, num_fri_queries).unwrap();
 
@@ -152,12 +152,12 @@ where
         transcript: &mut VerifierTranscript<K>,
         commitment: KeccakDigest,
     ) -> Result<K, Error> {
-        profile!("SpeedySpartanRingSwitchedBasefold::verify_opening");
+        profile!("SpeedySpartanFRIBinius::verify_opening");
 
         let eval_claim = transcript.read_field_elm();
 
         let (verified_eval_claim, verified_eval_point, _verified_packed_mle_commit) = 
-            verify_ring_switched_pcs_non_interactive::<F, K, MT>(
+            verify_fri_binius_non_interactive::<F, K, MT>(
                 commitment, transcript, encoding_scheme, fri_folding_arities, num_fri_queries)?;
 
         // sanity checks
@@ -176,8 +176,8 @@ mod tests {
     use crate::{
         field::{fermat::FermatPrimeField, fermat_tower::FermatTower},
         iopp::merkle_tree::MerkleTreeKeccak,
-        pcs::{ring_switching::{lift_unpacked_mle_coeffs, pack_mle}, batched_ring_switched_basefold::BatchedRingSwitchedBasefold},
-        snark::{preprocessor::{preprocess_circuit_ring_switched_basefold, PreprocessedCircuit}},
+        pcs::{ring_switching::{lift_unpacked_mle_coeffs, pack_mle}, batched_fri_binius::BatchedFRIBinius},
+        snark::{preprocessor::{preprocess_circuit_fri_binius, PreprocessedCircuit}},
         compiler::{circuit::{Circuit, example_circuit_log_k_valid, example_circuit_log_k_invalid}}, 
     };
 
@@ -199,8 +199,8 @@ mod tests {
         
         let encoding_scheme = RandomFoldableCode::new(addr_packed_log_n, INV_LOG_RATE, RFC_SEED);
 
-        let mut preprocessed_circuit: PreprocessedCircuit<F, K, MT, RingSwitchedBasefold<F, K, MT>, BatchedRingSwitchedBasefold<F, K, MT>> = 
-            preprocess_circuit_ring_switched_basefold::<F, K, MT, RingSwitchedBasefold<F, K, MT>>(
+        let mut preprocessed_circuit: PreprocessedCircuit<F, K, MT, FRIBinius<F, K, MT>, BatchedFRIBinius<F, K, MT>> = 
+            preprocess_circuit_fri_binius::<F, K, MT, FRIBinius<F, K, MT>>(
                 circuit.clone(), INV_LOG_RATE, NUM_FRI_QUERIES, None, d, &encoding_scheme
             ).unwrap();
 
@@ -208,7 +208,7 @@ mod tests {
         let witness_packed = pack_mle(&circuit.z);
 
         let prover = 
-            SpeedySpartanRingSwitchedBasefold::<F, K, MT, RingSwitchedBasefold<F, K, MT>, BatchedRingSwitchedBasefold<F, K, MT>>::commit(
+            SpeedySpartanFRIBinius::<F, K, MT, FRIBinius<F, K, MT>, BatchedFRIBinius<F, K, MT>>::commit(
                 witness_packed,
                 INV_LOG_RATE, 
                 &encoding_scheme,
@@ -218,13 +218,13 @@ mod tests {
             );
 
         let mut verifier_transcript = 
-            SpeedySpartanRingSwitchedBasefold::<F, K, MT, RingSwitchedBasefold<F, K, MT>, BatchedRingSwitchedBasefold<F, K, MT>>::prove_non_interactive(
+            SpeedySpartanFRIBinius::<F, K, MT, FRIBinius<F, K, MT>, BatchedFRIBinius<F, K, MT>>::prove_non_interactive(
                 preprocessed_circuit.clone(),
                 &witness_lifted,
-                prover.rs_basefold_witness,
+                prover.fri_binius_witness,
             ).unwrap();
 
-        SpeedySpartanRingSwitchedBasefold::<F, K, MT, RingSwitchedBasefold<F, K, MT>, BatchedRingSwitchedBasefold<F, K, MT>>::verify_non_interactive(
+        SpeedySpartanFRIBinius::<F, K, MT, FRIBinius<F, K, MT>, BatchedFRIBinius<F, K, MT>>::verify_non_interactive(
             preprocessed_circuit,
             &mut verifier_transcript, 
             NUM_FRI_QUERIES, 
@@ -234,32 +234,32 @@ mod tests {
     }
 
     #[test]
-    fn test_speedy_spartan_ring_switched_basefold_d_eq_1_valid_proof() {
+    fn test_speedy_spartan_fri_binius_d_eq_1_valid_proof() {
         run_snark_proof_and_verify(example_circuit_log_k_valid::<F, K>(8), 1);
     }
 
     #[test]
-    fn test_speedy_spartan_ring_switched_basefold_d_eq_2_valid_proof() {
+    fn test_speedy_spartan_fri_binius_d_eq_2_valid_proof() {
         run_snark_proof_and_verify(example_circuit_log_k_valid::<F, K>(8), 2);
     }
 
     #[test]
-    fn test_speedy_spartan_ring_switched_basefold_d_eq_4_valid_proof() {
+    fn test_speedy_spartan_fri_binius_d_eq_4_valid_proof() {
         run_snark_proof_and_verify(example_circuit_log_k_valid::<F, K>(8), 4);
     }
 
     #[test] #[should_panic]
-    fn test_speedy_spartan_ring_switched_basefold_d_eq_1_invalid_proof() {
+    fn test_speedy_spartan_fri_binius_d_eq_1_invalid_proof() {
         run_snark_proof_and_verify(example_circuit_log_k_invalid::<F, K>(8), 1);
     }
 
     #[test] #[should_panic]
-    fn test_speedy_spartan_ring_switched_basefold_d_eq_2_invalid_proof() {
+    fn test_speedy_spartan_fri_binius_d_eq_2_invalid_proof() {
         run_snark_proof_and_verify(example_circuit_log_k_invalid::<F, K>(8), 2);
     }
 
     #[test] #[should_panic]
-    fn test_speedy_spartan_ring_switched_basefold_d_eq_4_invalid_proof() {
+    fn test_speedy_spartan_fri_binius_d_eq_4_invalid_proof() {
         run_snark_proof_and_verify(example_circuit_log_k_invalid::<F, K>(8), 4);
     }
 }

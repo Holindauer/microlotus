@@ -6,8 +6,8 @@ use crate::{
     pcs::{
         basefold::Basefold, 
         batched_basefold::BatchedBasefold,
-        ring_switched_basefold::RingSwitchedBasefold, 
-        batched_ring_switched_basefold::BatchedRingSwitchedBasefold,
+        fri_binius::FRIBinius, 
+        batched_fri_binius::BatchedFRIBinius,
         pcs::{PCSProver, BatchedPCSProver},
         ring_switching::{pack_mle, lift_unpacked_mle_coeffs, lift_subfield_matrix_elements}
     },
@@ -117,18 +117,18 @@ where
 }
 
 /// Accepts a circuit over the subfield. Commitments are made to the packed aritmetized 
-/// circuit polynomials and are expected to be proven using ring switched basefold.
+/// circuit polynomials and are expected to be proven using fri binius.
 /// 
 /// The arithmetized circuit polynomails are in unpacked lifted representation.
 #[allow(non_snake_case)]
-pub fn preprocess_circuit_ring_switched_basefold<'a, F, K, MT, PCS>(
+pub fn preprocess_circuit_fri_binius<'a, F, K, MT, PCS>(
     circuit: Circuit<F, K>,
     inv_log_rate: usize,
     num_fri_queries: usize,
     fri_folding_arities: Option<Vec<usize>>,
     d: usize,
     encoding_scheme: &'a RandomFoldableCode<K>
-) -> Result<PreprocessedCircuit<'a, F, K, MT, RingSwitchedBasefold<'a, F, K, MT>, BatchedRingSwitchedBasefold<'a, F, K, MT>>, Error> 
+) -> Result<PreprocessedCircuit<'a, F, K, MT, FRIBinius<'a, F, K, MT>, BatchedFRIBinius<'a, F, K, MT>>, Error> 
 where
     F: Field,
     K: ExtensionField<F> + Field,
@@ -168,7 +168,7 @@ where
     let unpacked_log_n = addr_A_d[0].len().ilog2() as usize;
     let mut batched_pcs_provers = Vec::with_capacity(d);
     for i in 0..d {
-        let mut batched_basefold_prover = BatchedRingSwitchedBasefold::<'_, F, K, MT>::new(
+        let mut batched_basefold_prover = BatchedFRIBinius::<'_, F, K, MT>::new(
             unpacked_log_n, inv_log_rate, num_fri_queries, fri_folding_arities.clone());
 
         let packed_mles = vec![packed_addr_A_d[i].clone(), packed_addr_B_d[i].clone(), packed_addr_C_d[i].clone()];
