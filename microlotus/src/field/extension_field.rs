@@ -16,4 +16,8 @@ pub trait ExtensionField<SF: Field>: Field {
     fn recombine_bases(bases: Vec<SF>) -> Self;
 
     fn first_basis_element(&self) -> SF;
+
+    // only for univariate extnesion fields
+    fn invert_univariate_extension_powers(
+        x: Self, inverse_binomial_modulus_constant_term: SF ) -> Self;
 }

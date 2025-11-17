@@ -244,6 +244,40 @@ impl<SF: Field> ExtensionField<SF> for UnivariateExtension<SF> {
     fn first_basis_element(&self) -> SF {
         self.coeffs[0]
     }
+
+    // Build univariate extension field elm w/ negative powers
+    // b_0 + b_1 * x^-1 + b_2 * x^-2 + ... + b_15 * x^-15
+    //
+    // in our univariate extension field, all operations are modulo x^16 - 3
+    // which gives the identity x^16 = 3. Though, for different constant terms
+    // in the binomial modulus, this can be adjusted so long as x^16 - c remains
+    // irreducible.
+    //
+    // So for the negative powers,
+    //
+    // x^16 = 3
+    // (x^16)^-1 = 3^-1
+    // x^-16 = 3^-1
+    //
+    // x^-1 = x^(15 - 16) = x^15 * x^-16 = x^15 * 3^-1
+    // x^2 = x^(14 - 16) = x^14 * x^-16 = x^14 * 3^-1
+    // ...
+    // x^15 = x^(1 - 16) = x^1 * x^-16 = x^1 * 3^-1
+    //
+    // Or more generally,
+    // x^i = x^(-i mod 16) * 3^-1
+    #[inline(always)]
+    fn invert_univariate_extension_powers(
+        x: Self, 
+        inverse_binomial_modulus_constant_term: SF, 
+    ) -> Self {
+        let mut coeffs = x.coeffs.clone(); // TODO less memory. Maybe an &mut Self?
+        coeffs[0] = x.coeffs[0]; // Y^0 term unaffected
+        for i in 1..coeffs.len() {
+            coeffs[16 - i] = inverse_binomial_modulus_constant_term * x.coeffs[i];
+        }
+        Self::new(coeffs)
+    }
 }
 
 impl<SF: Field> Neg for UnivariateExtension<SF> {
