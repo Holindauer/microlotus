@@ -4,7 +4,6 @@ use crate::{
     iopp::{random_foldable_code::RandomFoldableCode, merkle_tree::{MerkleTree, InclusionProof, KeccakDigest, MerkleTreeKeccak}},
     profile,
 };
-use std::marker::PhantomData;
 
 pub trait FRIProver<F: Field, MT: MerkleTree> {
     fn commit(&mut self, polynomial: &[F], transcript: &mut ProverTranscript<F>) -> Result<(), Error>;
@@ -26,7 +25,6 @@ pub struct FRI<'a, F: Field, MT: MerkleTree> {
     pub folding_arities: Vec<usize>,
     pub next_commit_at: usize, 
     pub arity_cursor: usize,
-    _phantom: PhantomData<MT>,
 }
 
 impl<'a, F: Field, MT: MerkleTree> FRI<'a, F, MT> {
@@ -58,13 +56,12 @@ impl<'a, F: Field, MT: MerkleTree> FRI<'a, F, MT> {
             folding_arities,
             next_commit_at,
             arity_cursor,
-            _phantom: PhantomData,
         }
     }
 }
 
-// Make a merkle commitment to a codeword. Independent of round.
-fn commit_codeword<F: Field, MT: MerkleTree>(
+// Make a merkle commitment to one codeword. Independent of round.
+pub fn commit_codeword<F: Field, MT: MerkleTree>(
     codeword: &[F], 
     transcript: &mut ProverTranscript<F>,
     merkle_tree: &mut MT
@@ -143,10 +140,8 @@ impl<'a, F: Field, MT: MerkleTree> FRIProver<F, MT> for FRI<'a, F, MT>
         for _ in 0..num_queries {
             profile!("proving single fri query");
 
-            let initial_folding_arity = *self.folding_arities.get(0).unwrap_or(&1);
-
             // Sample challenge index from transcript
-            let mut challenge_idx = transcript.sample_usize() % (self.round_codewords[0].len() >> initial_folding_arity);
+            let mut challenge_idx = transcript.sample_usize();
 
             let mut codeword_idx = 0; 
             let mut round_idx = 0;
@@ -155,7 +150,7 @@ impl<'a, F: Field, MT: MerkleTree> FRIProver<F, MT> for FRI<'a, F, MT>
             for &arity_i in self.folding_arities.iter() {
 
                 // retrieve current and next codeword
-                let codeword_curr    = &self.round_codewords[codeword_idx];
+                let codeword_curr = &self.round_codewords[codeword_idx];
                 let codeword_next = &self.round_codewords[codeword_idx + arity_i];
 
                 let codeword_curr_len = codeword_curr.len();
@@ -241,10 +236,9 @@ pub fn verify_fri_queries<F: Field>(
     let initial_codeword_len = 1 << (log_n + encoding_scheme.log_rate);
 
     for _ in 0..num_queries {
-        let initial_folding_arity = *folding_arities.get(0).unwrap_or(&1);
         
         // Sample challenge index from transcript
-        let mut challenge_idx = transcript.sample_usize() % (initial_codeword_len >> initial_folding_arity);
+        let mut challenge_idx = transcript.sample_usize();
 
         let mut round_idx = 0;
         let mut commit_round = 0;
@@ -345,7 +339,7 @@ pub fn verify_fri_non_interactive<F: Field>(
     );
 }
 
-fn determine_interp_indices(idx: usize, n_i: usize, arity_i: usize) -> Vec<usize> {
+pub fn determine_interp_indices(idx: usize, n_i: usize, arity_i: usize) -> Vec<usize> {
     let m = 1usize << arity_i;
     let mut out = Vec::with_capacity(m);
     for mask in 0..m {
@@ -361,7 +355,7 @@ fn determine_interp_indices(idx: usize, n_i: usize, arity_i: usize) -> Vec<usize
     out
 }
 
-fn interp_from_challenge_points<F: Field>(
+pub fn interp_from_challenge_points<F: Field>(
     mut vals: Vec<F>,
     block_idxs: &[usize],
     arity_i: usize,

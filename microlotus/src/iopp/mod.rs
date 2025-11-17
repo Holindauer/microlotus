@@ -1,3 +1,4 @@
 pub mod merkle_tree;
 pub mod fri;
+pub mod batched_fri;
 pub mod random_foldable_code;
