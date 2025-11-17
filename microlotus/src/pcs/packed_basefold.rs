@@ -2,7 +2,7 @@
 mod tests {
     use crate::{
         field::{fermat::FermatPrimeField, univariate_extension::UnivariateExtension, extension_field::ExtensionField, field::Field},
-        pcs::{ring_switching::{unpack_mle, lift_unpacked_mle_coeffs, ring_switch_eq_indicator, pack_mle}, fri_binius::FRIBinius, tensor_algebra::TensorAlgebra},
+        pcs::ring_switching::{unpack_mle, lift_unpacked_mle_coeffs, pack_mle},
         core::{utils::{inner_product, tensor_expand, eq_r_eval}, test_utils::random_mle, transcript::ProverTranscript},
         sumcheck::{sumcheck::{check_round_msg_consistency_quadratic, FoldDirection, SumcheckProver}, packed_sumcheck::{PackedSumcheck, invert_powers_of_elements_in_mle_over_univariate_extension_field}},
         iopp::{merkle_tree::MerkleTreeKeccak, random_foldable_code::RandomFoldableCode, fri::{FRI, FRIProver}},
@@ -28,7 +28,7 @@ mod tests {
         assert_eq!(RELATIVE_DEGREE, 1 << KAPPA);
     }
 
-    fn run_interleaving_idea(valid_claim: bool) {
+    fn run_packed_basefold_prove_and_verify(valid_claim: bool) {
         let mut rng = StdRng::seed_from_u64(0);
 
         // in a valid zerocheck, the unpacked mle is the zero polynomial
@@ -114,58 +114,12 @@ mod tests {
 
     #[test]
     fn test_interleaving_valid_zerocheck() {
-        run_interleaving_idea(true);
+        run_packed_basefold_prove_and_verify(true);
     }
 
     #[test]
     #[should_panic]
     fn test_interleaving_invalid_zerocheck() {
-        run_interleaving_idea(false);
+        run_packed_basefold_prove_and_verify(false);
     }
-
-    #[test]
-    fn test_packed_basefold() {
-        let mut rng = StdRng::seed_from_u64(0);
-
-        let packed_mle: Vec<K> = random_mle::<K>(&mut rng, PACKED_LOG_N);
-        let unpacked_mle: Vec<F> = unpack_mle(&packed_mle);
-        let lifted_unpacked_mle: Vec<K> = lift_unpacked_mle_coeffs(&unpacked_mle);
-
-        let eval_point: Vec<K> = (0..UNPACKED_LOG_N).map(|_| K::random(&mut rng)).collect::<Vec<_>>();
-        
-        let eval_claim = inner_product(&eval_point, &lifted_unpacked_mle);
-
-        let eval_point_upper = &eval_point[K::LOG_DEGREE..];
-        let eval_point_lower = &eval_point[..K::LOG_DEGREE];
-
-        let s_hat_v: Vec<K> = FRIBinius::<'_, F, K, MT>::compute_s_hat_v(
-            &unpacked_mle, &eval_point_upper, UNPACKED_LOG_N);
-
-        let s_hat_u = TensorAlgebra::<F>::from_row_representation(s_hat_v, RELATIVE_DEGREE)
-            .decompose_transpose_recombine::<K>();
-
-        let batching_scalars: Vec<K> = (0..KAPPA).map(|_| K::random(&mut rng)).collect();
-        let eq_batching_scalars = tensor_expand(&batching_scalars);
-
-        let verifier_computed_sumcheck_claim = inner_product(&s_hat_u, &eq_batching_scalars);
-
-        let rs_eq_mle = ring_switch_eq_indicator(&eval_point_upper, &batching_scalars);
-
-
-
-        // let packed_sumcheck_prover = 
-        //     PackedSumcheck::new(
-        //         packed_mle, 
-        //         packed_mle, 
-        //         verifier_computed_sumcheck_claim, 
-        //         FoldDirection::HighToLow
-        //     );
-
-
-
-        
-
-    }
-
-
 }
