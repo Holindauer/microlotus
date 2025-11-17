@@ -8,7 +8,11 @@ use microlotus::{
         preprocessor::{preprocess_circuit_ring_switched_basefold, PreprocessedCircuit}, 
     },
     compiler::circuit::{Circuit, example_circuit_log_k_valid},
-    pcs::{ring_switching::{lift_unpacked_mle_coeffs, pack_mle}, ring_switched_basefold::RingSwitchedBasefold},
+    pcs::{
+        ring_switching::{lift_unpacked_mle_coeffs, pack_mle}, 
+        ring_switched_basefold::RingSwitchedBasefold, 
+        batched_ring_switched_basefold::BatchedRingSwitchedBasefold,
+    }
 };
 
 #[derive(Parser, Debug)]
@@ -31,11 +35,11 @@ const RFC_SEED: u64 = 0;
 fn main() {
     let args = Args::parse();
 
-    let d = 5;
+    let d = 3;
 
     let _guard = tracing_profile::init_tracing().unwrap();
 
-    let compiled_circuit: Circuit<F, K> = example_circuit_log_k_valid::<F, K>(15);
+    let compiled_circuit: Circuit<F, K> = example_circuit_log_k_valid::<F, K>(9);
 
     // Calculate the packed dimensions for address poly
     let addr_flattened_len = compiled_circuit.A.len() * compiled_circuit.A[0].len(); 
@@ -45,13 +49,13 @@ fn main() {
     let witness_lifted = lift_unpacked_mle_coeffs(&compiled_circuit.z);
     let witness_packed = pack_mle(&compiled_circuit.z);
 
-    let witness_fri_folding_arities = Some(vec![2, 2, 1]);
-    let address_fri_folding_arities = Some(vec![2, 2, 2, 2, 2, 2, 2]);
+    let witness_fri_folding_arities = None;
+    let address_fri_folding_arities = None;
 
     let encoding_scheme = RandomFoldableCode::new(addr_packed_log_n, args.inv_log_rate, RFC_SEED);
 
     let _span = tracing::debug_span!("preprocess").entered();
-    let mut preprocessed_circuit: PreprocessedCircuit<F, K, MT, RingSwitchedBasefold<F, K, MT>> = 
+    let mut preprocessed_circuit: PreprocessedCircuit<F, K, MT, RingSwitchedBasefold<F, K, MT>, BatchedRingSwitchedBasefold<F, K, MT>> = 
         preprocess_circuit_ring_switched_basefold::<F, K, MT, RingSwitchedBasefold<F, K, MT>>(
             compiled_circuit.clone(), 
             args.inv_log_rate, 
@@ -65,7 +69,7 @@ fn main() {
     // Commit to witness
     let _span = tracing::debug_span!("commit").entered();
     let prover = 
-        SpeedySpartanRingSwitchedBasefold::<F, K, MT, RingSwitchedBasefold<F, K, MT>>::commit(
+    SpeedySpartanRingSwitchedBasefold::<F, K, MT, RingSwitchedBasefold<F, K, MT>, BatchedRingSwitchedBasefold<F, K, MT>>::commit(
             witness_packed,
             args.inv_log_rate, 
             &encoding_scheme,
@@ -78,7 +82,7 @@ fn main() {
     // Prove
     let _span = tracing::debug_span!("proof gen").entered();
     let mut verifier_transcript = 
-        SpeedySpartanRingSwitchedBasefold::<F, K, MT, RingSwitchedBasefold<F, K, MT>>::prove_non_interactive(
+    SpeedySpartanRingSwitchedBasefold::<F, K, MT, RingSwitchedBasefold<F, K, MT>, BatchedRingSwitchedBasefold<F, K, MT>>::prove_non_interactive(
             preprocessed_circuit.clone(),
             &witness_lifted,
             prover.rs_basefold_witness,
@@ -90,12 +94,11 @@ fn main() {
 
     // Verify
     let _span = tracing::debug_span!("verify").entered();
-    SpeedySpartanRingSwitchedBasefold::<F, K, MT, RingSwitchedBasefold<F, K, MT>>::verify_non_interactive(
+    SpeedySpartanRingSwitchedBasefold::<F, K, MT, RingSwitchedBasefold<F, K, MT>, BatchedRingSwitchedBasefold<F, K, MT>>::verify_non_interactive(
         preprocessed_circuit,
         &mut verifier_transcript, 
         args.num_fri_queries, 
         witness_fri_folding_arities,
-        address_fri_folding_arities,
         &encoding_scheme,
     ).unwrap();
     drop(_span);

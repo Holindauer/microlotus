@@ -9,7 +9,7 @@ use microlotus::{
         preprocessor::{preprocess_circuit_basefold, PreprocessedCircuit}, 
     },
     compiler::circuit::Circuit,
-    pcs::{basefold::Basefold, ring_switching::lift_unpacked_mle_coeffs},
+    pcs::{basefold::Basefold, batched_basefold::BatchedBasefold, ring_switching::lift_unpacked_mle_coeffs},
     circuits::{
         swifft::SWIFFT,
         swifft_reference::{M, N, OMEGA_2N, OMEGA_N, swifft},
@@ -76,8 +76,8 @@ fn main() {
         RandomFoldableCode::new(addr_poly_log_size, args.inv_log_rate, RFC_SEED);
 
     // Preprocess/commit to circuit
-    let mut preprocessed_circuit: PreprocessedCircuit<F, K, MT, Basefold<K, MT>> = 
-        preprocess_circuit_basefold::<F, K, MT, Basefold<K, MT>>(
+    let mut preprocessed_circuit: PreprocessedCircuit<F, K, MT, Basefold<K, MT>, BatchedBasefold<K, MT>> = 
+        preprocess_circuit_basefold::<F, K, MT, Basefold<K, MT>, BatchedBasefold<K, MT>>(
             compiled_circuit.clone(), 
             args.inv_log_rate, 
             args.num_fri_queries, 
@@ -92,7 +92,7 @@ fn main() {
 
     // Commit to witness
     let prover = 
-        SpeedySpartanBasefold::<F, K, MT, Basefold<K, MT>>::commit(
+        SpeedySpartanBasefold::<F, K, MT, Basefold<K, MT>, BatchedBasefold<K, MT>>::commit(
             lifted_witness.clone(),
             args.inv_log_rate, 
             &encoding_scheme,
@@ -107,7 +107,7 @@ fn main() {
 
     // Prove
     let mut verifier_transcript = 
-        SpeedySpartanBasefold::<F, K, MT, Basefold<K, MT>>::prove_non_interactive(
+        SpeedySpartanBasefold::<F, K, MT, Basefold<K, MT>, BatchedBasefold<K, MT>>::prove_non_interactive(
             preprocessed_circuit.clone(),
             &lifted_witness,
             prover.basefold_witness,
@@ -120,11 +120,10 @@ fn main() {
     let _span = tracing::debug_span!("verify").entered();
 
     // Verify
-    SpeedySpartanBasefold::<F, K, MT, Basefold<K, MT>>::verify_non_interactive(
+    SpeedySpartanBasefold::<F, K, MT, Basefold<K, MT>, BatchedBasefold<K, MT>>::verify_non_interactive(
         preprocessed_circuit,
         &mut verifier_transcript, 
         args.num_fri_queries, 
-        None,
         None,
         &encoding_scheme,
     ).unwrap();
