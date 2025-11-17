@@ -16,6 +16,38 @@ mod tests {
     const PACKED_LOG_N: usize = SMALL_FIELD_LOG_N - KAPPA;
 
     #[test]
+    fn test_packed_sum() {
+        let mut rng = StdRng::seed_from_u64(0);
+
+        let packed_mle_a = (0..(1 << PACKED_LOG_N)).map(|_| K::random(&mut rng)).collect::<Vec<K>>();
+        let packed_mle_b_positive_powers = (0..(1 << PACKED_LOG_N)).map(|_| K::random(&mut rng)).collect::<Vec<K>>();
+
+        let unpacked_mle_a = unpack_mle(&packed_mle_a);
+        let unpacked_mle_b_positive_powers = unpack_mle(&packed_mle_b_positive_powers);
+
+        let sum_coeffs_positive_powers = inner_product(&unpacked_mle_a, &unpacked_mle_b_positive_powers);
+
+        let three_inv = (F::ONE + F::ONE + F::ONE).invert();
+        let mut packed_mle_b_negative_powers = vec![K::ZERO; 1 << PACKED_LOG_N];
+        for i in 0..(1 << PACKED_LOG_N) {
+            let b_positive_powers = packed_mle_b_positive_powers[i];
+
+            let mut coeffs_neg = [F::ZERO; 1 << K::LOG_DEGREE]; // 16
+            coeffs_neg[0] = b_positive_powers.coeffs[0]; // Y^0 term unaffected
+            for i in 1..(1 << K::LOG_DEGREE) {
+                coeffs_neg[16 - i] = three_inv * b_positive_powers.coeffs[i];
+            }
+
+            packed_mle_b_negative_powers[i] = K::new(coeffs_neg);
+        }
+
+        let packed_sum_negative_powers: K = inner_product(&packed_mle_a, &packed_mle_b_negative_powers);
+        let constant_term_sum_negative_powers = packed_sum_negative_powers.coeffs[0];
+
+        assert_eq!(constant_term_sum_negative_powers, sum_coeffs_positive_powers);
+    }
+
+    #[test]
     fn test_packed_sum_and_unpacked_sum_are_related() {
         let mut rng = StdRng::seed_from_u64(0);
 
