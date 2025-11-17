@@ -276,8 +276,8 @@ mod tests {
     };
 
     const NUM_FRI_QUERIES: usize = 10;
-    const SMALL_FIELD_LOG_N: usize = 12;
-    const LARGE_FIELD_LOG_N: usize = SMALL_FIELD_LOG_N - K::LOG_DEGREE;
+    const UNPACKED_LOG_N: usize = 12;
+    const PACKED_LOG_N: usize = UNPACKED_LOG_N - K::LOG_DEGREE;
     const INV_LOG_RATE: usize = 2;
     const RFC_SEED: u64 = 0;
 
@@ -289,17 +289,14 @@ mod tests {
     fn run_fri_binius_prove_and_verify(valid_proof: bool) {
         let mut rng = StdRng::seed_from_u64(0u64);
 
-        // extension degree parameters
-        let large_field_log_n = SMALL_FIELD_LOG_N - K::LOG_DEGREE;
-        
         let encoding_scheme: RandomFoldableCode<K> =
-            RandomFoldableCode::new(LARGE_FIELD_LOG_N, INV_LOG_RATE, RFC_SEED);
+            RandomFoldableCode::new(PACKED_LOG_N, INV_LOG_RATE, RFC_SEED);
         
-        let packed_mle = (0..(1 << large_field_log_n))
+        let packed_mle = (0..(1 << PACKED_LOG_N))
             .map(|_| K::random(&mut rng)).collect::<Vec<K>>();
 
         // eval point over the large field
-        let eval_point = (0..SMALL_FIELD_LOG_N)
+        let eval_point = (0..UNPACKED_LOG_N)
             .map(|_| K::random(&mut rng)).collect::<Vec<K>>();
 
         let eval_point_tensor = tensor_expand(&eval_point);
@@ -312,7 +309,7 @@ mod tests {
         };
 
         let mut pcs = FRIBinius::<'_, F, K, MT>::new(
-            SMALL_FIELD_LOG_N, INV_LOG_RATE, NUM_FRI_QUERIES, None);
+            UNPACKED_LOG_N, INV_LOG_RATE, NUM_FRI_QUERIES, None);
 
         // commit 
         let mut prover_transcript = ProverTranscript::new(0u64);

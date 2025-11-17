@@ -5,3 +5,4 @@ pub mod batched_fri_binius;
 pub mod fri_binius;
 pub mod tensor_algebra;
 pub mod ring_switching;
+pub mod packed_basefold;
