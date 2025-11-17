@@ -29,3 +29,29 @@ where
 
     fn prove_non_interactive(self, transcript: &mut ProverTranscript<F>) -> Result<(), Error>;
 }
+
+pub trait BatchedPCSProver<'a, F, MT>
+where
+    F: Field,
+    MT: MerkleTree,
+{
+    /// Commit to the provided mle
+    fn commit(&mut self,
+        mles: &Vec<Vec<F>>,
+        encoding_scheme: &'a RandomFoldableCode<F>,
+        transcript: &mut ProverTranscript<F>,
+    ) -> Result<(), Error>;
+    
+    // For modularity, the eval claim, mle, and eval point can be set up independently, or all at 
+    // once if an inner product argument is being made (for example: basefold).
+    fn set_eval_claims(&mut self, eval_claims: Vec<F>);
+    fn set_mles(&mut self, mles: Vec<Vec<F>>);
+    fn set_eval_point(&mut self, eval_point: Vec<F>);
+    fn setup_sumcheck(&mut self, eval_claims: Vec<F>, mles: Vec<Vec<F>>, transparent_mle: Vec<F>);
+
+    fn read_commitment(transcript: &mut VerifierTranscript<F>) -> Result<KeccakDigest, Error> {
+        Ok(KeccakDigest(transcript.read_bytes().try_into().unwrap()))
+    }
+
+    fn prove_non_interactive(self, transcript: &mut ProverTranscript<F>) -> Result<(), Error>;
+}

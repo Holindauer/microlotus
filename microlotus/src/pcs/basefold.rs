@@ -97,11 +97,11 @@ impl<'a, F: Field, MT: MerkleTree>PCSProver<'a, F, MT> for Basefold<'a, F, MT> {
             self.fold(challenge, transcript).unwrap();
         }
 
-        let fri_final_oracle = self.fri.as_ref().unwrap().round_codewords.last().expect("codeword not found")[0];
+        let fri_final_oracle = self.fri.as_ref().unwrap().round_codewords.last().expect("codeword not found");
 
         // write the final fri oracle and sumcheck clm
         transcript.write_field_elm(claim);
-        transcript.write_field_elm(fri_final_oracle);
+        transcript.write_field_vec(fri_final_oracle);
 
         // prove FRI queries
         self.fri.as_mut().unwrap().prove_queries(self.num_fri_queries, transcript).unwrap();
@@ -192,7 +192,12 @@ pub fn verify_basefold_non_interactive_proof<F: Field>(
 
     // read final sumcheck claim and fri oracle from transcript
     let sumcheck_final_claim = transcript.read_field_elm();
-    let fri_final_oracle = transcript.read_field_elm();
+    let fri_final_oracle = transcript.read_field_vec();
+
+    // ensure final oracle is a codeword
+    assert_eq!(fri_final_oracle.len(), 1 << encoding_scheme.log_rate);
+    assert!(fri_final_oracle.iter().all(|&x| x == fri_final_oracle[0]));
+    let fri_final_oracle = fri_final_oracle[0];
 
     verify_fri_queries(transcript, &fri_commits, &basefold_challenges, num_fri_queries, log_n, &fri_folding_arities, &encoding_scheme);
 
