@@ -9,7 +9,7 @@ Fields:
 - [x] Fermat Tower $\mathbb{Z_{257^{16}}}$
     - [x] Karatsuba Multiplication
 - [x] Baby Bear
-- [ ] Univiarate Extension
+- [x] Univiarate Extension
 
 IOP:
 - [x] Sumcheck
@@ -20,7 +20,7 @@ IOP:
 - [x] SHOUT
     - [x] General d
     - [x] Sparse-Dense Sumcheck
-- [ ] Packed Sumcheck
+- [x] Packed Sumcheck
  
 IOPP:
 - [x] FRI
