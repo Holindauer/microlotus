@@ -49,8 +49,22 @@ where
     fn set_eval_point(&mut self, eval_point: Vec<F>);
     fn setup_sumcheck(&mut self, eval_claims: Vec<F>, mles: Vec<Vec<F>>, transparent_mle: Vec<F>);
 
-    fn read_commitment(transcript: &mut VerifierTranscript<F>) -> Result<KeccakDigest, Error> {
-        Ok(KeccakDigest(transcript.read_bytes().try_into().unwrap()))
+    fn read_aggregate_commitment(
+        num_polynomials: usize, transcript: &mut VerifierTranscript<F>
+    ) -> Result<(Vec<KeccakDigest>, KeccakDigest, Vec<F>), Error> {
+            
+            // read unaggregated polynomial commitments
+            let mut unaggregated_poly_commitments = Vec::with_capacity(num_polynomials);
+            for _ in 0..num_polynomials {
+                unaggregated_poly_commitments.push(KeccakDigest(transcript.read_bytes().try_into().unwrap()));
+            }
+        
+            let lambda = transcript.sample_field_elm();
+            let lambda_powers = (0..num_polynomials).fold(vec![lambda], |mut acc, i| { acc.push(acc[i] * lambda); acc });
+            
+            let initial_aggregate_commitment = KeccakDigest(transcript.read_bytes().try_into().unwrap());
+    
+            Ok((unaggregated_poly_commitments, initial_aggregate_commitment, lambda_powers))
     }
 
     fn prove_non_interactive(self, transcript: &mut ProverTranscript<F>) -> Result<(), Error>;
