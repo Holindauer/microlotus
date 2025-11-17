@@ -286,7 +286,7 @@ mod tests {
     type K = FermatTower<F>;
     type MT = MerkleTreeKeccak;
 
-    fn run_rs_basefold_prove_and_verify(valid_proof: bool) {
+    fn run_fri_binius_prove_and_verify(valid_proof: bool) {
         let mut rng = StdRng::seed_from_u64(0u64);
 
         // extension degree parameters
@@ -340,13 +340,13 @@ mod tests {
     }
     
     #[test]
-    fn test_ring_switched_pcs_non_interactive_valid_proof() {
-        run_rs_basefold_prove_and_verify(true);
+    fn test_fri_binius_non_interactive_valid_proof() {
+        run_fri_binius_prove_and_verify(true);
     }
 
     #[test]
     #[should_panic]
-    fn test_ring_switched_pcs_non_interactive_invalid_proof() {
-        run_rs_basefold_prove_and_verify(false);
+    fn test_fri_binius_non_interactive_invalid_proof() {
+        run_fri_binius_prove_and_verify(false);
     }
 }

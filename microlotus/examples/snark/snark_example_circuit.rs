@@ -85,7 +85,7 @@ fn main() {
     SpeedySpartanFRIBinius::<F, K, MT, FRIBinius<F, K, MT>, BatchedFRIBinius<F, K, MT>>::prove_non_interactive(
             preprocessed_circuit.clone(),
             &witness_lifted,
-            prover.rs_basefold_witness,
+            prover.fri_binius_witness,
         ).unwrap();
     drop(_span);
 

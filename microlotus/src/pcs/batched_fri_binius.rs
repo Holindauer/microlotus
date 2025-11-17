@@ -194,7 +194,7 @@ where
     K: Field + ExtensionField<F>,
     MT: MerkleTree,
 {
-    profile!("verify_ring_switched_pcs_non_interactive");
+    profile!("verify_batched_fri_binius_non_interactive");
   
     let kappa = K::LOG_DEGREE;
     let relative_degree = 1 << K::LOG_DEGREE; 
@@ -366,13 +366,13 @@ mod tests {
     }
     
     #[test]
-    fn test_ring_switched_pcs_non_interactive_valid_proof() {
+    fn test_batched_fri_binius_non_interactive_valid_proof() {
         run_batched_rs_basefold_prove_and_verify(true);
     }
 
     #[test]
     #[should_panic]
-    fn test_ring_switched_pcs_non_interactive_invalid_proof() {
+    fn test_batched_fri_binius_non_interactive_invalid_proof() {
         run_batched_rs_basefold_prove_and_verify(false);
     }
 }
