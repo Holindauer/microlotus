@@ -5,11 +5,11 @@ use microlotus::{
     iopp::{random_foldable_code::RandomFoldableCode, merkle_tree::MerkleTreeKeccak,},
     snark::{
         speedy_spartan::SpeedySpartanProver, 
-        speedy_spartan_ring_switched_basefold::SpeedySpartanRingSwitchedBasefold, 
-        preprocessor::{preprocess_circuit_ring_switched_basefold, PreprocessedCircuit}, 
+        speedy_spartan_fri_binius::SpeedySpartanFRIBinius, 
+        preprocessor::{preprocess_circuit_fri_binius, PreprocessedCircuit}, 
     },
     compiler::circuit::Circuit,
-    pcs::{ring_switching::{lift_unpacked_mle_coeffs, pack_mle}, ring_switched_basefold::RingSwitchedBasefold, batched_ring_switched_basefold::BatchedRingSwitchedBasefold},
+    pcs::{ring_switching::{lift_unpacked_mle_coeffs, pack_mle}, fri_binius::FRIBinius, batched_fri_binius::BatchedFRIBinius},
     circuits::{
         swifft::SWIFFT,
         swifft_reference::{M, N, OMEGA_2N, OMEGA_N, swifft},
@@ -86,8 +86,8 @@ fn main() {
     drop(_span);
 
     let _span = tracing::debug_span!("preprocess").entered();
-    let mut preprocessed_circuit: PreprocessedCircuit<F, K, MT, RingSwitchedBasefold<F, K, MT>, BatchedRingSwitchedBasefold<F, K, MT>> = 
-        preprocess_circuit_ring_switched_basefold::<F, K, MT, RingSwitchedBasefold<F, K, MT>>(
+    let mut preprocessed_circuit: PreprocessedCircuit<F, K, MT, FRIBinius<F, K, MT>, BatchedFRIBinius<F, K, MT>> = 
+        preprocess_circuit_fri_binius::<F, K, MT, FRIBinius<F, K, MT>>(
             compiled_circuit.clone(), 
             args.inv_log_rate, 
             args.num_fri_queries, 
@@ -104,7 +104,7 @@ fn main() {
     // Commit to witness
     let _span = tracing::debug_span!("commit").entered();
     let prover = 
-        SpeedySpartanRingSwitchedBasefold::<F, K, MT, RingSwitchedBasefold<F, K, MT>, BatchedRingSwitchedBasefold<F, K, MT>>::commit(
+        SpeedySpartanFRIBinius::<F, K, MT, FRIBinius<F, K, MT>, BatchedFRIBinius<F, K, MT>>::commit(
             witness_packed,
             args.inv_log_rate, 
             &encoding_scheme,
@@ -117,7 +117,7 @@ fn main() {
     // Prove
     let _span = tracing::debug_span!("proof gen").entered();
     let mut verifier_transcript = 
-        SpeedySpartanRingSwitchedBasefold::<F, K, MT, RingSwitchedBasefold<F, K, MT>, BatchedRingSwitchedBasefold<F, K, MT>>::prove_non_interactive(
+        SpeedySpartanFRIBinius::<F, K, MT, FRIBinius<F, K, MT>, BatchedFRIBinius<F, K, MT>>::prove_non_interactive(
             preprocessed_circuit.clone(),
             &witness_lifted,
             prover.rs_basefold_witness,
@@ -129,7 +129,7 @@ fn main() {
 
     // Verify
     let _span = tracing::debug_span!("verify").entered();
-    SpeedySpartanRingSwitchedBasefold::<F, K, MT, RingSwitchedBasefold<F, K, MT>, BatchedRingSwitchedBasefold<F, K, MT>>::verify_non_interactive(
+    SpeedySpartanFRIBinius::<F, K, MT, FRIBinius<F, K, MT>, BatchedFRIBinius<F, K, MT>>::verify_non_interactive(
         preprocessed_circuit,
         &mut verifier_transcript, 
         args.num_fri_queries, 

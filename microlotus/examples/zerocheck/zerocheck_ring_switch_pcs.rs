@@ -5,7 +5,7 @@ use microlotus::{
     sumcheck::zerocheck::{ZerocheckProver, verify_zerocheck_non_interactive_proof},
     sumcheck::sumcheck::FoldDirection,
     core::{transcript::ProverTranscript, utils::tensor_expand, test_utils::random_mle},
-    pcs::{ring_switched_basefold::{RingSwitchedBasefold, verify_ring_switched_pcs_non_interactive}, ring_switching::{unpack_mle, lift_unpacked_mle_coeffs}, pcs::PCSProver},
+    pcs::{fri_binius::{FRIBinius, verify_fri_binius_non_interactive}, ring_switching::{unpack_mle, lift_unpacked_mle_coeffs}, pcs::PCSProver},
     iopp::{random_foldable_code::RandomFoldableCode, merkle_tree::MerkleTreeKeccak},
 };
 
@@ -108,7 +108,7 @@ fn main() {
     fold_challenges.reverse();
 
     // prove reductions...
-    let mut pcs_prover_a = RingSwitchedBasefold::<'_, F, K, MT>::new(
+    let mut pcs_prover_a = FRIBinius::<'_, F, K, MT>::new(
         args.n_vars,
         args.inv_log_rate,
         args.num_fri_queries,
@@ -120,7 +120,7 @@ fn main() {
     pcs_prover_a.set_mle(a_packed);
     pcs_prover_a.prove_non_interactive(&mut prover_transcript).unwrap();
 
-    let mut pcs_prover_b = RingSwitchedBasefold::<'_, F, K, MT>::new(
+    let mut pcs_prover_b = FRIBinius::<'_, F, K, MT>::new(
         args.n_vars,
         args.inv_log_rate,
         args.num_fri_queries,
@@ -132,7 +132,7 @@ fn main() {
     pcs_prover_b.set_mle(b_packed);
     pcs_prover_b.prove_non_interactive(&mut prover_transcript).unwrap();
 
-    let mut pcs_prover_c = RingSwitchedBasefold::<'_, F, K, MT>::new(
+    let mut pcs_prover_c = FRIBinius::<'_, F, K, MT>::new(
         args.n_vars,
         args.inv_log_rate,
         args.num_fri_queries,
@@ -159,8 +159,8 @@ fn main() {
         &mut verifier_transcript, args.n_vars).unwrap();
 
     // verify each pcs proof 
-    let a_packed_commit = RingSwitchedBasefold::<F, K, MT>::read_commitment(&mut verifier_transcript).unwrap();
-    verify_ring_switched_pcs_non_interactive::<F, K, MT>(
+    let a_packed_commit = FRIBinius::<F, K, MT>::read_commitment(&mut verifier_transcript).unwrap();
+    verify_fri_binius_non_interactive::<F, K, MT>(
         a_packed_commit,
         &mut verifier_transcript, 
         &encoding_scheme, 
@@ -168,8 +168,8 @@ fn main() {
         args.num_fri_queries
     ).unwrap();
 
-    let b_packed_commit = RingSwitchedBasefold::<F, K, MT>::read_commitment(&mut verifier_transcript).unwrap();
-    verify_ring_switched_pcs_non_interactive::<F, K, MT>(
+    let b_packed_commit = FRIBinius::<F, K, MT>::read_commitment(&mut verifier_transcript).unwrap();
+    verify_fri_binius_non_interactive::<F, K, MT>(
         b_packed_commit,
         &mut verifier_transcript, 
         &encoding_scheme, 
@@ -177,8 +177,8 @@ fn main() {
         args.num_fri_queries
     ).unwrap();
 
-    let c_packed_commit = RingSwitchedBasefold::<F, K, MT>::read_commitment(&mut verifier_transcript).unwrap();
-    verify_ring_switched_pcs_non_interactive::<F, K, MT>(
+    let c_packed_commit = FRIBinius::<F, K, MT>::read_commitment(&mut verifier_transcript).unwrap();
+    verify_fri_binius_non_interactive::<F, K, MT>(
         c_packed_commit,
         &mut verifier_transcript, 
         &encoding_scheme, 

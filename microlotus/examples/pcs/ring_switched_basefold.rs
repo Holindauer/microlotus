@@ -2,7 +2,7 @@ use clap::Parser;
 use rand::{SeedableRng, rngs::StdRng};
 use microlotus::{
     field::{extension_field::ExtensionField, fermat::FermatPrimeField, fermat_tower::FermatTower, field::Field},    
-    pcs::{ring_switched_basefold::{RingSwitchedBasefold, verify_ring_switched_pcs_non_interactive}, ring_switching::{unpack_mle, lift_unpacked_mle_coeffs}, pcs::PCSProver},
+    pcs::{fri_binius::{FRIBinius, verify_fri_binius_non_interactive}, ring_switching::{unpack_mle, lift_unpacked_mle_coeffs}, pcs::PCSProver},
     core::{transcript::ProverTranscript, utils::{inner_product, tensor_expand}},
     iopp::{random_foldable_code::RandomFoldableCode, merkle_tree::MerkleTreeKeccak},
 };
@@ -61,7 +61,7 @@ fn main() {
 
 	let _guard = tracing_profile::init_tracing().unwrap();
 
-    let mut pcs = RingSwitchedBasefold::<'_, F, K, MT>::new( // TODO: should this be outside of the commit span?
+    let mut pcs = FRIBinius::<'_, F, K, MT>::new( // TODO: should this be outside of the commit span?
         args.log_n, args.inv_log_rate, args.num_fri_queries, None);
 
     pcs.set_eval_claim(eval_claim);
@@ -88,9 +88,9 @@ fn main() {
     // verify
     let _span = tracing::debug_span!("verify").entered();
     let packed_mle_commit = 
-        RingSwitchedBasefold::<F, K, MT>::read_commitment(&mut verifier_transcript).unwrap();
+        FRIBinius::<F, K, MT>::read_commitment(&mut verifier_transcript).unwrap();
     
-    verify_ring_switched_pcs_non_interactive::<F, K, MT>(
+    verify_fri_binius_non_interactive::<F, K, MT>(
         packed_mle_commit,
         &mut verifier_transcript, 
         &encoding_scheme, 

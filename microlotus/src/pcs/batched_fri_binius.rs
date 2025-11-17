@@ -14,7 +14,7 @@ use crate::{
 use std::marker::PhantomData;
 
 #[derive(Clone, Debug)]
-pub struct BatchedRingSwitchedBasefold<'a, F, K, MT>
+pub struct BatchedFRIBinius<'a, F, K, MT>
 where
     F: Field,
     K: Field + ExtensionField<F>,
@@ -31,7 +31,7 @@ where
     _phantom: PhantomData<(F, K)>,
 }
 
-impl<'a, F, K, MT> BatchedRingSwitchedBasefold<'a, F, K, MT>
+impl<'a, F, K, MT> BatchedFRIBinius<'a, F, K, MT>
 where
     F: Field,
     K: Field + ExtensionField<F>,
@@ -83,7 +83,7 @@ where
     }
 }
 
-impl<'a, F, K, MT> BatchedPCSProver<'a, K, MT> for BatchedRingSwitchedBasefold<'a, F, K, MT>
+impl<'a, F, K, MT> BatchedPCSProver<'a, K, MT> for BatchedFRIBinius<'a, F, K, MT>
 where
     F: Field,
     K: Field + ExtensionField<F>,
@@ -179,7 +179,7 @@ where
 }
 
 // Returns the verified eval claim if successful, otherwise returns an error
-pub fn verify_batched_ring_switched_pcs_non_interactive<'a, F, K, MT>(
+pub fn verify_batched_fri_binius_non_interactive<'a, F, K, MT>(
     unaggregated_packed_mle_commitments: &Vec<KeccakDigest>,
     initial_aggregate_commitment: KeccakDigest,
     lambda_powers: Vec<K>,
@@ -330,8 +330,7 @@ mod tests {
 
         if !valid_proof { eval_claims[0] = eval_claims[0] + K::ONE; }
 
-        println!("small field log n: {:?}", SMALL_FIELD_LOG_N);
-        let mut pcs = BatchedRingSwitchedBasefold::<'_, F, K, MT>::new(
+        let mut pcs = BatchedFRIBinius::<'_, F, K, MT>::new(
             SMALL_FIELD_LOG_N, INV_LOG_RATE, NUM_FRI_QUERIES, None);
 
         // commit 
@@ -352,15 +351,14 @@ mod tests {
             unaggregated_poly_commitments,
             initial_aggregate_commitment,
             lambda_powers
-        ) = BatchedRingSwitchedBasefold::<'_, F, K, MT>::read_aggregate_commitment(NUM_MLES, &mut verifier_transcript).unwrap();
+        ) = BatchedFRIBinius::<'_, F, K, MT>::read_aggregate_commitment(NUM_MLES, &mut verifier_transcript).unwrap();
 
 
         let (verified_eval_claim, verified_eval_point) = 
-        verify_batched_ring_switched_pcs_non_interactive::<F, K, MT>(
+        verify_batched_fri_binius_non_interactive::<F, K, MT>(
             &unaggregated_poly_commitments, initial_aggregate_commitment, lambda_powers,
             &mut verifier_transcript, &encoding_scheme, INV_LOG_RATE, None, NUM_FRI_QUERIES).unwrap();
 
-        // assert_eq!(verified_eval_claim, eval_claim);
         for (i, eval_claim) in verified_eval_claim.iter().enumerate() {
             assert_eq!(*eval_claim, eval_claims[i]);
         }

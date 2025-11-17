@@ -8,7 +8,7 @@ use crate::{
 use std::marker::PhantomData;
 
 #[derive(Clone, Debug)]
-pub struct RingSwitchedBasefold<'a, F, K, MT>
+pub struct FRIBinius<'a, F, K, MT>
 where
     F: Field,
     K: Field + ExtensionField<F>,
@@ -25,7 +25,7 @@ where
     _phantom: PhantomData<(F, K)>,
 }
 
-impl<'a, F, K, MT> RingSwitchedBasefold<'a, F, K, MT>
+impl<'a, F, K, MT> FRIBinius<'a, F, K, MT>
 where
     F: Field,
     K: Field + ExtensionField<F>,
@@ -56,7 +56,7 @@ where
 
     // partially evaluate the small field mle at the upper variables
     pub fn compute_s_hat_v(subfield_mle: &[F], eval_point_upper: &[K], log_n: usize) -> Vec<K> {
-        profile!("RingSwitchedPCS::compute_s_hat_v");
+        profile!("FRIBinius::compute_s_hat_v");
 
         assert_eq!(1 << log_n, subfield_mle.len());
         let n_upper = subfield_mle.len() / Self::RELATIVE_DEGREE;
@@ -77,7 +77,7 @@ where
     }
 }
 
-impl<'a, F, K, MT> PCSProver<'a, K, MT> for RingSwitchedBasefold<'a, F, K, MT>
+impl<'a, F, K, MT> PCSProver<'a, K, MT> for FRIBinius<'a, F, K, MT>
 where
     F: Field,
     K: Field + ExtensionField<F>,
@@ -180,7 +180,7 @@ where
 }
 
 // Returns the verified eval claim if successful, otherwise returns an error
-pub fn verify_ring_switched_pcs_non_interactive<'a, F, K, MT>(
+pub fn verify_fri_binius_non_interactive<'a, F, K, MT>(
     packed_mle_commitment: KeccakDigest,
     transcript: &mut VerifierTranscript<K>,
     encoding_scheme: &'a RandomFoldableCode<K>,
@@ -192,7 +192,7 @@ where
     K: Field + ExtensionField<F>,
     MT: MerkleTree,
 {
-    profile!("verify_ring_switched_pcs_non_interactive");
+    profile!("verify_fri_binius_non_interactive");
   
     let kappa = K::LOG_DEGREE;
     let relative_degree = 1 << K::LOG_DEGREE; 
@@ -311,8 +311,7 @@ mod tests {
             false => inner_product(&eval_point_tensor, &lifted_small_field_mle) + K::ONE,
         };
 
-        println!("small field log n: {:?}", SMALL_FIELD_LOG_N);
-        let mut pcs = RingSwitchedBasefold::<'_, F, K, MT>::new(
+        let mut pcs = FRIBinius::<'_, F, K, MT>::new(
             SMALL_FIELD_LOG_N, INV_LOG_RATE, NUM_FRI_QUERIES, None);
 
         // commit 
@@ -329,11 +328,11 @@ mod tests {
         // verify
         let mut verifier_transcript = prover_transcript.to_verifier();
 
-        let packed_mle_commitment = RingSwitchedBasefold::<F, K, MT>::read_commitment(
+        let packed_mle_commitment = FRIBinius::<F, K, MT>::read_commitment(
             &mut verifier_transcript).unwrap();
 
         let (verified_eval_claim, verified_eval_point, _verified_packed_mle_commitment) = 
-            verify_ring_switched_pcs_non_interactive::<F, K, MT>(
+            verify_fri_binius_non_interactive::<F, K, MT>(
                 packed_mle_commitment, &mut verifier_transcript, &encoding_scheme, None, NUM_FRI_QUERIES).unwrap();
 
         assert_eq!(verified_eval_claim, eval_claim);
