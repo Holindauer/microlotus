@@ -207,7 +207,6 @@ where
         transcript: &mut VerifierTranscript<K>,
         num_fri_queries: usize,
         witness_fri_folding_arities: Option<Vec<usize>>,
-        addr_fri_folding_arities: Option<Vec<usize>>,
         encoding_scheme: &RandomFoldableCode<K>,
     ) -> Result<(), Error> {
         profile!("speedy_spartan::verify_non_interactive");

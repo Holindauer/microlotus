@@ -9,7 +9,7 @@ use microlotus::{
         preprocessor::{preprocess_circuit_ring_switched_basefold, PreprocessedCircuit}, 
     },
     compiler::circuit::Circuit,
-    pcs::{ring_switching::{lift_unpacked_mle_coeffs, pack_mle}, ring_switched_basefold::RingSwitchedBasefold},
+    pcs::{ring_switching::{lift_unpacked_mle_coeffs, pack_mle}, ring_switched_basefold::RingSwitchedBasefold, batched_ring_switched_basefold::BatchedRingSwitchedBasefold},
     circuits::{
         swifft::SWIFFT,
         swifft_reference::{M, N, OMEGA_2N, OMEGA_N, swifft},
@@ -86,7 +86,7 @@ fn main() {
     drop(_span);
 
     let _span = tracing::debug_span!("preprocess").entered();
-    let mut preprocessed_circuit: PreprocessedCircuit<F, K, MT, RingSwitchedBasefold<F, K, MT>> = 
+    let mut preprocessed_circuit: PreprocessedCircuit<F, K, MT, RingSwitchedBasefold<F, K, MT>, BatchedRingSwitchedBasefold<F, K, MT>> = 
         preprocess_circuit_ring_switched_basefold::<F, K, MT, RingSwitchedBasefold<F, K, MT>>(
             compiled_circuit.clone(), 
             args.inv_log_rate, 
@@ -104,7 +104,7 @@ fn main() {
     // Commit to witness
     let _span = tracing::debug_span!("commit").entered();
     let prover = 
-        SpeedySpartanRingSwitchedBasefold::<F, K, MT, RingSwitchedBasefold<F, K, MT>>::commit(
+        SpeedySpartanRingSwitchedBasefold::<F, K, MT, RingSwitchedBasefold<F, K, MT>, BatchedRingSwitchedBasefold<F, K, MT>>::commit(
             witness_packed,
             args.inv_log_rate, 
             &encoding_scheme,
@@ -117,7 +117,7 @@ fn main() {
     // Prove
     let _span = tracing::debug_span!("proof gen").entered();
     let mut verifier_transcript = 
-        SpeedySpartanRingSwitchedBasefold::<F, K, MT, RingSwitchedBasefold<F, K, MT>>::prove_non_interactive(
+        SpeedySpartanRingSwitchedBasefold::<F, K, MT, RingSwitchedBasefold<F, K, MT>, BatchedRingSwitchedBasefold<F, K, MT>>::prove_non_interactive(
             preprocessed_circuit.clone(),
             &witness_lifted,
             prover.rs_basefold_witness,
@@ -129,11 +129,10 @@ fn main() {
 
     // Verify
     let _span = tracing::debug_span!("verify").entered();
-    SpeedySpartanRingSwitchedBasefold::<F, K, MT, RingSwitchedBasefold<F, K, MT>>::verify_non_interactive(
+    SpeedySpartanRingSwitchedBasefold::<F, K, MT, RingSwitchedBasefold<F, K, MT>, BatchedRingSwitchedBasefold<F, K, MT>>::verify_non_interactive(
         preprocessed_circuit,
         &mut verifier_transcript, 
         args.num_fri_queries, 
-        None,
         None,
         &encoding_scheme,
     ).unwrap();
