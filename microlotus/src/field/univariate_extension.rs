@@ -5,7 +5,7 @@ use std::{fmt::Debug, ops::{Add, AddAssign, Mul, MulAssign, Neg, Sub, SubAssign}
 
 const EXTENSION_DEGREE: usize = 16;
 
-// Degree 16 univariate extension field over GF(257), w/ irreducible modulus x^16 - 2
+// Degree 16 univariate extension field over GF(257), w/ irreducible modulus x^16 - 3
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct UnivariateExtension<SF: Field> {
     pub coeffs: [SF; EXTENSION_DEGREE],
@@ -23,8 +23,8 @@ impl<SF: Field> UnivariateExtension<SF> {
         Self { coeffs }
     }
 
-    /// Naive polynomial multiplication modulo x^16 - 2. With modulus x^16 = 2, the 
-    /// reduction is performed by substituting x^16 with 2 for the higher degree terms
+    /// Naive polynomial multiplication modulo x^16 - 3. With modulus x^16 = 3, the 
+    /// reduction is performed by substituting x^16 with 3 for the higher degree terms
     /// following the full product computation.
     fn mul_univariate(&self, rhs: &Self) -> Self {
 
@@ -36,21 +36,21 @@ impl<SF: Field> UnivariateExtension<SF> {
             }
         }
 
-        // Reduce modulo x^16 - 2
+        // Reduce modulo x^16 - 3
         let mut result = [SF::ZERO; EXTENSION_DEGREE];
         for i in 0..EXTENSION_DEGREE { result[i] = product[i]; }
 
         // Use substituion w/
-        // x^i - 2 = 0
-        // x^i = 2
-        // x^(i-16) = 2 * x^(i-16), i >= 16
-        let two = SF::ONE + SF::ONE;
+        // x^i - 3 = 0
+        // x^i = 3
+        // x^(i-16) = 3 * x^(i-16), i >= 16
+        let three = SF::ONE + SF::ONE + SF::ONE;
         for i in EXTENSION_DEGREE..product.len() {
             let reduced_degree = i - EXTENSION_DEGREE;
             if reduced_degree < EXTENSION_DEGREE {
                 // substitute (i+16)'th term into the (i+16)'th term of the result
-                // based the identity x^i = 2 * x^(i-16)
-                result[reduced_degree] += two * product[i]; 
+                // based the identity x^i = 3 * x^(i-16)
+                result[reduced_degree] += three * product[i]; 
             }
         }
 
@@ -60,14 +60,14 @@ impl<SF: Field> UnivariateExtension<SF> {
     /// polynomial inversion using extended Euclidean algorithm
     ///         
     /// For univariate inversion, the extended euclidean algorithm is used to find the inverse of
-    /// the irreduicble modulus x^16 - 2, gcd(self, x^16 - 2) = 1. Then we find polynomials a, b
-    /// that satisfy a * self + b * (x^16 - 2) = 1. Where a is the inverse of self.
+    /// the irreduicble modulus x^16 - 3, gcd(self, x^16 - 3) = 1. Then we find polynomials a, b
+    /// that satisfy a * self + b * (x^16 - 3) = 1. Where a is the inverse of self.
     fn inv_univariate(&self) -> Self {
 
-        // The modulus polynomial x^16 - 2 has coefficients: [-2, 0, 0, ..., 0, 1]
+        // The modulus polynomial x^16 - 3 has coefficients: [-3, 0, 0, ..., 0, 1]
         let mut modulus = [SF::ZERO; EXTENSION_DEGREE + 1];
-        let two = SF::ONE + SF::ONE;
-        modulus[0] = -two; 
+        let three = SF::ONE + SF::ONE + SF::ONE;
+        modulus[0] = -three; 
         modulus[EXTENSION_DEGREE] = SF::ONE;
 
         let (gcd, inverse) = self.extended_gcd(&self.coeffs, &modulus);
