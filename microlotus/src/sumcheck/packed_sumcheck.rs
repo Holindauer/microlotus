@@ -1,0 +1,94 @@
+#[cfg(test)]
+mod tests {
+    use crate::{
+        field::{fermat::FermatPrimeField, univariate_extension::UnivariateExtension, extension_field::ExtensionField, field::Field},
+        pcs::ring_switching::unpack_mle,
+        core::utils::inner_product,
+    };
+    use rand::{rngs::StdRng, SeedableRng};
+
+    // K = Z_{257}[X]/(X^16-3), degree 16 extension of Z_{257} w/ |K|>2^128
+    type F = FermatPrimeField;
+    type K = UnivariateExtension<F>; 
+
+    const KAPPA: usize = K::LOG_DEGREE;
+    const SMALL_FIELD_LOG_N: usize = 12;
+    const PACKED_LOG_N: usize = SMALL_FIELD_LOG_N - KAPPA;
+
+    #[test]
+    fn test_packed_sum_and_unpacked_sum_are_related() {
+        let mut rng = StdRng::seed_from_u64(0);
+
+        // random packed mle
+        let packed_mle = 
+            (0..(1 << PACKED_LOG_N)).map(|_| K::random(&mut rng)).collect::<Vec<K>>();
+
+        // sum the packed mle
+        let packed_sum: K = packed_mle.iter().fold(K::ZERO, |sum, x| sum + *x);
+
+        // unpack sub field elements of the sum over the packed mle
+        let basis_decomposed_packed_sum: Vec<F> = 
+            UnivariateExtension::<F>::basis_decompose(packed_sum).collect();
+
+        // sum this decomposition
+        let sum_of_basis_decomposed_packed_sum: F = 
+            basis_decomposed_packed_sum.iter().fold(F::ZERO, |sum, x| sum + *x);
+
+        // unpack the packed mle into its associated small field mle
+        let small_field_mle: Vec<F> = unpack_mle(&packed_mle);
+
+        // sum the small field mle
+        let small_field_sum: F = small_field_mle.iter().fold(F::ZERO, |sum, x| sum + *x);
+
+        assert_eq!(
+            sum_of_basis_decomposed_packed_sum, 
+            small_field_sum
+        );
+    }
+
+    #[test]
+    fn constant_term_of_product_matches_dot_prod_with_negative_powers() {
+        let mut rng = StdRng::seed_from_u64(0);
+
+        // two univariate extension field elements
+        let a = K::random(&mut rng);
+        let b_positive_powers = K::random(&mut rng);
+    
+        // construct the version of b w/ negative powers
+        // b_0 + b_1 * x^-1 + b_2 * x^-2 + ... + b_15 * x^-15
+        //
+        // in the univariate extension field, all operations are modulo x^16 - 3
+        // which gives the identity x^16 = 3
+        //
+        // So for the negative powers,
+        //
+        // x^16 = 3
+        // (x^16)^-1 = 3^-1
+        // x^-16 = 3^-1
+        //
+        // x^-1 = x^(15 - 16) = x^15 * x^-16 = x^15 * 3^-1
+        // x^2 = x^(14 - 16) = x^14 * x^-16 = x^14 * 3^-1
+        // ...
+        // x^15 = x^(1 - 16) = x^1 * x^-16 = x^1 * 3^-1
+        //
+        // Or more generally,
+        // x^i = x^(-i mod 16) * 3^-1
+        let three_inv = (F::ONE + F::ONE + F::ONE).invert();
+    
+        let mut coeffs_neg = [F::ZERO; 1 << K::LOG_DEGREE]; // 16
+        coeffs_neg[0] = b_positive_powers.coeffs[0]; // Y^0 term unaffected
+        for i in 1..(1 << K::LOG_DEGREE) {
+            coeffs_neg[16 - i] = three_inv * b_positive_powers.coeffs[i];
+        }
+        let b_negative_powers = K::new(coeffs_neg);
+
+        // multiply the pos/neg power a b elements
+        let product = a * b_negative_powers;
+        let const_term = product.coeffs[0];
+
+        // compute the dot product of the basefield coeffs of a and b
+        let dot = inner_product(&a.coeffs.to_vec(), &b_positive_powers.coeffs.to_vec());
+    
+        assert_eq!(const_term, dot);
+    }
+}
