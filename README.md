@@ -28,14 +28,14 @@ IOPP:
 
 PCS:
 - [x] Basefold
-- [x] Ring Switched Basefold (FRI-Binius over $\mathbb{Z_{257^{16}}}$)
+- [x] FRI-Binius
 - [ ] Packed Basefold
 
 SNARK
 - [x] Speedy Spartan
     - [x] Preprocesor
     - [x] Basefold Backend
-    - [x] Ring Switched Basefold Backend
+    - [x] FRI-Binius Backend
     - [ ] Packed Basefold Backend
 
 - [ ] Packed Speedy Spartan
