@@ -37,6 +37,7 @@ mod tests {
     //
     // Or more generally,
     // x^i = x^(-i mod 16) * 3^-1
+    #[inline(always)]
     fn invert_univariate_extension_powers(x: K, inverse_binomial_modulus_constant_term: F) -> K {
         let mut coeffs = [F::ZERO; 1 << K::LOG_DEGREE]; 
         coeffs[0] = x.coeffs[0]; // Y^0 term unaffected
@@ -46,24 +47,31 @@ mod tests {
         K::new(coeffs)
     }
 
+    fn invert_powers_of_elements_in_mle_over_univariate_extension_field(
+        mle: &mut Vec<K>,
+        inverse_binomial_modulus_constant_term: F
+    ) {
+        for i in 0..mle.len() {
+            mle[i] = invert_univariate_extension_powers(mle[i], inverse_binomial_modulus_constant_term);
+        }
+    }
+
     #[test]
     fn test_packed_sum() {
         let mut rng = StdRng::seed_from_u64(0);
 
         let packed_mle_a = (0..(1 << PACKED_LOG_N)).map(|_| K::random(&mut rng)).collect::<Vec<K>>();
-        let packed_mle_b_positive_powers = (0..(1 << PACKED_LOG_N)).map(|_| K::random(&mut rng)).collect::<Vec<K>>();
+        let packed_mle_b = (0..(1 << PACKED_LOG_N)).map(|_| K::random(&mut rng)).collect::<Vec<K>>();
 
         let unpacked_mle_a = unpack_mle(&packed_mle_a);
-        let unpacked_mle_b_positive_powers = unpack_mle(&packed_mle_b_positive_powers);
+        let unpacked_mle_b_positive_powers = unpack_mle(&packed_mle_b);
 
         let sum_coeffs_positive_powers = inner_product(&unpacked_mle_a, &unpacked_mle_b_positive_powers);
 
         let three_inv = (F::ONE + F::ONE + F::ONE).invert();
-        let mut packed_mle_b_negative_powers = vec![K::ZERO; 1 << PACKED_LOG_N];
-        for i in 0..(1 << PACKED_LOG_N) {
-            packed_mle_b_negative_powers[i] = 
-                invert_univariate_extension_powers(packed_mle_b_positive_powers[i], three_inv);
-        }
+        let mut packed_mle_b_negative_powers = packed_mle_b.clone();
+        invert_powers_of_elements_in_mle_over_univariate_extension_field(
+            &mut packed_mle_b_negative_powers, three_inv);
 
         let packed_sum_negative_powers: K = inner_product(&packed_mle_a, &packed_mle_b_negative_powers);
         let constant_term_sum_negative_powers = packed_sum_negative_powers.coeffs[0];
