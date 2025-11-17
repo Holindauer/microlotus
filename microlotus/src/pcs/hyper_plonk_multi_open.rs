@@ -2,7 +2,8 @@ use crate::{
     field::field::Field,
     pcs::pcs::PCSProver,
     iopp::merkle_tree::MerkleTree,
-    core::utils::{tensor_expand, inner_product},
+    core::utils::{tensor_expand, inner_product, fold_mle_low_to_high, eq_r_eval, Error},
+    sumcheck::sumcheck::{check_round_msg_consistency_quadratic},
 };
 use std::marker::PhantomData;
 use rand::{rngs::StdRng, SeedableRng};
@@ -31,32 +32,56 @@ where
         debug_assert_eq!(eval_claims.len(), mles.len());
         debug_assert!(eval_claims.len().is_power_of_two());
 
-        let aggregate_mle = Self::aggregate_mles(&mles);
-
-        let n_mles = eval_claims.len();
-        let log_n_mles = n_mles.ilog2();
+        let num_mles = eval_claims.len();
+        let log_num_mles = num_mles.ilog2() as usize;
+        let log_size_mles = mles[0].len().ilog2() as usize;
 
         // this should be sampled from transcript
         let mut rng = StdRng::seed_from_u64(0u64);
-        let t = (0..log_n_mles).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
-
+        let t = (0..log_num_mles).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
         let eq_t = tensor_expand(&t);
         
         let mut s = F::ZERO;
-        for h_i in 0..n_mles {
+        for h_i in 0..num_mles {
             s += eq_t[h_i] * eval_claims[h_i];
         }
 
-
-        let mut sumcheck_claim = F::ZERO;
-        for i in 0..n_mles {
-            let eq_z_i = tensor_expand(&eval_points[i]);  
-            let f_i_at_z_i = inner_product(&eq_z_i, &mles[i]); 
-            sumcheck_claim += eq_t[i] * f_i_at_z_i;
+        // scale mles by eq_t and aggregate
+        let mut scaled_mles = mles.clone();
+        for i in 0..num_mles {
+            for coeff in &mut scaled_mles[i] {
+                *coeff *= eq_t[i]; 
+            }
         }
-        assert_eq!(sumcheck_claim, s); 
-        
 
+        // tensor expand each eval point
+        let eq_eval_points = (0..eval_points.len()).map(
+            |i| tensor_expand(&eval_points[i])).collect::<Vec<Vec<F>>>();
+
+        let aggregate_mle = Self::aggregate_mles(&scaled_mles);
+        let aggregate_eq = Self::aggregate_mles(&eq_eval_points);
+
+        let mut aggregate_mle_fold = aggregate_mle.clone();
+        let mut aggegate_eq_fold = aggregate_eq.clone();
+
+        let folding_challenges =  (0..(log_num_mles + log_size_mles)).map(
+            |_| F::random(&mut rng)).collect::<Vec<F>>();
+
+
+        let mut zerocheck_claim = s;
+        for i in 0..(log_num_mles + log_size_mles) {
+            println!("round {}", i);
+
+            let g = Self::execute(&aggregate_mle_fold, &aggegate_eq_fold).unwrap();
+            
+            // check consistency
+            zerocheck_claim = check_round_msg_consistency_quadratic(&g, zerocheck_claim, folding_challenges[i]);
+
+            fold_mle_low_to_high(&mut aggegate_eq_fold, folding_challenges[i]);
+            fold_mle_low_to_high(&mut aggregate_mle_fold, folding_challenges[i]);
+        }
+
+        // TODO opening check logic goes here...
 
         Self { _phantom: PhantomData }
     }
@@ -76,6 +101,36 @@ where
             }
         }
         r
+    }
+
+        
+    fn execute(mle: &[F], transparent_mle: &[F]) -> Result<Vec<F>, Error> {
+        
+        let cur_len = mle.len();
+        let n_half = cur_len >> 1;
+
+        let (mut g_at_0, mut g_at_1, mut g_at_2) = (F::ZERO, F::ZERO, F::ZERO);
+        let two = F::ONE + F::ONE;
+
+
+        for i in 0..n_half  {              
+            let a_lo = mle[i << 1];
+            let a_hi = mle[(i << 1) | 1];
+            let b_lo = transparent_mle[i << 1];
+            let b_hi = transparent_mle[(i << 1) | 1];
+
+            let da = a_hi - a_lo;
+            let db = b_hi - b_lo;
+
+            g_at_0 += a_lo * b_lo;
+            g_at_1 += a_hi * b_hi;
+
+            let a_two = a_lo + two * da;
+            let b_two = b_lo + two * db;
+            g_at_2 += a_two * b_two;
+        }
+
+        Ok(vec![g_at_0, g_at_1, g_at_2])
     }
 }
 
@@ -121,8 +176,6 @@ mod tests {
             mles,
             eval_points
         );
-
-
     }
 
     #[test]
