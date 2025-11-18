@@ -105,6 +105,9 @@ impl<SF: Field> ExtensionField<SF> for FermatTower<SF> {
     fn first_basis_element(&self) -> SF {
         self.coeffs[0]  
     }
+
+    // only for univariate extnesion fields
+    fn invert_univariate_extension_powers(_x: Self, _i: SF) -> Self { unimplemented!() }
 }
 
 impl<SF: Field> Neg for FermatTower<SF> {

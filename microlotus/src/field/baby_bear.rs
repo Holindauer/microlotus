@@ -120,6 +120,7 @@ impl ExtensionField<BabyBearField> for BabyBearField {
     fn basis_decompose(f: Self) -> impl Iterator<Item = BabyBearField> { vec![f].into_iter() }
     fn recombine_bases(bases: Vec<BabyBearField>) -> Self { bases[0] }
     fn first_basis_element(&self) -> BabyBearField { *self }
+    fn invert_univariate_extension_powers(_x: Self, _i: BabyBearField) -> Self { unimplemented!() }
 }
 
 #[cfg(test)]
