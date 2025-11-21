@@ -10,7 +10,7 @@ use microlotus::{
 #[derive(Parser, Debug)]
 #[command(author, version, about, long_about = None)]
 struct Args {
-    #[arg(short, long, default_value_t = 14)]
+    #[arg(short, long, default_value_t = 8)]
     log_n: usize,
     #[arg(short, long, default_value_t = 1)]
     inv_log_rate: usize,
@@ -67,7 +67,7 @@ fn main() {
     basefold_prover.setup_sumcheck(eval_claim, mle, eval_point_tensor);
     
     // prove
-    let _span = tracing::debug_span!("proof generation").entered();
+    let _span = tracing::debug_span!("prove").entered();
     basefold_prover.prove_non_interactive(&mut transcript).unwrap();
     drop(_span);
 
