@@ -1,16 +1,14 @@
 # Benchmarks 
 
-These benchmarks were collected on an Apple M4 Max with 48 GB of RAM as one-shot program executions using [tracing-profile](https://github.com/IrreducibleOSS/tracing-profile). 
+These benchmarks were collected on an Apple M4 Max with 48 GB of RAM as one-shot program executions using [tracing-profile (perfetto)](https://github.com/IrreducibleOSS/tracing-profile). 
 
-Note that tracing-profile incurrs some runtime overhead for highly instrumented programs. These benchmarks were collected with *--features profile* disabled. As such, the only instrumentation is for public API calls within each main function.
+Note that perfetto incurrs some runtime overhead for highly instrumented programs. These benchmarks were collected with *--features profile* disabled. As such, the only instrumentation is for public API calls within each main function.
 
-Also note, all times are exclusively for **single threaded** execution.
+Also note, all times are exclusively for **single threaded** execution. As well, all benchmarks use**random foldable codes**, and **fermat prime field towers** as invariant paremters.
 
 # PCS
 
-PCS benchmarks all use random foldable codes, and fermat prime field towers as invariant paremters.
-
-To re-execute these benchmarks, run the [examples/pcs/run.sh](pcs/run.sh).
+To re-execute pcs benchmarks, run the [examples/pcs/run.sh](pcs/run.sh).
 
 Invariant Parameters:
 - Fermat Tower Field (Degree 16 Extension)
@@ -32,7 +30,7 @@ Invariant Parameters:
 
 Circuits are arbitrary valid programs.
 
-To re-execute these benchmarks, run the [examples/snark/run.sh](snark/run.sh).
+To re-execute snark benchmarks, run the [examples/snark/run.sh](snark/run.sh).
 
 Note: if benchmarks are missing for certain parameter choices, it is likely that those parameter choices are currently infeasible due to memory bottlenecks. Generally, this impacts SNARK proofs with the Basefold PCS backend before FRI-Binius due to the reduced prover work load compared to Basefold. 
 
@@ -73,6 +71,3 @@ Note: if benchmarks are missing for certain parameter choices, it is likely that
 | SpeedySpartan | Basefold | 16 | 8 | 31430 | 205.10 | 14940 | 79.53 | 2100
 
 **Collected: November 26, 2025**.
-
-
-
