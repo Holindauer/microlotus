@@ -39,5 +39,13 @@ Circuits are arbitrary valid programs.
 | SpeedySpartan | Basefold | 8 | 1 | 797.09 | 0.563 | 256.40 |  2.52 | 265
 | SpeedySpartan | Basefold| 8 | 2 | 103.28 | 0.574 | 40.29 | 2.25 | 325
 | SpeedySpartan | Basefold| 8 | 4 | 54.03 | 0.637 | 30.21 | 3.30 | 468
-
-
+| SpeedySpartan | FRI-Binius | 12 | 1 | 15980 | 0.580 | 20010 | 1790 | 359
+| SpeedySpartan | FRI-Binius | 12 | 2 | 385.48 | 0.575 | 778.59 | 62.60 | 402
+| SpeedySpartan | FRI-Binius | 12 | 3 | 138.25 | 0.563 | 401.77 | 26.92 | 468
+| SpeedySpartan | FRI-Binius | 12 | 4 | 91.39 | 0.566 | 349.05 | 20.42 | 540
+| SpeedySpartan | FRI-Binius | 12 | 6 | 67.67 | 0.588 | 372.84 | 17.58 | 690
+| SpeedySpartan | Basefold | 12 | 1 | 316230 | 11.49 | 71760 | 216.74 | 510
+| SpeedySpartan | Basefold | 12 | 2 | 7490 | 11.27 | 2320 | 8.96 | 609
+| SpeedySpartan | Basefold | 12 | 3 | 2570 | 11.14 | 1000 | 9.16 | 731
+| SpeedySpartan | Basefold | 12 | 4 | 1630 | 11.34 | 752.53 | 9.39 | 858
+| SpeedySpartan | Basefold | 12 | 6 | 1180 | 11.13 | 684.40 | 10.92 | 1100 
