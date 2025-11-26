@@ -77,7 +77,7 @@ fn main() {
 
     // Preprocess/commit to circuit
     let mut preprocessed_circuit: PreprocessedCircuit<F, K, MT, Basefold<K, MT>, BatchedBasefold<K, MT>> = 
-        preprocess_circuit_basefold::<F, K, MT, Basefold<K, MT>, BatchedBasefold<K, MT>>(
+        preprocess_circuit_basefold::<F, K, MT, Basefold<K, MT>>(
             compiled_circuit.clone(), 
             args.inv_log_rate, 
             args.num_fri_queries, 

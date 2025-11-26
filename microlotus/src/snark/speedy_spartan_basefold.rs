@@ -192,7 +192,7 @@ mod tests {
         let encoding_scheme = RandomFoldableCode::new(max_fri_log_size, INV_LOG_RATE, RFC_SEED);
 
         let mut preprocessed_circuit: PreprocessedCircuit<F, K, MT, Basefold<K, MT>, BatchedBasefold<K, MT>> = 
-            preprocess_circuit_basefold::<F, K, MT, Basefold<K, MT>, BatchedBasefold<K, MT>>(
+            preprocess_circuit_basefold::<F, K, MT, Basefold<K, MT>>(
                 circuit.clone(), INV_LOG_RATE, NUM_FRI_QUERIES, None, d, &encoding_scheme
             ).unwrap();
 

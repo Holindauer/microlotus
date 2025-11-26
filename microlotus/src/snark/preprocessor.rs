@@ -51,7 +51,7 @@ where
 /// generated the commitments. The prover recieves the transcript and pcs provers at the
 /// start of the online proof generation phase.
 #[allow(non_snake_case)]
-pub fn preprocess_circuit_basefold<'a, F, K, MT, PCS, BatchedPCS>(
+pub fn preprocess_circuit_basefold<'a, F, K, MT, PCS>(
     circuit: Circuit<F, K>,
     inv_log_rate: usize,
     num_fri_queries: usize,

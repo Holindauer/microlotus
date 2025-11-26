@@ -77,8 +77,8 @@ path = "benches/fri.rs"
 harness = false
 
 [[example]]
-name = "ring_switched_basefold"
-path = "examples/pcs/ring_switched_basefold.rs"
+name = "fri_binius"
+path = "examples/pcs/fri_binius.rs"
 
 [[example]]
 name = "basefold"

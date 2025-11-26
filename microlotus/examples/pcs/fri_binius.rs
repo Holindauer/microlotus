@@ -16,7 +16,7 @@ struct Args {
     inv_log_rate: usize,
     #[arg(short, long, default_value_t = 10)]
     num_fri_queries: usize,
-    #[arg(short, long, default_value = "pcs_proof.bin")]
+    #[arg(short, long, default_value = "fri_binius_proof.bin")]
     proof_file: String,
 }
 

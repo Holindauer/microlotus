@@ -4,14 +4,17 @@ use microlotus::{
     iopp::{random_foldable_code::RandomFoldableCode, merkle_tree::MerkleTreeKeccak,},
     snark::{
         speedy_spartan::SpeedySpartanProver, 
+        speedy_spartan_basefold::SpeedySpartanBasefold,
         speedy_spartan_fri_binius::SpeedySpartanFRIBinius, 
-        preprocessor::{preprocess_circuit_fri_binius, PreprocessedCircuit}, 
+        preprocessor::{preprocess_circuit_fri_binius, preprocess_circuit_basefold, PreprocessedCircuit}, 
     },
     compiler::circuit::{Circuit, example_circuit_log_k_valid},
     pcs::{
         ring_switching::{lift_unpacked_mle_coeffs, pack_mle}, 
         fri_binius::FRIBinius, 
+        basefold::Basefold,
         batched_fri_binius::BatchedFRIBinius,
+        batched_basefold::BatchedBasefold
     }
 };
 
@@ -22,8 +25,14 @@ struct Args {
     inv_log_rate: usize,
     #[arg(long, default_value_t = 10)]
     num_fri_queries: usize,
-    #[arg(long, default_value = "speedy_spartan_ring_switch_basefold_proof.bin")]
+    #[arg(long, default_value = "snark_proof.bin")]
     proof_file: String,
+    #[arg(long, default_value_t = 3)]
+    shout_d: usize,
+    #[arg(long, default_value_t = 9)]
+    log_n_gates: usize,
+    #[arg(long, default_value = "fri_binius")] // or "basefold"
+    pcs_backend: String
 }
 
 type F = FermatPrimeField;
@@ -32,14 +41,12 @@ type MT = MerkleTreeKeccak;
 
 const RFC_SEED: u64 = 0;
 
-fn main() {
-    let args = Args::parse();
-
-    let d = 3;
-
+fn prove_and_verify_fri_binius(args: Args) {
     let _guard = tracing_profile::init_tracing().unwrap();
 
-    let compiled_circuit: Circuit<F, K> = example_circuit_log_k_valid::<F, K>(9);
+    println!("speedy spartan w/ fri-binius pcs, shout_d={}, log_n_gates={}", args.shout_d, args.log_n_gates);
+
+    let compiled_circuit: Circuit<F, K> = example_circuit_log_k_valid::<F, K>(args.log_n_gates);
 
     // Calculate the packed dimensions for address poly
     let addr_flattened_len = compiled_circuit.A.len() * compiled_circuit.A[0].len(); 
@@ -61,7 +68,7 @@ fn main() {
             args.inv_log_rate, 
             args.num_fri_queries, 
             address_fri_folding_arities.clone(),
-            d,
+            args.shout_d,
             &encoding_scheme
         ).unwrap();
     drop(_span);
@@ -82,7 +89,7 @@ fn main() {
     // Prove
     let _span = tracing::debug_span!("proof gen").entered();
     let mut verifier_transcript = 
-    SpeedySpartanFRIBinius::<F, K, MT, FRIBinius<F, K, MT>, BatchedFRIBinius<F, K, MT>>::prove_non_interactive(
+        SpeedySpartanFRIBinius::<F, K, MT, FRIBinius<F, K, MT>, BatchedFRIBinius<F, K, MT>>::prove_non_interactive(
             preprocessed_circuit.clone(),
             &witness_lifted,
             prover.fri_binius_witness,
@@ -90,7 +97,11 @@ fn main() {
     drop(_span);
 
     // save proof to file
-    verifier_transcript.save_proof(&args.proof_file).unwrap();
+    let proof_fname = format!(
+        "snark_shout_d_{}_log_n_gates_{}_fri_binius_proof.bin", 
+        args.shout_d, args.log_n_gates
+    );
+    verifier_transcript.save_proof(&proof_fname).unwrap();
 
     // Verify
     let _span = tracing::debug_span!("verify").entered();
@@ -102,4 +113,85 @@ fn main() {
         &encoding_scheme,
     ).unwrap();
     drop(_span);
+}
+
+fn prove_and_verify_basefold(args: Args) {
+    let _guard = tracing_profile::init_tracing().unwrap();
+
+    println!("speedy spartan w/ basefold pcs, shout_d={}, log_n_gates={}", args.shout_d, args.log_n_gates);
+
+    let compiled_circuit: Circuit<F, K> = example_circuit_log_k_valid::<F, K>(args.log_n_gates);
+
+    // Calculate the packed dimensions for address poly
+    let addr_log_n = (compiled_circuit.A.len() * compiled_circuit.A[0].len()).ilog2() as usize; 
+
+    let witness_lifted = lift_unpacked_mle_coeffs(&compiled_circuit.z);
+
+    let witness_fri_folding_arities = None;
+    let address_fri_folding_arities = None;
+
+    let encoding_scheme = RandomFoldableCode::new(addr_log_n, args.inv_log_rate, RFC_SEED);
+
+    let _span = tracing::debug_span!("preprocess").entered();
+    let mut preprocessed_circuit: PreprocessedCircuit<F, K, MT, Basefold<K, MT>, BatchedBasefold<K, MT>> = 
+        preprocess_circuit_basefold::<F, K, MT, Basefold<K, MT>>(
+            compiled_circuit.clone(), 
+            args.inv_log_rate, 
+            args.num_fri_queries, 
+            address_fri_folding_arities.clone(),
+            args.shout_d,
+            &encoding_scheme
+        ).unwrap();
+    drop(_span);
+
+    // Commit to witness
+    let _span = tracing::debug_span!("commit").entered();
+    let prover = 
+        SpeedySpartanBasefold::<F, K, MT, Basefold<K, MT>, BatchedBasefold<K, MT>>::commit(
+            witness_lifted.clone(),
+            args.inv_log_rate, 
+            &encoding_scheme,
+            &mut preprocessed_circuit.transcript,
+            args.num_fri_queries,
+            witness_fri_folding_arities.clone()
+        );
+    drop(_span);
+
+    // Prove
+    let _span = tracing::debug_span!("proof gen").entered();
+    let mut verifier_transcript = 
+        SpeedySpartanBasefold::<F, K, MT, Basefold<K, MT>, BatchedBasefold<K, MT>>::prove_non_interactive(
+            preprocessed_circuit.clone(),
+            &witness_lifted,
+            prover.basefold_witness,
+        ).unwrap();
+    drop(_span);
+
+    // save proof to file
+    let proof_fname = format!(
+        "snark_shout_d_{}_log_n_gates_{}_basefold_proof.bin", 
+        args.shout_d, args.log_n_gates
+    );
+    verifier_transcript.save_proof(&proof_fname).unwrap();
+
+    // Verify
+    let _span = tracing::debug_span!("verify").entered();
+    SpeedySpartanBasefold::<F, K, MT, Basefold<K, MT>, BatchedBasefold<K, MT>>::verify_non_interactive(
+        preprocessed_circuit,
+        &mut verifier_transcript, 
+        args.num_fri_queries, 
+        witness_fri_folding_arities,
+        &encoding_scheme,
+    ).unwrap();
+    drop(_span);
+}
+
+fn main() {
+    let args = Args::parse();
+    let pcs_backend: &str = &args.pcs_backend;
+    match pcs_backend {
+        "fri_binius" => prove_and_verify_fri_binius(args),
+        "basefold" => prove_and_verify_basefold(args),
+        _ => panic!(),
+    }
 }
