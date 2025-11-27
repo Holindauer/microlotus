@@ -86,23 +86,23 @@ path = "examples/pcs/basefold.rs"
 
 [[example]]
 name = "zerocheck_basefold"
-path = "examples/zerocheck/zerocheck_basefold.rs"
+path = "examples/sumcheck/zerocheck_basefold.rs"
 
 [[example]]
 name = "zerocheck_ring_switch_pcs"
-path = "examples/zerocheck/zerocheck_ring_switch_pcs.rs"
+path = "examples/sumcheck/zerocheck_ring_switch_pcs.rs"
 
 [[example]]
 name = "interleaved_zerocheck_fri"
-path = "examples/zerocheck/interleaved_zerocheck_fri.rs"
+path = "examples/sumcheck/interleaved_zerocheck_fri.rs"
 
 [[example]]
 name = "interleaved_sumcheck_fri_linear"
-path = "examples/zerocheck/interleaved_sumcheck_fri_linear.rs"
+path = "examples/sumcheck/interleaved_sumcheck_fri_linear.rs"
 
 [[example]]
 name = "interleaved_zerocheck_fri_multilinear"
-path = "examples/zerocheck/interleaved_zerocheck_fri_multilinear.rs"
+path = "examples/sumcheck/interleaved_zerocheck_fri_multilinear.rs"
 
 [[example]]
 name = "swifft_snark_basefold"
