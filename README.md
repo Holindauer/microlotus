@@ -202,6 +202,8 @@ To re-execute sumcheck benchmarks, run the [examples/sumcheck/run.sh](microlotus
 | Packed Sumcheck | 20 | 296.96 | 0.0059 | 1830 | high to low | Fermat Univariate Extension
 | Packed Sumcheck | 20 | 299.20 | 0.0057 | 1850 | low to high | Fermat Univariate Extension
 
+**Collected: November 27, 2025**
+
 # Software Architecture
 
 Refer to the [ARCHITECTURE.md](ARCHITECTURE.md) for specifics.
