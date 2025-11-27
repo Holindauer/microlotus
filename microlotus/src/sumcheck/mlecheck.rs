@@ -22,17 +22,15 @@ impl<F: Field> MleCheckProver<F> {
         fold_direction: FoldDirection
     ) -> Self {
         profile!("MleCheckProver::new");
-        assert_eq!(mle.len(), transparent_mle.len());
+        debug_assert_eq!(mle.len(), transparent_mle.len());
 
         Self {mle, transparent_mle, fold_direction, claim, round: 0}
     }
     
     pub fn sum_composition(mle: &[F], transparent_mle: &[F]) -> F {
         profile!("MleCheckProver::sum_composition");
-        
-        (0..mle.len()).fold(F::ZERO, |sum, i| {
-            sum + mle[i] * transparent_mle[i]
-        })
+
+        (0..mle.len()).fold(F::ZERO, |sum, i| sum + mle[i] * transparent_mle[i])
     }
 }
 
@@ -112,9 +110,9 @@ impl<F: Field> SumcheckProver<F> for MleCheckProver<F> {
     
     fn finalize(self) -> Result<Vec<F>, Error> {
         profile!("MleCheckProver::finalize");
+        debug_assert_eq!(self.mle.len(), 1);
+        debug_assert_eq!(self.transparent_mle.len(), 1);
 
-        assert_eq!(self.mle.len(), 1);
-        assert_eq!(self.transparent_mle.len(), 1);
         Ok(vec![self.mle[0], self.transparent_mle[0]])
     }
 }

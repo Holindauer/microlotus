@@ -164,6 +164,20 @@ Note: if benchmarks are missing for certain parameter choices, it is likely that
 
 **Collected: November 26, 2025**.
 
+### Sumchecks
+
+| Protocol | Log N | Compute Sum (ms) | Prove (ms) | Folding Direction
+| -- | -- | -- | -- | -- | 
+| Bivariate MLE-Check | 8 | 3.14 | 19.51 | high to low
+| Bivariate MLE-Check | 12 | 40.42 | 257.68 | high to low
+| Bivariate MLE-Check | 16 | 615.71 | 4120 | high to low
+| Bivariate MLE-Check | 20 | 9810 | 65810 | high to low
+| Bivariate MLE-Check | 8 | 2.60 | 23.51 | low to high
+| Bivariate MLE-Check | 12 | 38.54 | 254.86 | low to high
+| Bivariate MLE-Check | 16 | 612.53 | 4100 | low to high
+| Bivariate MLE-Check | 20 | 9840 | 66080 | low to high
+
+
 # Software Architecture
 
 Refer to the [ARCHITECTURE.md](ARCHITECTURE.md) for specifics.
