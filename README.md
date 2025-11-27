@@ -191,16 +191,16 @@ To re-execute sumcheck benchmarks, run the [examples/sumcheck/run.sh](microlotus
 | Bivariate MLE-Check | 20 | | | high to low | Fermat Univariate Extension
 | Bivariate MLE-Check | 20 | | | low to high | Fermat Univariate Extension
 
-| Protocol | Log N | Compute Sum (ms) | Prove (ms) | Folding Direction | Field
-| -- | -- | -- | -- | -- | -- |
-| Packed Sumcheck | 8 | | | high to low | Fermat Univariate Extension
-| Packed Sumcheck | 8 | | | low to high | Fermat Univariate Extension
-| Packed Sumcheck | 12 | | | high to low | Fermat Univariate Extension
-| Packed Sumcheck | 12 | | | low to high | Fermat Univariate Extension
-| Packed Sumcheck | 16 | | | high to low | Fermat Univariate Extension
-| Packed Sumcheck | 16 | | | low to high | Fermat Univariate Extension
-| Packed Sumcheck | 20 | | | high to low | Fermat Univariate Extension
-| Packed Sumcheck | 20 | | | low to high | Fermat Univariate Extension
+| Protocol | Log N | Compute Sum (ms) | Relate Packed and Unpacked Claims (ms) | Prove (ms) | Folding Direction | Field
+| -- | -- | -- | -- | -- | -- | -- |
+| Packed Sumcheck | 8 | 0.164 | 0.0048 | 1.23 | high to low | Fermat Univariate Extension
+| Packed Sumcheck | 8 | 0161 | 0.0049 | 1.21 | low to high | Fermat Univariate Extension
+| Packed Sumcheck | 12 | 1.41 | 0.0040 | 11.52| high to low | Fermat Univariate Extension
+| Packed Sumcheck | 12 | 1.40 | 0.0043 | 11.41 | low to high | Fermat Univariate Extension
+| Packed Sumcheck | 16 | 20.83 | 0.0046 | 115.02 | high to low | Fermat Univariate Extension
+| Packed Sumcheck | 16 | 20.50 | 0.0036 | 115.66 | low to high | Fermat Univariate Extension
+| Packed Sumcheck | 20 | 296.96 | 0.0059 | 1830 | high to low | Fermat Univariate Extension
+| Packed Sumcheck | 20 | 299.20 | 0.0057 | 1850 | low to high | Fermat Univariate Extension
 
 # Software Architecture
 
