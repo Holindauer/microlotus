@@ -1,5 +1,5 @@
 use microlotus::{
-    field::{fermat::FermatPrimeField, fermat_tower::FermatTower, field::Field},
+    field::{fermat::FermatPrimeField, fermat_tower::FermatTower, field::Field, univariate_extension::UnivariateExtension},
     sumcheck::{mlecheck::MleCheckProver, sumcheck::{SumcheckProver, FoldDirection, check_round_msg_consistency_quadratic}},
     core::test_utils::random_mle,
 };
@@ -13,12 +13,11 @@ struct Args {
     log_n: usize,
     #[arg(long, default_value = "high_to_low")]
     fold_direction: String,
+    #[arg(long, default_value = "fermat_tower")]
+    field: String,
 }
 
-type K = FermatTower<FermatPrimeField>;
-
-fn main() {
-    let args = Args::parse();
+fn run_bivariate_mlecheck<F: Field>(args: Args) {
     println!("running bivariate mlecheck with {:?}", args);
 
     let mut rng = StdRng::seed_from_u64(0);
@@ -29,11 +28,11 @@ fn main() {
     let _guard = tracing_profile::init_tracing().unwrap();
 
     let _span = tracing::debug_span!("compute sum claim").entered();
-    let mut claim = MleCheckProver::<K>::sum_composition(&mle_a, &mle_b);
+    let mut claim = MleCheckProver::<F>::sum_composition(&mle_a, &mle_b);
     drop(_span);
 
     // in a non interactive proof, this would be sampled from the transcript
-    let challenges = (0..args.log_n).map(|_| K::random(&mut rng)).collect::<Vec<K>>();
+    let challenges = (0..args.log_n).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
 
     let fold_direction = match args.fold_direction.as_str() {
         "high_to_low" => FoldDirection::HighToLow,
@@ -57,4 +56,14 @@ fn main() {
     assert_eq!(final_claim, claim);
 
     drop(_span);
+}
+
+fn main() {
+    let args = Args::parse();
+
+    match args.field.as_str() {
+        "fermat_tower" => run_bivariate_mlecheck::<FermatTower<FermatPrimeField>>(args),
+        "univariate_extension" => run_bivariate_mlecheck::<UnivariateExtension<FermatPrimeField>>(args),
+        _ => panic!("Invalid field"),
+    }
 }

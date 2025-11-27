@@ -182,14 +182,14 @@ To re-execute sumcheck benchmarks, run the [examples/sumcheck/run.sh](microlotus
 
 | Protocol | Log N | Compute Sum (ms) | Prove (ms) | Folding Direction | Field
 | -- | -- | -- | -- | -- | -- |
-| Bivariate MLE-Check | 8 | | | high to low | Fermat Univariate Extension
-| Bivariate MLE-Check | 8 | | | low to high | Fermat Univariate Extension
-| Bivariate MLE-Check | 12 | | | high to low | Fermat Univariate Extension
-| Bivariate MLE-Check | 12 | | | low to high | Fermat Univariate Extension
-| Bivariate MLE-Check | 16 | | | high to low | Fermat Univariate Extension
-| Bivariate MLE-Check | 16 | | | low to high | Fermat Univariate Extension
-| Bivariate MLE-Check | 20 | | | high to low | Fermat Univariate Extension
-| Bivariate MLE-Check | 20 | | | low to high | Fermat Univariate Extension
+| Bivariate MLE-Check | 8 | 1.98 | 12.51 | high to low | Fermat Univariate Extension
+| Bivariate MLE-Check | 8 | 1.80 | 11.87 | low to high | Fermat Univariate Extension
+| Bivariate MLE-Check | 12 | 19.72 | 120.32| high to low | Fermat Univariate Extension
+| Bivariate MLE-Check | 12 | 18.64 | 119.69 | low to high | Fermat Univariate Extension
+| Bivariate MLE-Check | 16 | 288.44 | 1900 | high to low | Fermat Univariate Extension
+| Bivariate MLE-Check | 16 | 288.49 | 1950 | low to high | Fermat Univariate Extension
+| Bivariate MLE-Check | 20 | 4570  | 30680 | high to low | Fermat Univariate Extension
+| Bivariate MLE-Check | 20 | 4640 | 31010 | low to high | Fermat Univariate Extension
 
 | Protocol | Log N | Compute Sum (ms) | Relate Packed and Unpacked Claims (ms) | Prove (ms) | Folding Direction | Field
 | -- | -- | -- | -- | -- | -- | -- |
