@@ -166,17 +166,41 @@ Note: if benchmarks are missing for certain parameter choices, it is likely that
 
 ### Sumchecks
 
-| Protocol | Log N | Compute Sum (ms) | Prove (ms) | Folding Direction
-| -- | -- | -- | -- | -- | 
-| Bivariate MLE-Check | 8 | 3.14 | 19.51 | high to low
-| Bivariate MLE-Check | 12 | 40.42 | 257.68 | high to low
-| Bivariate MLE-Check | 16 | 615.71 | 4120 | high to low
-| Bivariate MLE-Check | 20 | 9810 | 65810 | high to low
-| Bivariate MLE-Check | 8 | 2.60 | 23.51 | low to high
-| Bivariate MLE-Check | 12 | 38.54 | 254.86 | low to high
-| Bivariate MLE-Check | 16 | 612.53 | 4100 | low to high
-| Bivariate MLE-Check | 20 | 9840 | 66080 | low to high
+To re-execute sumcheck benchmarks, run the [examples/sumcheck/run.sh](microlotus/examples/sumcheck/run.sh).
 
+
+| Protocol | Log N | Compute Sum (ms) | Prove (ms) | Folding Direction | Field
+| -- | -- | -- | -- | -- | --
+| Bivariate MLE-Check | 8 | 3.14 | 19.51 | high to low | Fermat Tower
+| Bivariate MLE-Check | 8 | 2.60 | 23.51 | low to high | Fermat Tower
+| Bivariate MLE-Check | 12 | 40.42 | 257.68 | high to low | Fermat Tower
+| Bivariate MLE-Check | 12 | 38.54 | 254.86 | low to high | Fermat Tower
+| Bivariate MLE-Check | 16 | 615.71 | 4120 | high to low | Fermat Tower
+| Bivariate MLE-Check | 16 | 612.53 | 4100 | low to high | Fermat Tower
+| Bivariate MLE-Check | 20 | 9810 | 65810 | high to low | Fermat Tower
+| Bivariate MLE-Check | 20 | 9840 | 66080 | low to high | Fermat Tower
+
+| Protocol | Log N | Compute Sum (ms) | Prove (ms) | Folding Direction | Field
+| -- | -- | -- | -- | -- | -- |
+| Bivariate MLE-Check | 8 | | | high to low | Fermat Univariate Extension
+| Bivariate MLE-Check | 8 | | | low to high | Fermat Univariate Extension
+| Bivariate MLE-Check | 12 | | | high to low | Fermat Univariate Extension
+| Bivariate MLE-Check | 12 | | | low to high | Fermat Univariate Extension
+| Bivariate MLE-Check | 16 | | | high to low | Fermat Univariate Extension
+| Bivariate MLE-Check | 16 | | | low to high | Fermat Univariate Extension
+| Bivariate MLE-Check | 20 | | | high to low | Fermat Univariate Extension
+| Bivariate MLE-Check | 20 | | | low to high | Fermat Univariate Extension
+
+| Protocol | Log N | Compute Sum (ms) | Prove (ms) | Folding Direction | Field
+| -- | -- | -- | -- | -- | -- |
+| Packed Sumcheck | 8 | | | high to low | Fermat Univariate Extension
+| Packed Sumcheck | 8 | | | low to high | Fermat Univariate Extension
+| Packed Sumcheck | 12 | | | high to low | Fermat Univariate Extension
+| Packed Sumcheck | 12 | | | low to high | Fermat Univariate Extension
+| Packed Sumcheck | 16 | | | high to low | Fermat Univariate Extension
+| Packed Sumcheck | 16 | | | low to high | Fermat Univariate Extension
+| Packed Sumcheck | 20 | | | high to low | Fermat Univariate Extension
+| Packed Sumcheck | 20 | | | low to high | Fermat Univariate Extension
 
 # Software Architecture
 

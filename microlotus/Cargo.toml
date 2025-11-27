@@ -100,6 +100,10 @@ path = "examples/snark/snark_example_circuit.rs"
 name = "bivariate_mlecheck"
 path = "examples/sumcheck/bivariate_mlecheck.rs"
 
+[[example]]
+name = "packed_sumcheck"
+path = "examples/sumcheck/packed_sumcheck.rs"
+
 # [[example]]
 # name = "zerocheck_basefold"
 # path = "examples/sumcheck/zerocheck_basefold.rs"
