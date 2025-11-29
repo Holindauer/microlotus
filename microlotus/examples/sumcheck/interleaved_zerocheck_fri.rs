@@ -17,8 +17,6 @@ struct Args {
     num_fri_queries: usize,
     #[arg(short, long, default_value_t = 1)]
     inv_log_rate: usize,
-    #[arg(short, long, default_value = "interleaved_zerocheck_fri_proof.bin")]
-    proof_file: String,
 }
 
 type MT = MerkleTreeKeccak;
@@ -30,10 +28,7 @@ const RFC_SEED: u64 = 0;
 
 fn main() {
     let args = Args::parse();
-    println!(
-        "interleaved zerocheck fri: MLE size: 2^{}, Inverse log rate: {}, num fri queries: {}", 
-        args.n_vars, args.inv_log_rate, args.num_fri_queries
-    );
+    println!("interleaved zerocheck fri with {:?}", args);
 
     let seed = 0u64;
     let mut rng = StdRng::seed_from_u64(0);
@@ -92,7 +87,9 @@ fn main() {
     let mut verifier_transcript = transcript.to_verifier();
 
     // write proof to a file
-    verifier_transcript.save_proof(&args.proof_file).unwrap();
+    verifier_transcript.save_proof(
+        &format!("interleaved_zerocheck_fri_{}_log_n.bin", args.n_vars)
+    ).unwrap();
 
     // verify
     let _span = tracing::debug_span!("verify").entered();

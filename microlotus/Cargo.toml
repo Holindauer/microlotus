@@ -104,6 +104,10 @@ path = "examples/sumcheck/bivariate_mlecheck.rs"
 name = "packed_sumcheck"
 path = "examples/sumcheck/packed_sumcheck.rs"
 
+[[example]]
+name = "interleaved_zerocheck_fri"
+path = "examples/sumcheck/interleaved_zerocheck_fri.rs"
+
 # [[example]]
 # name = "zerocheck_basefold"
 # path = "examples/sumcheck/zerocheck_basefold.rs"
@@ -112,9 +116,7 @@ path = "examples/sumcheck/packed_sumcheck.rs"
 # name = "zerocheck_ring_switch_pcs"
 # path = "examples/sumcheck/zerocheck_ring_switch_pcs.rs"
 # 
-# [[example]]
-# name = "interleaved_zerocheck_fri"
-# path = "examples/sumcheck/interleaved_zerocheck_fri.rs"
+
 # 
 # [[example]]
 # name = "interleaved_sumcheck_fri_linear"

@@ -164,10 +164,9 @@ Note: if benchmarks are missing for certain parameter choices, it is likely that
 
 **Collected: November 26, 2025**.
 
-### Sumchecks
+### Sumcheck
 
 To re-execute sumcheck benchmarks, run the [examples/sumcheck/run.sh](microlotus/examples/sumcheck/run.sh).
-
 
 | Protocol | Log N | Compute Sum (ms) | Prove (ms) | Folding Direction | Field
 | -- | -- | -- | -- | -- | --
@@ -203,6 +202,18 @@ To re-execute sumcheck benchmarks, run the [examples/sumcheck/run.sh](microlotus
 | Packed Sumcheck | 20 | 299.20 | 0.0057 | 1850 | low to high | Fermat Univariate Extension
 
 **Collected: November 27, 2025**
+
+Interleaved Zerocheck-FRI Params:
+- Inv Log Rate: 1
+- Num FRI Queries: 10 
+- Fermat Tower
+
+| Protocol | Log N | Commit (ms) | Prove (ms) | Verify (ms) | Proof Size (KB)
+| -- | -- | -- | -- | -- | -- |
+| Interleaved Zerocheck-FRI | 8 | 3.54 | 5.44 | 2.19 | 160 
+| Interleaved Zerocheck-FRI | 12 | 49.25 | 37.90 | 2.09 | 310 
+| Interleaved Zerocheck-FRI | 16 | 597.85 | 515.87 | 3.21 | 506
+| Interleaved Zerocheck-FRI | 20 | 11800 | 8420 | 4.30 | 748
 
 # Software Architecture
 
