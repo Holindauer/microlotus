@@ -85,26 +85,6 @@ name = "basefold"
 path = "examples/pcs/basefold.rs"
 
 [[example]]
-name = "zerocheck_basefold"
-path = "examples/zerocheck/zerocheck_basefold.rs"
-
-[[example]]
-name = "zerocheck_ring_switch_pcs"
-path = "examples/zerocheck/zerocheck_ring_switch_pcs.rs"
-
-[[example]]
-name = "interleaved_zerocheck_fri"
-path = "examples/zerocheck/interleaved_zerocheck_fri.rs"
-
-[[example]]
-name = "interleaved_sumcheck_fri_linear"
-path = "examples/zerocheck/interleaved_sumcheck_fri_linear.rs"
-
-[[example]]
-name = "interleaved_zerocheck_fri_multilinear"
-path = "examples/zerocheck/interleaved_zerocheck_fri_multilinear.rs"
-
-[[example]]
 name = "swifft_snark_basefold"
 path = "examples/snark/swifft_snark_basefold.rs"
 
@@ -115,3 +95,27 @@ path = "examples/snark/swifft_snark_fri_binius.rs"
 [[example]]
 name = "snark_example_circuit"
 path = "examples/snark/snark_example_circuit.rs"
+
+[[example]]
+name = "bivariate_mlecheck"
+path = "examples/sumcheck/bivariate_mlecheck.rs"
+
+[[example]]
+name = "packed_sumcheck"
+path = "examples/sumcheck/packed_sumcheck.rs"
+
+[[example]]
+name = "interleaved_zerocheck_fri"
+path = "examples/sumcheck/interleaved_zerocheck_fri.rs"
+
+[[example]]
+name = "zerocheck"
+path = "examples/sumcheck/zerocheck.rs"
+
+[[example]]
+name = "interleaved_sumcheck_fri_linear"
+path = "examples/sumcheck/interleaved_sumcheck_fri_linear.rs"
+
+[[example]]
+name = "interleaved_zerocheck_fri_multilinear"
+path = "examples/sumcheck/interleaved_zerocheck_fri_multilinear.rs"

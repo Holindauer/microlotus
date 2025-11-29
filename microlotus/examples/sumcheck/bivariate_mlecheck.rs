@@ -1,0 +1,69 @@
+use microlotus::{
+    field::{fermat::FermatPrimeField, fermat_tower::FermatTower, field::Field, univariate_extension::UnivariateExtension},
+    sumcheck::{mlecheck::MleCheckProver, sumcheck::{SumcheckProver, FoldDirection, check_round_msg_consistency_quadratic}},
+    core::test_utils::random_mle,
+};
+use clap::Parser;
+use rand::{rngs::StdRng, SeedableRng};
+
+#[derive(Parser, Debug)]
+#[command(author, version, about, long_about = None)]
+struct Args {
+    #[arg(long, default_value_t = 8)]
+    log_n: usize,
+    #[arg(long, default_value = "high_to_low")]
+    fold_direction: String,
+    #[arg(long, default_value = "fermat_tower")]
+    field: String,
+}
+
+fn run_bivariate_mlecheck<F: Field>(args: Args) {
+    println!("running bivariate mlecheck with {:?}", args);
+
+    let mut rng = StdRng::seed_from_u64(0);
+
+    let mle_a = random_mle(&mut rng, args.log_n);
+    let mle_b = random_mle(&mut rng, args.log_n);
+
+    let _guard = tracing_profile::init_tracing().unwrap();
+
+    let _span = tracing::debug_span!("compute sum claim").entered();
+    let mut claim = MleCheckProver::<F>::sum_composition(&mle_a, &mle_b);
+    drop(_span);
+
+    // in a non interactive proof, this would be sampled from the transcript
+    let challenges = (0..args.log_n).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
+
+    let fold_direction = match args.fold_direction.as_str() {
+        "high_to_low" => FoldDirection::HighToLow,
+        "low_to_high" => FoldDirection::LowToHigh,
+        _ => panic!("Invalid fold direction"),
+    };
+
+    let mut prover = MleCheckProver::new(mle_a, mle_b, claim, fold_direction);
+
+    let _span = tracing::debug_span!("prove").entered();
+    for round in 0..args.log_n {
+        let g = prover.execute().unwrap();
+        let next_claim = check_round_msg_consistency_quadratic(&g, claim, challenges[round]);
+        prover.fold(challenges[round]).unwrap();
+        claim = next_claim;
+    }
+
+    // final sumcheck check
+    let final_msg = prover.finalize().unwrap();
+    let final_claim = final_msg[0] * final_msg[1];
+    assert_eq!(final_claim, claim);
+
+    drop(_span);
+}
+
+fn main() {
+    let args = Args::parse();
+
+    match args.field.as_str() {
+        "fermat_tower" => run_bivariate_mlecheck::<FermatTower<FermatPrimeField>>(args),
+        "univariate_extension" => run_bivariate_mlecheck::<UnivariateExtension<FermatPrimeField>>(args),
+        _ => panic!("Invalid field"),
+    }
+}

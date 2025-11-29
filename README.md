@@ -164,6 +164,65 @@ Note: if benchmarks are missing for certain parameter choices, it is likely that
 
 **Collected: November 26, 2025**.
 
+### Sumcheck
+
+To re-execute sumcheck benchmarks, run the [examples/sumcheck/run.sh](microlotus/examples/sumcheck/run.sh).
+
+| Protocol | Log N | Compute Sum (ms) | Prove (ms) | Folding Direction | Field
+| -- | -- | -- | -- | -- | --
+| Bivariate MLE-Check | 8 | 3.14 | 19.51 | high to low | Fermat Tower
+| Bivariate MLE-Check | 8 | 2.60 | 23.51 | low to high | Fermat Tower
+| Bivariate MLE-Check | 12 | 40.42 | 257.68 | high to low | Fermat Tower
+| Bivariate MLE-Check | 12 | 38.54 | 254.86 | low to high | Fermat Tower
+| Bivariate MLE-Check | 16 | 615.71 | 4120 | high to low | Fermat Tower
+| Bivariate MLE-Check | 16 | 612.53 | 4100 | low to high | Fermat Tower
+| Bivariate MLE-Check | 20 | 9810 | 65810 | high to low | Fermat Tower
+| Bivariate MLE-Check | 20 | 9840 | 66080 | low to high | Fermat Tower
+
+| Protocol | Log N | Compute Sum (ms) | Prove (ms) | Folding Direction | Field
+| -- | -- | -- | -- | -- | -- |
+| Bivariate MLE-Check | 8 | 1.98 | 12.51 | high to low | Fermat Univariate Extension
+| Bivariate MLE-Check | 8 | 1.80 | 11.87 | low to high | Fermat Univariate Extension
+| Bivariate MLE-Check | 12 | 19.72 | 120.32| high to low | Fermat Univariate Extension
+| Bivariate MLE-Check | 12 | 18.64 | 119.69 | low to high | Fermat Univariate Extension
+| Bivariate MLE-Check | 16 | 288.44 | 1900 | high to low | Fermat Univariate Extension
+| Bivariate MLE-Check | 16 | 288.49 | 1950 | low to high | Fermat Univariate Extension
+| Bivariate MLE-Check | 20 | 4570  | 30680 | high to low | Fermat Univariate Extension
+| Bivariate MLE-Check | 20 | 4640 | 31010 | low to high | Fermat Univariate Extension
+
+| Protocol | Log N | Compute Sum (ms) | Relate Packed and Unpacked Claims (ms) | Prove (ms) | Folding Direction | Field
+| -- | -- | -- | -- | -- | -- | -- |
+| Packed Sumcheck | 8 | 0.164 | 0.0048 | 1.23 | high to low | Fermat Univariate Extension
+| Packed Sumcheck | 8 | 0161 | 0.0049 | 1.21 | low to high | Fermat Univariate Extension
+| Packed Sumcheck | 12 | 1.41 | 0.0040 | 11.52| high to low | Fermat Univariate Extension
+| Packed Sumcheck | 12 | 1.40 | 0.0043 | 11.41 | low to high | Fermat Univariate Extension
+| Packed Sumcheck | 16 | 20.83 | 0.0046 | 115.02 | high to low | Fermat Univariate Extension
+| Packed Sumcheck | 16 | 20.50 | 0.0036 | 115.66 | low to high | Fermat Univariate Extension
+| Packed Sumcheck | 20 | 296.96 | 0.0059 | 1830 | high to low | Fermat Univariate Extension
+| Packed Sumcheck | 20 | 299.20 | 0.0057 | 1850 | low to high | Fermat Univariate Extension
+
+**Collected: November 27, 2025**
+
+(Interleaved) Zerocheck-FRI Params:
+- Inv Log Rate: 1
+- Num FRI Queries: 10 
+- Fermat Tower
+
+| Protocol | Log N | Commit (ms) | Prove (ms) | Verify (ms) | Proof Size (KB)
+| -- | -- | -- | -- | -- | -- |
+| Interleaved Zerocheck-FRI | 8 | 3.54 | 5.44 | 2.19 | 160 
+| Interleaved Zerocheck-FRI | 12 | 49.25 | 37.90 | 2.09 | 310 
+| Interleaved Zerocheck-FRI | 16 | 597.85 | 515.87 | 3.21 | 506
+| Interleaved Zerocheck-FRI | 20 | 11800 | 8420 | 4.30 | 748
+
+| Protocol | Log N | Commit (ms) | Prove (ms) | Verify (ms) | Proof Size (KB)
+| -- | -- | -- | -- | -- | -- |
+| Zerocheck + FRI | 8 | 3.37 | 6.07 | 2.02 | 164
+| Zerocheck + FRI | 12 | 43.21 | 45.17 | 2.18 | 315
+| Zerocheck + FRI | 16 | 608.37 | 671.77 | 3.30 | 512
+| Zerocheck + FRI | 20 | 11950 | 10920 | 4.81 | 756
+
+
 # Software Architecture
 
 Refer to the [ARCHITECTURE.md](ARCHITECTURE.md) for specifics.

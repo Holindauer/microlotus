@@ -18,8 +18,6 @@ struct Args {
     num_fri_queries: usize,
     #[arg(short, long, default_value_t = 1)]
     inv_log_rate: usize,
-    #[arg(short, long, default_value = "zerocheck_basefold_proof.bin")]
-    proof_file: String,
 }
 
 type MT = MerkleTreeKeccak;
@@ -30,13 +28,9 @@ const FOLD_DIRECTION: FoldDirection = FoldDirection::HighToLow;
 const RFC_SEED: u64 = 0;
 
 fn main() {
-    let args = Args::parse();
-    println!(
-        "zerocheck with basefold: MLE size: 2^{}, Inverse log rate: {}, num fri queries: {}", 
-        args.n_vars, args.inv_log_rate, args.num_fri_queries
-    );
-
     let mut rng = StdRng::seed_from_u64(0u64);
+    let args = Args::parse();
+    println!("zerocheck w/ {:?}", args);
 
     // a * b - c = 0
     let a = random_mle::<F>(&mut rng, args.n_vars);
@@ -49,7 +43,6 @@ fn main() {
 
     // Sum the subfield composition
     let sum_composition = ZerocheckProver::<F, K>::sum_composition(&a, &b, &c);
-
     assert_eq!(sum_composition, F::ZERO);
 
     // zerocheck challenges over the extension field
@@ -65,68 +58,73 @@ fn main() {
     assert_eq!(sum_zerocheck_composition, K::ZERO);
 
     let mut transcript = ProverTranscript::<K>::new(0u64);
-
     let encoding_scheme = RandomFoldableCode::new(args.n_vars, args.inv_log_rate, RFC_SEED);
 
     // initialize tracing
     let _guard = tracing_profile::init_tracing().unwrap();
 
     // Create zerocheck prover
-    let _span = tracing::debug_span!("zerocheck init").entered();
-    let prover = ZerocheckProver::new(
+    let zerocheck_prover = ZerocheckProver::new(
         a_lifted.clone(), 
-        b_lifted.clone(), // ! TODO: Commit first? yes. Though, these clones are still necessary since zerocheck and basefold both need ownership to fold. This is an aspect of the sequential nature of the protocol.
+        b_lifted.clone(), 
         c_lifted.clone(), 
         eq_zerocheck_challenge, 
         FOLD_DIRECTION, 
         sum_zerocheck_composition
     );
-    drop(_span);
 
+    let mut basefold_a_prover = Basefold::<'_, K, MT>::new(args.n_vars, args.inv_log_rate, args.num_fri_queries, None);
+    let mut basefold_b_prover = Basefold::<'_, K, MT>::new(args.n_vars, args.inv_log_rate, args.num_fri_queries, None);
+    let mut basefold_c_prover = Basefold::<'_, K, MT>::new(args.n_vars, args.inv_log_rate, args.num_fri_queries, None);
+
+    let _span = tracing::debug_span!("commit").entered();
+    basefold_a_prover.commit(&a_lifted, &encoding_scheme, &mut transcript).unwrap();    
+    basefold_b_prover.commit(&b_lifted, &encoding_scheme, &mut transcript).unwrap();    
+    basefold_c_prover.commit(&c_lifted, &encoding_scheme, &mut transcript).unwrap();
+    drop(_span);
+    
     // Prove non-interactive zerocheck
-    let _span = tracing::debug_span!("zerocheck prove").entered();
+    let _span = tracing::debug_span!("prove").entered();
 
     // prove the zerocheck protocol, reducing to eval claims a(r), b(r), c(r)
     let (final_msg, mut fold_challenges) = 
-        prover.prove_non_interactive(&mut transcript).unwrap();
+        zerocheck_prover.prove_non_interactive(&mut transcript).unwrap();
 
     // because we folded high to low, we need to reverse the challenges
     fold_challenges.reverse();
     let eval_point_tensor = tensor_expand(&fold_challenges);
 
-    // prove a opening
-    let mut basefold_a_prover = Basefold::<'_, K, MT>::new(args.n_vars, args.inv_log_rate, args.num_fri_queries, None);
-    basefold_a_prover.commit(&a_lifted, &encoding_scheme, &mut transcript).unwrap();    
+    // prove openings
     basefold_a_prover.setup_sumcheck(final_msg[0], a_lifted, eval_point_tensor.clone());
-    basefold_a_prover.prove_non_interactive(&mut transcript).unwrap();
-
-    // prove b opening
-    let mut basefold_b_prover = Basefold::<'_, K, MT>::new(args.n_vars, args.inv_log_rate, args.num_fri_queries, None);
-    basefold_b_prover.commit(&b_lifted, &encoding_scheme, &mut transcript).unwrap();
     basefold_b_prover.setup_sumcheck(final_msg[1], b_lifted, eval_point_tensor.clone());
-    basefold_b_prover.prove_non_interactive(&mut transcript).unwrap();
-
-    // prove c opening
-    let mut basefold_c_prover = Basefold::<'_, K, MT>::new(args.n_vars, args.inv_log_rate, args.num_fri_queries, None);
-    basefold_c_prover.commit(&c_lifted, &encoding_scheme, &mut transcript).unwrap();
     basefold_c_prover.setup_sumcheck(final_msg[2], c_lifted, eval_point_tensor.clone());
+
+    basefold_a_prover.prove_non_interactive(&mut transcript).unwrap();
+    basefold_b_prover.prove_non_interactive(&mut transcript).unwrap();
     basefold_c_prover.prove_non_interactive(&mut transcript).unwrap();
+
     drop(_span);
 
     let mut verifier_transcript = transcript.to_verifier();
 
     // Save the proof to a file
-    verifier_transcript.save_proof(&args.proof_file).unwrap();
+    verifier_transcript.save_proof(
+        &format!("zerocheck_{}_log_n.bin", args.n_vars)
+    ).unwrap();
 
     // verify zerocheck
-    let _span = tracing::debug_span!("zerocheck verify").entered();
+    let _span = tracing::debug_span!("verify").entered();
+
+    // read commitments to a,b,c
+    let a_commit = Basefold::<K, MT>::read_commitment(&mut verifier_transcript).unwrap();
+    let b_commit = Basefold::<K, MT>::read_commitment(&mut verifier_transcript).unwrap();
+    let c_commit = Basefold::<K, MT>::read_commitment(&mut verifier_transcript).unwrap();
 
     // verify the zerocheck protocol
     let (verified_final_msg, mut verified_zerocheck_fold_challenges) = 
         verify_zerocheck_non_interactive_proof(&mut verifier_transcript, args.n_vars).unwrap();
 
     // verify each basefold proof of the sumcheck reduction
-    let a_commitment = Basefold::<K, MT>::read_commitment(&mut verifier_transcript).unwrap();
     let (fri_final_oracle_a, sumcheck_final_claim_a, mut basefold_challenges_a) = verify_basefold_non_interactive_proof(
         verified_final_msg[0], 
         args.n_vars, 
@@ -134,10 +132,9 @@ fn main() {
         None,
         &encoding_scheme, 
         &mut verifier_transcript,
-        a_commitment,
+        a_commit,
     );
 
-    let b_commitment = Basefold::<K, MT>::read_commitment(&mut verifier_transcript).unwrap();
     let (fri_final_oracle_b, sumcheck_final_claim_b, mut basefold_challenges_b) = verify_basefold_non_interactive_proof(
         verified_final_msg[1], 
         args.n_vars, 
@@ -145,10 +142,9 @@ fn main() {
         None,
         &encoding_scheme, 
         &mut verifier_transcript,
-        b_commitment,
+        b_commit,
     );
 
-    let c_commitment = Basefold::<K, MT>::read_commitment(&mut verifier_transcript).unwrap();
     let (fri_final_oracle_c, sumcheck_final_claim_c, mut basefold_challenges_c) = verify_basefold_non_interactive_proof(
         verified_final_msg[2], 
         args.n_vars, 
@@ -156,7 +152,7 @@ fn main() {
         None,
         &encoding_scheme, 
         &mut verifier_transcript,
-        c_commitment,
+        c_commit,
     );
 
     // because we folded high to low, we need to reverse the challenges
