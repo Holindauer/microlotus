@@ -11,7 +11,7 @@ use crate::{
         fri::{FRI, FRIProver, verify_fri_queries},
         merkle_tree::{MerkleTree, KeccakDigest},
     },
-    sumcheck::bivariate_mlecheck::MleCheckProver,
+    sumcheck::bivariate_mlecheck::BivariateMLECheckProver,
 };
 use std::marker::PhantomData;
 
@@ -31,7 +31,7 @@ where
 {
     pub fold_direction: FoldDirection,
     pub fri: FRI<'a, K, MT>,
-    pub mlecheck_prover: MleCheckProver<K>,
+    pub mlecheck_prover: BivariateMLECheckProver<K>,
     claim: K,
     num_fri_queries: usize,
     log_n: usize,
@@ -72,7 +72,7 @@ where
         fri.commit(&r, transcript).unwrap();
 
         // setup mle check prover for sumcheck over p(x) * q(x)
-        let mlecheck_prover = MleCheckProver::new(
+        let mlecheck_prover = BivariateMLECheckProver::new(
             p, q, claim, fold_direction);
 
         Self { fold_direction, fri, mlecheck_prover, claim, log_n, num_fri_queries, _phantom: PhantomData }

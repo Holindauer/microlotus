@@ -1,7 +1,7 @@
 use crate::{
     field::field::Field,
     sumcheck::sumcheck::{FoldDirection, SumcheckProver, check_round_msg_consistency_quadratic},
-    sumcheck::bivariate_mlecheck::MleCheckProver,
+    sumcheck::bivariate_mlecheck::BivariateMLECheckProver,
     core::{transcript::{ProverTranscript, VerifierTranscript}, utils::Error},
     iopp::{fri::{FRIProver, FRI, verify_fri_queries}, random_foldable_code::RandomFoldableCode, merkle_tree::{MerkleTree, KeccakDigest}},
     pcs::pcs::PCSProver,
@@ -31,7 +31,7 @@ pub struct Basefold<'a, F: Field, MT: MerkleTree> {
     fri_folding_arities: Option<Vec<usize>>,
     eval_claim: Option<F>,
     fri: Option<FRI<'a, F, MT>>,
-    sumcheck: Option<MleCheckProver<F>>,
+    sumcheck: Option<BivariateMLECheckProver<F>>,
 }
     
 impl<'a, F: Field, MT: MerkleTree> Basefold<'a, F, MT> {
@@ -73,7 +73,7 @@ impl<'a, F: Field, MT: MerkleTree>PCSProver<'a, F, MT> for Basefold<'a, F, MT> {
         assert!(self.sumcheck.is_none(), "sumcheck already initialized");
         
         self.eval_claim = Some(eval_claim);
-        self.sumcheck = Some(MleCheckProver::new(mle, transparent_mle, eval_claim, FoldDirection::HighToLow));
+        self.sumcheck = Some(BivariateMLECheckProver::new(mle, transparent_mle, eval_claim, FoldDirection::HighToLow));
     }
 
     // not implemented for basefold
