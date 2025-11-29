@@ -203,7 +203,7 @@ To re-execute sumcheck benchmarks, run the [examples/sumcheck/run.sh](microlotus
 
 **Collected: November 27, 2025**
 
-Interleaved Zerocheck-FRI Params:
+(Interleaved) Zerocheck-FRI Params:
 - Inv Log Rate: 1
 - Num FRI Queries: 10 
 - Fermat Tower
@@ -214,6 +214,14 @@ Interleaved Zerocheck-FRI Params:
 | Interleaved Zerocheck-FRI | 12 | 49.25 | 37.90 | 2.09 | 310 
 | Interleaved Zerocheck-FRI | 16 | 597.85 | 515.87 | 3.21 | 506
 | Interleaved Zerocheck-FRI | 20 | 11800 | 8420 | 4.30 | 748
+
+| Protocol | Log N | Commit (ms) | Prove (ms) | Verify (ms) | Proof Size (KB)
+| -- | -- | -- | -- | -- | -- |
+| Zerocheck + FRI | 8 | 3.37 | 6.07 | 2.02 | 164
+| Zerocheck + FRI | 12 | 43.21 | 45.17 | 2.18 | 315
+| Zerocheck + FRI | 16 | 608.37 | 671.77 | 3.30 | 512
+| Zerocheck + FRI | 20 | 11950 | 10920 | 4.81 | 756
+
 
 # Software Architecture
 

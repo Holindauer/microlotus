@@ -40,5 +40,15 @@ RUSTFLAGS="-C target-cpu=native" cargo run --example interleaved_zerocheck_fri -
 RUSTFLAGS="-C target-cpu=native" cargo run --example interleaved_zerocheck_fri --release  -- --n-vars 16 --inv-log-rate 1 --num-fri-queries 10
 RUSTFLAGS="-C target-cpu=native" cargo run --example interleaved_zerocheck_fri --release  -- --n-vars 20 --inv-log-rate 1 --num-fri-queries 10
 
+# zerocheck + basefold, log_n=8,12,16,20 inv_log_rate=1, num_fri_queries=10
+RUSTFLAGS="-C target-cpu=native" cargo run --example zerocheck --release -- --n-vars 8 --inv-log-rate 1 --num-fri-queries 10
+RUSTFLAGS="-C target-cpu=native" cargo run --example zerocheck --release -- --n-vars 12 --inv-log-rate 1 --num-fri-queries 10
+RUSTFLAGS="-C target-cpu=native" cargo run --example zerocheck --release -- --n-vars 16 --inv-log-rate 1 --num-fri-queries 10
+RUSTFLAGS="-C target-cpu=native" cargo run --example zerocheck --release -- --n-vars 20 --inv-log-rate 1 --num-fri-queries 10
+
+echo 
+echo "Proof sizes:"
+ls -lh *.bin
+
 rm *.perfetto-trace
-# rm *.bin 
+rm *.bin 
