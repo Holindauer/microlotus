@@ -1,7 +1,7 @@
 use crate::{
     field::{extension_field::ExtensionField, field::Field},
     core::utils::{inner_product, Error},
-    sumcheck::{mlecheck::MleCheckProver, sumcheck::{FoldDirection, SumcheckProver}},
+    sumcheck::{bivariate_mlecheck::MleCheckProver, sumcheck::{FoldDirection, SumcheckProver}},
 };
 use std::marker::PhantomData;
 

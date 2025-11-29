@@ -1,7 +1,7 @@
 use crate::{
     field::field::Field,
     sumcheck::sumcheck::{FoldDirection, SumcheckProver, check_round_msg_consistency_quadratic},
-    sumcheck::mlecheck::MleCheckProver,
+    sumcheck::bivariate_mlecheck::MleCheckProver,
     core::{transcript::{ProverTranscript, VerifierTranscript}, utils::Error},
     iopp::{
         batched_fri::{BatchedFRI, BatchedFRIProver, verify_batched_fri_queries},

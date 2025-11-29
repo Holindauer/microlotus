@@ -64,7 +64,7 @@ where
         let zerocheck_prover = ZerocheckProver::new(
             a, b, c, eq_zerocheck_challenge, fold_direction, K::ZERO);
         
-        Self { fold_direction, zerocheck_prover,fri_a,fri_b, fri_c, log_n, num_fri_queries }
+        Self { fold_direction, zerocheck_prover,fri_a, fri_b, fri_c, log_n, num_fri_queries }
     }
     
     pub fn sum_composition(a: &[F], b: &[F], c: &[F]) -> F {

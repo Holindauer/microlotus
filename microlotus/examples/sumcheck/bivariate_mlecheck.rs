@@ -1,6 +1,6 @@
 use microlotus::{
     field::{fermat::FermatPrimeField, fermat_tower::FermatTower, field::Field, univariate_extension::UnivariateExtension},
-    sumcheck::{mlecheck::MleCheckProver, sumcheck::{SumcheckProver, FoldDirection, check_round_msg_consistency_quadratic}},
+    sumcheck::{bivariate_mlecheck::MleCheckProver, sumcheck::{SumcheckProver, FoldDirection, check_round_msg_consistency_quadratic}},
     core::test_utils::random_mle,
 };
 use clap::Parser;

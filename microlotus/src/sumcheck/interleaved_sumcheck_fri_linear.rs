@@ -11,7 +11,7 @@ use crate::{
         fri::{FRI, FRIProver, verify_fri_queries},
         merkle_tree::{MerkleTree, KeccakDigest},
     },
-    sumcheck::mlecheck::MleCheckProver,
+    sumcheck::bivariate_mlecheck::MleCheckProver,
 };
 use std::marker::PhantomData;
 
