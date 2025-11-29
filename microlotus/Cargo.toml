@@ -112,10 +112,10 @@ path = "examples/sumcheck/interleaved_zerocheck_fri.rs"
 name = "zerocheck"
 path = "examples/sumcheck/zerocheck.rs"
 
-# [[example]]
-# name = "interleaved_sumcheck_fri_linear"
-# path = "examples/sumcheck/interleaved_sumcheck_fri_linear.rs"
-# 
-# [[example]]
-# name = "interleaved_zerocheck_fri_multilinear"
-# path = "examples/sumcheck/interleaved_zerocheck_fri_multilinear.rs"
+[[example]]
+name = "interleaved_sumcheck_fri_linear"
+path = "examples/sumcheck/interleaved_sumcheck_fri_linear.rs"
+
+[[example]]
+name = "interleaved_zerocheck_fri_multilinear"
+path = "examples/sumcheck/interleaved_zerocheck_fri_multilinear.rs"
