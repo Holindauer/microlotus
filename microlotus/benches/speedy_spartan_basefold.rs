@@ -74,7 +74,7 @@ fn bench_speedy_spartan_basefold_prove(c: &mut Criterion, circuit: Circuit<F, K>
     
     c.bench_function(&format!("speedy_spartan_basefold_prove_{}_d{}", name, d), |b| {
         b.iter(|| {
-            SpeedySpartanBasefold::<F, K, MT, Basefold<K, MT>>::prove_non_interactive(
+            SpeedySpartanBasefold::<F, K, MT, Basefold<K, MT>>::prove(
                 preprocessed_circuit.clone(),
                 &lifted_witness,
                 prover.basefold_witness.clone(),
@@ -109,13 +109,13 @@ fn bench_speedy_spartan_basefold_verify(c: &mut Criterion, circuit: Circuit<F, K
                 None
             );
             
-            let mut verifier_transcript = SpeedySpartanBasefold::<F, K, MT, Basefold<K, MT>>::prove_non_interactive(
+            let mut verifier_transcript = SpeedySpartanBasefold::<F, K, MT, Basefold<K, MT>>::prove(
                 preprocessed_circuit_clone.clone(),
                 &lifted_witness,
                 prover.basefold_witness,
             ).unwrap();
             
-            SpeedySpartanBasefold::<F, K, MT, Basefold<K, MT>>::verify_non_interactive(
+            SpeedySpartanBasefold::<F, K, MT, Basefold<K, MT>>::verify(
                 preprocessed_circuit_clone,
                 &mut verifier_transcript,
                 NUM_FRI_QUERIES,

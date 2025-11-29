@@ -90,8 +90,8 @@ impl <F: Field> ShoutReadCheck<F> {
     }
 
     /// prove SHOUT w/ general d
-    pub fn prove_non_interactive(mut self, transcript: &mut ProverTranscript<F>) -> Result<(F, Vec<F>, Vec<F>), Error> {
-        profile!("ShoutReadCheckGeneralD::prove_non_interactive");
+    pub fn prove(mut self, transcript: &mut ProverTranscript<F>) -> Result<(F, Vec<F>, Vec<F>), Error> {
+        profile!("ShoutReadCheckGeneralD::prove");
 
         let bits_per_chunk = self.log_k / self.d;
        
@@ -156,8 +156,8 @@ impl <F: Field> ShoutReadCheck<F> {
     }
 
     // Verifies the provers sumcheck proof. Openings must be proven on top of this to verify the sumcheck reduction.
-    pub fn verify_non_interactive(eval_claim: F, log_k: usize, log_t: usize, transcript: &mut VerifierTranscript<F>) -> Result<(F, Vec<F>, Vec<F>), Error> {
-        profile!("ShoutReadCheckGeneralD::verify_non_interactive");
+    pub fn verify(eval_claim: F, log_k: usize, log_t: usize, transcript: &mut VerifierTranscript<F>) -> Result<(F, Vec<F>, Vec<F>), Error> {
+        profile!("ShoutReadCheckGeneralD::verify");
         
         let mut r_address = Vec::with_capacity(log_k);
         let mut r_cycle_prime = Vec::with_capacity(log_t);
@@ -339,8 +339,7 @@ mod tests {
         let mut prover_transcript = ProverTranscript::<F>::new(0u64);
         let prover = ShoutReadCheck::new(val.clone(), addr_M_d.clone(), indices, vM, r_cycle.clone(), log_k, log_t, d);
 
-        let (claim, r_address, r_cycle_prime) = 
-            prover.prove_non_interactive(&mut prover_transcript).unwrap();
+        let (claim, r_address, r_cycle_prime) = prover.prove(&mut prover_transcript).unwrap();
 
         // Verify openings
         let eq_r_address = tensor_expand(&r_address);

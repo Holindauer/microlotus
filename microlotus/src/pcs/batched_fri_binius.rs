@@ -125,8 +125,8 @@ where
     /// prove ring switched pcs non-interactively. Assumes commitment has already been made
     /// and is stored within the transcript as the first message.
     /// consumes the pcs prover object, returns a verifier transcript
-    fn prove_non_interactive(mut self, transcript: &mut ProverTranscript<K>) -> Result<(), Error> {
-        profile!("RingSwitchedPCS::prove_non_interactive");
+    fn prove(mut self, transcript: &mut ProverTranscript<K>) -> Result<(), Error> {
+        profile!("RingSwitchedPCS::prove");
 
         let eval_claims = self.eval_claims.take().unwrap();
         let eval_point = self.eval_point.take().unwrap();
@@ -172,7 +172,7 @@ where
         // prove batched basefold 
         self.batched_basefold_prover.as_mut().unwrap().setup_sumcheck(
             verifier_computed_sumcheck_claims, packed_mles, rs_eq_mle);
-        self.batched_basefold_prover.take().unwrap().prove_non_interactive(transcript)?;
+        self.batched_basefold_prover.take().unwrap().prove(transcript)?;
 
         Ok(())
     }
@@ -342,7 +342,7 @@ mod tests {
         pcs.set_mles(packed_mles);
 
         // generate proof
-        pcs.prove_non_interactive(&mut prover_transcript).unwrap();
+        pcs.prove(&mut prover_transcript).unwrap();
 
         // verify
         let mut verifier_transcript = prover_transcript.to_verifier();

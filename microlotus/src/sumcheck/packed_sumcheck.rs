@@ -1,7 +1,7 @@
 use crate::{
     field::{extension_field::ExtensionField, field::Field},
     core::utils::{inner_product, Error},
-    sumcheck::{mlecheck::MleCheckProver, sumcheck::{FoldDirection, SumcheckProver}},
+    sumcheck::{bivariate_mlecheck::BivariateMLECheckProver, sumcheck::{FoldDirection, SumcheckProver}},
 };
 use std::marker::PhantomData;
 
@@ -11,7 +11,7 @@ where
     F: Field,
     K: ExtensionField<F>,
 {
-    mlecheck_prover: MleCheckProver<K>,
+    mlecheck_prover: BivariateMLECheckProver<K>,
     unpacked_claim: F,
     _phantom: PhantomData<(F, K)>,
 }
@@ -41,7 +41,7 @@ where
 
         assert_eq!(constant_term_sum_negative_powers, unpacked_claim);
 
-        let mlecheck_prover = MleCheckProver::new(
+        let mlecheck_prover = BivariateMLECheckProver::new(
             packed_mle_a, 
             packed_mle_b_negative_powers, 
             packed_sum_negative_powers, 

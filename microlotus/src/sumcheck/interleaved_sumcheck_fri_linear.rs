@@ -11,7 +11,7 @@ use crate::{
         fri::{FRI, FRIProver, verify_fri_queries},
         merkle_tree::{MerkleTree, KeccakDigest},
     },
-    sumcheck::mlecheck::MleCheckProver,
+    sumcheck::bivariate_mlecheck::BivariateMLECheckProver,
 };
 use std::marker::PhantomData;
 
@@ -31,7 +31,7 @@ where
 {
     pub fold_direction: FoldDirection,
     pub fri: FRI<'a, K, MT>,
-    pub mlecheck_prover: MleCheckProver<K>,
+    pub mlecheck_prover: BivariateMLECheckProver<K>,
     claim: K,
     num_fri_queries: usize,
     log_n: usize,
@@ -72,7 +72,7 @@ where
         fri.commit(&r, transcript).unwrap();
 
         // setup mle check prover for sumcheck over p(x) * q(x)
-        let mlecheck_prover = MleCheckProver::new(
+        let mlecheck_prover = BivariateMLECheckProver::new(
             p, q, claim, fold_direction);
 
         Self { fold_direction, fri, mlecheck_prover, claim, log_n, num_fri_queries, _phantom: PhantomData }
@@ -83,8 +83,8 @@ where
         (0..p.len()).fold(K::ZERO, |sum, i| sum + p[i] * q[i])
     }
 
-    pub fn prove_non_interactive(&mut self, transcript: &mut ProverTranscript<K>) -> Result<(), Error> {
-        profile!("BatchedInterleavedSumcheck::prove_non_interactive");
+    pub fn prove(&mut self, transcript: &mut ProverTranscript<K>) -> Result<(), Error> {
+        profile!("BatchedInterleavedSumcheck::prove");
 
         let mut claim = self.claim;
         for _ in 0..self.log_n {
@@ -272,7 +272,7 @@ mod tests {
             &mut prover_transcript
         );
 
-        prover.prove_non_interactive(&mut prover_transcript).unwrap();
+        prover.prove(&mut prover_transcript).unwrap();
 
         let mut verifier_transcript = prover_transcript.to_verifier();
 
@@ -312,7 +312,7 @@ mod tests {
             &mut prover_transcript
         );
 
-        prover.prove_non_interactive(&mut prover_transcript).unwrap();
+        prover.prove(&mut prover_transcript).unwrap();
 
         let mut verifier_transcript = prover_transcript.to_verifier();
 

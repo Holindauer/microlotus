@@ -4,9 +4,9 @@ use crate::{
     sumcheck::sumcheck::{SumcheckProver, FoldDirection}
 };
 
-/// MLECheck prover for the composition A * B
+/// Bivariate MLECheck prover for the composition A * B
 #[derive(Clone, Debug)]
-pub struct MleCheckProver<F: Field> {
+pub struct BivariateMLECheckProver<F: Field> {
     pub mle: Vec<F>,
     pub transparent_mle: Vec<F>,
     pub fold_direction: FoldDirection,
@@ -14,30 +14,30 @@ pub struct MleCheckProver<F: Field> {
     round: usize,
 }
 
-impl<F: Field> MleCheckProver<F> {
+impl<F: Field> BivariateMLECheckProver<F> {
     pub fn new(
         mle: Vec<F>,
         transparent_mle: Vec<F>,
         claim: F, 
         fold_direction: FoldDirection
     ) -> Self {
-        profile!("MleCheckProver::new");
+        profile!("BivariateMLECheckProver::new");
         debug_assert_eq!(mle.len(), transparent_mle.len());
 
         Self {mle, transparent_mle, fold_direction, claim, round: 0}
     }
     
     pub fn sum_composition(mle: &[F], transparent_mle: &[F]) -> F {
-        profile!("MleCheckProver::sum_composition");
+        profile!("BivariateMLECheckProver::sum_composition");
 
         (0..mle.len()).fold(F::ZERO, |sum, i| sum + mle[i] * transparent_mle[i])
     }
 }
 
-impl<F: Field> SumcheckProver<F> for MleCheckProver<F> {
+impl<F: Field> SumcheckProver<F> for BivariateMLECheckProver<F> {
     
     fn execute(&mut self) -> Result<Vec<F>, Error> {
-        profile!("MleCheckProver::execute");
+        profile!("BivariateMLECheckProver::execute");
         
         let cur_len = self.mle.len();
         let n_half = cur_len >> 1;
@@ -133,7 +133,7 @@ mod tests {
     const N_VARS: usize = 8;
 
     // drives the sumcheck interactive protocol, returning the final round message
-    fn drive_sumcheck_interactive(prover: MleCheckProver<F>, n_vars: usize, challenges: &[F]) -> F {
+    fn drive_sumcheck_interactive(prover: BivariateMLECheckProver<F>, n_vars: usize, challenges: &[F]) -> F {
         let mut claim = prover.claim;
         let mut prover = prover;
 
@@ -155,7 +155,7 @@ mod tests {
     fn setup_mlecheck(
         fold_direction: FoldDirection,
         valid_claim: bool,
-    ) -> (MleCheckProver<F>, Vec<Vec<F>>, Vec<F>) {
+    ) -> (BivariateMLECheckProver<F>, Vec<Vec<F>>, Vec<F>) {
         let mut rng = StdRng::seed_from_u64(0);
 
         let composition = (0..NUM_MLES)
@@ -166,13 +166,12 @@ mod tests {
 
         // if the claim is valid, sum correctly, otherwise dubiously modify the claim
         let claim = if valid_claim {
-            MleCheckProver::<F>::sum_composition(&composition[0], &composition[1])
+            BivariateMLECheckProver::<F>::sum_composition(&composition[0], &composition[1])
         } else {
-            MleCheckProver::<F>::sum_composition(&composition[0], &composition[1]) + F::ONE
+            BivariateMLECheckProver::<F>::sum_composition(&composition[0], &composition[1]) + F::ONE
         };
 
-        // let prover = MleCheckProver::new(composition.clone(), claim, fold_direction);
-        let prover = MleCheckProver::new(composition[0].clone(), composition[1].clone(), claim, fold_direction);
+        let prover = BivariateMLECheckProver::new(composition[0].clone(), composition[1].clone(), claim, fold_direction);
 
         (prover, composition, challenges)
     }

@@ -73,7 +73,7 @@ where
         transcript.write_field_elm(eval_claim);
 
         // prove eval claim
-        pcs_prover.prove_non_interactive(transcript)?;
+        pcs_prover.prove(transcript)?;
 
         Ok(())
     }
@@ -93,7 +93,7 @@ where
         pcs_prover.setup_sumcheck(eval_claims.clone(), mles, eq_eval_point);
         transcript.write_field_vec(&eval_claims);
 
-        pcs_prover.prove_non_interactive(transcript)?;
+        pcs_prover.prove(transcript)?;
 
         Ok(())
     }
@@ -209,11 +209,11 @@ mod tests {
             );
 
         let mut verifier_transcript = 
-            SpeedySpartanBasefold::<F, K, MT, Basefold<K, MT>, BatchedBasefold<K, MT>>::prove_non_interactive(
+            SpeedySpartanBasefold::<F, K, MT, Basefold<K, MT>, BatchedBasefold<K, MT>>::prove(
                 preprocessed_circuit.clone(), &lifted_witness, prover.basefold_witness,
             ).unwrap();
 
-        SpeedySpartanBasefold::<F, K, MT, Basefold<K, MT>, BatchedBasefold<K, MT>>::verify_non_interactive(
+        SpeedySpartanBasefold::<F, K, MT, Basefold<K, MT>, BatchedBasefold<K, MT>>::verify(
             preprocessed_circuit,
             &mut verifier_transcript, 
             NUM_FRI_QUERIES, 

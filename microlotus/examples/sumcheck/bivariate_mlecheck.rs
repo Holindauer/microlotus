@@ -1,6 +1,6 @@
 use microlotus::{
     field::{fermat::FermatPrimeField, fermat_tower::FermatTower, field::Field, univariate_extension::UnivariateExtension},
-    sumcheck::{mlecheck::MleCheckProver, sumcheck::{SumcheckProver, FoldDirection, check_round_msg_consistency_quadratic}},
+    sumcheck::{bivariate_mlecheck::BivariateMLECheckProver, sumcheck::{SumcheckProver, FoldDirection, check_round_msg_consistency_quadratic}},
     core::test_utils::random_mle,
 };
 use clap::Parser;
@@ -28,7 +28,7 @@ fn run_bivariate_mlecheck<F: Field>(args: Args) {
     let _guard = tracing_profile::init_tracing().unwrap();
 
     let _span = tracing::debug_span!("compute sum claim").entered();
-    let mut claim = MleCheckProver::<F>::sum_composition(&mle_a, &mle_b);
+    let mut claim = BivariateMLECheckProver::<F>::sum_composition(&mle_a, &mle_b);
     drop(_span);
 
     // in a non interactive proof, this would be sampled from the transcript
@@ -40,7 +40,7 @@ fn run_bivariate_mlecheck<F: Field>(args: Args) {
         _ => panic!("Invalid fold direction"),
     };
 
-    let mut prover = MleCheckProver::new(mle_a, mle_b, claim, fold_direction);
+    let mut prover = BivariateMLECheckProver::new(mle_a, mle_b, claim, fold_direction);
 
     let _span = tracing::debug_span!("prove").entered();
     for round in 0..args.log_n {
@@ -60,7 +60,7 @@ fn run_bivariate_mlecheck<F: Field>(args: Args) {
 
 fn main() {
     let args = Args::parse();
-
+    
     match args.field.as_str() {
         "fermat_tower" => run_bivariate_mlecheck::<FermatTower<FermatPrimeField>>(args),
         "univariate_extension" => run_bivariate_mlecheck::<UnivariateExtension<FermatPrimeField>>(args),

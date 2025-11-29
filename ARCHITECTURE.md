@@ -182,7 +182,7 @@ To enable upstream SNARK implementations to easily swap their polynomial commitm
             Ok(KeccakDigest(transcript.read_bytes().try_into().unwrap()))
         }
 
-        fn prove_non_interactive(
+        fn prove(
             self, 
             transcript: &mut ProverTranscript<F>
         ) -> Result<(), Error>;
@@ -193,7 +193,7 @@ Note that the following methods are intended to be called in a particular order.
 
 -  **commit()** method should be called first. In most cases, the verifier will expect that the first data written to the transcript is a commitment. 
 - **set_eval_claim()**, **set_mle()**, **set_eval_point()**, and **setup_sumcheck()** are protocol specific helper methods. It is not necessary that all these methods implement all of these methods, only those necessary for the protocol. However, depending on usage in upstream protocols, implementations of these methods may be expected.
-- **prove_non_interactive()** should be called last. It will consume the prover object. All setup should be performed prior or internal to this call.
+- **prove()** should be called last. It will consume the prover object. All setup should be performed prior or internal to this call.
 
 ### Supported Protocols
 

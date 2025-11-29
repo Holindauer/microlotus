@@ -110,12 +110,12 @@ where
         vec![g0,g1,g2,g3,g4]
     }
 
-    fn prove_non_interactive(
+    fn prove(
         c: PreprocessedCircuit<'a, F, K, MT, PCS, BatchedPCS>,
         witness: &Vec<K>,
         pcs_witness: PCS,
     ) -> Result<VerifierTranscript<K>, Error> {
-        profile!("SpeedySpartanProver::prove_non_interactive");
+        profile!("SpeedySpartanProver::prove");
 
         // retrieve parameters from preprocessed circuit
         let mut transcript = c.transcript;
@@ -168,7 +168,7 @@ where
 
         // addr polynomials opened at (r_addr, r_cycle), witness opened at r_addr
         let (r_address, r_cycle_prime, addr_A_openings, addr_B_openings, addr_C_openings, witness_opening) = 
-            shout_batched.prove_non_interactive(&mut transcript)?;
+            shout_batched.prove(&mut transcript)?;
 
         // prove openings
         Self::prove_opening(witness_opening, witness.to_vec(), &r_address, pcs_witness, &mut transcript)?;
@@ -202,14 +202,14 @@ where
         Ok(transcript.to_verifier())
     }
 
-    fn verify_non_interactive(
+    fn verify(
         circuit: PreprocessedCircuit<'a, F, K, MT, PCS, BatchedPCS>,
         transcript: &mut VerifierTranscript<K>,
         num_fri_queries: usize,
         witness_fri_folding_arities: Option<Vec<usize>>,
         encoding_scheme: &RandomFoldableCode<K>,
     ) -> Result<(), Error> {
-        profile!("speedy_spartan::verify_non_interactive");
+        profile!("speedy_spartan::verify");
     
         let (m, n) = (circuit.m, circuit.n);  // num constraints, num witness elms + io
         let (s, s_prime) = (m.ilog2() as usize, n.ilog2() as usize);
@@ -262,7 +262,7 @@ where
 
         // Perform shout read checking for each matrix M
         let (claim, r_address, r_cycle_prime, batching_scalars) = 
-            SHOUTReadCheckBatched::verify_non_interactive(s_prime, s, vA, vB, vC, transcript)?;
+            SHOUTReadCheckBatched::verify(s_prime, s, vA, vB, vC, transcript)?;
 
         // Verify openings
         let z_opening = Self::verify_opening(

@@ -64,7 +64,7 @@ where
         let zerocheck_prover = ZerocheckProver::new(
             a, b, c, eq_zerocheck_challenge, fold_direction, K::ZERO);
         
-        Self { fold_direction, zerocheck_prover,fri_a,fri_b, fri_c, log_n, num_fri_queries }
+        Self { fold_direction, zerocheck_prover,fri_a, fri_b, fri_c, log_n, num_fri_queries }
     }
     
     pub fn sum_composition(a: &[F], b: &[F], c: &[F]) -> F {
@@ -80,8 +80,8 @@ where
         })
     }
 
-    pub fn prove_non_interactive(&mut self, transcript: &mut ProverTranscript<K>) -> Result<(), Error> {
-        profile!("InterleavedZerocheckFRIProver::prove_non_interactive");
+    pub fn prove(&mut self, transcript: &mut ProverTranscript<K>) -> Result<(), Error> {
+        profile!("InterleavedZerocheckFRIProver::prove");
 
         let mut claim = K::ZERO;
         for _ in 0..self.log_n {
@@ -308,7 +308,7 @@ mod tests {
         let (mut prover, _, mut transcript) =  setup_zerocheck_valid(
             fold_direction, &encoding_scheme, valid_claim, None);
 
-        prover.prove_non_interactive(&mut transcript).unwrap();
+        prover.prove(&mut transcript).unwrap();
 
         let mut verifier_transcript = transcript.to_verifier();
 

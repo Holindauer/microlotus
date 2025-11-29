@@ -1,7 +1,7 @@
 use crate::{
     field::field::Field,
     sumcheck::sumcheck::{FoldDirection, SumcheckProver, check_round_msg_consistency_quadratic},
-    sumcheck::mlecheck::MleCheckProver,
+    sumcheck::bivariate_mlecheck::BivariateMLECheckProver,
     core::{transcript::{ProverTranscript, VerifierTranscript}, utils::Error},
     iopp::{
         batched_fri::{BatchedFRI, BatchedFRIProver, verify_batched_fri_queries},
@@ -23,7 +23,7 @@ pub struct BatchedBasefold<'a, F: Field, MT: MerkleTree> {
     fri_folding_arities: Option<Vec<usize>>,
     eval_claim: Option<F>,
     batched_fri: Option<BatchedFRI<'a, F, MT>>,
-    aggregate_sumcheck: Option<MleCheckProver<F>>,
+    aggregate_sumcheck: Option<BivariateMLECheckProver<F>>,
     num_polynomials: Option<usize>,
 }
     
@@ -100,7 +100,7 @@ impl<'a, F: Field, MT: MerkleTree> BatchedPCSProver<'a, F, MT> for BatchedBasefo
         // setup bivariate mlecheck for the aggregate polynomial
         self.eval_claim = Some(aggregate_eval_claim);
         self.aggregate_sumcheck = Some(
-            MleCheckProver::new(
+            BivariateMLECheckProver::new(
                 aggregate_polynomial, 
                 transparent_mle, 
                 aggregate_eval_claim,
@@ -109,8 +109,8 @@ impl<'a, F: Field, MT: MerkleTree> BatchedPCSProver<'a, F, MT> for BatchedBasefo
         );
     }
 
-    fn prove_non_interactive(mut self, transcript: &mut ProverTranscript<F>) -> Result<(), Error> {
-        profile!("Basefold::prove_non_interactive");
+    fn prove(mut self, transcript: &mut ProverTranscript<F>) -> Result<(), Error> {
+        profile!("Basefold::prove");
         
         // run basefold
         let mut claim = self.eval_claim.unwrap();
@@ -298,7 +298,7 @@ mod tests {
         if !valid_proof { eval_claims[0] = eval_claims[0] + F::ONE; }
         
         BatchedPCSProver::setup_sumcheck(&mut basefold_prover, eval_claims.clone(), mles, eval_point_tensor.clone());
-        BatchedPCSProver::prove_non_interactive(basefold_prover, &mut transcript).unwrap();
+        BatchedPCSProver::prove(basefold_prover, &mut transcript).unwrap();
 
         let mut verifier_transcript = transcript.to_verifier();
 

@@ -88,7 +88,7 @@ fn main() {
 
     // prove the zerocheck protocol, reducing to eval claims a(r), b(r), c(r)
     let (final_msg, mut fold_challenges) = 
-        zerocheck_prover.prove_non_interactive(&mut transcript).unwrap();
+        zerocheck_prover.prove(&mut transcript).unwrap();
 
     // because we folded high to low, we need to reverse the challenges
     fold_challenges.reverse();
@@ -99,9 +99,9 @@ fn main() {
     basefold_b_prover.setup_sumcheck(final_msg[1], b_lifted, eval_point_tensor.clone());
     basefold_c_prover.setup_sumcheck(final_msg[2], c_lifted, eval_point_tensor.clone());
 
-    basefold_a_prover.prove_non_interactive(&mut transcript).unwrap();
-    basefold_b_prover.prove_non_interactive(&mut transcript).unwrap();
-    basefold_c_prover.prove_non_interactive(&mut transcript).unwrap();
+    basefold_a_prover.prove(&mut transcript).unwrap();
+    basefold_b_prover.prove(&mut transcript).unwrap();
+    basefold_c_prover.prove(&mut transcript).unwrap();
 
     drop(_span);
 

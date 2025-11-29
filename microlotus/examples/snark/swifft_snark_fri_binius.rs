@@ -117,7 +117,7 @@ fn main() {
     // Prove
     let _span = tracing::debug_span!("proof gen").entered();
     let mut verifier_transcript = 
-        SpeedySpartanFRIBinius::<F, K, MT, FRIBinius<F, K, MT>, BatchedFRIBinius<F, K, MT>>::prove_non_interactive(
+        SpeedySpartanFRIBinius::<F, K, MT, FRIBinius<F, K, MT>, BatchedFRIBinius<F, K, MT>>::prove(
             preprocessed_circuit.clone(),
             &witness_lifted,
             prover.fri_binius_witness,
@@ -129,7 +129,7 @@ fn main() {
 
     // Verify
     let _span = tracing::debug_span!("verify").entered();
-    SpeedySpartanFRIBinius::<F, K, MT, FRIBinius<F, K, MT>, BatchedFRIBinius<F, K, MT>>::verify_non_interactive(
+    SpeedySpartanFRIBinius::<F, K, MT, FRIBinius<F, K, MT>, BatchedFRIBinius<F, K, MT>>::verify(
         preprocessed_circuit,
         &mut verifier_transcript, 
         args.num_fri_queries, 
