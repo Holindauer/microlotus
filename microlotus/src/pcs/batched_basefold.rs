@@ -109,8 +109,8 @@ impl<'a, F: Field, MT: MerkleTree> BatchedPCSProver<'a, F, MT> for BatchedBasefo
         );
     }
 
-    fn prove_non_interactive(mut self, transcript: &mut ProverTranscript<F>) -> Result<(), Error> {
-        profile!("Basefold::prove_non_interactive");
+    fn prove(mut self, transcript: &mut ProverTranscript<F>) -> Result<(), Error> {
+        profile!("Basefold::prove");
         
         // run basefold
         let mut claim = self.eval_claim.unwrap();
@@ -298,7 +298,7 @@ mod tests {
         if !valid_proof { eval_claims[0] = eval_claims[0] + F::ONE; }
         
         BatchedPCSProver::setup_sumcheck(&mut basefold_prover, eval_claims.clone(), mles, eval_point_tensor.clone());
-        BatchedPCSProver::prove_non_interactive(basefold_prover, &mut transcript).unwrap();
+        BatchedPCSProver::prove(basefold_prover, &mut transcript).unwrap();
 
         let mut verifier_transcript = transcript.to_verifier();
 

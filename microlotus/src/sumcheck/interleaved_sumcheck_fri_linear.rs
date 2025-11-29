@@ -83,8 +83,8 @@ where
         (0..p.len()).fold(K::ZERO, |sum, i| sum + p[i] * q[i])
     }
 
-    pub fn prove_non_interactive(&mut self, transcript: &mut ProverTranscript<K>) -> Result<(), Error> {
-        profile!("BatchedInterleavedSumcheck::prove_non_interactive");
+    pub fn prove(&mut self, transcript: &mut ProverTranscript<K>) -> Result<(), Error> {
+        profile!("BatchedInterleavedSumcheck::prove");
 
         let mut claim = self.claim;
         for _ in 0..self.log_n {
@@ -272,7 +272,7 @@ mod tests {
             &mut prover_transcript
         );
 
-        prover.prove_non_interactive(&mut prover_transcript).unwrap();
+        prover.prove(&mut prover_transcript).unwrap();
 
         let mut verifier_transcript = prover_transcript.to_verifier();
 
@@ -312,7 +312,7 @@ mod tests {
             &mut prover_transcript
         );
 
-        prover.prove_non_interactive(&mut prover_transcript).unwrap();
+        prover.prove(&mut prover_transcript).unwrap();
 
         let mut verifier_transcript = prover_transcript.to_verifier();
 

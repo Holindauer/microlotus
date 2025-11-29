@@ -80,8 +80,8 @@ where
         })
     }
 
-   pub fn prove_non_interactive(&mut self, transcript: &mut ProverTranscript<K>) -> Result<(), Error> {
-        profile!("InterleavedZerocheckFRIProver::prove_non_interactive");
+   pub fn prove(&mut self, transcript: &mut ProverTranscript<K>) -> Result<(), Error> {
+        profile!("InterleavedZerocheckFRIProver::prove");
 
         // fold over run sumcheck over x variables
         let mut claim = K::ZERO;
@@ -492,7 +492,7 @@ mod tests {
         let (mut prover, _, mut transcript) =  setup_zerocheck_valid(
             fold_direction, &encoding_scheme, valid_claim, None);
 
-        prover.prove_non_interactive(&mut transcript).unwrap();
+        prover.prove(&mut transcript).unwrap();
 
         let mut verifier_transcript = transcript.to_verifier();
 

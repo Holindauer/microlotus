@@ -78,7 +78,7 @@ fn bench_speedy_spartan_ring_switched_basefold_prove(c: &mut Criterion, circuit:
     
     c.bench_function(&format!("speedy_spartan_ring_switched_basefold_prove_{}_d{}", name, d), |b| {
         b.iter(|| {
-            SpeedySpartanRingSwitchedBasefold::<F, K, MT, RingSwitchedBasefold<F, K, MT>>::prove_non_interactive(
+            SpeedySpartanRingSwitchedBasefold::<F, K, MT, RingSwitchedBasefold<F, K, MT>>::prove(
                 preprocessed_circuit.clone(),
                 &witness_lifted,
                 prover.rs_basefold_witness.clone(),
@@ -117,13 +117,13 @@ fn bench_speedy_spartan_ring_switched_basefold_verify(c: &mut Criterion, circuit
                 None
             );
             
-            let mut verifier_transcript = SpeedySpartanRingSwitchedBasefold::<F, K, MT, RingSwitchedBasefold<F, K, MT>>::prove_non_interactive(
+            let mut verifier_transcript = SpeedySpartanRingSwitchedBasefold::<F, K, MT, RingSwitchedBasefold<F, K, MT>>::prove(
                 preprocessed_circuit.clone(),
                 &witness_lifted,
                 prover.rs_basefold_witness,
             ).unwrap();
             
-            SpeedySpartanRingSwitchedBasefold::<F, K, MT, RingSwitchedBasefold<F, K, MT>>::verify_non_interactive(
+            SpeedySpartanRingSwitchedBasefold::<F, K, MT, RingSwitchedBasefold<F, K, MT>>::verify(
                 preprocessed_circuit,
                 &mut verifier_transcript,
                 NUM_FRI_QUERIES,

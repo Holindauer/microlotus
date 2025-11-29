@@ -60,7 +60,7 @@ fn run_bivariate_mlecheck<F: Field>(args: Args) {
 
 fn main() {
     let args = Args::parse();
-
+    
     match args.field.as_str() {
         "fermat_tower" => run_bivariate_mlecheck::<FermatTower<FermatPrimeField>>(args),
         "univariate_extension" => run_bivariate_mlecheck::<UnivariateExtension<FermatPrimeField>>(args),

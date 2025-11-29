@@ -89,7 +89,7 @@ fn prove_and_verify_fri_binius(args: Args) {
     // Prove
     let _span = tracing::debug_span!("proof gen").entered();
     let mut verifier_transcript = 
-        SpeedySpartanFRIBinius::<F, K, MT, FRIBinius<F, K, MT>, BatchedFRIBinius<F, K, MT>>::prove_non_interactive(
+        SpeedySpartanFRIBinius::<F, K, MT, FRIBinius<F, K, MT>, BatchedFRIBinius<F, K, MT>>::prove(
             preprocessed_circuit.clone(),
             &witness_lifted,
             prover.fri_binius_witness,
@@ -105,7 +105,7 @@ fn prove_and_verify_fri_binius(args: Args) {
 
     // Verify
     let _span = tracing::debug_span!("verify").entered();
-    SpeedySpartanFRIBinius::<F, K, MT, FRIBinius<F, K, MT>, BatchedFRIBinius<F, K, MT>>::verify_non_interactive(
+    SpeedySpartanFRIBinius::<F, K, MT, FRIBinius<F, K, MT>, BatchedFRIBinius<F, K, MT>>::verify(
         preprocessed_circuit,
         &mut verifier_transcript, 
         args.num_fri_queries, 
@@ -160,7 +160,7 @@ fn prove_and_verify_basefold(args: Args) {
     // Prove
     let _span = tracing::debug_span!("proof gen").entered();
     let mut verifier_transcript = 
-        SpeedySpartanBasefold::<F, K, MT, Basefold<K, MT>, BatchedBasefold<K, MT>>::prove_non_interactive(
+        SpeedySpartanBasefold::<F, K, MT, Basefold<K, MT>, BatchedBasefold<K, MT>>::prove(
             preprocessed_circuit.clone(),
             &witness_lifted,
             prover.basefold_witness,
@@ -176,7 +176,7 @@ fn prove_and_verify_basefold(args: Args) {
 
     // Verify
     let _span = tracing::debug_span!("verify").entered();
-    SpeedySpartanBasefold::<F, K, MT, Basefold<K, MT>, BatchedBasefold<K, MT>>::verify_non_interactive(
+    SpeedySpartanBasefold::<F, K, MT, Basefold<K, MT>, BatchedBasefold<K, MT>>::verify(
         preprocessed_circuit,
         &mut verifier_transcript, 
         args.num_fri_queries, 

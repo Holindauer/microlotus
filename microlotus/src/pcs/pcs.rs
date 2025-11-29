@@ -27,7 +27,7 @@ where
         Ok(KeccakDigest(transcript.read_bytes().try_into().unwrap()))
     }
 
-    fn prove_non_interactive(self, transcript: &mut ProverTranscript<F>) -> Result<(), Error>;
+    fn prove(self, transcript: &mut ProverTranscript<F>) -> Result<(), Error>;
 }
 
 pub trait BatchedPCSProver<'a, F, MT>
@@ -67,5 +67,5 @@ where
             Ok((unaggregated_poly_commitments, initial_aggregate_commitment, lambda_powers))
     }
 
-    fn prove_non_interactive(self, transcript: &mut ProverTranscript<F>) -> Result<(), Error>;
+    fn prove(self, transcript: &mut ProverTranscript<F>) -> Result<(), Error>;
 }

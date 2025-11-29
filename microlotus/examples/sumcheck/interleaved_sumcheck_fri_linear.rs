@@ -64,7 +64,7 @@ fn main() {
 
     // prove
     let _span = tracing::debug_span!("prove").entered();
-    prover.prove_non_interactive(&mut prover_transcript).unwrap();
+    prover.prove(&mut prover_transcript).unwrap();
     drop(_span);
 
     let mut verifier_transcript = prover_transcript.to_verifier();

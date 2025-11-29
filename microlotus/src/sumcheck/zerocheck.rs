@@ -63,8 +63,8 @@ where
 
     /// Assumes polynomials are committed to prior to this call
     /// Returns (final_message, fold_challenges)
-    pub fn prove_non_interactive(mut self, transcript: &mut ProverTranscript<K>) -> Result<(Vec<K>, Vec<K>), Error> {
-        profile!("ZerocheckProver::prove_non_interactive");
+    pub fn prove(mut self, transcript: &mut ProverTranscript<K>) -> Result<(Vec<K>, Vec<K>), Error> {
+        profile!("ZerocheckProver::prove");
 
         let log_n = self.eq_zerocheck_challenge.len().ilog2() as usize;
         let mut fold_challenges = Vec::new();
@@ -395,7 +395,7 @@ mod tests {
 
         let mut transcript = ProverTranscript::<K>::new(0u64);
         let (final_msg, fold_challenges) = 
-            prover.prove_non_interactive(&mut transcript).unwrap();
+            prover.prove(&mut transcript).unwrap();
         
         // Verify the proof
         let mut verifier_transcript = transcript.to_verifier();

@@ -81,8 +81,8 @@ impl<'a, F: Field, MT: MerkleTree>PCSProver<'a, F, MT> for Basefold<'a, F, MT> {
     fn set_eval_claim(&mut self, _eval_claim: F) { unimplemented!(); }
     fn set_eval_point(&mut self, _eval_point: Vec<F>) { unimplemented!(); }
 
-    fn prove_non_interactive(mut self, transcript: &mut ProverTranscript<F>) -> Result<(), Error> {
-        profile!("Basefold::prove_non_interactive");
+    fn prove(mut self, transcript: &mut ProverTranscript<F>) -> Result<(), Error> {
+        profile!("Basefold::prove");
         
         let mut claim = self.eval_claim.unwrap();
         for _ in 0..self.log_n {
@@ -251,7 +251,7 @@ mod tests {
 
         basefold_prover.commit(&mle, &encoding_scheme, &mut transcript).unwrap();
         basefold_prover.setup_sumcheck(eval_claim, mle, eval_point_tensor.clone());
-        basefold_prover.prove_non_interactive(&mut transcript).unwrap();
+        basefold_prover.prove(&mut transcript).unwrap();
 
         let mut verifier_transcript = transcript.to_verifier();
 

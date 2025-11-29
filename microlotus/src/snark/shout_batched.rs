@@ -72,8 +72,8 @@ impl <F: Field> SHOUTReadCheckBatched<F> {
     /// protocol, this reduces to the following eval claim:
     /// eq(r, r_address, r_cycle) * tilde_ra(r_address, r_cycle) * tilde_val(r_address)
     /// the prover is expected to prove these openings as well.
-    pub fn prove_non_interactive(mut self, transcript: &mut ProverTranscript<F>) -> Result<(Vec<F>, Vec<F>, Vec<F>, Vec<F>, Vec<F>, F), Error> {
-        profile!("SHOUTReadCheckGeneralDBatched::prove_non_interactive");
+    pub fn prove(mut self, transcript: &mut ProverTranscript<F>) -> Result<(Vec<F>, Vec<F>, Vec<F>, Vec<F>, Vec<F>, F), Error> {
+        profile!("SHOUTReadCheckGeneralDBatched::prove");
 
         let bits_per_chunk = self.log_k / self.d;
 
@@ -190,7 +190,7 @@ impl <F: Field> SHOUTReadCheckBatched<F> {
     /// it matches:
     /// 
     /// eq(r, r_address, r_cycle) * tilde_ra(r_address, r_cycle) * tilde_val(r_address)
-    pub fn verify_non_interactive(
+    pub fn verify(
         log_k: usize,
         log_t: usize,
         tilde_rv_A_at_eval_point: F,
@@ -198,7 +198,7 @@ impl <F: Field> SHOUTReadCheckBatched<F> {
         tilde_rv_C_at_eval_point: F,
         transcript: &mut VerifierTranscript<F>
     ) -> Result<(F, Vec<F>, Vec<F>, Vec<F>), Error> {
-        profile!("SHOUTReadCheckGeneralDBatched::verify_non_interactive");
+        profile!("SHOUTReadCheckGeneralDBatched::verify");
 
         let batching_scalars = transcript.sample_field_vector(3);
 
@@ -318,7 +318,7 @@ mod tests {
             returned_tilde_ra_B_at_r_address_cycle, 
             returned_tilde_ra_C_at_r_address_cycle, 
             returned_tilde_val_at_r_address
-        ) = shout.prove_non_interactive(&mut prover_transcript).unwrap();
+        ) = shout.prove(&mut prover_transcript).unwrap();
 
         // The prover is expected to prove these openings as well... But for this test we just 
         // assume this is these are correct. This is done in the speedy spartan snark context
@@ -354,7 +354,7 @@ mod tests {
         
         // verify
         let mut verifier_transcript = prover_transcript.to_verifier();
-       let (claim, _r_address, r_cycle, batching_scalars) = SHOUTReadCheckBatched::verify_non_interactive(
+       let (claim, _r_address, r_cycle, batching_scalars) = SHOUTReadCheckBatched::verify(
             log_k, 
             log_t, 
             tilde_rv_A_at_eval_point, 

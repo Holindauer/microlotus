@@ -83,7 +83,7 @@ where
         transcript.write_field_elm(eval_claim);
 
         // prove eval claim
-        pcs_prover.prove_non_interactive(transcript)?;
+        pcs_prover.prove(transcript)?;
 
         Ok(())
     }
@@ -109,7 +109,7 @@ where
         transcript.write_field_vec(&eval_claims);
 
         // prove eval claim
-        pcs_prover.prove_non_interactive(transcript)?;
+        pcs_prover.prove(transcript)?;
         
         Ok(())
     }
@@ -218,13 +218,13 @@ mod tests {
             );
 
         let mut verifier_transcript = 
-            SpeedySpartanFRIBinius::<F, K, MT, FRIBinius<F, K, MT>, BatchedFRIBinius<F, K, MT>>::prove_non_interactive(
+            SpeedySpartanFRIBinius::<F, K, MT, FRIBinius<F, K, MT>, BatchedFRIBinius<F, K, MT>>::prove(
                 preprocessed_circuit.clone(),
                 &witness_lifted,
                 prover.fri_binius_witness,
             ).unwrap();
 
-        SpeedySpartanFRIBinius::<F, K, MT, FRIBinius<F, K, MT>, BatchedFRIBinius<F, K, MT>>::verify_non_interactive(
+        SpeedySpartanFRIBinius::<F, K, MT, FRIBinius<F, K, MT>, BatchedFRIBinius<F, K, MT>>::verify(
             preprocessed_circuit,
             &mut verifier_transcript, 
             NUM_FRI_QUERIES, 
