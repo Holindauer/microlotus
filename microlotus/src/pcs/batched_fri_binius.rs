@@ -237,7 +237,6 @@ where
     // the ring switched pcs soundness agument from the existing message s_hat_v and available
     // transparent multilinears.
 
-    // let verifier_computed_sumcheck_claim = inner_product(&s_hat_u, &batching_scalars_tensor);
     let verifier_computed_sumcheck_claims = s_hat_us.iter().map(|s_hat_u| 
         inner_product(s_hat_u, &batching_scalars_tensor)).collect::<Vec<K>>();
 
@@ -294,7 +293,6 @@ mod tests {
 
     const NUM_FRI_QUERIES: usize = 10;
     const SMALL_FIELD_LOG_N: usize = 12;
-    const LARGE_FIELD_LOG_N: usize = SMALL_FIELD_LOG_N - K::LOG_DEGREE;
     const INV_LOG_RATE: usize = 2;
     const RFC_SEED: u64 = 0;
     const NUM_MLES: usize = 3;

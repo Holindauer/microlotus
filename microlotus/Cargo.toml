@@ -21,60 +21,68 @@ parallel = []
 [dev-dependencies]
 criterion = { version = "0.5", features = ["html_reports"] }
 
-[[bench]]
-name = "random_foldable_code"
-path = "benches/random_foldable_code.rs"
-harness = false
+
 
 [[bench]]
-name = "preprocessor"
-path = "benches/preprocessor.rs"
+name = "pcs"
+path = "benches/macro_bench/pcs.rs"
 harness = false
 
-[[bench]]
-name = "speedy_spartan_basefold"
-path = "benches/speedy_spartan_basefold.rs"
-harness = false
-
-[[bench]]
-name = "speedy_spartan_ring_switched_basefold"
-path = "benches/speedy_spartan_ring_switched_basefold.rs"
-harness = false
-
-[[bench]]
-name = "utils"
-path = "benches/utils.rs"
-harness = false
-
-[[bench]]
-name = "ring_switching"
-path = "benches/ring_switching.rs"
-harness = false
-
-[[bench]]
-name = "fermat_tower_field"
-path = "benches/fermat_tower_field.rs"
-harness = false
-
-[[bench]]
-name = "fermat_prime_field"
-path = "benches/fermat_prime_field.rs"
-harness = false
-
-[[bench]]
-name = "transcript"
-path = "benches/transcript.rs"
-harness = false
-
-[[bench]]
-name = "merkle_tree"
-path = "benches/merkle_tree.rs"
-harness = false
-
-[[bench]]
-name = "fri"
-path = "benches/fri.rs"
-harness = false
+# 
+# [[bench]]
+# name = "random_foldable_code"
+# path = "benches/random_foldable_code.rs"
+# harness = false
+# 
+# [[bench]]
+# name = "preprocessor"
+# path = "benches/preprocessor.rs"
+# harness = false
+# 
+# [[bench]]
+# name = "speedy_spartan_basefold"
+# path = "benches/speedy_spartan_basefold.rs"
+# harness = false
+# 
+# [[bench]]
+# name = "speedy_spartan_ring_switched_basefold"
+# path = "benches/speedy_spartan_ring_switched_basefold.rs"
+# harness = false
+# 
+# [[bench]]
+# name = "utils"
+# path = "benches/utils.rs"
+# harness = false
+# 
+# [[bench]]
+# name = "ring_switching"
+# path = "benches/ring_switching.rs"
+# harness = false
+# 
+# [[bench]]
+# name = "fermat_tower_field"
+# path = "benches/fermat_tower_field.rs"
+# harness = false
+# 
+# [[bench]]
+# name = "fermat_prime_field"
+# path = "benches/fermat_prime_field.rs"
+# harness = false
+# 
+# [[bench]]
+# name = "transcript"
+# path = "benches/transcript.rs"
+# harness = false
+# 
+# [[bench]]
+# name = "merkle_tree"
+# path = "benches/merkle_tree.rs"
+# harness = false
+# 
+# [[bench]]
+# name = "fri"
+# path = "benches/fri.rs"
+# harness = false
 
 [[example]]
 name = "fri_binius"
