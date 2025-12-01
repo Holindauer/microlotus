@@ -1,4 +1,4 @@
-use crate::{field::{extension_field::ExtensionField, field::Field}, compiler::gate::Gate};
+use crate::{field::{extension_field::ExtensionField, field::Field}, compiler::{gate::Gate, dag::Wire}};
 use rand::{rngs::StdRng, SeedableRng};
 use std::marker::PhantomData;
 
@@ -156,6 +156,20 @@ impl<F: Field, K: ExtensionField<F> + Field> Circuit<F, K> {
 
         Self { z, A, B, C, q_m, gates, raw_addresses_A, raw_addresses_B, raw_addresses_C, _phantom: PhantomData}
     }
+
+    pub fn pad_gates_to_next_power_of_two(gates: &mut Vec<Gate<F>>) {
+        let mut n_gates = gates.len();
+        let target_n_gates = n_gates.next_power_of_two();
+
+        if n_gates == target_n_gates { return; }
+        
+        let one_wire = Wire(0); // the 0'th wire is always one
+        while n_gates < target_n_gates {
+            // this wont add witness values
+            gates.push(Gate::<F>::assert_eq_wire_wire(one_wire.0, one_wire.0));
+            n_gates += 1;
+        }
+    }
 }
 
 /// performs a full evaluation of circuit matrices across rows. This is the correct way
@@ -239,7 +253,6 @@ pub fn example_circuit_log_k_4<F: Field, K: ExtensionField<F> + Field>() -> Circ
     let circuit = Circuit::new(gates);
 
     assert!(circuit.A.len().is_power_of_two());
-    // z.len() is based on max_out + 1, not necessarily a power of two
 
     circuit
 }
@@ -253,9 +266,20 @@ pub fn example_circuit_log_k<F: Field, K: ExtensionField<F> + Field>(log_k: usiz
     let mut final_val = g0;
     let mut out_idx = 1;
 
-    for _ in 0..num_add_gates {
-        gates.push(Gate::<F>::add_with_out(out_idx, out_idx - 1, out_idx - 1));
-        final_val = final_val + final_val;
+    // use both mul and add gates
+    for i in 0..num_add_gates {
+        match i % 2 {
+            0 => {
+                gates.push(Gate::<F>::add_with_out(out_idx, out_idx - 1, out_idx - 1));
+                final_val = final_val + final_val;
+            },
+            1 => {
+                gates.push(Gate::<F>::mul_with_out(out_idx, out_idx - 1, out_idx - 1));
+                final_val = final_val * final_val;
+            },
+            _ => unreachable!(),
+        }
+
         out_idx += 1;
     }
 
@@ -263,24 +287,8 @@ pub fn example_circuit_log_k<F: Field, K: ExtensionField<F> + Field>(log_k: usiz
     Circuit::new(gates)
 }
 
-pub fn example_circuit_log_k_4_valid<F: Field, K: ExtensionField<F> + Field>() -> Circuit<F, K> {
-    let c = example_circuit_log_k_4::<F, K>();
-    // Use slow checker since fast checker doesn't support assert gates with constants yet
-    assert!(circuit_satisfiability_check_slow(&c));
-    c
-}
-
-pub fn example_circuit_log_k_4_invalid<F: Field, K: ExtensionField<F> + Field>() -> Circuit<F, K> {
-    let mut c = example_circuit_log_k_4::<F, K>();
-    c.z[1] = F::ZERO; // corrupt an IO gate
-    // Use slow checker since fast checker doesn't support assert gates with constants yet
-    assert!(!circuit_satisfiability_check_slow(&c));
-    c
-}
-
 pub fn example_circuit_log_k_valid<F: Field, K: ExtensionField<F> + Field>(log_k: usize) -> Circuit<F, K> {
     let c = example_circuit_log_k::<F, K>(log_k);
-    // Use slow checker since fast checker doesn't support assert gates with constants yet
     assert!(circuit_satisfiability_check_slow(&c));
     c
 }
@@ -321,18 +329,6 @@ mod tests {
         let circuit = Circuit::<F, K>::new(gates);
 
         assert!(circuit.A.len().is_power_of_two());
-    }
-
-    #[test]
-    fn test_example_circuit_log_k_4_valid() {
-        let c = example_circuit_log_k_4_valid::<F, K>();
-        assert_eq!(c.z.len().ilog2() as usize, 4, "log_k ne 4");
-    }
-
-    #[test]
-    fn test_example_circuit_log_k_4_invalid() {
-        let c = example_circuit_log_k_4_invalid::<F, K>();
-        assert_eq!(c.A[0].len().ilog2() as usize, 4, "log_k ne 4");
     }
 
     #[test]

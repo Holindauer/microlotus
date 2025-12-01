@@ -174,7 +174,7 @@ mod tests {
     use crate::{
         field::{fermat::FermatPrimeField, fermat_tower::FermatTower},
         snark::{preprocessor::{preprocess_circuit_basefold, PreprocessedCircuit}},
-        compiler::circuit::{Circuit, example_circuit_log_k_4_valid, example_circuit_log_k_4_invalid},
+        compiler::circuit::{Circuit, example_circuit_log_k_valid, example_circuit_log_k_invalid},
         iopp::merkle_tree::MerkleTreeKeccak,
         pcs::{ring_switching::lift_unpacked_mle_coeffs, batched_basefold::BatchedBasefold},
     };
@@ -224,31 +224,31 @@ mod tests {
 
     #[test]
     fn test_speedy_spartan_d_eq_1_basefold_valid_proof() {
-        run_snark_proof_and_verify(example_circuit_log_k_4_valid::<F, K>(), 1);
+        run_snark_proof_and_verify(example_circuit_log_k_valid::<F, K>(4), 1);
     }
 
     #[test]
     fn test_speedy_spartan_d_eq_2_basefold_valid_proof() {
-        run_snark_proof_and_verify(example_circuit_log_k_4_valid::<F, K>(), 2);
+        run_snark_proof_and_verify(example_circuit_log_k_valid::<F, K>(4), 2);
     }
 
     #[test]
     fn test_speedy_spartan_d_eq_4_basefold_valid_proof() {
-        run_snark_proof_and_verify(example_circuit_log_k_4_valid::<F, K>(), 4);
+        run_snark_proof_and_verify(example_circuit_log_k_valid::<F, K>(4), 4);
     }
 
     #[test] #[should_panic]
     fn test_speedy_spartan_d_eq_2_basefold_invalid_proof() {
-        run_snark_proof_and_verify(example_circuit_log_k_4_invalid::<F, K>(), 2);
+        run_snark_proof_and_verify(example_circuit_log_k_invalid::<F, K>(4), 2);
     }
 
     #[test] #[should_panic]
     fn test_speedy_spartan_d_eq_1_basefold_invalid_proof() {
-        run_snark_proof_and_verify(example_circuit_log_k_4_invalid::<F, K>(), 1);
+        run_snark_proof_and_verify(example_circuit_log_k_invalid::<F, K>(4), 1);
     }
 
     #[test] #[should_panic]
     fn test_speedy_spartan_d_eq_4_basefold_invalid_proof() {
-        run_snark_proof_and_verify(example_circuit_log_k_4_invalid::<F, K>(), 4);
+        run_snark_proof_and_verify(example_circuit_log_k_invalid::<F, K>(4), 4);
     }
 }

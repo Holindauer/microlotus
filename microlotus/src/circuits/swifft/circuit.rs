@@ -192,9 +192,7 @@ mod tests {
     // builds swifft circuit on the given inputs, returns circuit satisfiability
     fn swifft_circuit_satisfiability_check(input: Vec<F>, output: Vec<F>, fixed_multipliers: Vec<F>) -> bool {
         let mut swifft = SWIFFT::new(input, output, fixed_multipliers, N, M, OMEGA_N, OMEGA_2N);
-        println!("\ngate count: {}\n", swifft.n_gates());
-        let circuit = swifft.compile();
-        circuit_satisfiability_check_slow(&circuit)
+        circuit_satisfiability_check_slow(&swifft.compile())
     }
 
     #[test]

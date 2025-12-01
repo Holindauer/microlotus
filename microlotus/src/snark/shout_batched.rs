@@ -242,7 +242,7 @@ mod tests {
     use super::*;
     use rand::{rngs::StdRng, SeedableRng};
     use crate::{
-        compiler::circuit::example_circuit_log_k_4_valid,
+        compiler::circuit::example_circuit_log_k_valid,
         field::{fermat::FermatPrimeField, fermat_tower::FermatTower, field::Field},
         core::utils::{tensor_expand, inner_product, flatten_matrix, d_dim_one_hot_matrix},
     };
@@ -255,7 +255,7 @@ mod tests {
         let mut rng = StdRng::seed_from_u64(0u64);
 
         // setup polynomials for shout read check
-        let circuit = example_circuit_log_k_4_valid::<F, K>();
+        let circuit = example_circuit_log_k_valid::<F, K>(4);
         let tilde_val = circuit.z;
         let A = circuit.A;
         let B = circuit.B;
