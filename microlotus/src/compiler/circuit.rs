@@ -321,15 +321,12 @@ mod tests {
         let circuit = Circuit::<F, K>::new(gates);
 
         assert!(circuit.A.len().is_power_of_two());
-        // z.len() is based on max_out + 1, not necessarily a power of two
     }
 
     #[test]
     fn test_example_circuit_log_k_4_valid() {
-        let _c = example_circuit_log_k_4_valid::<F, K>();
-        // Note: fast checker doesn't support assert gates with constants yet
-        // This test will fail until fast checker is updated
-        // assert_eq!(c.z.len().ilog2() as usize, 4, "log_k ne 4");
+        let c = example_circuit_log_k_4_valid::<F, K>();
+        assert_eq!(c.z.len().ilog2() as usize, 4, "log_k ne 4");
     }
 
     #[test]
