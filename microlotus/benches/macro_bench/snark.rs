@@ -43,7 +43,7 @@ fn bench_snark_fri_binius_n_gates(c: &mut Criterion, num_gates: usize, shout_d: 
 
     // setup bench for heavy workloads (low sample size)
     let mut group = c.benchmark_group(format!("snark_fri_binius_gates_2^{}_shout_d_{}", num_gates, shout_d));
-    group.throughput(Throughput::Elements(1u64 << num_gates));
+    group.throughput(Throughput::Elements(1)); // one proof per bench
     group.warm_up_time(std::time::Duration::from_millis(400));
     group.sample_size(12);
 
@@ -166,7 +166,7 @@ fn bench_snark_basefold_n_gates(c: &mut Criterion, num_gates: usize, shout_d: us
 
     // setup bench for heavy workloads (low sample size)
     let mut group = c.benchmark_group(format!("snark_basefold_gates_2^{}_shout_d_{}", num_gates, shout_d));
-    group.throughput(Throughput::Elements(1u64 << num_gates));
+    group.throughput(Throughput::Elements(1)); // one proof per bench
     group.warm_up_time(std::time::Duration::from_millis(400));
     group.sample_size(12);
 
@@ -229,7 +229,7 @@ fn bench_snark_basefold_n_gates(c: &mut Criterion, num_gates: usize, shout_d: us
             &encoding_scheme,
             &mut preprocessed_circuit.transcript,
             NUM_FRI_QUERIES,
-            ORACLE_SKIPPING.clone()
+            ORACLE_SKIPPING
         );
 
     group.bench_function("prove", |b| {
