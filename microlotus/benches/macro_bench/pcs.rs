@@ -92,32 +92,29 @@ fn bench_fri_binius_log_n(c: &mut Criterion, log_n: usize) {
         )
     });
 
+    // Save the proof to a file
+    let verifier_transcript = transcript.to_verifier();
+    verifier_transcript.save_proof(&format!("fri_binius_2^{}_proof.bin", log_n)).unwrap();
+
     group.finish();
 }
 
 fn bench_basefold_log_n(c: &mut Criterion, log_n: usize) {
     let mut rng = StdRng::seed_from_u64(0u64);
 
+    // inputs
     let mle = random_mle(&mut rng, log_n);
-
     let eval_point = (0..log_n).map(|_| K::random(&mut rng)).collect::<Vec<K>>();
-
-    // expected eval of the small field mle at the full eval point
     let eval_point_tensor = tensor_expand(&eval_point);
     let eval_claim = inner_product(&eval_point_tensor, &mle);
 
-    // Create encoding scheme for FRI
-    let encoding_scheme: RandomFoldableCode<K> =
-        RandomFoldableCode::new(INV_LOG_RATE, RFC_SEED);
-
-
+    // setup
+    let encoding_scheme: RandomFoldableCode<K> = RandomFoldableCode::new(INV_LOG_RATE, RFC_SEED);
     let mut transcript: ProverTranscript<K> = ProverTranscript::new(0u64);
-
     let mut pcs = Basefold::<'_, K, MT>::new(log_n, INV_LOG_RATE, NUM_FRI_QUERIES, None);
 
     let mut group = c.benchmark_group(format!("basefold_2^{}", log_n));
     group.throughput(Throughput::Elements(1u64 << log_n));
-
 
     group.bench_function("commit", |b| {
         b.iter_batched(
@@ -132,7 +129,6 @@ fn bench_basefold_log_n(c: &mut Criterion, log_n: usize) {
 
     // commit manually for next benchmark
     pcs.commit(&mle, &encoding_scheme, &mut transcript).unwrap();
-
     pcs.setup_sumcheck(eval_claim, mle, eval_point_tensor);
 
     group.bench_function("prove", |b| {
@@ -178,6 +174,10 @@ fn bench_basefold_log_n(c: &mut Criterion, log_n: usize) {
             BatchSize::LargeInput,
         )
     });
+
+    // Save the proof to a file
+    let verifier_transcript = transcript.to_verifier();
+    verifier_transcript.save_proof(&format!("basefold_2^{}_proof.bin", log_n)).unwrap();
 
     group.finish();
 }
