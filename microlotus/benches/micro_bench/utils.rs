@@ -213,7 +213,7 @@ fn bench_fold_codeword_high_to_low_seq(c: &mut Criterion) {
     const RFC_SEED: u64 = 0;
     
     for &log_n in &log_ns {
-        let encoding_scheme = RandomFoldableCode::<K>::new(log_n, INV_LOG_RATE, RFC_SEED);
+        let encoding_scheme = RandomFoldableCode::<K>::new(INV_LOG_RATE, RFC_SEED);
         let values: Vec<K> = (0..(1 << log_n)).map(|_| K::random(&mut rng)).collect();
         let challenge = K::random(&mut rng);
         let round = 0;

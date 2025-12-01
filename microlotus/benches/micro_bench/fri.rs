@@ -35,7 +35,7 @@ fn bench_batched_fri(c: &mut Criterion) {
         let polynomials: Vec<Vec<F>> = (0..NUM_POLYNOMIALS)
             .map(|_| (0..n).map(|_| F::random(&mut rng)).collect())
             .collect();
-        let encoding_scheme = RandomFoldableCode::<F>::new(log_n, INV_LOG_RATE, RFC_SEED);
+        let encoding_scheme = RandomFoldableCode::<F>::new(INV_LOG_RATE, RFC_SEED);
 
         for &num_queries in &num_queries_list {
             let id = format!("log_n{}_polys{}_queries{}", log_n, NUM_POLYNOMIALS, num_queries);
@@ -84,6 +84,7 @@ fn bench_batched_fri(c: &mut Criterion) {
                         black_box(verify_batched_fri_non_interactive(
                             &mut verifier_transcript,
                             batched_fri.log_n,
+                            INV_LOG_RATE,
                             &batched_fri.folding_arities,
                             batched_fri.encoding_scheme,
                             NUM_POLYNOMIALS,
@@ -114,7 +115,7 @@ fn bench_separate_fri_proofs(c: &mut Criterion) {
         let polynomials: Vec<Vec<F>> = (0..NUM_POLYNOMIALS)
             .map(|_| (0..n).map(|_| F::random(&mut rng)).collect())
             .collect();
-        let encoding_scheme = RandomFoldableCode::<F>::new(log_n, INV_LOG_RATE, RFC_SEED);
+        let encoding_scheme = RandomFoldableCode::<F>::new(INV_LOG_RATE, RFC_SEED);
 
         for &num_queries in &num_queries_list {
             let id = format!("log_n{}_polys{}_queries{}", log_n, NUM_POLYNOMIALS, num_queries);

@@ -33,47 +33,47 @@ harness = false
 
 [[bench]]
 name = "random_foldable_code"
-path = "benches/random_foldable_code.rs"
+path = "benches/micro_bench/random_foldable_code.rs"
 harness = false
 
 [[bench]]
 name = "preprocessor"
-path = "benches/preprocessor.rs"
+path = "benches/micro_bench/preprocessor.rs"
 harness = false
 
 [[bench]]
 name = "utils"
-path = "benches/utils.rs"
+path = "benches/micro_bench/utils.rs"
 harness = false
 
 [[bench]]
 name = "ring_switching"
-path = "benches/ring_switching.rs"
+path = "benches/micro_bench/ring_switching.rs"
 harness = false
 
 [[bench]]
 name = "fermat_tower_field"
-path = "benches/fermat_tower_field.rs"
+path = "benches/micro_bench/fermat_tower_field.rs"
 harness = false
 
 [[bench]]
 name = "fermat_prime_field"
-path = "benches/fermat_prime_field.rs"
+path = "benches/micro_bench/fermat_prime_field.rs"
 harness = false
 
 [[bench]]
 name = "transcript"
-path = "benches/transcript.rs"
+path = "benches/micro_bench/transcript.rs"
 harness = false
 
 [[bench]]
 name = "merkle_tree"
-path = "benches/merkle_tree.rs"
+path = "benches/micro_bench/merkle_tree.rs"
 harness = false
 
 [[bench]]
 name = "fri"
-path = "benches/fri.rs"
+path = "benches/micro_bench/fri.rs"
 harness = false
 
 [[example]]

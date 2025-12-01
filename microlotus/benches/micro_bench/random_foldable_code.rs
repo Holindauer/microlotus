@@ -17,10 +17,10 @@ fn bench_rfc(c: &mut Criterion, log_n: usize, inv_log_rate: usize) {
     let mle = (0..(1 << log_n)).map(|_| K::random(&mut rng)).collect::<Vec<K>>();
 
     c.bench_function(&format!("init log_n={}", log_n), |b| b.iter(|| {
-        RandomFoldableCode::<K>::new(log_n, inv_log_rate, RFC_SEED);
+        RandomFoldableCode::<K>::new(inv_log_rate, RFC_SEED);
     }));
 
-    let rfc = RandomFoldableCode::new(log_n, inv_log_rate, RFC_SEED);
+    let rfc = RandomFoldableCode::new(inv_log_rate, RFC_SEED);
 
     c.bench_function(&format!("encode log_n={}", log_n), |b| b.iter(|| {
         rfc.encode(&mle);
