@@ -6,15 +6,14 @@ use rayon::prelude::*;
 
 #[derive(Clone, Debug)]
 pub struct RandomFoldableCode<F: Field> {
-    pub max_log_h: usize,
     pub log_rate: usize,
     pub seed: u64,
     _phantom: PhantomData<F>,
 }
 
 impl<F: Field> RandomFoldableCode<F> {
-    pub fn new(max_log_h: usize, log_rate: usize, seed: u64) -> Self {
-        Self { max_log_h, log_rate, seed, _phantom: PhantomData }
+    pub fn new(log_rate: usize, seed: u64) -> Self {
+        Self { log_rate, seed, _phantom: PhantomData }
     }
 
     pub fn encode(&self, coeffs: &[F]) -> Vec<F> {
@@ -31,7 +30,6 @@ impl<F: Field> RandomFoldableCode<F> {
         let k = coeffs.len();
 
         assert!(k.is_power_of_two());
-        assert!(k <= (1 << self.max_log_h));
 
         // overall codeword length = k * 2^log_rate
         let cl = k << self.log_rate;
@@ -91,7 +89,6 @@ impl<F: Field> RandomFoldableCode<F> {
     /// multi-threaded encoder
     pub fn encode_par(&self, coeffs: &[F]) -> Vec<F> {
         let k = coeffs.len();
-        assert!(k.is_power_of_two() && k <= (1 << self.max_log_h));
     
         let cl = k << self.log_rate;
         let rate = 1 << self.log_rate;
@@ -198,12 +195,12 @@ mod tests {
     fn test_linearity() {
         let mut rng = rand::rng();
 
-        let max_log_h = 8;
+        let log_h = 8;
         let log_rate = 4;
 
-        let code = RandomFoldableCode::<F>::new(max_log_h, log_rate, RFC_SEED);
+        let code = RandomFoldableCode::<F>::new(log_rate, RFC_SEED);
 
-        let k = 1 << max_log_h;
+        let k = 1 << log_h;
         let x = vec![F::random(&mut rng); k];
         let y = vec![F::random(&mut rng); k];
 
@@ -232,12 +229,12 @@ mod tests {
     fn test_encode_parallel_consistent() {
         let mut rng = rand::rng();
 
-        let max_log_h = 8;
+        let log_h = 8;
         let log_rate = 4;
 
-        let code = RandomFoldableCode::<F>::new(max_log_h, log_rate, RFC_SEED);
+        let code = RandomFoldableCode::<F>::new(log_rate, RFC_SEED);
 
-        let k = 1 << max_log_h;
+        let k = 1 << log_h;
         let x = vec![F::random(&mut rng); k];
 
         let encoded_sequential = code.encode(&x);
@@ -270,7 +267,7 @@ mod tests {
     #[test]
     fn test_rfc_can_encode_multiple_sizes() {
         let mut rng = StdRng::seed_from_u64(0u64);
-        let code = RandomFoldableCode::<F>::new(8, 2, RFC_SEED);
+        let code = RandomFoldableCode::<F>::new(2, RFC_SEED);
         assert_eq!(code.encode(&random_mle::<F>(&mut rng, 8)).len(), 1 << (8 + 2));
         assert_eq!(code.encode(&random_mle::<F>(&mut rng, 7)).len(), 1 << (7 + 2));
     }

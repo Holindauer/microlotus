@@ -36,9 +36,6 @@ SNARK
     - [x] Preprocesor
     - [x] Basefold Backend
     - [x] FRI-Binius Backend
-    - [ ] Packed Basefold Backend
-
-- [ ] Packed Speedy Spartan
 
 Codes:
 - [x] Random Foldable Code

@@ -32,7 +32,7 @@ struct Args {
     #[arg(long, default_value_t = 9)]
     log_n_gates: usize,
     #[arg(long, default_value = "fri_binius")] // or "basefold"
-    pcs_backend: String
+    pcs: String
 }
 
 type F = FermatPrimeField;
@@ -48,18 +48,13 @@ fn prove_and_verify_fri_binius(args: Args) {
 
     let compiled_circuit: Circuit<F, K> = example_circuit_log_k_valid::<F, K>(args.log_n_gates);
 
-    // Calculate the packed dimensions for address poly
-    let addr_flattened_len = compiled_circuit.A.len() * compiled_circuit.A[0].len(); 
-    let addr_packed_len = addr_flattened_len / (1 << K::LOG_DEGREE); 
-    let addr_packed_log_n = addr_packed_len.ilog2() as usize; 
-
     let witness_lifted = lift_unpacked_mle_coeffs(&compiled_circuit.z);
     let witness_packed = pack_mle(&compiled_circuit.z);
 
     let witness_fri_folding_arities = None;
     let address_fri_folding_arities = None;
 
-    let encoding_scheme = RandomFoldableCode::new(addr_packed_log_n, args.inv_log_rate, RFC_SEED);
+    let encoding_scheme = RandomFoldableCode::new(args.inv_log_rate, RFC_SEED);
 
     let _span = tracing::debug_span!("preprocess").entered();
     let mut preprocessed_circuit: PreprocessedCircuit<F, K, MT, FRIBinius<F, K, MT>, BatchedFRIBinius<F, K, MT>> = 
@@ -122,15 +117,12 @@ fn prove_and_verify_basefold(args: Args) {
 
     let compiled_circuit: Circuit<F, K> = example_circuit_log_k_valid::<F, K>(args.log_n_gates);
 
-    // Calculate the packed dimensions for address poly
-    let addr_log_n = (compiled_circuit.A.len() * compiled_circuit.A[0].len()).ilog2() as usize; 
-
     let witness_lifted = lift_unpacked_mle_coeffs(&compiled_circuit.z);
 
     let witness_fri_folding_arities = None;
     let address_fri_folding_arities = None;
 
-    let encoding_scheme = RandomFoldableCode::new(addr_log_n, args.inv_log_rate, RFC_SEED);
+    let encoding_scheme = RandomFoldableCode::new(args.inv_log_rate, RFC_SEED);
 
     let _span = tracing::debug_span!("preprocess").entered();
     let mut preprocessed_circuit: PreprocessedCircuit<F, K, MT, Basefold<K, MT>, BatchedBasefold<K, MT>> = 
@@ -188,7 +180,7 @@ fn prove_and_verify_basefold(args: Args) {
 
 fn main() {
     let args = Args::parse();
-    let pcs_backend: &str = &args.pcs_backend;
+    let pcs_backend: &str = &args.pcs;
     match pcs_backend {
         "fri_binius" => prove_and_verify_fri_binius(args),
         "basefold" => prove_and_verify_basefold(args),

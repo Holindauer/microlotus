@@ -303,7 +303,7 @@ mod tests {
     }
 
     fn prove_and_verify(fold_direction: FoldDirection, valid_claim: bool) {
-        let encoding_scheme = RandomFoldableCode::new(N_VARS, INV_LOG_RATE, RFC_SEED);
+        let encoding_scheme = RandomFoldableCode::new(INV_LOG_RATE, RFC_SEED);
 
         let (mut prover, _, mut transcript) =  setup_zerocheck_valid(
             fold_direction, &encoding_scheme, valid_claim, None);

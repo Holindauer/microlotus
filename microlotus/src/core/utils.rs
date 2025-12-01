@@ -417,7 +417,7 @@ fn fold_codeword_high_to_low_par<F: Field>(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{field::baby_bear::BabyBearField, core::test_utils::random_mle, compiler::circuit::example_circuit_log_k_4_valid};
+    use crate::{field::baby_bear::BabyBearField, core::test_utils::random_mle, compiler::circuit::example_circuit_log_k_valid};
     use rand::{rngs::StdRng, SeedableRng};
 
     #[test]
@@ -495,7 +495,7 @@ mod tests {
     #[test]
     fn test_one_hot_matrix_row_reconstruction_via_kronecker() {
         type F = BabyBearField;
-        let c = example_circuit_log_k_4_valid::<F, F>(); // baby bear can be treated as a trivial extension field for certain test purposes
+        let c = example_circuit_log_k_valid::<F, F>(4); // baby bear can be treated as a trivial extension field for certain test purposes
 
         let (m, n) = (c.A.len(), c.A[0].len());
         let d = 4;

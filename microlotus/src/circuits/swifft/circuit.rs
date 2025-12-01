@@ -1,7 +1,7 @@
 use crate::{
     compiler::{dag::{CircuitDAG, Wire}, circuit::Circuit},
     field::{fermat::FermatPrimeField, fermat_tower::FermatTower},
-    circuits::swifft_reference::bit_reverse,
+    circuits::swifft::reference::bit_reverse,
 };
 
 // Field is hardcoded due to the SWIFFT spec
@@ -24,7 +24,15 @@ type K = FermatTower<F>;
 pub struct SWIFFT { c: CircuitDAG<F, K> }
 
 impl SWIFFT {
-    pub fn new(input: Vec<F>, output: Vec<F>, fixed_multipliers: Vec<F>, n: usize, m: usize, omega_n: F, omega_2n: F) -> Self {
+    pub fn new(
+        input: Vec<F>, 
+        output: Vec<F>, 
+        fixed_multipliers: Vec<F>, 
+        n: usize, 
+        m: usize, 
+        omega_n: F, 
+        omega_2n: F
+    ) -> Self {
 
         let mut c = CircuitDAG::<F, K>::new();
 
@@ -171,7 +179,7 @@ impl SWIFFT {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{field::field::Field, circuits::swifft_reference::{M, N, OMEGA_2N, OMEGA_N, swifft}, compiler::circuit::circuit_satisfiability_check_slow};
+    use crate::{field::field::Field, circuits::swifft::reference::{M, N, OMEGA_2N, OMEGA_N, swifft}, compiler::circuit::circuit_satisfiability_check_slow};
     use rand::{rngs::StdRng, SeedableRng};
 
     type F = FermatPrimeField;
@@ -184,9 +192,7 @@ mod tests {
     // builds swifft circuit on the given inputs, returns circuit satisfiability
     fn swifft_circuit_satisfiability_check(input: Vec<F>, output: Vec<F>, fixed_multipliers: Vec<F>) -> bool {
         let mut swifft = SWIFFT::new(input, output, fixed_multipliers, N, M, OMEGA_N, OMEGA_2N);
-        println!("\ngate count: {}\n", swifft.n_gates());
-        let circuit = swifft.compile();
-        circuit_satisfiability_check_slow(&circuit)
+        circuit_satisfiability_check_slow(&swifft.compile())
     }
 
     #[test]

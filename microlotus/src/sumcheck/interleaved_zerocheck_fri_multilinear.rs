@@ -46,9 +46,6 @@ where
 
         let log_n = a.len().ilog2() as usize;
 
-        // ensure encoding scheme is setup for the r(x, y, z) polynomial
-        assert_eq!(encoding_scheme.max_log_h, log_n + 2); 
-
         // write zerocheck challenges to transcript
         let zerocheck_challenges = transcript.sample_field_vector(log_n); // TODO move this after the FRI commitment
         let eq_zerocheck_challenge = tensor_expand(&zerocheck_challenges);
@@ -274,8 +271,8 @@ fn extract_a_b_c_from_r_encoded<K: Field>(
 ) -> (K, K, K) {
     // After the X-folds, there are 2 logical vars left (y,z).
     // Use the encoded fold for those exact rounds.
-    let round_y = encoding_scheme.max_log_h - 2;
-    let round_z = encoding_scheme.max_log_h - 1;
+    let round_y = encoding_scheme.log_rate + (preimage_log_n - 1 - 2);
+    let round_z = encoding_scheme.log_rate + (preimage_log_n - 1 - 1);
 
     let eval_at = |ty: K, tz: K| -> K {
         let mut cw = r.to_vec();
@@ -406,8 +403,7 @@ mod tests {
         let r = construct_abc_packed_lsb(&a, &b, &c);
 
         let r_log_n = r.len().ilog2() as usize; // == N_VARS + 2
-        // max_log_h should match the number of logical variables in r (X plus y,z)
-        let encoding_scheme = RandomFoldableCode::new(r_log_n, INV_LOG_RATE, RFC_SEED);
+        let encoding_scheme = RandomFoldableCode::new(INV_LOG_RATE, RFC_SEED);
 
         let challenges: Vec<K> = (0..N_VARS).map(|_| K::random(&mut rng)).collect();
 
@@ -487,7 +483,7 @@ mod tests {
     }
 
     fn prove_and_verify(fold_direction: FoldDirection, valid_claim: bool) {
-        let encoding_scheme = RandomFoldableCode::new(N_VARS + 2, INV_LOG_RATE, RFC_SEED);
+        let encoding_scheme = RandomFoldableCode::new(INV_LOG_RATE, RFC_SEED);
 
         let (mut prover, _, mut transcript) =  setup_zerocheck_valid(
             fold_direction, &encoding_scheme, valid_claim, None);

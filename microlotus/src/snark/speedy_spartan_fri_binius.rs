@@ -192,12 +192,7 @@ mod tests {
     // TODO move a generic version of this to test utils
     fn run_snark_proof_and_verify(circuit: Circuit<F, K>, d: usize) {
 
-        // Calculate the packed dimensions for address poly
-        let addr_flattened_len = circuit.A.len() * circuit.A[0].len(); 
-        let addr_packed_len = addr_flattened_len / (1 << K::LOG_DEGREE); 
-        let addr_packed_log_n = addr_packed_len.ilog2() as usize; 
-        
-        let encoding_scheme = RandomFoldableCode::new(addr_packed_log_n, INV_LOG_RATE, RFC_SEED);
+        let encoding_scheme = RandomFoldableCode::new(INV_LOG_RATE, RFC_SEED);
 
         let mut preprocessed_circuit: PreprocessedCircuit<F, K, MT, FRIBinius<F, K, MT>, BatchedFRIBinius<F, K, MT>> = 
             preprocess_circuit_fri_binius::<F, K, MT, FRIBinius<F, K, MT>>(

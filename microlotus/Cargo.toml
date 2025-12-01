@@ -85,12 +85,8 @@ name = "basefold"
 path = "examples/pcs/basefold.rs"
 
 [[example]]
-name = "swifft_snark_basefold"
-path = "examples/snark/swifft_snark_basefold.rs"
-
-[[example]]
-name = "swifft_snark_fri_binius"
-path = "examples/snark/swifft_snark_fri_binius.rs"
+name = "swifft_snark"
+path = "examples/snark/swifft_snark.rs"
 
 [[example]]
 name = "snark_example_circuit"

@@ -141,14 +141,20 @@ where
     let q_m = circuit.q_m; 
     let (m, n) = (circuit.A.len(), circuit.A[0].len());  // num constraints, num witness elms + io
 
+    assert!(n.is_power_of_two());
+    assert!(m.is_power_of_two());
+    
     // Derive PCS arities for general-d
     let log_k = n.ilog2() as usize; 
+    println!("n: {}", n);
+    println!("log_k: {}", log_k);
+
     assert!(log_k % d == 0);
 
     // one hot matrices for each read access pattern in A B C
-    let A_d = d_dim_one_hot_matrix::<F>(&circuit.raw_addresses_A, m, d);
-    let B_d = d_dim_one_hot_matrix::<F>(&circuit.raw_addresses_B, m, d);
-    let C_d = d_dim_one_hot_matrix::<F>(&circuit.raw_addresses_C, m, d);
+    let A_d = d_dim_one_hot_matrix::<F>(&circuit.raw_addresses_A, n, d);
+    let B_d = d_dim_one_hot_matrix::<F>(&circuit.raw_addresses_B, n, d);
+    let C_d = d_dim_one_hot_matrix::<F>(&circuit.raw_addresses_C, n, d);
 
     // flatten each M_d into d addr_M polynomials
     let addr_A_d = (0..d).map(|i| flatten_matrix(&A_d[i])).collect::<Vec<Vec<F>>>();

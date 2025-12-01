@@ -380,7 +380,7 @@ mod tests {
         ).collect::<Vec<Vec<F>>>();
 
         // setup protocol
-        let encoding_scheme = RandomFoldableCode::new(log_n, inv_log_rate, RFC_SEED);
+        let encoding_scheme = RandomFoldableCode::new(inv_log_rate, RFC_SEED);
         let mut fri = BatchedFRI::<F, MT>::new(log_n, inv_log_rate, Some(folding_arities.clone()), &encoding_scheme);
         let mut transcript = ProverTranscript::new(0);
 

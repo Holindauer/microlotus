@@ -16,7 +16,19 @@ impl<F: Field, K: ExtensionField<F> + Field> CircuitDAG<F, K> {
     }
 
     pub fn build(&mut self) -> Circuit<F, K> {
-        Circuit::<F, K>::new(self.nodes.clone())
+        println!("num gates prior to padding: {}", self.nodes.len());
+
+        // pad number of gates to the next power of two
+        Circuit::<F, K>::pad_gates_to_next_power_of_two(&mut self.nodes);
+        println!("num gates after padding: {}", self.nodes.len());
+
+        // build circuit from dag nodes
+        let mut circuit = Circuit::<F, K>::new(self.nodes.clone());
+
+        // pad witness and A,B,C matrix row length to next power of two
+        circuit.pad_witness_to_next_power_of_two();
+
+        circuit
     }
 
     #[inline] 
@@ -77,7 +89,10 @@ impl<F: Field, K: ExtensionField<F> + Field> CircuitDAG<F, K> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{field::{fermat::FermatPrimeField, fermat_tower::FermatTower}, compiler::circuit::circuit_satisfiability_check_slow};
+    use crate::{
+        field::{fermat::FermatPrimeField, fermat_tower::FermatTower}, 
+        compiler::circuit::circuit_satisfiability_check_slow
+    };
 
     type F = FermatPrimeField;
     type K = FermatTower<FermatPrimeField>;
@@ -92,9 +107,7 @@ mod tests {
         let two = c.input(F::from(2));
         c.assert_eq_wire_const(two, F::from(2));
  
-        let circuit = c.build();
-
-        assert!(circuit_satisfiability_check_slow(&circuit));
+        assert!(circuit_satisfiability_check_slow(&c.build()));
     }
 
     #[test]
@@ -107,9 +120,7 @@ mod tests {
         let two = c.input(F::from(2));
         c.assert_eq_wire_const(two, F::from(3));
  
-        let circuit = c.build();
-
-        assert!(!circuit_satisfiability_check_slow(&circuit));
+        assert!(!circuit_satisfiability_check_slow(&c.build()));
     }
 
     #[test]
@@ -122,8 +133,6 @@ mod tests {
         let two = c.input(F::from(2));
         c.assert_eq_wire_wire(two, two);
  
-        let circuit = c.build();
-
-        assert!(circuit_satisfiability_check_slow(&circuit));
+        assert!(circuit_satisfiability_check_slow(&c.build()));
     }
 }

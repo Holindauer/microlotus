@@ -397,7 +397,7 @@ pub fn manual_encoded_fri_eval<F: Field>(
     inv_log_rate: usize,
     rfc_seed: u64,
 ) -> F {
-    let scheme = RandomFoldableCode::new(log_n, inv_log_rate, rfc_seed);
+    let scheme = RandomFoldableCode::new(inv_log_rate, rfc_seed);
     let mut cw = scheme.encode(mle);
 
     for (rnd, &r) in challenges.iter().enumerate() {
@@ -439,7 +439,7 @@ mod tests {
         let polynomial = (0..n).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
 
         // setup protocol
-        let encoding_scheme = RandomFoldableCode::new(log_n, inv_log_rate, RFC_SEED);
+        let encoding_scheme = RandomFoldableCode::new(inv_log_rate, RFC_SEED);
         let mut fri = FRI::<F, MT>::new(log_n, inv_log_rate, Some(folding_arities.clone()), &encoding_scheme);
         let mut transcript = ProverTranscript::new(0);
 
@@ -500,7 +500,7 @@ mod tests {
         let mle = (0..n).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
 
         // init FRI prover
-        let encoding_scheme = RandomFoldableCode::new(log_n, inv_log_rate, RFC_SEED);
+        let encoding_scheme = RandomFoldableCode::new(inv_log_rate, RFC_SEED);
         let mut fri = FRI::<F, MT>::new(log_n, inv_log_rate, Some(folding_arities.clone()), &encoding_scheme);
 
         let mut transcript = ProverTranscript::new(0);
@@ -540,7 +540,7 @@ mod tests {
         let correct_polynomial = (0..n).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
 
         // setup protocol
-        let encoding_scheme = RandomFoldableCode::new(log_n, inv_log_rate, RFC_SEED);
+        let encoding_scheme = RandomFoldableCode::new(inv_log_rate, RFC_SEED);
         let mut fri = FRI::<F, MT>::new(log_n, inv_log_rate, Some(folding_arities.clone()), &encoding_scheme);
         let mut transcript = ProverTranscript::new(0);
 
