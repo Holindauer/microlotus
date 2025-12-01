@@ -3,8 +3,13 @@ use criterion::{criterion_group, criterion_main, Criterion, BatchSize, black_box
 use rand::{SeedableRng, rngs::StdRng};
 use microlotus::{
     field::{extension_field::ExtensionField, fermat::FermatPrimeField, fermat_tower::FermatTower, field::Field},    
-    pcs::{fri_binius::{FRIBinius, verify_fri_binius_non_interactive}, ring_switching::{unpack_mle, lift_unpacked_mle_coeffs}, pcs::PCSProver},
-    core::{transcript::ProverTranscript, utils::{inner_product, tensor_expand}, test_utils::random_mle},
+    pcs::{
+        fri_binius::{FRIBinius, verify_fri_binius_non_interactive}, 
+        ring_switching::{unpack_mle, lift_unpacked_mle_coeffs}, 
+        basefold::{Basefold, verify_basefold_non_interactive_proof, check_fri_sumcheck_consistency},
+        pcs::PCSProver
+    },
+    core::{transcript::ProverTranscript, utils::{inner_product, tensor_expand, eq_r_eval}, test_utils::random_mle},
     iopp::{random_foldable_code::RandomFoldableCode, merkle_tree::MerkleTreeKeccak},
 };
 
@@ -18,8 +23,7 @@ const INV_LOG_RATE: usize = 1;
 const NUM_FRI_QUERIES: usize = 10;
 
 fn bench_fri_binius_log_n(c: &mut Criterion, log_n: usize) {
-    let seed = 0u64;
-    let mut rng = StdRng::seed_from_u64(seed);
+    let mut rng = StdRng::seed_from_u64(0u64);
 
     // extension degree parameters
     let kappa = K::LOG_DEGREE;
@@ -41,7 +45,7 @@ fn bench_fri_binius_log_n(c: &mut Criterion, log_n: usize) {
     pcs.set_eval_point(eval_point);
     pcs.set_mle(packed_mle.clone());
 
-    let mut transcript: ProverTranscript<K> = ProverTranscript::new(seed);
+    let mut transcript: ProverTranscript<K> = ProverTranscript::new(0u64);
 
     let mut group = c.benchmark_group(format!("fri_binius_2^{}", log_n));
     group.throughput(Throughput::Elements(1u64 << log_n));
@@ -91,11 +95,104 @@ fn bench_fri_binius_log_n(c: &mut Criterion, log_n: usize) {
     group.finish();
 }
 
+fn bench_basefold_log_n(c: &mut Criterion, log_n: usize) {
+    let mut rng = StdRng::seed_from_u64(0u64);
+
+    let mle = random_mle(&mut rng, log_n);
+
+    let eval_point = (0..log_n).map(|_| K::random(&mut rng)).collect::<Vec<K>>();
+
+    // expected eval of the small field mle at the full eval point
+    let eval_point_tensor = tensor_expand(&eval_point);
+    let eval_claim = inner_product(&eval_point_tensor, &mle);
+
+    // Create encoding scheme for FRI
+    let encoding_scheme: RandomFoldableCode<K> =
+        RandomFoldableCode::new(INV_LOG_RATE, RFC_SEED);
+
+
+    let mut transcript: ProverTranscript<K> = ProverTranscript::new(0u64);
+
+    let mut pcs = Basefold::<'_, K, MT>::new(log_n, INV_LOG_RATE, NUM_FRI_QUERIES, None);
+
+    let mut group = c.benchmark_group(format!("basefold_2^{}", log_n));
+    group.throughput(Throughput::Elements(1u64 << log_n));
+
+
+    group.bench_function("commit", |b| {
+        b.iter_batched(
+            || (pcs.clone(), transcript.clone()), // not timed
+            |(mut pcs, mut transcript)| {         // timed
+                let result = pcs.commit(&mle, &encoding_scheme, &mut transcript).unwrap();
+                black_box(result);
+            },
+            BatchSize::LargeInput,
+        )
+    });
+
+    // commit manually for next benchmark
+    pcs.commit(&mle, &encoding_scheme, &mut transcript).unwrap();
+
+    pcs.setup_sumcheck(eval_claim, mle, eval_point_tensor);
+
+    group.bench_function("prove", |b| {
+        b.iter_batched(
+            || (pcs.clone(), transcript.clone()),
+            |(pcs, mut transcript)| {
+                let result = pcs.prove(&mut transcript).unwrap();
+                black_box(result);
+            },
+            BatchSize::LargeInput,
+        )
+    });
+    
+    // prove
+    pcs.prove(&mut transcript).unwrap();
+
+    group.bench_function("verify", |b| {
+        b.iter_batched(
+            || transcript.clone().to_verifier(), // not timed
+            |mut verifier_transcript| {          // timed
+
+                let commitment = Basefold::<K, MT>::read_commitment(&mut verifier_transcript).unwrap();
+                
+                let (fri_final_oracle, sumcheck_final_claim, basefold_challenges) = 
+                    verify_basefold_non_interactive_proof(
+                        eval_claim, 
+                        log_n, 
+                        NUM_FRI_QUERIES,
+                        None,
+                        &encoding_scheme, 
+                        &mut verifier_transcript,
+                        commitment,
+                    );
+                
+                // fri folds high to low atm so we need to reverse the challenges
+                let mut rev_basefold_challenges: Vec<K> = basefold_challenges.to_vec();
+                rev_basefold_challenges.reverse();
+
+                // verify sumcheck/fri consistency
+                let eq_at_r = eq_r_eval(&eval_point, &rev_basefold_challenges);
+                check_fri_sumcheck_consistency(fri_final_oracle, sumcheck_final_claim, eq_at_r);
+            },
+            BatchSize::LargeInput,
+        )
+    });
+
+    group.finish();
+}
+
 fn bench_fri_binius_all(c: &mut Criterion) {
     for log_n in LOG_NS {
         bench_fri_binius_log_n(c, log_n);
     }
 }
 
-criterion_group!(benches, bench_fri_binius_all);
+fn bench_basefold_all(c: &mut Criterion) {
+    for log_n in LOG_NS {
+        bench_basefold_log_n(c, log_n);
+    }
+}
+
+criterion_group!(benches, bench_fri_binius_all, bench_basefold_all);
 criterion_main!(benches);
