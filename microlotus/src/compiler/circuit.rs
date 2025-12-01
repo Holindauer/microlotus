@@ -157,6 +157,26 @@ impl<F: Field, K: ExtensionField<F> + Field> Circuit<F, K> {
         Self { z, A, B, C, q_m, gates, raw_addresses_A, raw_addresses_B, raw_addresses_C, _phantom: PhantomData}
     }
 
+    /// extends z vector and A, B, C matrix rows to next power of two
+    pub fn pad_witness_to_next_power_of_two(&mut self) {
+        let n = self.z.len();
+        let n_padded = n.next_power_of_two();
+        
+        if n == n_padded { return; }
+        
+        // Pad witness vector z
+        self.z.resize(n_padded, F::ZERO);
+        
+        // Pad each row of matrices A, B, C
+        for i in 0..self.A.len() {
+            self.A[i].resize(n_padded, F::ZERO);
+            self.B[i].resize(n_padded, F::ZERO);
+            self.C[i].resize(n_padded, F::ZERO);
+        }
+    }
+
+    /// extends number of gates to the next power of two by adding 
+    /// dummy adding non witness contributing assert gates
     pub fn pad_gates_to_next_power_of_two(gates: &mut Vec<Gate<F>>) {
         let mut n_gates = gates.len();
         let target_n_gates = n_gates.next_power_of_two();

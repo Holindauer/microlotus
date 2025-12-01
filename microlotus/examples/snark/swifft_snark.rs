@@ -230,18 +230,17 @@ fn main() {
     
     drop(_span);
 
-
     // Calculate the packed dimensions for address poly
     let addr_flattened_len = compiled_circuit.A.len() * compiled_circuit.A[0].len(); 
     let addr_packed_len = addr_flattened_len / (1 << K::LOG_DEGREE); 
-    let addr_packed_log_n = addr_packed_len.ilog2() as usize; 
-
+    // Round up to next power of two to ensure it's a valid size for RandomFoldableCode
+    let addr_packed_len_padded = addr_packed_len.next_power_of_two();
+    let addr_packed_log_n = addr_packed_len_padded.ilog2() as usize; 
 
     let encoding_scheme = RandomFoldableCode::new(addr_packed_log_n, args.inv_log_rate, RFC_SEED);
 
-    let d = 1;
+    let d = 5;
 
-    
     let _span = tracing::debug_span!("preprocess").entered();
     let mut preprocessed_circuit: PreprocessedCircuit<F, K, MT, FRIBinius<F, K, MT>, BatchedFRIBinius<F, K, MT>> = 
         preprocess_circuit_fri_binius::<F, K, MT, FRIBinius<F, K, MT>>(
@@ -253,12 +252,50 @@ fn main() {
             &encoding_scheme
         ).unwrap();
     drop(_span);
-        
 
+    let witness_lifted = lift_unpacked_mle_coeffs(&compiled_circuit.z);
+    let witness_packed = pack_mle(&compiled_circuit.z);
 
-    match pcs_backend {
-        "fri_binius" => prove_and_verify_fri_binius(args),
-        "basefold" => prove_and_verify_basefold(args),
-        _ => panic!(),
-    }
+    // Commit to witness
+    let _span = tracing::debug_span!("commit").entered();
+    let prover = 
+        SpeedySpartanFRIBinius::<F, K, MT, FRIBinius<F, K, MT>, BatchedFRIBinius<F, K, MT>>::commit(
+            witness_packed,
+            args.inv_log_rate, 
+            &encoding_scheme,
+            &mut preprocessed_circuit.transcript,
+            args.num_fri_queries,
+            None
+        );
+    drop(_span);
+
+    // Prove
+    let _span = tracing::debug_span!("proof gen").entered();
+    let mut verifier_transcript = 
+        SpeedySpartanFRIBinius::<F, K, MT, FRIBinius<F, K, MT>, BatchedFRIBinius<F, K, MT>>::prove(
+            preprocessed_circuit.clone(),
+            &witness_lifted,
+            prover.fri_binius_witness,
+        ).unwrap();
+    drop(_span);
+
+    // save proof to file
+    verifier_transcript.save_proof(&args.proof_file).unwrap();
+
+    // Verify
+    let _span = tracing::debug_span!("verify").entered();
+    SpeedySpartanFRIBinius::<F, K, MT, FRIBinius<F, K, MT>, BatchedFRIBinius<F, K, MT>>::verify(
+        preprocessed_circuit,
+        &mut verifier_transcript, 
+        args.num_fri_queries, 
+        None,
+        &encoding_scheme,
+    ).unwrap();
+    drop(_span);
+
+    // match pcs_backend {
+    //     "fri_binius" => prove_and_verify_fri_binius(args),
+    //     "basefold" => prove_and_verify_basefold(args),
+    //     _ => panic!(),
+    // }
 }

@@ -16,12 +16,19 @@ impl<F: Field, K: ExtensionField<F> + Field> CircuitDAG<F, K> {
     }
 
     pub fn build(&mut self) -> Circuit<F, K> {
-        println!("num nodes prior to padding: {}", self.nodes.len());
+        println!("num gates prior to padding: {}", self.nodes.len());
 
+        // pad number of gates to the next power of two
         Circuit::<F, K>::pad_gates_to_next_power_of_two(&mut self.nodes);
-        println!("num nodes after padding: {}", self.nodes.len());
+        println!("num gates after padding: {}", self.nodes.len());
 
-        Circuit::<F, K>::new(self.nodes.clone())
+        // build circuit from dag nodes
+        let mut circuit = Circuit::<F, K>::new(self.nodes.clone());
+
+        // pad witness and A,B,C matrix row length to next power of two
+        circuit.pad_witness_to_next_power_of_two();
+
+        circuit
     }
 
     #[inline] 
