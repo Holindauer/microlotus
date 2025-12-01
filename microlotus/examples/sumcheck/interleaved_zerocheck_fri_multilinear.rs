@@ -65,7 +65,7 @@ fn main() {
 
     let mut transcript = ProverTranscript::<K>::new(0u64);
 
-    let encoding_scheme = RandomFoldableCode::new(args.n_vars + 2, args.inv_log_rate, RFC_SEED);
+    let encoding_scheme = RandomFoldableCode::new(args.inv_log_rate, RFC_SEED);
 
     // initialize tracing
 	let _guard = tracing_profile::init_tracing().unwrap();

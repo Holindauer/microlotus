@@ -258,7 +258,7 @@ mod tests {
         let mut prover_transcript = ProverTranscript::<K>::new(0);
 
         // encoding scheme for the r(x, z) commitment, which is +1 variable more than p and q
-        let encoding_scheme = RandomFoldableCode::new(N_VARS + 1, INV_LOG_RATE, RFC_SEED);
+        let encoding_scheme = RandomFoldableCode::new(INV_LOG_RATE, RFC_SEED);
 
         let mut prover: BatchedInterleavedSumcheckProver<'_, F, K, MT> = BatchedInterleavedSumcheckProver::new(
             q, 
@@ -298,7 +298,7 @@ mod tests {
         let mut prover_transcript = ProverTranscript::<K>::new(0);
 
         // encoding scheme for the r(x, z) commitment, which is +1 variable more than p and q
-        let encoding_scheme = RandomFoldableCode::new(N_VARS + 1, INV_LOG_RATE, RFC_SEED);
+        let encoding_scheme = RandomFoldableCode::new(INV_LOG_RATE, RFC_SEED);
 
         let mut prover: BatchedInterleavedSumcheckProver<'_, F, K, MT> = BatchedInterleavedSumcheckProver::new(
             q,
@@ -405,7 +405,7 @@ mod tests {
         assert_eq!(q_folded.len(), 1);
 
         let encoding_scheme: RandomFoldableCode<K> = 
-            RandomFoldableCode::new(N_VARS + 1, INV_LOG_RATE, RFC_SEED);
+            RandomFoldableCode::new(INV_LOG_RATE, RFC_SEED);
 
         // Fold r through the N_VARS challenges high to low up to Z
         let mut r_codeword = encoding_scheme.encode(&r);

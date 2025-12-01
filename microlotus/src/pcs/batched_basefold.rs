@@ -284,7 +284,7 @@ mod tests {
         let eval_point = (0..LOG_N).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
         let eval_point_tensor = tensor_expand(&eval_point);
 
-        let encoding_scheme = RandomFoldableCode::new(LOG_N, INV_LOG_RATE, RFC_SEED);
+        let encoding_scheme = RandomFoldableCode::new(INV_LOG_RATE, RFC_SEED);
         let mut transcript: ProverTranscript<F> = ProverTranscript::new(0u64);
 
         let mut basefold_prover = BatchedBasefold::<'_, F, MT>::new(LOG_N, INV_LOG_RATE, NUM_FRI_QUERIES, None);

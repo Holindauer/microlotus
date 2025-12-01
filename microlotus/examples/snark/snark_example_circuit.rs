@@ -59,7 +59,7 @@ fn prove_and_verify_fri_binius(args: Args) {
     let witness_fri_folding_arities = None;
     let address_fri_folding_arities = None;
 
-    let encoding_scheme = RandomFoldableCode::new(addr_packed_log_n, args.inv_log_rate, RFC_SEED);
+    let encoding_scheme = RandomFoldableCode::new(args.inv_log_rate, RFC_SEED);
 
     let _span = tracing::debug_span!("preprocess").entered();
     let mut preprocessed_circuit: PreprocessedCircuit<F, K, MT, FRIBinius<F, K, MT>, BatchedFRIBinius<F, K, MT>> = 
@@ -130,7 +130,7 @@ fn prove_and_verify_basefold(args: Args) {
     let witness_fri_folding_arities = None;
     let address_fri_folding_arities = None;
 
-    let encoding_scheme = RandomFoldableCode::new(addr_log_n, args.inv_log_rate, RFC_SEED);
+    let encoding_scheme = RandomFoldableCode::new(args.inv_log_rate, RFC_SEED);
 
     let _span = tracing::debug_span!("preprocess").entered();
     let mut preprocessed_circuit: PreprocessedCircuit<F, K, MT, Basefold<K, MT>, BatchedBasefold<K, MT>> = 

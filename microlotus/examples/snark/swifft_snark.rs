@@ -237,7 +237,7 @@ fn main() {
     let addr_packed_len_padded = addr_packed_len.next_power_of_two();
     let addr_packed_log_n = addr_packed_len_padded.ilog2() as usize; 
 
-    let encoding_scheme = RandomFoldableCode::new(addr_packed_log_n, args.inv_log_rate, RFC_SEED);
+    let encoding_scheme = RandomFoldableCode::new(args.inv_log_rate, RFC_SEED);
 
     let d = 5;
 

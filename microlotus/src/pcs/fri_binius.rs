@@ -292,8 +292,7 @@ mod tests {
         // extension degree parameters
         let large_field_log_n = SMALL_FIELD_LOG_N - K::LOG_DEGREE;
         
-        let encoding_scheme: RandomFoldableCode<K> =
-            RandomFoldableCode::new(LARGE_FIELD_LOG_N, INV_LOG_RATE, RFC_SEED);
+        let encoding_scheme: RandomFoldableCode<K> = RandomFoldableCode::new(INV_LOG_RATE, RFC_SEED);
         
         let packed_mle = (0..(1 << large_field_log_n))
             .map(|_| K::random(&mut rng)).collect::<Vec<K>>();

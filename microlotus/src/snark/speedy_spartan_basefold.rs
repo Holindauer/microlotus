@@ -188,8 +188,7 @@ mod tests {
     const RFC_SEED: u64 = 0;
 
     fn run_snark_proof_and_verify(circuit: Circuit<F, K>, d: usize) {
-        let max_fri_log_size = (circuit.A.len().ilog2() as usize) * 2;
-        let encoding_scheme = RandomFoldableCode::new(max_fri_log_size, INV_LOG_RATE, RFC_SEED);
+        let encoding_scheme = RandomFoldableCode::new(INV_LOG_RATE, RFC_SEED);
 
         let mut preprocessed_circuit: PreprocessedCircuit<F, K, MT, Basefold<K, MT>, BatchedBasefold<K, MT>> = 
             preprocess_circuit_basefold::<F, K, MT, Basefold<K, MT>>(
