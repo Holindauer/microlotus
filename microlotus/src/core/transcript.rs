@@ -39,7 +39,7 @@ pub struct ProverTranscript<F: Field> {
     _pd: PhantomData<F>,
 }
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct VerifierTranscript<F: Field> {
     log: Vec<Entry>,
     position: usize,

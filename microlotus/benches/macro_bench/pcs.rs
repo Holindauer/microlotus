@@ -78,6 +78,10 @@ fn bench_fri_binius_log_n(c: &mut Criterion, log_n: usize) {
     // prove manually for next benchmark
     pcs.prove(&mut transcript).unwrap();
 
+    // Save the proof to a file
+    let verifier_transcript = transcript.clone().to_verifier();
+    verifier_transcript.save_proof(&format!("fri_binius_2^{}_proof.bin", log_n)).unwrap();
+
     group.bench_function("verify", |b| {
         b.iter_batched(
             || transcript.clone().to_verifier(), // not timed
@@ -91,10 +95,6 @@ fn bench_fri_binius_log_n(c: &mut Criterion, log_n: usize) {
             BatchSize::LargeInput,
         )
     });
-
-    // Save the proof to a file
-    let verifier_transcript = transcript.to_verifier();
-    verifier_transcript.save_proof(&format!("fri_binius_2^{}_proof.bin", log_n)).unwrap();
 
     group.finish();
 }
@@ -145,6 +145,10 @@ fn bench_basefold_log_n(c: &mut Criterion, log_n: usize) {
     // prove
     pcs.prove(&mut transcript).unwrap();
 
+    // Save the proof to a file
+    let verifier_transcript = transcript.clone().to_verifier();
+    verifier_transcript.save_proof(&format!("basefold_2^{}_proof.bin", log_n)).unwrap();
+
     group.bench_function("verify", |b| {
         b.iter_batched(
             || transcript.clone().to_verifier(), // not timed
@@ -174,10 +178,6 @@ fn bench_basefold_log_n(c: &mut Criterion, log_n: usize) {
             BatchSize::LargeInput,
         )
     });
-
-    // Save the proof to a file
-    let verifier_transcript = transcript.to_verifier();
-    verifier_transcript.save_proof(&format!("basefold_2^{}_proof.bin", log_n)).unwrap();
 
     group.finish();
 }

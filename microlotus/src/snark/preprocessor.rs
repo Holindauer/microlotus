@@ -146,9 +146,6 @@ where
     
     // Derive PCS arities for general-d
     let log_k = n.ilog2() as usize; 
-    println!("n: {}", n);
-    println!("log_k: {}", log_k);
-
     assert!(log_k % d == 0);
 
     // one hot matrices for each read access pattern in A B C

@@ -21,14 +21,16 @@ parallel = []
 [dev-dependencies]
 criterion = { version = "0.5", features = ["html_reports"] }
 
-
-
 [[bench]]
 name = "pcs"
 path = "benches/macro_bench/pcs.rs"
 harness = false
 
-# 
+[[bench]]
+name = "snark"
+path = "benches/macro_bench/snark.rs"
+harness = false
+
 # [[bench]]
 # name = "random_foldable_code"
 # path = "benches/random_foldable_code.rs"
