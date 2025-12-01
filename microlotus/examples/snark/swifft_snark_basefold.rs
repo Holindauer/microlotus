@@ -11,8 +11,8 @@ use microlotus::{
     compiler::circuit::Circuit,
     pcs::{basefold::Basefold, batched_basefold::BatchedBasefold, ring_switching::lift_unpacked_mle_coeffs},
     circuits::{
-        swifft::SWIFFT,
-        swifft_reference::{M, N, OMEGA_2N, OMEGA_N, swifft},
+        swifft::circuit::SWIFFT,
+        swifft::reference::{M, N, OMEGA_2N, OMEGA_N, swifft},
     },
 };
 
