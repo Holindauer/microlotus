@@ -48,6 +48,8 @@ fn bench_bivariate_mlecheck_log_n<F: Field>(c: &mut Criterion, log_n: usize, fol
             BatchSize::LargeInput,
         )
     });
+
+    group.finish();
 }
 
 fn bench_bivariate_mlecheck_all<F: Field>(c: &mut Criterion, field_name: &str) {

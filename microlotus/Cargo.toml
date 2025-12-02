@@ -37,13 +37,13 @@ path = "benches/macro_bench/bivariate_mlecheck.rs"
 harness = false
 
 [[bench]]
-name = "random_foldable_code"
-path = "benches/micro_bench/random_foldable_code.rs"
+name = "packed_sumcheck"
+path = "benches/macro_bench/packed_sumcheck.rs"
 harness = false
 
 [[bench]]
-name = "preprocessor"
-path = "benches/micro_bench/preprocessor.rs"
+name = "random_foldable_code"
+path = "benches/micro_bench/random_foldable_code.rs"
 harness = false
 
 [[bench]]
