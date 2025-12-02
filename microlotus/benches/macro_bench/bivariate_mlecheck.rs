@@ -1,16 +1,17 @@
 use criterion::{criterion_group, criterion_main, Criterion, BatchSize, black_box};
 use rand::{SeedableRng, rngs::StdRng};
 use microlotus::{
-    field::{fermat::FermatPrimeField, fermat_tower::FermatTower, field::Field},    
+    field::{fermat::FermatPrimeField, fermat_tower::FermatTower, field::Field, univariate_extension::UnivariateExtension},    
     sumcheck::{bivariate_mlecheck::BivariateMLECheckProver, sumcheck::{SumcheckProver, FoldDirection, check_round_msg_consistency_quadratic}},
     core::test_utils::random_mle,
 };
 
-type F = FermatTower<FermatPrimeField>;
+type FT = FermatTower<FermatPrimeField>;
+type UE = UnivariateExtension<FT>;
 
 const LOG_NS: [usize; 5] = [8, 12, 16, 20, 24];
 
-fn bench_bivariate_mlecheck_log_n(c: &mut Criterion, log_n: usize, fold_direction: FoldDirection) {
+fn bench_bivariate_mlecheck_log_n<F: Field>(c: &mut Criterion, log_n: usize, fold_direction: FoldDirection) {
     let mut rng = StdRng::seed_from_u64(0);
 
     let mle_a = random_mle(&mut rng, log_n);
@@ -50,13 +51,13 @@ fn bench_bivariate_mlecheck_log_n(c: &mut Criterion, log_n: usize, fold_directio
     });
 }
 
-fn bench_bivariate_mlecheck_all(c: &mut Criterion) {
+fn bench_bivariate_mlecheck_all<F: Field>(c: &mut Criterion) {
     for fold_direction in [FoldDirection::HighToLow, FoldDirection::LowToHigh] {
         for log_n in LOG_NS {
-            bench_bivariate_mlecheck_log_n(c, log_n, fold_direction);
+            bench_bivariate_mlecheck_log_n::<F>(c, log_n, fold_direction);
         }
     }
 }
 
-criterion_group!(benches, bench_bivariate_mlecheck_all);
+criterion_group!(benches, bench_bivariate_mlecheck_all::<FT>, bench_bivariate_mlecheck_all::<UE>);
 criterion_main!(benches);
