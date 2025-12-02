@@ -28,8 +28,8 @@ fn bench_packed_sumcheck_log_n(c: &mut Criterion, unpacked_log_n: usize, fold_di
 
     group.bench_function("compute sum claim", |b| {
         b.iter_batched(
-            || (unpacked_mle_a.clone(), unpacked_mle_b.clone(), packed_mle_a.clone(), packed_mle_b.clone()),     // not timed
-            |(unpacked_mle_a, unpacked_mle_b, packed_mle_a, packed_mle_b)| {                  // timed
+            || (unpacked_mle_a.clone(), unpacked_mle_b.clone(), packed_mle_a.clone(), packed_mle_b.clone()),  // not timed
+            |(unpacked_mle_a, unpacked_mle_b, packed_mle_a, packed_mle_b)| {                                  // timed
 
                 let unpacked_claim = inner_product(&unpacked_mle_a, &unpacked_mle_b);
 

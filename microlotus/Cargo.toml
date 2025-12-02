@@ -42,6 +42,11 @@ path = "benches/macro_bench/packed_sumcheck.rs"
 harness = false
 
 [[bench]]
+name = "interleaved_zerocheck_fri"
+path = "benches/macro_bench/interleaved_zerocheck_fri.rs"
+harness = false
+
+[[bench]]
 name = "random_foldable_code"
 path = "benches/micro_bench/random_foldable_code.rs"
 harness = false
