@@ -47,6 +47,11 @@ path = "benches/macro_bench/interleaved_zerocheck_fri.rs"
 harness = false
 
 [[bench]]
+name = "zerocheck_basefold"
+path = "benches/macro_bench/zerocheck_basefold.rs"
+harness = false
+
+[[bench]]
 name = "random_foldable_code"
 path = "benches/micro_bench/random_foldable_code.rs"
 harness = false
