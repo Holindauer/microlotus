@@ -1,4 +1,4 @@
-use criterion::{criterion_group, criterion_main, Criterion, BatchSize, black_box, Throughput};
+use criterion::{criterion_group, criterion_main, Criterion, BatchSize, black_box};
 
 use rand::{SeedableRng, rngs::StdRng};
 use microlotus::{
@@ -48,7 +48,6 @@ fn bench_fri_binius_log_n(c: &mut Criterion, log_n: usize) {
     let mut transcript: ProverTranscript<K> = ProverTranscript::new(0u64);
 
     let mut group = c.benchmark_group(format!("fri_binius_2^{}", log_n));
-    group.throughput(Throughput::Elements(1u64 << log_n));
 
     group.bench_function("commit", |b| {
         b.iter_batched(
@@ -114,7 +113,6 @@ fn bench_basefold_log_n(c: &mut Criterion, log_n: usize) {
     let mut pcs = Basefold::<'_, K, MT>::new(log_n, INV_LOG_RATE, NUM_FRI_QUERIES, None);
 
     let mut group = c.benchmark_group(format!("basefold_2^{}", log_n));
-    group.throughput(Throughput::Elements(1u64 << log_n));
 
     group.bench_function("commit", |b| {
         b.iter_batched(

@@ -1,0 +1,62 @@
+use criterion::{criterion_group, criterion_main, Criterion, BatchSize, black_box};
+use rand::{SeedableRng, rngs::StdRng};
+use microlotus::{
+    field::{fermat::FermatPrimeField, fermat_tower::FermatTower, field::Field},    
+    sumcheck::{bivariate_mlecheck::BivariateMLECheckProver, sumcheck::{SumcheckProver, FoldDirection, check_round_msg_consistency_quadratic}},
+    core::test_utils::random_mle,
+};
+
+type F = FermatTower<FermatPrimeField>;
+
+const LOG_NS: [usize; 5] = [8, 12, 16, 20, 24];
+
+fn bench_bivariate_mlecheck_log_n(c: &mut Criterion, log_n: usize, fold_direction: FoldDirection) {
+    let mut rng = StdRng::seed_from_u64(0);
+
+    let mle_a = random_mle(&mut rng, log_n);
+    let mle_b = random_mle(&mut rng, log_n);
+
+    let claim = BivariateMLECheckProver::<F>::sum_composition(&mle_a, &mle_b);
+    let prover = BivariateMLECheckProver::new(mle_a, mle_b, claim, fold_direction);
+
+    // in a non interactive proof, this would be sampled from the transcript
+    let challenges = (0..log_n).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
+
+
+    let mut group = c.benchmark_group(format!("fri_binius_2^{}", log_n));
+
+    group.bench_function("prove", |b| {
+        b.iter_batched(
+            || (prover.clone(), challenges.clone(), claim.clone()),  // not timed
+            |(mut prover, challenges, mut claim)| {                  // timed
+
+                for round in 0..log_n {
+                    let g = prover.execute().unwrap();
+                    let next_claim = check_round_msg_consistency_quadratic(&g, claim, challenges[round]);
+                    prover.fold(challenges[round]).unwrap();
+                    claim = next_claim;
+                }
+            
+                // check final sumcheck check
+                let final_msg = prover.finalize().unwrap();
+                let final_claim = final_msg[0] * final_msg[1];
+
+                assert_eq!(final_claim, claim);
+                
+                black_box(final_claim);
+            },
+            BatchSize::LargeInput,
+        )
+    });
+}
+
+fn bench_bivariate_mlecheck_all(c: &mut Criterion) {
+    for fold_direction in [FoldDirection::HighToLow, FoldDirection::LowToHigh] {
+        for log_n in LOG_NS {
+            bench_bivariate_mlecheck_log_n(c, log_n, fold_direction);
+        }
+    }
+}
+
+criterion_group!(benches, bench_bivariate_mlecheck_all);
+criterion_main!(benches);

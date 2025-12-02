@@ -32,6 +32,11 @@ path = "benches/macro_bench/snark.rs"
 harness = false
 
 [[bench]]
+name = "bivariate_mlecheck"
+path = "benches/macro_bench/bivariate_mlecheck.rs"
+harness = false
+
+[[bench]]
 name = "random_foldable_code"
 path = "benches/micro_bench/random_foldable_code.rs"
 harness = false
