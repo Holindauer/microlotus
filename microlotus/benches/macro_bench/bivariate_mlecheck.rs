@@ -11,7 +11,7 @@ type UE = UnivariateExtension<FT>;
 
 const LOG_NS: [usize; 5] = [8, 12, 16, 20, 24];
 
-fn bench_bivariate_mlecheck_log_n<F: Field>(c: &mut Criterion, log_n: usize, fold_direction: FoldDirection) {
+fn bench_bivariate_mlecheck_log_n<F: Field>(c: &mut Criterion, log_n: usize, fold_direction: FoldDirection, field_name: &str) {
     let mut rng = StdRng::seed_from_u64(0);
 
     let mle_a = random_mle(&mut rng, log_n);
@@ -23,8 +23,7 @@ fn bench_bivariate_mlecheck_log_n<F: Field>(c: &mut Criterion, log_n: usize, fol
     // in a non interactive proof, this would be sampled from the transcript
     let challenges = (0..log_n).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
 
-
-    let mut group = c.benchmark_group(format!("fri_binius_2^{}", log_n));
+    let mut group = c.benchmark_group(format!("bivariate_mlecheck_{}_{:?}_2^{}", field_name, fold_direction, log_n));
 
     group.bench_function("prove", |b| {
         b.iter_batched(
@@ -51,13 +50,21 @@ fn bench_bivariate_mlecheck_log_n<F: Field>(c: &mut Criterion, log_n: usize, fol
     });
 }
 
-fn bench_bivariate_mlecheck_all<F: Field>(c: &mut Criterion) {
+fn bench_bivariate_mlecheck_all<F: Field>(c: &mut Criterion, field_name: &str) {
     for fold_direction in [FoldDirection::HighToLow, FoldDirection::LowToHigh] {
         for log_n in LOG_NS {
-            bench_bivariate_mlecheck_log_n::<F>(c, log_n, fold_direction);
+            bench_bivariate_mlecheck_log_n::<F>(c, log_n, fold_direction, field_name);
         }
     }
 }
 
-criterion_group!(benches, bench_bivariate_mlecheck_all::<FT>, bench_bivariate_mlecheck_all::<UE>);
+fn bench_bivariate_mlecheck_fermat_tower(c: &mut Criterion) {
+    bench_bivariate_mlecheck_all::<FT>(c, "fermat_tower");
+}
+
+fn bench_bivariate_mlecheck_univariate_extension(c: &mut Criterion) {
+    bench_bivariate_mlecheck_all::<UE>(c, "univariate_extension");
+}
+
+criterion_group!(benches, bench_bivariate_mlecheck_fermat_tower, bench_bivariate_mlecheck_univariate_extension);
 criterion_main!(benches);
