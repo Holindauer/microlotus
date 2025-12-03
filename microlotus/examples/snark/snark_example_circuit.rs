@@ -51,8 +51,8 @@ fn prove_and_verify_fri_binius(args: Args) {
     let witness_lifted = lift_unpacked_mle_coeffs(&compiled_circuit.z);
     let witness_packed = pack_mle(&compiled_circuit.z);
 
-    let witness_fri_folding_arities = None;
-    let address_fri_folding_arities = None;
+    let witness_oracle_skipping_arities = None;
+    let address_oracle_skipping_arities = None;
 
     let encoding_scheme = RandomFoldableCode::new(args.inv_log_rate, RFC_SEED);
 
@@ -62,7 +62,7 @@ fn prove_and_verify_fri_binius(args: Args) {
             compiled_circuit.clone(), 
             args.inv_log_rate, 
             args.num_fri_queries, 
-            address_fri_folding_arities.clone(),
+            address_oracle_skipping_arities.clone(),
             args.shout_d,
             &encoding_scheme
         ).unwrap();
@@ -77,7 +77,7 @@ fn prove_and_verify_fri_binius(args: Args) {
             &encoding_scheme,
             &mut preprocessed_circuit.transcript,
             args.num_fri_queries,
-            witness_fri_folding_arities.clone()
+            witness_oracle_skipping_arities.clone()
         );
     drop(_span);
 
@@ -104,7 +104,7 @@ fn prove_and_verify_fri_binius(args: Args) {
         preprocessed_circuit,
         &mut verifier_transcript, 
         args.num_fri_queries, 
-        witness_fri_folding_arities,
+        witness_oracle_skipping_arities,
         &encoding_scheme,
     ).unwrap();
     drop(_span);
@@ -119,8 +119,8 @@ fn prove_and_verify_basefold(args: Args) {
 
     let witness_lifted = lift_unpacked_mle_coeffs(&compiled_circuit.z);
 
-    let witness_fri_folding_arities = None;
-    let address_fri_folding_arities = None;
+    let witness_oracle_skipping_arities = None;
+    let address_oracle_skipping_arities = None;
 
     let encoding_scheme = RandomFoldableCode::new(args.inv_log_rate, RFC_SEED);
 
@@ -130,7 +130,7 @@ fn prove_and_verify_basefold(args: Args) {
             compiled_circuit.clone(), 
             args.inv_log_rate, 
             args.num_fri_queries, 
-            address_fri_folding_arities.clone(),
+            address_oracle_skipping_arities.clone(),
             args.shout_d,
             &encoding_scheme
         ).unwrap();
@@ -145,7 +145,7 @@ fn prove_and_verify_basefold(args: Args) {
             &encoding_scheme,
             &mut preprocessed_circuit.transcript,
             args.num_fri_queries,
-            witness_fri_folding_arities.clone()
+            witness_oracle_skipping_arities.clone()
         );
     drop(_span);
 
@@ -172,7 +172,7 @@ fn prove_and_verify_basefold(args: Args) {
         preprocessed_circuit,
         &mut verifier_transcript, 
         args.num_fri_queries, 
-        witness_fri_folding_arities,
+        witness_oracle_skipping_arities,
         &encoding_scheme,
     ).unwrap();
     drop(_span);

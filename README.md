@@ -25,7 +25,7 @@ IOP:
  
 IOPP:
 - [x] FRI
-  - [x] Higher Arity Folding
+  - [x] Oracle Skipping
 
 PCS:
 - [x] Basefold

@@ -24,7 +24,7 @@ where
         random_foldable_code: &'a RandomFoldableCode<K>,
         transcript: &mut ProverTranscript<K>,
         num_fri_queries: usize,
-        witness_fri_folding_arities: Option<Vec<usize>>,
+        witness_fri_oracle_skipping_arities: Option<Vec<usize>>,
     ) -> Self; 
 
     fn prove_opening( 
@@ -61,7 +61,7 @@ where
         eval_point: &Vec<K>,
         log_n: usize,
         num_fri_queries: usize,
-        fri_folding_arities: Option<Vec<usize>>,
+        fri_oracle_skipping_arities: Option<Vec<usize>>,
         encoding_scheme: &RandomFoldableCode<K>,
         transcript: &mut VerifierTranscript<K>,
         commitment: KeccakDigest
@@ -206,7 +206,7 @@ where
         circuit: PreprocessedCircuit<'a, F, K, MT, PCS, BatchedPCS>,
         transcript: &mut VerifierTranscript<K>,
         num_fri_queries: usize,
-        witness_fri_folding_arities: Option<Vec<usize>>,
+        witness_fri_oracle_skipping_arities: Option<Vec<usize>>,
         encoding_scheme: &RandomFoldableCode<K>,
     ) -> Result<(), Error> {
         profile!("speedy_spartan::verify");
@@ -266,7 +266,7 @@ where
 
         // Verify openings
         let z_opening = Self::verify_opening(
-            &r_address, s_prime, num_fri_queries, witness_fri_folding_arities, encoding_scheme, transcript, witness_commit)?;
+            &r_address, s_prime, num_fri_queries, witness_fri_oracle_skipping_arities, encoding_scheme, transcript, witness_commit)?;
 
         let r_address_chunks = r_address_chunks_lsb::<K>(&r_address, s_prime, d);
 

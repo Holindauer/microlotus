@@ -28,7 +28,7 @@ pub struct Basefold<'a, F: Field, MT: MerkleTree> {
     log_n: usize,
     inv_log_rate: usize,
     num_fri_queries: usize,
-    fri_folding_arities: Option<Vec<usize>>,
+    fri_oracle_skipping_arities: Option<Vec<usize>>,
     eval_claim: Option<F>,
     fri: Option<FRI<'a, F, MT>>,
     sumcheck: Option<BivariateMLECheckProver<F>>,
@@ -39,9 +39,9 @@ impl<'a, F: Field, MT: MerkleTree> Basefold<'a, F, MT> {
         log_n: usize, 
         inv_log_rate: usize, 
         num_fri_queries: usize, 
-        fri_folding_arities: Option<Vec<usize>>
+        fri_oracle_skipping_arities: Option<Vec<usize>>
     ) -> Self {
-        Self { log_n, inv_log_rate, num_fri_queries, fri_folding_arities, eval_claim: None, fri: None, sumcheck: None }
+        Self { log_n, inv_log_rate, num_fri_queries, fri_oracle_skipping_arities, eval_claim: None, fri: None, sumcheck: None }
     }
 }
 
@@ -57,7 +57,7 @@ impl<'a, F: Field, MT: MerkleTree>PCSProver<'a, F, MT> for Basefold<'a, F, MT> {
         profile!("Basefold::new_with_unknown_eval_claim");
         
         // Make commitment to mle w/ expectation that the eval claim will be known later
-        let mut fri = FRI::new(self.log_n, self.inv_log_rate, self.fri_folding_arities.clone(), &encoding_scheme);
+        let mut fri = FRI::new(self.log_n, self.inv_log_rate, self.fri_oracle_skipping_arities.clone(), &encoding_scheme);
         fri.commit(&mle, transcript).unwrap();
 
         self.fri = Some(fri);
@@ -149,19 +149,19 @@ pub fn verify_basefold_non_interactive_proof<F: Field>(
     eval_claim: F,
     log_n: usize,
     num_fri_queries: usize,
-    fri_folding_arities: Option<Vec<usize>>,
+    fri_oracle_skipping_arities: Option<Vec<usize>>,
     encoding_scheme: &RandomFoldableCode<F>,
     transcript: &mut VerifierTranscript<F>,
     initial_fri_commitment: KeccakDigest,
 ) -> (F, F, Vec<F>) {
 
-    let fri_folding_arities = fri_folding_arities.unwrap_or(vec![1; log_n]);
+    let fri_oracle_skipping_arities = fri_oracle_skipping_arities.unwrap_or(vec![1; log_n]);
 
     // read round commits/msgs/challenges from transcript
     let (mut basefold_challenges, mut round_msgs, mut fri_commits) = (vec![], vec![], vec![initial_fri_commitment]);
     
-    // Verify that folding_arities sums to log_n
-    let total_folds: usize = fri_folding_arities.iter().sum();
+    // Verify that oracle_skipping_arities sums to log_n
+    let total_folds: usize = fri_oracle_skipping_arities.iter().sum();
     debug_assert_eq!(total_folds, log_n);
     
     // Track which commit round we're in to know when to read commitments
@@ -176,8 +176,8 @@ pub fn verify_basefold_non_interactive_proof<F: Field>(
         folds_in_current_round += 1;
         
         // Check if this round makes a commit
-        if commit_round_idx < fri_folding_arities.len() {
-            let arity = fri_folding_arities[commit_round_idx];
+        if commit_round_idx < fri_oracle_skipping_arities.len() {
+            let arity = fri_oracle_skipping_arities[commit_round_idx];
             if folds_in_current_round == arity {
                 // This fold completed a commit round, read the commitment
                 fri_commits.push(KeccakDigest(transcript.read_bytes().try_into().unwrap()));
@@ -188,7 +188,7 @@ pub fn verify_basefold_non_interactive_proof<F: Field>(
     }
     
     // Verify we read all expected commitments
-    debug_assert_eq!(fri_commits.len(), 1 + fri_folding_arities.len());
+    debug_assert_eq!(fri_commits.len(), 1 + fri_oracle_skipping_arities.len());
 
     // read final sumcheck claim and fri oracle from transcript
     let sumcheck_final_claim = transcript.read_field_elm();
@@ -199,7 +199,7 @@ pub fn verify_basefold_non_interactive_proof<F: Field>(
     assert!(fri_final_oracle.iter().all(|&x| x == fri_final_oracle[0]));
     let fri_final_oracle = fri_final_oracle[0];
 
-    verify_fri_queries(transcript, &fri_commits, &basefold_challenges, num_fri_queries, log_n, &fri_folding_arities, &encoding_scheme);
+    verify_fri_queries(transcript, &fri_commits, &basefold_challenges, num_fri_queries, log_n, &fri_oracle_skipping_arities, &encoding_scheme);
 
     // verify basefold main loop from each round msg and challenge read
     let mut claim = eval_claim;

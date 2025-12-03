@@ -30,7 +30,7 @@ pub struct BatchedFRI<'a, F: Field, MT: MerkleTree> {
     pub log_n: usize,
     pub inv_log_rate: usize,
     pub encoding_scheme: &'a RandomFoldableCode<F>,
-    pub folding_arities: Vec<usize>,
+    pub oracle_skipping_arities: Vec<usize>,
     pub fri: FRI<'a, F, MT>,
     pub unaggregated_codewords: Vec<Vec<F>>,
     pub unaggregated_merkle_trees: Vec<MT>,
@@ -38,29 +38,29 @@ pub struct BatchedFRI<'a, F: Field, MT: MerkleTree> {
 }
 
 impl<'a, F: Field, MT: MerkleTree> BatchedFRI<'a, F, MT> {
-    /// If no folding arities are provided, it is assumed the default arity is 1 across rounds
+    /// If no oracle skipping arities are provided, it is assumed the default arity is 1 across rounds
     pub fn new(
         log_n: usize,  
         inv_log_rate: usize,  
-        folding_arities: Option<Vec<usize>>,
+        oracle_skipping_arities: Option<Vec<usize>>,
         encoding_scheme: &'a RandomFoldableCode<F>
     ) -> Self {
         profile!("BatchedFRI::new");
 
-        // default per round arity to 1 if no folding arities are provided
-        let folding_arities = folding_arities.unwrap_or(vec![1; log_n]);
+        // default per round arity to 1 if no oracle skipping arities are provided
+        let oracle_skipping_arities = oracle_skipping_arities.unwrap_or(vec![1; log_n]);
 
-        let sum_arities = folding_arities.iter().sum::<usize>();
+        let sum_arities = oracle_skipping_arities.iter().sum::<usize>();
         debug_assert!(sum_arities == log_n);
 
         // init fri instance for the aggregate polynomial
-        let fri = FRI::new(log_n, inv_log_rate, Some(folding_arities.clone()), encoding_scheme);
+        let fri = FRI::new(log_n, inv_log_rate, Some(oracle_skipping_arities.clone()), encoding_scheme);
 
         Self {
             log_n,
             inv_log_rate,
             encoding_scheme,
-            folding_arities,
+            oracle_skipping_arities,
             fri,
             unaggregated_codewords: Vec::new(),
             unaggregated_merkle_trees: Vec::new(),
@@ -133,7 +133,7 @@ impl<'a, F: Field, MT: MerkleTree> BatchedFRIProver<F, MT> for BatchedFRI<'a, F,
             // sample challenge index
             let mut challenge_idx = transcript.sample_usize(); 
 
-            for &arity_i in &self.folding_arities {
+            for &arity_i in &self.oracle_skipping_arities {
                 let codeword_curr = &self.fri.round_codewords[codeword_idx];
                 let codeword_next = &self.fri.round_codewords[codeword_idx + arity_i];
 
@@ -208,7 +208,7 @@ pub fn verify_batched_fri_non_interactive<F: Field>(
     transcript: &mut VerifierTranscript<F>,
     log_n: usize,
     inv_log_rate: usize,
-    folding_arities: &[usize],
+    oracle_skipping_arities: &[usize],
     encoding_scheme: &RandomFoldableCode<F>,
     num_polynomials: usize, 
     num_queries: usize,
@@ -221,24 +221,14 @@ pub fn verify_batched_fri_non_interactive<F: Field>(
         poly_commitments.push(KeccakDigest(transcript.read_bytes().try_into().unwrap()));
     }
 
-    // let lambda = transcript.sample_field_elm();
-    // let mut lambda_pows = Vec::with_capacity(num_polynomials);
-    // let mut pow = F::ONE;
-    // for _ in 0..num_polynomials {
-    //     lambda_pows.push(pow);
-    //     pow = pow * lambda;
-    // }
-
-
     let lambda = transcript.sample_field_elm();
     let lambda_powers = (0..num_polynomials).fold(vec![lambda], |mut acc, i| { acc.push(acc[i] * lambda); acc });
-
 
     // read aggregate commitments
     let mut aggregate_commitments = Vec::new();
     aggregate_commitments.push(KeccakDigest(transcript.read_bytes().try_into().unwrap()));
     let mut fold_challenges = Vec::new();
-    for &a_i in folding_arities {
+    for &a_i in oracle_skipping_arities {
         for _ in 0..a_i {
             fold_challenges.push(transcript.sample_field_elm());
         }
@@ -255,7 +245,7 @@ pub fn verify_batched_fri_non_interactive<F: Field>(
     verify_batched_fri_queries(
         transcript,
         log_n,
-        folding_arities,
+        oracle_skipping_arities,
         encoding_scheme,
         num_polynomials,
         num_queries,
@@ -270,7 +260,7 @@ pub fn verify_batched_fri_non_interactive<F: Field>(
 pub fn verify_batched_fri_queries<F: Field>(
     transcript: &mut VerifierTranscript<F>,
     log_n: usize,
-    folding_arities: &[usize],
+    oracle_skipping_arities: &[usize],
     encoding_scheme: &RandomFoldableCode<F>,
     num_polynomials: usize,
     num_queries: usize,
@@ -283,15 +273,15 @@ pub fn verify_batched_fri_queries<F: Field>(
     profile!("verify_batched_fri_queries");
     
     let initial_codeword_len = 1 << (log_n + encoding_scheme.log_rate);
-    let initial_folding_arity = *folding_arities.get(0).unwrap_or(&1);
+    let initial_oracle_skip_arity = *oracle_skipping_arities.get(0).unwrap_or(&1);
 
     for _ in 0..num_queries {
         let mut round_idx = 0usize;
         let mut commit_round = 0usize;
-        let mut challenge_idx = transcript.sample_usize() % (initial_codeword_len >> initial_folding_arity);
+        let mut challenge_idx = transcript.sample_usize() % (initial_codeword_len >> initial_oracle_skip_arity);
         let mut final_value = None;
 
-        for &arity_i in folding_arities {
+        for &arity_i in oracle_skipping_arities {
 
             // update challenge index for next round
             let codeword_curr_len = initial_codeword_len >> round_idx;
@@ -369,7 +359,7 @@ mod tests {
     const RFC_SEED: u64 = 0;
     const NUM_MLES: usize = 3;
 
-    fn run_fri_composable(log_n: usize, folding_arities: Vec<usize>, valid_proof: bool) {
+    fn run_fri_composable(log_n: usize, oracle_skipping_arities: Vec<usize>, valid_proof: bool) {
         let mut rng = StdRng::seed_from_u64(0);
         let inv_log_rate = 2;
         let n = 1 << log_n;
@@ -381,7 +371,7 @@ mod tests {
 
         // setup protocol
         let encoding_scheme = RandomFoldableCode::new(inv_log_rate, RFC_SEED);
-        let mut fri = BatchedFRI::<F, MT>::new(log_n, inv_log_rate, Some(folding_arities.clone()), &encoding_scheme);
+        let mut fri = BatchedFRI::<F, MT>::new(log_n, inv_log_rate, Some(oracle_skipping_arities.clone()), &encoding_scheme);
         let mut transcript = ProverTranscript::new(0);
 
         // FRI commit phase
@@ -401,9 +391,9 @@ mod tests {
             fri.fri.merkle_trees[0].ingest_data(&merkle_input);
         }
 
-        // Fold according to folding_arities pattern
-        // The fold function internally determines commit rounds based on folding_arities
-        for &a_i in &folding_arities {
+        // Fold according to oracle_skipping_arities pattern
+        // The fold function internally determines commit rounds based on oracle_skipping_arities
+        for &a_i in &oracle_skipping_arities {
             for _arity_idx in 0..a_i {
             let challenge = transcript.sample_field_elm();
             fri.fold(challenge, &mut transcript).unwrap();
@@ -420,7 +410,7 @@ mod tests {
             &mut verifier_transcript,
             fri.log_n,
             fri.inv_log_rate,
-            &fri.folding_arities,
+            &fri.oracle_skipping_arities,
             fri.encoding_scheme,
             NUM_MLES,
             NUM_QUERIES,
@@ -429,53 +419,53 @@ mod tests {
 
     #[test]
     fn test_fri_composable_arity_all_ones() {
-        let (log_n, folding_arities) = (5, vec![1, 1, 1, 1, 1]);
-        run_fri_composable(log_n, folding_arities, true);
+        let (log_n, oracle_skipping_arities) = (5, vec![1, 1, 1, 1, 1]);
+        run_fri_composable(log_n, oracle_skipping_arities, true);
     }
 
     #[test]
     fn test_fri_composable_arity_2_2_1() {
-        let (log_n, folding_arities) = (5, vec![2, 2, 1]);
-        run_fri_composable(log_n, folding_arities, true);
+        let (log_n, oracle_skipping_arities) = (5, vec![2, 2, 1]);
+        run_fri_composable(log_n, oracle_skipping_arities, true);
     }
 
     #[test]
     fn test_fri_composable_arity_2_1_2() {
-        let (log_n, folding_arities) = (5, vec![2, 1, 2]);
-        run_fri_composable(log_n, folding_arities, true);
+        let (log_n, oracle_skipping_arities) = (5, vec![2, 1, 2]);
+        run_fri_composable(log_n, oracle_skipping_arities, true);
     }
 
     #[test]
     fn test_fri_composable_arity_1_4() {
-        let (log_n, folding_arities) = (5, vec![1, 4]);
-        run_fri_composable(log_n, folding_arities, true);
+        let (log_n, oracle_skipping_arities) = (5, vec![1, 4]);
+        run_fri_composable(log_n, oracle_skipping_arities, true);
     }
 
     #[test]
     #[should_panic]
     fn test_fri_composable_arity_all_ones_invalid() {
-        let (log_n, folding_arities) = (5, vec![1, 1, 1, 1, 1]);
-        run_fri_composable(log_n, folding_arities, false);
+        let (log_n, oracle_skipping_arities) = (5, vec![1, 1, 1, 1, 1]);
+        run_fri_composable(log_n, oracle_skipping_arities, false);
     }
 
     #[test]
     #[should_panic]
     fn test_fri_composable_arity_2_2_1_invalid() {
-        let (log_n, folding_arities) = (5, vec![2, 2, 1]);
-        run_fri_composable(log_n, folding_arities, false);
+        let (log_n, oracle_skipping_arities) = (5, vec![2, 2, 1]);
+        run_fri_composable(log_n, oracle_skipping_arities, false);
     }
 
     #[test]
     #[should_panic]
     fn test_fri_composable_arity_2_1_2_invalid() {
-        let (log_n, folding_arities) = (5, vec![2, 1, 2]);
-        run_fri_composable(log_n, folding_arities, false);
+        let (log_n, oracle_skipping_arities) = (5, vec![2, 1, 2]);
+        run_fri_composable(log_n, oracle_skipping_arities, false);
     }
 
     #[test]
     #[should_panic]
     fn test_fri_composable_arity_1_4_invalid() {
-        let (log_n, folding_arities) = (5, vec![1, 4]);
-        run_fri_composable(log_n, folding_arities, false);
+        let (log_n, oracle_skipping_arities) = (5, vec![1, 4]);
+        run_fri_composable(log_n, oracle_skipping_arities, false);
     }
 }
