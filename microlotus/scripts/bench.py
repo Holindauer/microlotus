@@ -17,7 +17,6 @@ def _pivot(df: pd.DataFrame, index_cols: List[str]) -> pd.DataFrame:
     func_cols = sorted([c for c in wide.columns if c not in meta])
     return wide[meta + func_cols].sort_values(index_cols).reset_index(drop=True)
 
-
 def _load_jsonl(path: str):
     with open(path, encoding="utf-8") as f:
         for line in f:
@@ -26,7 +25,6 @@ def _load_jsonl(path: str):
             obj = json.loads(line)
             if obj.get("reason") == "benchmark-complete":
                 yield obj
-
 
 SuiteParser = Callable[[List[str]], Tuple[bool, Dict[str, object]]]
 
@@ -67,7 +65,6 @@ def parse_with_registry(path: str, parsers: Dict[str, Tuple[SuiteParser, List[st
             tables.append(_pivot(part, index_cols))
     return pd.concat(tables, ignore_index=True) if tables else pd.DataFrame()
 
-
 def pcs_parser(tokens: List[str]) -> Tuple[bool, Dict[str, object]]:
     if not tokens or tokens[0] not in {"fri", "basefold"}:
         return False, {}
@@ -92,14 +89,12 @@ def pcs_parser(tokens: List[str]) -> Tuple[bool, Dict[str, object]]:
     field = "_".join(tokens[field_start:log_idx]) or ""
     return True, {"suite": suite, "field": field, "log2n": log2n}
 
-
 def packed_sumcheck_parser(tokens: List[str]) -> Tuple[bool, Dict[str, object]]:
     if len(tokens) < 4 or tokens[0] != "packed" or tokens[1] != "sumcheck":
         return False, {}
     direction = tokens[2]
     log2n = int(tokens[3].split("^", 1)[1])  
     return True, {"suite": "packed_sumcheck", "direction": direction, "log2n": log2n}
-
 
 def snark_parser(tokens: List[str]) -> Tuple[bool, Dict[str, object]]:
     if not tokens or tokens[0] != "snark":

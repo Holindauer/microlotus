@@ -18,7 +18,7 @@ type K = FermatTower<F>;
 type MT = MerkleTreeKeccak;
 
 const RFC_SEED: u64 = 0;
-const LOG_NS: [usize; 2] = [8, 12];
+const LOG_NS: [usize; 5] = [8, 12, 16, 20, 24];
 const INV_LOG_RATE: usize = 1;
 const NUM_FRI_QUERIES: usize = 10;
 
