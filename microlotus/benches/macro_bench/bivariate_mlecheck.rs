@@ -23,7 +23,10 @@ fn bench_bivariate_mlecheck_log_n<F: Field>(c: &mut Criterion, log_n: usize, fol
     // in a non interactive proof, this would be sampled from the transcript
     let challenges = (0..log_n).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
 
-    let mut group = c.benchmark_group(format!("bivariate_mlecheck_{}_{:?}_2^{}", field_name, fold_direction, log_n));
+    let mut group = c.benchmark_group(
+        format!("bivariate_mlecheck_{}_{:?}_2^{}", 
+        field_name, fold_direction, log_n)
+    );
 
     group.bench_function("prove", |b| {
         b.iter_batched(

@@ -18,7 +18,7 @@ type K = FermatTower<F>;
 type MT = MerkleTreeKeccak;
 
 const RFC_SEED: u64 = 0;
-const LOG_NS: [usize; 5] = [8, 12, 16, 20, 24];
+const LOG_NS: [usize; 4] = [8, 12, 16, 20];
 const INV_LOG_RATE: usize = 1;
 const NUM_FRI_QUERIES: usize = 10;
 
@@ -47,7 +47,11 @@ fn bench_fri_binius_log_n(c: &mut Criterion, log_n: usize) {
 
     let mut transcript: ProverTranscript<K> = ProverTranscript::new(0u64);
 
-    let mut group = c.benchmark_group(format!("fri_binius_2^{}", log_n));
+    let mut group = c.benchmark_group(
+        format!(
+            "macro_pcs_fri_binius_fermat_tower_2^{}", 
+            log_n
+        ));
 
     group.bench_function("commit", |b| {
         b.iter_batched(
@@ -108,7 +112,7 @@ fn bench_basefold_log_n(c: &mut Criterion, log_n: usize) {
     let mut transcript: ProverTranscript<K> = ProverTranscript::new(0u64);
     let mut pcs = Basefold::<'_, K, MT>::new(log_n, INV_LOG_RATE, NUM_FRI_QUERIES, None);
 
-    let mut group = c.benchmark_group(format!("basefold_2^{}", log_n));
+    let mut group = c.benchmark_group(format!("macro_pcs_basefold_fermat_tower_2^{}", log_n));
 
     group.bench_function("commit", |b| {
         b.iter_batched(
