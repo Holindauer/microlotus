@@ -273,12 +273,12 @@ pub fn verify_batched_fri_queries<F: Field>(
     profile!("verify_batched_fri_queries");
     
     let initial_codeword_len = 1 << (log_n + encoding_scheme.log_rate);
-    let initial_folding_arity = *oracle_skipping_arities.get(0).unwrap_or(&1);
+    let initial_oracle_skip_arity = *oracle_skipping_arities.get(0).unwrap_or(&1);
 
     for _ in 0..num_queries {
         let mut round_idx = 0usize;
         let mut commit_round = 0usize;
-        let mut challenge_idx = transcript.sample_usize() % (initial_codeword_len >> initial_folding_arity);
+        let mut challenge_idx = transcript.sample_usize() % (initial_codeword_len >> initial_oracle_skip_arity);
         let mut final_value = None;
 
         for &arity_i in oracle_skipping_arities {

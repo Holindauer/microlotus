@@ -581,7 +581,7 @@ mod tests {
         let mut fold_challenges = Vec::new();
         
         // Read challenges and commitments in the same order as the prover writes them
-        // For each folding_arity, read a_i challenges, then read the commitment for that commit round
+        // For each oracle skipping arity, read a_i challenges, then read the commitment for that commit round
         for &a_i in &fri.oracle_skipping_arities {
             // Read a_i challenges for this commit round
             for _ in 0..a_i {
