@@ -20,6 +20,7 @@ IOP:
 - [x] SHOUT
     - [x] General d
     - [x] Sparse-Dense Sumcheck
+    - [x] Prefix-Suffix Table
 - [x] Packed Sumcheck
  
 IOPP:
