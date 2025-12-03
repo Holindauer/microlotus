@@ -3,8 +3,8 @@ use rand::{SeedableRng, rngs::StdRng};
 use microlotus::{
     field::{fermat::FermatPrimeField, fermat_tower::FermatTower, field::Field}, 
     pcs::{basefold::{Basefold, verify_basefold_non_interactive_proof, check_fri_sumcheck_consistency}, pcs::PCSProver},
-    core::{transcript::ProverTranscript, utils::{inner_product, tensor_expand, eq_r_eval}},
-    iopp::{random_foldable_code::RandomFoldableCode, merkle_tree::MerkleTreeKeccak},
+    core::{transcript::ProverTranscript, utils::{inner_product, tensor_expand, eq_r_eval}, test_utils::random_mle},
+    iopp::{random_foldable_code::RandomFoldableCode, merkle_tree::MerkleTreeKeccak, fri::DEFAULT_ORACLE_SKIP},
 };
 
 #[derive(Parser, Debug)]
@@ -35,9 +35,7 @@ fn main() {
 
     let mut rng = StdRng::seed_from_u64(0u64);
 
-    let mle = (0..(1 << args.log_n))
-        .map(|_| L::random(&mut rng))
-        .collect::<Vec<L>>();
+    let mle = random_mle(&mut rng, args.log_n);
 
     // eval point over the large field
     let eval_point = (0..args.log_n)
@@ -57,7 +55,7 @@ fn main() {
     let mut transcript: ProverTranscript<L> = ProverTranscript::new(0u64);
 
     let mut basefold_prover = Basefold::<'_, L, MerkleTreeKeccak>::new(
-        args.log_n, args.inv_log_rate, args.num_fri_queries, None);
+        args.log_n, args.inv_log_rate, args.num_fri_queries, DEFAULT_ORACLE_SKIP);
 
     // commit
     let _span = tracing::debug_span!("commit").entered();
@@ -85,7 +83,7 @@ fn main() {
             eval_claim, 
             args.log_n, 
             args.num_fri_queries,
-            None,
+            DEFAULT_ORACLE_SKIP,
             &encoding_scheme, 
             &mut verifier_transcript,
             commitment,

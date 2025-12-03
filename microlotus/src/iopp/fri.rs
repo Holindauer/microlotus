@@ -5,6 +5,8 @@ use crate::{
     profile,
 };
 
+pub const DEFAULT_ORACLE_SKIP: usize = 1;
+
 pub trait FRIProver<F: Field, MT: MerkleTree> {
     fn commit(&mut self, polynomial: &[F], transcript: &mut ProverTranscript<F>) -> Result<(), Error>;
     fn fold(&mut self, challenge: F, transcript: &mut ProverTranscript<F>) -> Result<(), Error>;
@@ -28,16 +30,16 @@ pub struct FRI<'a, F: Field, MT: MerkleTree> {
 }
 
 impl<'a, F: Field, MT: MerkleTree> FRI<'a, F, MT> {
-    /// If no oracle skipping arities are provided, it is assumed the default arity is 1 across rounds
     pub fn new(
         log_n: usize,  
         inv_log_rate: usize,  
-        oracle_skipping_arities: Option<Vec<usize>>,
+        target_oracle_skip_arity: usize,
         encoding_scheme: &'a RandomFoldableCode<F>
     ) -> Self {
         profile!("FRI::new");
 
-        let oracle_skipping_arities = oracle_skipping_arities.unwrap_or(vec![1; log_n]);
+        let oracle_skipping_arities = 
+            oracle_skip_by_target_increment(log_n, target_oracle_skip_arity).unwrap();
 
         let sum_arities = oracle_skipping_arities.iter().sum::<usize>();
         debug_assert!(sum_arities == log_n);
@@ -419,6 +421,24 @@ pub fn manual_encoded_fri_eval<F: Field>(
     cw[0]
 }
 
+/// returns a vector of usize that sums to target_sum, incremented by target_increment 
+/// until additional increments would overflow target_sum. In the case of an overflow,
+/// the remainder target_sum is added to the last element of the vector to reach the 
+/// target sum.
+pub fn oracle_skip_by_target_increment(target_sum: usize, target_increment: usize) -> Option<Vec<usize>> {
+    debug_assert!(target_sum >= 1 && target_increment >= 1);
+    debug_assert!(target_increment <= target_sum);
+
+    let remainder = target_sum % target_increment;
+    let quotient = target_sum / target_increment;
+
+    let mut result = vec![];
+    for _ in 0..quotient { result.push(target_increment); }
+    if remainder > 0 { result.push(remainder); }
+
+    Some(result)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -429,8 +449,9 @@ mod tests {
     type MT = MerkleTreeKeccak;
     const NUM_QUERIES: usize = 20;
     const RFC_SEED: u64 = 0;
+    const LOG_N: usize = 5;
 
-    fn run_fri_composable(log_n: usize, oracle_skipping_arities: Vec<usize>) {
+    fn run_fri_composable(log_n: usize, target_oracle_skip_arity: usize) {
         let mut rng = StdRng::seed_from_u64(0);
         let inv_log_rate = 2;
         let n = 1 << log_n;
@@ -440,7 +461,8 @@ mod tests {
 
         // setup protocol
         let encoding_scheme = RandomFoldableCode::new(inv_log_rate, RFC_SEED);
-        let mut fri = FRI::<F, MT>::new(log_n, inv_log_rate, Some(oracle_skipping_arities.clone()), &encoding_scheme);
+        let mut fri = FRI::<F, MT>::new(log_n, inv_log_rate, target_oracle_skip_arity, &encoding_scheme);
+        let oracle_skipping_arities = fri.oracle_skipping_arities.clone();
         let mut transcript = ProverTranscript::new(0);
 
         // FRI commit phase
@@ -465,43 +487,43 @@ mod tests {
     }
 
     #[test]
-    fn test_fri_composable_arity_all_ones() {
-        let (log_n, oracle_skipping_arities) = (5, vec![1, 1, 1, 1, 1]);
-        run_fri_composable(log_n, oracle_skipping_arities);
+    fn test_fri_composable_oracle_skip_arity_default() {
+        run_fri_composable(LOG_N, DEFAULT_ORACLE_SKIP);
     }
 
     #[test]
-    fn test_fri_composable_arity_2_2_1() {
-        let (log_n, oracle_skipping_arities) = (5, vec![2, 2, 1]);
-        run_fri_composable(log_n, oracle_skipping_arities);
+    fn test_fri_composable_oracle_skip_arity_1() {
+        run_fri_composable(LOG_N, 1);
     }
 
     #[test]
-    fn test_fri_composable_arity_2_1_2() {
-        let (log_n, oracle_skipping_arities) = (5, vec![2, 1, 2]);
-        run_fri_composable(log_n, oracle_skipping_arities);
+    fn test_fri_composable_oracle_skip_arity_2() {
+        run_fri_composable(LOG_N, 2);
     }
 
     #[test]
-    fn test_fri_composable_arity_1_4() {
-        let (log_n, oracle_skipping_arities) = (5, vec![1, 4]);
-        run_fri_composable(log_n, oracle_skipping_arities);
+    fn test_fri_composable_oracle_skip_arity_3() {
+        run_fri_composable(LOG_N, 3);
+    }
+
+    #[test]
+    fn test_fri_composable_oracle_skip_arity_4() {
+        run_fri_composable(LOG_N, 4);
     }
 
     #[test]
     fn test_fri_output_is_mle_evaluation() {
         let mut rng = StdRng::seed_from_u64(0);
-        let log_n = 5;
         let inv_log_rate = 2;
-        let n = 1 << log_n;
+        let n = 1 << LOG_N;
 
-        let oracle_skipping_arities = vec![1, 1, 1, 1, 1];
+        let oracle_skipping_arities = oracle_skip_by_target_increment(LOG_N, DEFAULT_ORACLE_SKIP).unwrap();
 
         let mle = (0..n).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
 
         // init FRI prover
         let encoding_scheme = RandomFoldableCode::new(inv_log_rate, RFC_SEED);
-        let mut fri = FRI::<F, MT>::new(log_n, inv_log_rate, Some(oracle_skipping_arities.clone()), &encoding_scheme);
+        let mut fri = FRI::<F, MT>::new(LOG_N, inv_log_rate, 1, &encoding_scheme);
 
         let mut transcript = ProverTranscript::new(0);
         
@@ -520,7 +542,7 @@ mod tests {
 
         // Manual evaluation
         let mle_evaluation =
-            manual_encoded_fri_eval(&mle, &fri.fold_challenges, log_n, inv_log_rate, RFC_SEED);
+            manual_encoded_fri_eval(&mle, &fri.fold_challenges, LOG_N, inv_log_rate, RFC_SEED);
 
         // Check that the folded MLE is the same as the FRI output
         assert_eq!(final_fri_oracle, mle_evaluation);
@@ -530,18 +552,16 @@ mod tests {
     #[should_panic]
     fn test_fri_proof_with_incorrect_commitment_fails() {
         let mut rng = StdRng::seed_from_u64(0);
-        let log_n = 5;
         let inv_log_rate = 2;
-        let n = 1 << log_n;
-
-        let oracle_skipping_arities = vec![1, 1, 1, 1, 1];
+        let n = 1 << LOG_N;
 
         // setup input and challenges
         let correct_polynomial = (0..n).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
 
         // setup protocol
         let encoding_scheme = RandomFoldableCode::new(inv_log_rate, RFC_SEED);
-        let mut fri = FRI::<F, MT>::new(log_n, inv_log_rate, Some(oracle_skipping_arities.clone()), &encoding_scheme);
+        let mut fri = FRI::<F, MT>::new(LOG_N, inv_log_rate, DEFAULT_ORACLE_SKIP, &encoding_scheme);
+        let oracle_skipping_arities = fri.oracle_skipping_arities.clone();
         let mut transcript = ProverTranscript::new(0);
 
         // Run a valid FRI proof for the correct polynomial

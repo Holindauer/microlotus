@@ -2,7 +2,7 @@ use clap::Parser;
 use microlotus::{
     field::{fermat::FermatPrimeField, fermat_tower::FermatTower},
     sumcheck::{interleaved_sumcheck_fri_linear::{BatchedInterleavedSumcheckProver, verify_interleaved_sumcheck_fri_batched}, sumcheck::FoldDirection},
-    iopp::{random_foldable_code::RandomFoldableCode, merkle_tree::MerkleTreeKeccak},
+    iopp::{random_foldable_code::RandomFoldableCode, merkle_tree::MerkleTreeKeccak, fri::DEFAULT_ORACLE_SKIP},
     core::{transcript::ProverTranscript, test_utils::random_mle},
 };
 use rand::{rngs::StdRng, SeedableRng};
@@ -55,7 +55,7 @@ fn main() {
         claim,
         FoldDirection::HighToLow, 
         args.num_fri_queries, 
-        None,
+        DEFAULT_ORACLE_SKIP,
         args.inv_log_rate, 
         &encoding_scheme, 
         &mut prover_transcript
@@ -78,7 +78,7 @@ fn main() {
         &mut verifier_transcript, 
         encoding_scheme, 
         args.num_fri_queries, 
-        None,
+        DEFAULT_ORACLE_SKIP,
         args.n_vars
     );
     drop(_span);

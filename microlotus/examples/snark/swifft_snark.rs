@@ -1,7 +1,7 @@
 use clap::Parser;
 use microlotus::{
     field::{fermat::FermatPrimeField, fermat_tower::FermatTower, field::Field},
-    iopp::{random_foldable_code::RandomFoldableCode, merkle_tree::MerkleTreeKeccak,},
+    iopp::{random_foldable_code::RandomFoldableCode, merkle_tree::MerkleTreeKeccak, fri::DEFAULT_ORACLE_SKIP},
     snark::{
         speedy_spartan::SpeedySpartanProver, 
         speedy_spartan_basefold::SpeedySpartanBasefold,
@@ -69,7 +69,7 @@ fn prove_and_verify_swifft_fri_binius(args: Args, compiled_circuit: Circuit<F, K
             compiled_circuit.clone(), 
             args.inv_log_rate, 
             args.num_fri_queries, 
-            None,
+            DEFAULT_ORACLE_SKIP,
             args.shout_d,
             &encoding_scheme
         ).unwrap();
@@ -87,7 +87,7 @@ fn prove_and_verify_swifft_fri_binius(args: Args, compiled_circuit: Circuit<F, K
             &encoding_scheme,
             &mut preprocessed_circuit.transcript,
             args.num_fri_queries,
-            None
+            DEFAULT_ORACLE_SKIP
         );
     drop(_span);
 
@@ -112,7 +112,7 @@ fn prove_and_verify_swifft_fri_binius(args: Args, compiled_circuit: Circuit<F, K
         preprocessed_circuit,
         &mut verifier_transcript, 
         args.num_fri_queries, 
-        None,
+        DEFAULT_ORACLE_SKIP,
         &encoding_scheme,
     ).unwrap();
     drop(_span);
@@ -128,7 +128,7 @@ fn prove_and_verify_swifft_basefold(args: Args, compiled_circuit: Circuit<F, K>)
             compiled_circuit.clone(), 
             args.inv_log_rate, 
             args.num_fri_queries, 
-            None,
+            DEFAULT_ORACLE_SKIP,
             args.shout_d,
             &encoding_scheme
         ).unwrap();
@@ -143,7 +143,7 @@ fn prove_and_verify_swifft_basefold(args: Args, compiled_circuit: Circuit<F, K>)
         &encoding_scheme,
         &mut preprocessed_circuit.transcript,
         args.num_fri_queries,
-        None
+        DEFAULT_ORACLE_SKIP
     );
     drop(_span);
 
@@ -168,7 +168,7 @@ fn prove_and_verify_swifft_basefold(args: Args, compiled_circuit: Circuit<F, K>)
         preprocessed_circuit,
         &mut verifier_transcript, 
         args.num_fri_queries, 
-        None,
+        DEFAULT_ORACLE_SKIP,
         &encoding_scheme,
     ).unwrap();
     drop(_span);

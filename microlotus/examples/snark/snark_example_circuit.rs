@@ -1,7 +1,7 @@
 use clap::Parser;
 use microlotus::{
     field::{fermat::FermatPrimeField, fermat_tower::FermatTower},
-    iopp::{random_foldable_code::RandomFoldableCode, merkle_tree::MerkleTreeKeccak,},
+    iopp::{random_foldable_code::RandomFoldableCode, merkle_tree::MerkleTreeKeccak, fri::DEFAULT_ORACLE_SKIP},
     snark::{
         speedy_spartan::SpeedySpartanProver, 
         speedy_spartan_basefold::SpeedySpartanBasefold,
@@ -51,9 +51,6 @@ fn prove_and_verify_fri_binius(args: Args) {
     let witness_lifted = lift_unpacked_mle_coeffs(&compiled_circuit.z);
     let witness_packed = pack_mle(&compiled_circuit.z);
 
-    let witness_oracle_skipping_arities = None;
-    let address_oracle_skipping_arities = None;
-
     let encoding_scheme = RandomFoldableCode::new(args.inv_log_rate, RFC_SEED);
 
     let _span = tracing::debug_span!("preprocess").entered();
@@ -62,7 +59,7 @@ fn prove_and_verify_fri_binius(args: Args) {
             compiled_circuit.clone(), 
             args.inv_log_rate, 
             args.num_fri_queries, 
-            address_oracle_skipping_arities.clone(),
+            DEFAULT_ORACLE_SKIP,
             args.shout_d,
             &encoding_scheme
         ).unwrap();
@@ -77,7 +74,7 @@ fn prove_and_verify_fri_binius(args: Args) {
             &encoding_scheme,
             &mut preprocessed_circuit.transcript,
             args.num_fri_queries,
-            witness_oracle_skipping_arities.clone()
+            DEFAULT_ORACLE_SKIP
         );
     drop(_span);
 
@@ -104,7 +101,7 @@ fn prove_and_verify_fri_binius(args: Args) {
         preprocessed_circuit,
         &mut verifier_transcript, 
         args.num_fri_queries, 
-        witness_oracle_skipping_arities,
+        DEFAULT_ORACLE_SKIP,
         &encoding_scheme,
     ).unwrap();
     drop(_span);
@@ -119,9 +116,6 @@ fn prove_and_verify_basefold(args: Args) {
 
     let witness_lifted = lift_unpacked_mle_coeffs(&compiled_circuit.z);
 
-    let witness_oracle_skipping_arities = None;
-    let address_oracle_skipping_arities = None;
-
     let encoding_scheme = RandomFoldableCode::new(args.inv_log_rate, RFC_SEED);
 
     let _span = tracing::debug_span!("preprocess").entered();
@@ -130,7 +124,7 @@ fn prove_and_verify_basefold(args: Args) {
             compiled_circuit.clone(), 
             args.inv_log_rate, 
             args.num_fri_queries, 
-            address_oracle_skipping_arities.clone(),
+            DEFAULT_ORACLE_SKIP,
             args.shout_d,
             &encoding_scheme
         ).unwrap();
@@ -145,7 +139,7 @@ fn prove_and_verify_basefold(args: Args) {
             &encoding_scheme,
             &mut preprocessed_circuit.transcript,
             args.num_fri_queries,
-            witness_oracle_skipping_arities.clone()
+            DEFAULT_ORACLE_SKIP
         );
     drop(_span);
 
@@ -172,7 +166,7 @@ fn prove_and_verify_basefold(args: Args) {
         preprocessed_circuit,
         &mut verifier_transcript, 
         args.num_fri_queries, 
-        witness_oracle_skipping_arities,
+        DEFAULT_ORACLE_SKIP,
         &encoding_scheme,
     ).unwrap();
     drop(_span);

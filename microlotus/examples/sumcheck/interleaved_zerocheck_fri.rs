@@ -2,7 +2,7 @@ use clap::Parser;
 use microlotus::{
     field::{field::Field, fermat::FermatPrimeField, fermat_tower::FermatTower},
     sumcheck::{interleaved_zerocheck_fri::{InterleavedZerocheckFRIProver, verify_interleaved_zerocheck_fri_non_interactive_proof}, sumcheck::FoldDirection},
-    iopp::{random_foldable_code::RandomFoldableCode, merkle_tree::MerkleTreeKeccak},
+    iopp::{random_foldable_code::RandomFoldableCode, merkle_tree::MerkleTreeKeccak, fri::DEFAULT_ORACLE_SKIP},
     core::{transcript::ProverTranscript, utils::tensor_expand, test_utils::random_mle},
     pcs::ring_switching::lift_unpacked_mle_coeffs,
 };
@@ -73,7 +73,7 @@ fn main() {
         c_lifted, 
         FOLD_DIRECTION,
         args.num_fri_queries, 
-        None,
+        DEFAULT_ORACLE_SKIP,
         args.inv_log_rate, 
         &encoding_scheme, 
         &mut transcript
@@ -97,7 +97,7 @@ fn main() {
         &mut verifier_transcript,
         encoding_scheme,
         args.num_fri_queries,
-        None,
+        DEFAULT_ORACLE_SKIP,
         args.n_vars
     );
     drop(_span);

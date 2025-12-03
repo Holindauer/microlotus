@@ -3,7 +3,10 @@ use crate::{
     sumcheck::sumcheck::{FoldDirection, SumcheckProver, check_round_msg_consistency_quadratic},
     sumcheck::bivariate_mlecheck::BivariateMLECheckProver,
     core::{transcript::{ProverTranscript, VerifierTranscript}, utils::Error},
-    iopp::{fri::{FRIProver, FRI, verify_fri_queries}, random_foldable_code::RandomFoldableCode, merkle_tree::{MerkleTree, KeccakDigest}},
+    iopp::{
+        fri::{FRIProver, FRI, verify_fri_queries, oracle_skip_by_target_increment}, 
+        random_foldable_code::RandomFoldableCode, merkle_tree::{MerkleTree, KeccakDigest}
+},
     pcs::pcs::PCSProver,
     profile,
 };
@@ -28,20 +31,18 @@ pub struct Basefold<'a, F: Field, MT: MerkleTree> {
     log_n: usize,
     inv_log_rate: usize,
     num_fri_queries: usize,
-    fri_oracle_skipping_arities: Option<Vec<usize>>,
+    target_oracle_skip_arity: usize,
     eval_claim: Option<F>,
     fri: Option<FRI<'a, F, MT>>,
     sumcheck: Option<BivariateMLECheckProver<F>>,
 }
     
 impl<'a, F: Field, MT: MerkleTree> Basefold<'a, F, MT> {
-    pub fn new(
-        log_n: usize, 
-        inv_log_rate: usize, 
-        num_fri_queries: usize, 
-        fri_oracle_skipping_arities: Option<Vec<usize>>
-    ) -> Self {
-        Self { log_n, inv_log_rate, num_fri_queries, fri_oracle_skipping_arities, eval_claim: None, fri: None, sumcheck: None }
+    pub fn new(log_n: usize, inv_log_rate: usize, num_fri_queries: usize, target_oracle_skip_arity: usize) -> Self {
+        Self { 
+            log_n, inv_log_rate, num_fri_queries, target_oracle_skip_arity, 
+            eval_claim: None, fri: None, sumcheck: None
+         }
     }
 }
 
@@ -57,7 +58,7 @@ impl<'a, F: Field, MT: MerkleTree>PCSProver<'a, F, MT> for Basefold<'a, F, MT> {
         profile!("Basefold::new_with_unknown_eval_claim");
         
         // Make commitment to mle w/ expectation that the eval claim will be known later
-        let mut fri = FRI::new(self.log_n, self.inv_log_rate, self.fri_oracle_skipping_arities.clone(), &encoding_scheme);
+        let mut fri = FRI::new(self.log_n, self.inv_log_rate, self.target_oracle_skip_arity, &encoding_scheme);
         fri.commit(&mle, transcript).unwrap();
 
         self.fri = Some(fri);
@@ -149,13 +150,13 @@ pub fn verify_basefold_non_interactive_proof<F: Field>(
     eval_claim: F,
     log_n: usize,
     num_fri_queries: usize,
-    fri_oracle_skipping_arities: Option<Vec<usize>>,
+    target_oracle_skip_arity: usize,
     encoding_scheme: &RandomFoldableCode<F>,
     transcript: &mut VerifierTranscript<F>,
     initial_fri_commitment: KeccakDigest,
 ) -> (F, F, Vec<F>) {
 
-    let fri_oracle_skipping_arities = fri_oracle_skipping_arities.unwrap_or(vec![1; log_n]);
+    let fri_oracle_skipping_arities = oracle_skip_by_target_increment(log_n, target_oracle_skip_arity).unwrap();
 
     // read round commits/msgs/challenges from transcript
     let (mut basefold_challenges, mut round_msgs, mut fri_commits) = (vec![], vec![], vec![initial_fri_commitment]);
@@ -219,7 +220,7 @@ mod tests {
     use crate::{
         field::baby_bear::BabyBearField,
         core::{utils::{inner_product, tensor_expand, eq_r_eval}, test_utils::random_mle},
-        iopp::merkle_tree::MerkleTreeKeccak,
+        iopp::{merkle_tree::MerkleTreeKeccak, fri::DEFAULT_ORACLE_SKIP},
     };
     use rand::{rngs::StdRng, SeedableRng};
 
@@ -247,7 +248,7 @@ mod tests {
         let encoding_scheme = RandomFoldableCode::new(INV_LOG_RATE, RFC_SEED);
         let mut transcript: ProverTranscript<F> = ProverTranscript::new(0u64);
 
-        let mut basefold_prover = Basefold::<'_, F, MT>::new(LOG_N, INV_LOG_RATE, NUM_FRI_QUERIES, None);
+        let mut basefold_prover = Basefold::<'_, F, MT>::new(LOG_N, INV_LOG_RATE, NUM_FRI_QUERIES, DEFAULT_ORACLE_SKIP);
 
         basefold_prover.commit(&mle, &encoding_scheme, &mut transcript).unwrap();
         basefold_prover.setup_sumcheck(eval_claim, mle, eval_point_tensor.clone());
@@ -261,7 +262,7 @@ mod tests {
             eval_claim,
             LOG_N,
             NUM_FRI_QUERIES,
-            None,
+            DEFAULT_ORACLE_SKIP,
             &encoding_scheme,
             &mut verifier_transcript,
             keccak_digest,
