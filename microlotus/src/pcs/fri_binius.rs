@@ -20,7 +20,7 @@ where
     small_field_log_n: usize,
     inv_log_rate: usize,
     num_fri_queries: usize,
-    fri_folding_arities: Option<Vec<usize>>,
+    fri_oracle_skipping_arities: Option<Vec<usize>>,
     basefold_prover: Option<Basefold<'a, K, MT>>,
     _phantom: PhantomData<(F, K)>,
 }
@@ -39,7 +39,7 @@ where
         small_field_log_n: usize,
         inv_log_rate: usize,
         num_fri_queries: usize,
-        fri_folding_arities: Option<Vec<usize>>,
+        fri_oracle_skipping_arities: Option<Vec<usize>>,
     ) -> Self {
         Self {
             packed_mle: None,   
@@ -48,7 +48,7 @@ where
             small_field_log_n,
             inv_log_rate,
             num_fri_queries,
-            fri_folding_arities,
+            fri_oracle_skipping_arities,
             basefold_prover: None, // wait to create basefold prover util commitment is made
             _phantom: PhantomData,
         }
@@ -93,7 +93,7 @@ where
 
         // make commitment to packed mle
         self.basefold_prover = Some(Basefold::<'a, K, MT>::new(
-            large_field_log_n, self.inv_log_rate, self.num_fri_queries, self.fri_folding_arities.clone()));
+            large_field_log_n, self.inv_log_rate, self.num_fri_queries, self.fri_oracle_skipping_arities.clone()));
             
         self.basefold_prover.as_mut().unwrap().commit(packed_mle, encoding_scheme, transcript)?;
 
@@ -184,7 +184,7 @@ pub fn verify_fri_binius_non_interactive<'a, F, K, MT>(
     packed_mle_commitment: KeccakDigest,
     transcript: &mut VerifierTranscript<K>,
     encoding_scheme: &'a RandomFoldableCode<K>,
-    fri_folding_arities: Option<Vec<usize>>,
+    fri_oracle_skipping_arities: Option<Vec<usize>>,
     num_fri_queries: usize,
 ) -> Result<(K, Vec<K>, KeccakDigest), Error>
 where
@@ -238,7 +238,7 @@ where
         verifier_computed_sumcheck_claim,
         large_field_log_n,
         num_fri_queries,
-        fri_folding_arities,
+        fri_oracle_skipping_arities,
         &encoding_scheme,
         transcript,
         packed_mle_commitment

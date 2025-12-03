@@ -85,7 +85,7 @@ fn bench_batched_fri(c: &mut Criterion) {
                             &mut verifier_transcript,
                             batched_fri.log_n,
                             INV_LOG_RATE,
-                            &batched_fri.folding_arities,
+                            &batched_fri.oracle_skipping_arities,
                             batched_fri.encoding_scheme,
                             NUM_POLYNOMIALS,
                             num_queries,

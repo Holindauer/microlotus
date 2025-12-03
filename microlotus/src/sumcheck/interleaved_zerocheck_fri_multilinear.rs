@@ -35,7 +35,7 @@ where
         c: Vec<K>,
         fold_direction: FoldDirection,
         num_fri_queries: usize,
-        fri_folding_arities: Option<Vec<usize>>,
+        fri_oracle_skipping_arities: Option<Vec<usize>>,
         inv_log_rate: usize,
         encoding_scheme: &'a RandomFoldableCode<K>,
         transcript: &mut ProverTranscript<K>
@@ -55,7 +55,7 @@ where
         let r_log_n = r.len().ilog2() as usize;
 
         // FRI commitment on each mle in the composition
-        let mut fri = FRI::new(r_log_n, inv_log_rate, fri_folding_arities, &encoding_scheme);
+        let mut fri = FRI::new(r_log_n, inv_log_rate, fri_oracle_skipping_arities, &encoding_scheme);
         fri.commit(&r, transcript).unwrap();
 
         let zerocheck_prover = ZerocheckProver::new(
@@ -146,7 +146,7 @@ pub fn verify_interleaved_zerocheck_fri_non_interactive_batched_proof<F: Field, 
     transcript: &mut VerifierTranscript<K>,
     encoding_scheme: RandomFoldableCode<K>,
     num_fri_queries: usize,
-    fri_folding_arities: Option<Vec<usize>>,
+    fri_oracle_skipping_arities: Option<Vec<usize>>,
     log_n: usize,
 ) {
     // sample zerocheck challenges from transcript
@@ -157,18 +157,18 @@ pub fn verify_interleaved_zerocheck_fri_non_interactive_batched_proof<F: Field, 
 
     // read round commits/msgs/challenges from transcript
     // Note: FRI commitments are written only on commit rounds, not after every fold
-    // We need to read them interleaved with challenges based on folding_arities
+    // We need to read them interleaved with challenges based on fri_oracle_skipping_arities
     let mut challenges = vec![];
     let mut round_msgs = vec![];
     let mut fri_commits = vec![initial_fri_commit];
     
     // The FRI uses r_log_n = log_n + 2 (from r(x, y, z) construction)
-    // So fri_folding_arities should sum to log_n + 2, not log_n
-    let fri_folding_arities = fri_folding_arities.unwrap_or(vec![1; log_n + 2]);
+    // So fri_oracle_skipping_arities should sum to log_n + 2, not log_n
+    let fri_oracle_skipping_arities = fri_oracle_skipping_arities.unwrap_or(vec![1; log_n + 2]);
     
-    // Verify that folding_arities sums to log_n + 2
-    let total_folds: usize = fri_folding_arities.iter().sum();
-    debug_assert_eq!(total_folds, log_n + 2, "folding_arities must sum to log_n + 2");
+    // Verify that fri_oracle_skipping_arities sums to log_n + 2
+    let total_folds: usize = fri_oracle_skipping_arities.iter().sum();
+    debug_assert_eq!(total_folds, log_n + 2, "fri_oracle_skipping_arities must sum to log_n + 2");
     
     // Track which commit round we're in to know when to read commitments
     let mut commit_round_idx = 0;
@@ -182,8 +182,8 @@ pub fn verify_interleaved_zerocheck_fri_non_interactive_batched_proof<F: Field, 
         folds_in_current_round += 1;
         
         // Check if this round makes a commit
-        if commit_round_idx < fri_folding_arities.len() {
-            let arity = fri_folding_arities[commit_round_idx];
+        if commit_round_idx < fri_oracle_skipping_arities.len() {
+            let arity = fri_oracle_skipping_arities[commit_round_idx];
             if folds_in_current_round == arity {
                 // This fold completed a commit round, read the commitment
                 fri_commits.push(KeccakDigest(transcript.read_bytes().try_into().unwrap()));
@@ -206,8 +206,8 @@ pub fn verify_interleaved_zerocheck_fri_non_interactive_batched_proof<F: Field, 
         folds_in_current_round += 1;
         
         // Check if this round makes a commit
-        if commit_round_idx < fri_folding_arities.len() {
-            let arity = fri_folding_arities[commit_round_idx];
+        if commit_round_idx < fri_oracle_skipping_arities.len() {
+            let arity = fri_oracle_skipping_arities[commit_round_idx];
             if folds_in_current_round == arity {
                 fri_commits.push(KeccakDigest(transcript.read_bytes().try_into().unwrap()));
                 commit_round_idx += 1;
@@ -217,9 +217,9 @@ pub fn verify_interleaved_zerocheck_fri_non_interactive_batched_proof<F: Field, 
     }
     
     // Verify we read all expected commitments
-    debug_assert_eq!(fri_commits.len(), 1 + fri_folding_arities.len(), "Should have read all FRI commitments");
+    debug_assert_eq!(fri_commits.len(), 1 + fri_oracle_skipping_arities.len(), "Should have read all FRI commitments");
     
-    verify_fri_queries(transcript, &fri_commits, &challenges, num_fri_queries, log_n + 2, &fri_folding_arities, &encoding_scheme);
+    verify_fri_queries(transcript, &fri_commits, &challenges, num_fri_queries, log_n + 2, &fri_oracle_skipping_arities, &encoding_scheme);
 
     // verify basefold main loop from each round msg and challenge read
     let mut claim = K::ZERO;
@@ -443,7 +443,7 @@ mod tests {
         fold_direction: FoldDirection,
         encoding_scheme: &RandomFoldableCode<K>,
         valid_claim: bool,
-        fri_folding_arities: Option<Vec<usize>>
+        fri_oracle_skipping_arities: Option<Vec<usize>>
     ) -> (BatchedInterleavedZerocheckProver<'_, F, K, MT>, Vec<K>, ProverTranscript<K>) {
         let mut rng = StdRng::seed_from_u64(0);
 
@@ -477,7 +477,7 @@ mod tests {
 
         let mut transcript = ProverTranscript::<K>::new(0);
         let prover = BatchedInterleavedZerocheckProver::new(
-            a_lifted, b_lifted, c_lifted, fold_direction, NUM_FRI_QUERIES, fri_folding_arities.clone(), INV_LOG_RATE, &encoding_scheme, &mut transcript);
+            a_lifted, b_lifted, c_lifted, fold_direction, NUM_FRI_QUERIES, fri_oracle_skipping_arities.clone(), INV_LOG_RATE, &encoding_scheme, &mut transcript);
 
         (prover, fold_challenges, transcript)
     }

@@ -45,7 +45,7 @@ where
         random_foldable_code: &'a RandomFoldableCode<K>,
         transcript: &mut ProverTranscript<K>,
         num_fri_queries: usize,
-        fri_folding_arities: Option<Vec<usize>>,
+        fri_oracle_skipping_arities: Option<Vec<usize>>,
     ) -> Self {
         profile!("SpeedySpartanFRIBinius::commit");
 
@@ -54,7 +54,7 @@ where
 
         // commit to witness
         let mut fri_binius_witness = FRIBinius::<'_, F, K, MT>::new(
-            unpacked_log_n, inv_log_rate, num_fri_queries, fri_folding_arities);    
+            unpacked_log_n, inv_log_rate, num_fri_queries, fri_oracle_skipping_arities);    
 
         fri_binius_witness.commit(&packed_witness, &random_foldable_code, transcript).unwrap();
 
@@ -148,7 +148,7 @@ where
         eval_point: &Vec<K>,
         log_n: usize,
         num_fri_queries: usize,
-        fri_folding_arities: Option<Vec<usize>>,
+        fri_oracle_skipping_arities: Option<Vec<usize>>,
         encoding_scheme: &RandomFoldableCode<K>,
         transcript: &mut VerifierTranscript<K>,
         commitment: KeccakDigest,
@@ -159,7 +159,7 @@ where
 
         let (verified_eval_claim, verified_eval_point, _verified_packed_mle_commit) = 
             verify_fri_binius_non_interactive::<F, K, MT>(
-                commitment, transcript, encoding_scheme, fri_folding_arities, num_fri_queries)?;
+                commitment, transcript, encoding_scheme, fri_oracle_skipping_arities, num_fri_queries)?;
 
         // sanity checks
         assert_eq!(verified_eval_point.len(), log_n);

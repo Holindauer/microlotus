@@ -55,7 +55,7 @@ pub fn preprocess_circuit_basefold<'a, F, K, MT, PCS>(
     circuit: Circuit<F, K>,
     inv_log_rate: usize,
     num_fri_queries: usize,
-    fri_folding_arities: Option<Vec<usize>>,
+    fri_oracle_skipping_arities: Option<Vec<usize>>,
     d: usize,
     encoding_scheme: &'a RandomFoldableCode<K>
 ) -> Result<PreprocessedCircuit<'a, F, K, MT, Basefold<'a, K, MT>, BatchedBasefold<'a, K, MT>>, Error> 
@@ -91,7 +91,7 @@ where
             addr_A_d[0].len().ilog2() as usize, 
             inv_log_rate, 
             num_fri_queries, 
-            fri_folding_arities.clone()
+            fri_oracle_skipping_arities.clone()
         );
 
         let mles = vec![addr_A_d[i].clone(), addr_B_d[i].clone(), addr_C_d[i].clone()];
@@ -125,7 +125,7 @@ pub fn preprocess_circuit_fri_binius<'a, F, K, MT, PCS>(
     circuit: Circuit<F, K>,
     inv_log_rate: usize,
     num_fri_queries: usize,
-    fri_folding_arities: Option<Vec<usize>>,
+    fri_oracle_skipping_arities: Option<Vec<usize>>,
     d: usize,
     encoding_scheme: &'a RandomFoldableCode<K>
 ) -> Result<PreprocessedCircuit<'a, F, K, MT, FRIBinius<'a, F, K, MT>, BatchedFRIBinius<'a, F, K, MT>>, Error> 
@@ -162,8 +162,8 @@ where
     let packed_addr_B_d = (0..d).map(|i| pack_mle(&addr_B_d[i])).collect::<Vec<Vec<K>>>();
     let packed_addr_C_d = (0..d).map(|i| pack_mle(&addr_C_d[i])).collect::<Vec<Vec<K>>>();
 
-    if let Some(fri_folding_arities) = fri_folding_arities.clone() {
-        let sum_arities = fri_folding_arities.iter().sum::<usize>();
+    if let Some(fri_oracle_skipping_arities) = fri_oracle_skipping_arities.clone() {
+        let sum_arities = fri_oracle_skipping_arities.iter().sum::<usize>();
         assert_eq!(1 << sum_arities, packed_addr_B_d[0].len());
     }
 
@@ -172,7 +172,7 @@ where
     let mut batched_pcs_provers = Vec::with_capacity(d);
     for i in 0..d {
         let mut batched_basefold_prover = BatchedFRIBinius::<'_, F, K, MT>::new(
-            unpacked_log_n, inv_log_rate, num_fri_queries, fri_folding_arities.clone());
+            unpacked_log_n, inv_log_rate, num_fri_queries, fri_oracle_skipping_arities.clone());
 
         let packed_mles = vec![packed_addr_A_d[i].clone(), packed_addr_B_d[i].clone(), packed_addr_C_d[i].clone()];
 

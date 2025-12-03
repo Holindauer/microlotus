@@ -50,7 +50,7 @@ where
         claim: K,
         fold_direction: FoldDirection,
         num_fri_queries: usize,
-        fri_folding_arities: Option<Vec<usize>>,
+        fri_oracle_skipping_arities: Option<Vec<usize>>,
         inv_log_rate: usize,
         encoding_scheme: &'a RandomFoldableCode<K>,
         transcript: &mut ProverTranscript<K>
@@ -68,7 +68,7 @@ where
 
         // FRI commitment on each mle in the composition
         // The FRI commitment is made to r(x, z), which is +1 variable more than p and q
-        let mut fri = FRI::new(log_n + 1, inv_log_rate, fri_folding_arities, &encoding_scheme);
+        let mut fri = FRI::new(log_n + 1, inv_log_rate, fri_oracle_skipping_arities, &encoding_scheme);
         fri.commit(&r, transcript).unwrap();
 
         // setup mle check prover for sumcheck over p(x) * q(x)
@@ -144,7 +144,7 @@ pub fn verify_interleaved_sumcheck_fri_batched<F: Field, K: ExtensionField<F>>(
     transcript: &mut VerifierTranscript<K>,
     encoding_scheme: RandomFoldableCode<K>,
     num_fri_queries: usize,
-    fri_folding_arities: Option<Vec<usize>>,
+    fri_oracle_skipping_arities: Option<Vec<usize>>,
     log_n: usize,
 ) {
     let claim = transcript.read_field_elm();
@@ -172,8 +172,8 @@ pub fn verify_interleaved_sumcheck_fri_batched<F: Field, K: ExtensionField<F>>(
     fri_commits.push(KeccakDigest(transcript.read_bytes().try_into().unwrap()));
 
     // verify FRI queries for the r(x, z) commitment
-    let fri_folding_arities = fri_folding_arities.unwrap_or(vec![1; log_n + 1]);
-    verify_fri_queries(transcript, &fri_commits, &challenges, num_fri_queries, log_n + 1, &fri_folding_arities, &encoding_scheme);
+    let fri_oracle_skipping_arities = fri_oracle_skipping_arities.unwrap_or(vec![1; log_n + 1]);
+    verify_fri_queries(transcript, &fri_commits, &challenges, num_fri_queries, log_n + 1, &fri_oracle_skipping_arities, &encoding_scheme);
 
     // verify basefold main loop from each round msg and challenge read
     let mut claim = claim;

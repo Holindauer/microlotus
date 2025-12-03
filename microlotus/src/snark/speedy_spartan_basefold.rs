@@ -44,13 +44,13 @@ where
         random_foldable_code: &'a RandomFoldableCode<K>,
         transcript: &mut ProverTranscript<K>,
         num_fri_queries: usize,
-        fri_folding_arities: Option<Vec<usize>>,
+        fri_oracle_skipping_arities: Option<Vec<usize>>,
     ) -> Self {
         profile!("SpeedySpartanBasefold::commit");
 
         // commit to witness - single commitment only
         let mut basefold_witness = Basefold::<'_, K, MT>::new(
-            witness.len().ilog2() as usize, inv_log_rate, num_fri_queries, fri_folding_arities);
+            witness.len().ilog2() as usize, inv_log_rate, num_fri_queries, fri_oracle_skipping_arities);
 
         basefold_witness.commit(&witness, &random_foldable_code, transcript).unwrap();
 
@@ -104,7 +104,7 @@ where
         eval_point: &Vec<K>,
         log_n: usize,
         num_fri_queries: usize,
-        fri_folding_arities: Option<Vec<usize>>,
+        fri_oracle_skipping_arities: Option<Vec<usize>>,
         encoding_scheme: &RandomFoldableCode<K>,
         transcript: &mut VerifierTranscript<K>,
         commitment: KeccakDigest,
@@ -115,7 +115,7 @@ where
     
         let (final_fri_oracle_witness, final_sumcheck_claim_witness, basefold_challenges_witness) = 
             verify_basefold_non_interactive_proof(
-                eval_claim, log_n, num_fri_queries, fri_folding_arities, encoding_scheme, transcript, commitment);
+                eval_claim, log_n, num_fri_queries, fri_oracle_skipping_arities, encoding_scheme, transcript, commitment);
     
         // fri folds high to low atm so we need to reverse the challenges
         let mut rev_basefold_challenges: Vec<K> = basefold_challenges_witness.to_vec();

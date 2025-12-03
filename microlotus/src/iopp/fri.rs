@@ -22,27 +22,27 @@ pub struct FRI<'a, F: Field, MT: MerkleTree> {
     pub merkle_trees: Vec<MT>,
     pub round: usize,
     pub fold_challenges: Vec<F>,
-    pub folding_arities: Vec<usize>,
+    pub oracle_skipping_arities: Vec<usize>,
     pub next_commit_at: usize, 
     pub arity_cursor: usize,
 }
 
 impl<'a, F: Field, MT: MerkleTree> FRI<'a, F, MT> {
-    /// If no foldingn arities are provided, it is assumed the default arity is 1 across rounds
+    /// If no oracle skipping arities are provided, it is assumed the default arity is 1 across rounds
     pub fn new(
         log_n: usize,  
         inv_log_rate: usize,  
-        folding_arities: Option<Vec<usize>>,
+        oracle_skipping_arities: Option<Vec<usize>>,
         encoding_scheme: &'a RandomFoldableCode<F>
     ) -> Self {
         profile!("FRI::new");
 
-        let folding_arities = folding_arities.unwrap_or(vec![1; log_n]);
+        let oracle_skipping_arities = oracle_skipping_arities.unwrap_or(vec![1; log_n]);
 
-        let sum_arities = folding_arities.iter().sum::<usize>();
+        let sum_arities = oracle_skipping_arities.iter().sum::<usize>();
         debug_assert!(sum_arities == log_n);
 
-        let next_commit_at = folding_arities.get(0).copied().unwrap_or(0);
+        let next_commit_at = oracle_skipping_arities.get(0).copied().unwrap_or(0);
         let arity_cursor = 0;
 
         Self {
@@ -53,7 +53,7 @@ impl<'a, F: Field, MT: MerkleTree> FRI<'a, F, MT> {
             merkle_trees: Vec::new(),
             round: 0,
             fold_challenges: Vec::new(),
-            folding_arities,
+            oracle_skipping_arities,
             next_commit_at,
             arity_cursor,
         }
@@ -111,12 +111,12 @@ impl<'a, F: Field, MT: MerkleTree> FRIProver<F, MT> for FRI<'a, F, MT>
         fold_codeword_high_to_low(&mut round_codeword, challenge, &self.encoding_scheme, self.round, self.log_n);
         self.round += 1;
 
-        // Determine if this round reqires a merkle commitment based on the folding arities
+        // Determine if this round reqires a merkle commitment based on the oracle skipping arities
         let mut is_commit_round = false;
         if self.round == self.next_commit_at {
             is_commit_round = true;
             self.arity_cursor += 1;
-            if let Some(&next_a) = self.folding_arities.get(self.arity_cursor) {
+            if let Some(&next_a) = self.oracle_skipping_arities.get(self.arity_cursor) {
                 self.next_commit_at += next_a;
             }
         }
@@ -147,7 +147,7 @@ impl<'a, F: Field, MT: MerkleTree> FRIProver<F, MT> for FRI<'a, F, MT>
             let mut round_idx = 0;
             let mut commit_round = 0;
             
-            for &arity_i in self.folding_arities.iter() {
+            for &arity_i in self.oracle_skipping_arities.iter() {
 
                 // retrieve current and next codeword
                 let codeword_curr = &self.round_codewords[codeword_idx];
@@ -228,7 +228,7 @@ pub fn verify_fri_queries<F: Field>(
     fold_challenges: &[F],
     num_queries: usize,
     log_n: usize,
-    folding_arities: &[usize],
+    oracle_skipping_arities: &[usize],
     encoding_scheme: &RandomFoldableCode<F>,
 ) {
     profile!("verify_fri_queries");
@@ -243,7 +243,7 @@ pub fn verify_fri_queries<F: Field>(
         let mut round_idx = 0;
         let mut commit_round = 0;
         
-        for &arity_i in folding_arities.iter() {
+        for &arity_i in oracle_skipping_arities.iter() {
             let codeword_curr_len = initial_codeword_len >> round_idx;
 
             // Update challenge index to new round
@@ -308,14 +308,14 @@ pub fn verify_fri_non_interactive<F: Field>(
     let initial_commit = KeccakDigest(transcript.read_bytes().try_into().unwrap());
 
     // Read round codeword commitments and the challenges for their folding
-    // We have one commitment per commit round (initial + one per folding_arity entry)
-    // The prover writes: initial commit, then for each folding_arity: a_i challenges, then 1 commitment
+    // We have one commitment per commit round (initial + one per oracle skipping arity entry)
+    // The prover writes: initial commit, then for each oracle skipping arity: a_i challenges, then 1 commitment
     let mut commitment_digests = vec![initial_commit];
     let mut fold_challenges = Vec::new();
     
     // Read challenges and commitments in the same order as the prover writes them
-    // For each folding_arity, read a_i challenges, then read the commitment for that commit round
-    for &a_i in &fri.folding_arities {
+    // For each oracle skipping arity, read a_i challenges, then read the commitment for that commit round
+    for &a_i in &fri.oracle_skipping_arities {
         // Read a_i challenges for this commit round
         for _ in 0..a_i {
             fold_challenges.push(transcript.sample_field_elm());
@@ -334,7 +334,7 @@ pub fn verify_fri_non_interactive<F: Field>(
         &fold_challenges, 
         num_queries, 
         fri.log_n,
-        &fri.folding_arities,
+        &fri.oracle_skipping_arities,
         &fri.encoding_scheme,
     );
 }
@@ -430,7 +430,7 @@ mod tests {
     const NUM_QUERIES: usize = 20;
     const RFC_SEED: u64 = 0;
 
-    fn run_fri_composable(log_n: usize, folding_arities: Vec<usize>) {
+    fn run_fri_composable(log_n: usize, oracle_skipping_arities: Vec<usize>) {
         let mut rng = StdRng::seed_from_u64(0);
         let inv_log_rate = 2;
         let n = 1 << log_n;
@@ -440,15 +440,15 @@ mod tests {
 
         // setup protocol
         let encoding_scheme = RandomFoldableCode::new(inv_log_rate, RFC_SEED);
-        let mut fri = FRI::<F, MT>::new(log_n, inv_log_rate, Some(folding_arities.clone()), &encoding_scheme);
+        let mut fri = FRI::<F, MT>::new(log_n, inv_log_rate, Some(oracle_skipping_arities.clone()), &encoding_scheme);
         let mut transcript = ProverTranscript::new(0);
 
         // FRI commit phase
         fri.commit(&polynomial, &mut transcript).unwrap();
 
-        // Fold according to folding_arities pattern
-        // The fold function internally determines commit rounds based on folding_arities
-        for &a_i in &folding_arities {
+        // Fold according to oracle_skipping_arities pattern
+        // The fold function internally determines commit rounds based on oracle_skipping_arities
+        for &a_i in &oracle_skipping_arities {
             for _arity_idx in 0..a_i {
             let challenge = transcript.sample_field_elm();
             fri.fold(challenge, &mut transcript).unwrap();
@@ -466,26 +466,26 @@ mod tests {
 
     #[test]
     fn test_fri_composable_arity_all_ones() {
-        let (log_n, folding_arities) = (5, vec![1, 1, 1, 1, 1]);
-        run_fri_composable(log_n, folding_arities);
+        let (log_n, oracle_skipping_arities) = (5, vec![1, 1, 1, 1, 1]);
+        run_fri_composable(log_n, oracle_skipping_arities);
     }
 
     #[test]
     fn test_fri_composable_arity_2_2_1() {
-        let (log_n, folding_arities) = (5, vec![2, 2, 1]);
-        run_fri_composable(log_n, folding_arities);
+        let (log_n, oracle_skipping_arities) = (5, vec![2, 2, 1]);
+        run_fri_composable(log_n, oracle_skipping_arities);
     }
 
     #[test]
     fn test_fri_composable_arity_2_1_2() {
-        let (log_n, folding_arities) = (5, vec![2, 1, 2]);
-        run_fri_composable(log_n, folding_arities);
+        let (log_n, oracle_skipping_arities) = (5, vec![2, 1, 2]);
+        run_fri_composable(log_n, oracle_skipping_arities);
     }
 
     #[test]
     fn test_fri_composable_arity_1_4() {
-        let (log_n, folding_arities) = (5, vec![1, 4]);
-        run_fri_composable(log_n, folding_arities);
+        let (log_n, oracle_skipping_arities) = (5, vec![1, 4]);
+        run_fri_composable(log_n, oracle_skipping_arities);
     }
 
     #[test]
@@ -495,22 +495,22 @@ mod tests {
         let inv_log_rate = 2;
         let n = 1 << log_n;
 
-        let folding_arities = vec![1, 1, 1, 1, 1];
+        let oracle_skipping_arities = vec![1, 1, 1, 1, 1];
 
         let mle = (0..n).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
 
         // init FRI prover
         let encoding_scheme = RandomFoldableCode::new(inv_log_rate, RFC_SEED);
-        let mut fri = FRI::<F, MT>::new(log_n, inv_log_rate, Some(folding_arities.clone()), &encoding_scheme);
+        let mut fri = FRI::<F, MT>::new(log_n, inv_log_rate, Some(oracle_skipping_arities.clone()), &encoding_scheme);
 
         let mut transcript = ProverTranscript::new(0);
         
         // run FRI protocol
         fri.commit(&mle, &mut transcript).unwrap();
         
-        // Fold according to folding_arities pattern
-        // The fold function internally determines commit rounds based on folding_arities
-        for &a_i in &folding_arities {
+        // Fold according to oracle_skipping_arities pattern
+        // The fold function internally determines commit rounds based on oracle_skipping_arities
+        for &a_i in &oracle_skipping_arities {
             for _arity_idx in 0..a_i {
             let challenge = transcript.sample_field_elm();
             fri.fold(challenge, &mut transcript).unwrap();
@@ -534,22 +534,22 @@ mod tests {
         let inv_log_rate = 2;
         let n = 1 << log_n;
 
-        let folding_arities = vec![1, 1, 1, 1, 1];
+        let oracle_skipping_arities = vec![1, 1, 1, 1, 1];
 
         // setup input and challenges
         let correct_polynomial = (0..n).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
 
         // setup protocol
         let encoding_scheme = RandomFoldableCode::new(inv_log_rate, RFC_SEED);
-        let mut fri = FRI::<F, MT>::new(log_n, inv_log_rate, Some(folding_arities.clone()), &encoding_scheme);
+        let mut fri = FRI::<F, MT>::new(log_n, inv_log_rate, Some(oracle_skipping_arities.clone()), &encoding_scheme);
         let mut transcript = ProverTranscript::new(0);
 
         // Run a valid FRI proof for the correct polynomial
         fri.commit(&correct_polynomial, &mut transcript).unwrap();
         
-        // Fold according to folding_arities pattern
-        // The fold function internally determines commit rounds based on folding_arities
-        for &a_i in &folding_arities {
+        // Fold according to oracle_skipping_arities pattern
+        // The fold function internally determines commit rounds based on oracle_skipping_arities
+        for &a_i in &oracle_skipping_arities {
             for _arity_idx in 0..a_i {
             let challenge = transcript.sample_field_elm();
             fri.fold(challenge, &mut transcript).unwrap();
@@ -582,7 +582,7 @@ mod tests {
         
         // Read challenges and commitments in the same order as the prover writes them
         // For each folding_arity, read a_i challenges, then read the commitment for that commit round
-        for &a_i in &fri.folding_arities {
+        for &a_i in &fri.oracle_skipping_arities {
             // Read a_i challenges for this commit round
             for _ in 0..a_i {
             fold_challenges.push(verifier_transcript.sample_field_elm());
@@ -601,7 +601,7 @@ mod tests {
             &fold_challenges, 
             NUM_QUERIES, 
             fri.log_n,
-            &fri.folding_arities,
+            &fri.oracle_skipping_arities,
             &fri.encoding_scheme,
         );
     }

@@ -44,8 +44,6 @@ fn bench_snark_fri_binius_n_gates(c: &mut Criterion, num_gates: usize, shout_d: 
 
     // setup bench for heavy workloads (low sample size)
     let mut group = c.benchmark_group(format!("snark_fri_binius_gates_log_gates_{}_shout_d_{}", num_gates, shout_d));
-    group.warm_up_time(std::time::Duration::from_millis(400));
-    group.sample_size(12);
 
     group.bench_function("preprocess", |b| {
         b.iter_batched(
@@ -166,8 +164,6 @@ fn bench_snark_basefold_n_gates(c: &mut Criterion, num_gates: usize, shout_d: us
 
     // setup bench for heavy workloads (low sample size)
     let mut group = c.benchmark_group(format!("snark_basefold_gates_log_gates_{}_shout_d_{}", num_gates, shout_d));
-    group.warm_up_time(std::time::Duration::from_millis(400));
-    group.sample_size(12);
 
     group.bench_function("preprocess", |b| {
         b.iter_batched(

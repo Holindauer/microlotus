@@ -20,7 +20,7 @@ pub struct BatchedBasefold<'a, F: Field, MT: MerkleTree> {
     log_n: usize,
     inv_log_rate: usize,
     num_fri_queries: usize,
-    fri_folding_arities: Option<Vec<usize>>,
+    fri_oracle_skipping_arities: Option<Vec<usize>>,
     eval_claim: Option<F>,
     batched_fri: Option<BatchedFRI<'a, F, MT>>,
     aggregate_sumcheck: Option<BivariateMLECheckProver<F>>,
@@ -32,14 +32,14 @@ impl<'a, F: Field, MT: MerkleTree> BatchedBasefold<'a, F, MT> {
         log_n: usize, 
         inv_log_rate: usize, 
         num_fri_queries: usize, 
-        fri_folding_arities: Option<Vec<usize>>
+        fri_oracle_skipping_arities: Option<Vec<usize>>
     ) -> Self {
         
         Self {
             log_n,
             inv_log_rate,
             num_fri_queries,
-            fri_folding_arities,
+            fri_oracle_skipping_arities,
             eval_claim: None,
             batched_fri: None,
             num_polynomials: None,
@@ -60,7 +60,7 @@ impl<'a, F: Field, MT: MerkleTree> BatchedPCSProver<'a, F, MT> for BatchedBasefo
         self.batched_fri = Some(BatchedFRI::<F, MT>::new(
             self.log_n,
             self.inv_log_rate,
-            self.fri_folding_arities.clone(),
+            self.fri_oracle_skipping_arities.clone(),
             encoding_scheme,
         ));
         self.batched_fri.as_mut().unwrap().commit(mles, transcript)?;
@@ -179,11 +179,11 @@ pub fn verify_batched_basefold_non_interactive_proof<F: Field>(
     inv_log_rate: usize,
     num_polynomials: usize,
     num_fri_queries: usize,
-    fri_folding_arities: Option<Vec<usize>>,
+    fri_oracle_skipping_arities: Option<Vec<usize>>,
     encoding_scheme: &RandomFoldableCode<F>,
     transcript: &mut VerifierTranscript<F>,
 ) -> Result<(F, F, Vec<F>), Error> {
-    let fri_folding_arities = fri_folding_arities.unwrap_or(vec![1; log_n]);
+    let fri_oracle_skipping_arities = fri_oracle_skipping_arities.unwrap_or(vec![1; log_n]);
 
     // Compute aggregate eval_claim
     let mut aggregate_eval_claim = F::ZERO;
@@ -213,8 +213,8 @@ pub fn verify_batched_basefold_non_interactive_proof<F: Field>(
         folds_in_current_round += 1;
 
         // Read FRI commit if a commit round
-        if commit_round_idx < fri_folding_arities.len() {
-            let arity = fri_folding_arities[commit_round_idx];
+        if commit_round_idx < fri_oracle_skipping_arities.len() {
+            let arity = fri_oracle_skipping_arities[commit_round_idx];
             if folds_in_current_round == arity {
                 aggregate_commitments.push(KeccakDigest(transcript.read_bytes().try_into().unwrap()));
                 commit_round_idx += 1;
@@ -244,7 +244,7 @@ pub fn verify_batched_basefold_non_interactive_proof<F: Field>(
     verify_batched_fri_queries(
         transcript,
         log_n,
-        &fri_folding_arities,
+        &fri_oracle_skipping_arities,
         encoding_scheme,
         num_polynomials,
         num_fri_queries,
