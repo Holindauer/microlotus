@@ -164,19 +164,19 @@ fn bench_verifier_transcript_sample_usize(c: &mut Criterion) {
 }
 
 fn transcript_bench(c: &mut Criterion) {
-    // bench_prover_transcript_new(c);
-    // bench_prover_transcript_write_bytes(c);
-    // bench_prover_transcript_write_field_elm(c);
-    // bench_prover_transcript_write_field_vec(c);
-    // bench_prover_transcript_sample_field_elm(c);
-    // bench_prover_transcript_sample_field_vector(c);
+    bench_prover_transcript_new(c);
+    bench_prover_transcript_write_bytes(c);
+    bench_prover_transcript_write_field_elm(c);
+    bench_prover_transcript_write_field_vec(c);
+    bench_prover_transcript_sample_field_elm(c);
+    bench_prover_transcript_sample_field_vector(c);
     bench_prover_transcript_sample_usize(c);
-    // bench_prover_transcript_to_verifier(c);
-    // bench_verifier_transcript_read_bytes(c);
-    // bench_verifier_transcript_read_field_elm(c);
-    // bench_verifier_transcript_read_field_vec(c);
-    // bench_verifier_transcript_sample_field_elm(c);
-    // bench_verifier_transcript_sample_field_vector(c);
+    bench_prover_transcript_to_verifier(c);
+    bench_verifier_transcript_read_bytes(c);
+    bench_verifier_transcript_read_field_elm(c);
+    bench_verifier_transcript_read_field_vec(c);
+    bench_verifier_transcript_sample_field_elm(c);
+    bench_verifier_transcript_sample_field_vector(c);
     bench_verifier_transcript_sample_usize(c);
 }
 

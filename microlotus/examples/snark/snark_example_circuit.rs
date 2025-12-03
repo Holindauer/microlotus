@@ -1,6 +1,6 @@
 use clap::Parser;
 use microlotus::{
-    field::{fermat::FermatPrimeField, fermat_tower::FermatTower, extension_field::ExtensionField},
+    field::{fermat::FermatPrimeField, fermat_tower::FermatTower},
     iopp::{random_foldable_code::RandomFoldableCode, merkle_tree::MerkleTreeKeccak,},
     snark::{
         speedy_spartan::SpeedySpartanProver, 

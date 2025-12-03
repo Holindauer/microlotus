@@ -277,7 +277,6 @@ mod tests {
 
     const NUM_FRI_QUERIES: usize = 10;
     const SMALL_FIELD_LOG_N: usize = 12;
-    const LARGE_FIELD_LOG_N: usize = SMALL_FIELD_LOG_N - K::LOG_DEGREE;
     const INV_LOG_RATE: usize = 2;
     const RFC_SEED: u64 = 0;
 

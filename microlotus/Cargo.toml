@@ -19,61 +19,76 @@ profile = []
 parallel = []
 
 [dev-dependencies]
-criterion = { version = "0.5", features = ["html_reports"] }
+criterion = { version = "0.5", features = ["csv_output"] }
+
+[[bench]]
+name = "pcs"
+path = "benches/macro_bench/pcs.rs"
+harness = false
+
+[[bench]]
+name = "snark"
+path = "benches/macro_bench/snark.rs"
+harness = false
+
+[[bench]]
+name = "bivariate_mlecheck"
+path = "benches/macro_bench/bivariate_mlecheck.rs"
+harness = false
+
+[[bench]]
+name = "packed_sumcheck"
+path = "benches/macro_bench/packed_sumcheck.rs"
+harness = false
+
+[[bench]]
+name = "interleaved_zerocheck_fri"
+path = "benches/macro_bench/interleaved_zerocheck_fri.rs"
+harness = false
+
+[[bench]]
+name = "zerocheck_basefold"
+path = "benches/macro_bench/zerocheck_basefold.rs"
+harness = false
 
 [[bench]]
 name = "random_foldable_code"
-path = "benches/random_foldable_code.rs"
-harness = false
-
-[[bench]]
-name = "preprocessor"
-path = "benches/preprocessor.rs"
-harness = false
-
-[[bench]]
-name = "speedy_spartan_basefold"
-path = "benches/speedy_spartan_basefold.rs"
-harness = false
-
-[[bench]]
-name = "speedy_spartan_ring_switched_basefold"
-path = "benches/speedy_spartan_ring_switched_basefold.rs"
+path = "benches/micro_bench/random_foldable_code.rs"
 harness = false
 
 [[bench]]
 name = "utils"
-path = "benches/utils.rs"
+path = "benches/micro_bench/utils.rs"
 harness = false
 
 [[bench]]
 name = "ring_switching"
-path = "benches/ring_switching.rs"
+path = "benches/micro_bench/ring_switching.rs"
 harness = false
 
 [[bench]]
 name = "fermat_tower_field"
-path = "benches/fermat_tower_field.rs"
+path = "benches/micro_bench/fermat_tower_field.rs"
 harness = false
 
 [[bench]]
 name = "fermat_prime_field"
-path = "benches/fermat_prime_field.rs"
+path = "benches/micro_bench/fermat_prime_field.rs"
 harness = false
 
 [[bench]]
 name = "transcript"
-path = "benches/transcript.rs"
+path = "benches/micro_bench/transcript.rs"
 harness = false
 
 [[bench]]
 name = "merkle_tree"
-path = "benches/merkle_tree.rs"
+path = "benches/micro_bench/merkle_tree.rs"
 harness = false
 
 [[bench]]
 name = "fri"
-path = "benches/fri.rs"
+path = "benches/micro_bench/fri.rs"
 harness = false
 
 [[example]]

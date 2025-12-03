@@ -99,4 +99,3 @@ fn ring_switching_bench(c: &mut Criterion) {
 
 criterion_group!(benches, ring_switching_bench);
 criterion_main!(benches);
-

@@ -13,6 +13,7 @@ use crate::{
 use std::marker::PhantomData;
 
 #[allow(non_snake_case)]
+#[derive(Clone)]
 pub struct SpeedySpartanBasefold<'a, F, K, MT, PCS, BatchedPCS>
 where   
     F: Field,

@@ -6,6 +6,7 @@ use crate::{
 use std::marker::PhantomData;
 
 /// Assumes a unviariate extension field
+#[derive(Clone, Debug)]
 pub struct PackedSumcheck<F, K> 
 where
     F: Field,
