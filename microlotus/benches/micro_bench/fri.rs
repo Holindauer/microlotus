@@ -5,7 +5,7 @@ use microlotus::{
     core::transcript::ProverTranscript,
     field::{fermat::FermatPrimeField, fermat_tower::FermatTower, field::Field},
     iopp::{
-        fri::{verify_fri_non_interactive, FRI, FRIProver},
+        fri::{verify_fri_non_interactive, FRI, FRIProver, DEFAULT_ORACLE_SKIP, oracle_skip_by_target_increment},
         batched_fri::{BatchedFRI, BatchedFRIProver, verify_batched_fri_non_interactive},
         merkle_tree::MerkleTreeKeccak,
         random_foldable_code::RandomFoldableCode,
@@ -43,7 +43,7 @@ fn bench_batched_fri(c: &mut Criterion) {
             group.bench_function(BenchmarkId::new("commit + prove", id.clone()), |b| {
                 b.iter_batched(
                     || {
-                        let mut batched_fri = BatchedFRI::<F, MT>::new(log_n, INV_LOG_RATE, None, &encoding_scheme);
+                        let mut batched_fri = BatchedFRI::<F, MT>::new(log_n, INV_LOG_RATE, DEFAULT_ORACLE_SKIP, &encoding_scheme);
                         let mut transcript = ProverTranscript::<F>::new(0);
                         batched_fri.commit(&polynomials, &mut transcript).unwrap();
                         
@@ -64,7 +64,7 @@ fn bench_batched_fri(c: &mut Criterion) {
             group.bench_function(BenchmarkId::new("verify", id.clone()), |b| {
                 b.iter_batched(
                     || {
-                        let mut batched_fri = BatchedFRI::<F, MT>::new(log_n, INV_LOG_RATE, None, &encoding_scheme);
+                        let mut batched_fri = BatchedFRI::<F, MT>::new(log_n, INV_LOG_RATE, DEFAULT_ORACLE_SKIP, &encoding_scheme);
                         let mut prover_transcript = ProverTranscript::<F>::new(0);
                         batched_fri.commit(&polynomials, &mut prover_transcript).unwrap();
                         
@@ -77,15 +77,18 @@ fn bench_batched_fri(c: &mut Criterion) {
                         
                         let batched_fri_clone = batched_fri.clone();
                         let prover_transcript_clone = prover_transcript.clone();
-                        (batched_fri_clone, prover_transcript_clone)
+
+                        let oracle_skipping_arities = oracle_skip_by_target_increment(log_n, DEFAULT_ORACLE_SKIP).unwrap();
+                        
+                        (batched_fri_clone, prover_transcript_clone, oracle_skipping_arities)
                     },
-                    |(batched_fri, prover_transcript)| {
+                    |(batched_fri, prover_transcript, oracle_skipping_arities)| {
                         let mut verifier_transcript = prover_transcript.to_verifier();
                         black_box(verify_batched_fri_non_interactive(
                             &mut verifier_transcript,
                             batched_fri.log_n,
                             INV_LOG_RATE,
-                            &batched_fri.oracle_skipping_arities,
+                            &oracle_skipping_arities,
                             batched_fri.encoding_scheme,
                             NUM_POLYNOMIALS,
                             num_queries,
@@ -125,7 +128,7 @@ fn bench_separate_fri_proofs(c: &mut Criterion) {
                     || {
                         let mut fri_instances: Vec<(FRI<F, MT>, ProverTranscript<F>)> = Vec::new();
                         for polynomial in &polynomials {
-                            let mut fri = FRI::<F, MT>::new(log_n, INV_LOG_RATE, None, &encoding_scheme);
+                            let mut fri = FRI::<F, MT>::new(log_n, INV_LOG_RATE, DEFAULT_ORACLE_SKIP, &encoding_scheme);
                             let mut transcript = ProverTranscript::<F>::new(0);
                             fri.commit(polynomial, &mut transcript).unwrap();
                             
@@ -152,7 +155,7 @@ fn bench_separate_fri_proofs(c: &mut Criterion) {
                     || {
                         let mut fri_instances: Vec<(FRI<F, MT>, ProverTranscript<F>)> = Vec::new();
                         for polynomial in &polynomials {
-                            let mut fri = FRI::<F, MT>::new(log_n, INV_LOG_RATE, None, &encoding_scheme);
+                            let mut fri = FRI::<F, MT>::new(log_n, INV_LOG_RATE, DEFAULT_ORACLE_SKIP, &encoding_scheme);
                             let mut prover_transcript = ProverTranscript::<F>::new(0);
                             fri.commit(polynomial, &mut prover_transcript).unwrap();
                             

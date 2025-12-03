@@ -18,6 +18,7 @@ const RFC_SEED: u64 = 0;
 const NUM_FRI_QUERIES: usize = 10;
 const INV_LOG_RATE: usize = 1;
 const LOG_NS: [usize; 5] = [8, 12, 16, 20, 24];
+const ORACLE_SKIPPING: usize = 1;
 
 fn bench_interleaved_zerocheck_fri_log_n(c: &mut Criterion, log_n: usize, fold_direction: FoldDirection) {
     let mut rng = StdRng::seed_from_u64(0u64);
@@ -67,9 +68,9 @@ fn bench_interleaved_zerocheck_fri_log_n(c: &mut Criterion, log_n: usize, fold_d
             || (a_lifted.clone(), b_lifted.clone(), c_lifted.clone(), transcript.clone()),  // not timed
             |(a_lifted, b_lifted, c_lifted, mut transcript)| {                              // timed
 
-                let mut basefold_a_prover = Basefold::<'_, K, MT>::new(log_n, INV_LOG_RATE, NUM_FRI_QUERIES, None);
-                let mut basefold_b_prover = Basefold::<'_, K, MT>::new(log_n, INV_LOG_RATE, NUM_FRI_QUERIES, None);
-                let mut basefold_c_prover = Basefold::<'_, K, MT>::new(log_n, INV_LOG_RATE, NUM_FRI_QUERIES, None);
+                let mut basefold_a_prover = Basefold::<'_, K, MT>::new(log_n, INV_LOG_RATE, NUM_FRI_QUERIES, ORACLE_SKIPPING);
+                let mut basefold_b_prover = Basefold::<'_, K, MT>::new(log_n, INV_LOG_RATE, NUM_FRI_QUERIES, ORACLE_SKIPPING);
+                let mut basefold_c_prover = Basefold::<'_, K, MT>::new(log_n, INV_LOG_RATE, NUM_FRI_QUERIES, ORACLE_SKIPPING);
                 basefold_a_prover.commit(&a_lifted, &encoding_scheme, &mut transcript).unwrap();    
                 basefold_b_prover.commit(&b_lifted, &encoding_scheme, &mut transcript).unwrap();    
                 basefold_c_prover.commit(&c_lifted, &encoding_scheme, &mut transcript).unwrap();
@@ -83,9 +84,9 @@ fn bench_interleaved_zerocheck_fri_log_n(c: &mut Criterion, log_n: usize, fold_d
     });
 
     // commit manually for next benchmark
-    let mut basefold_a_prover = Basefold::<'_, K, MT>::new(log_n, INV_LOG_RATE, NUM_FRI_QUERIES, None);
-    let mut basefold_b_prover = Basefold::<'_, K, MT>::new(log_n, INV_LOG_RATE, NUM_FRI_QUERIES, None);
-    let mut basefold_c_prover = Basefold::<'_, K, MT>::new(log_n, INV_LOG_RATE, NUM_FRI_QUERIES, None);
+    let mut basefold_a_prover = Basefold::<'_, K, MT>::new(log_n, INV_LOG_RATE, NUM_FRI_QUERIES, ORACLE_SKIPPING);
+    let mut basefold_b_prover = Basefold::<'_, K, MT>::new(log_n, INV_LOG_RATE, NUM_FRI_QUERIES, ORACLE_SKIPPING);
+    let mut basefold_c_prover = Basefold::<'_, K, MT>::new(log_n, INV_LOG_RATE, NUM_FRI_QUERIES, ORACLE_SKIPPING);
     basefold_a_prover.commit(&a_lifted, &encoding_scheme, &mut transcript).unwrap();    
     basefold_b_prover.commit(&b_lifted, &encoding_scheme, &mut transcript).unwrap();    
     basefold_c_prover.commit(&c_lifted, &encoding_scheme, &mut transcript).unwrap();
@@ -162,15 +163,15 @@ fn bench_interleaved_zerocheck_fri_log_n(c: &mut Criterion, log_n: usize, fold_d
                 // verify each basefold proof of the sumcheck reduction
                 let (fri_final_oracle_a, sumcheck_final_claim_a, mut basefold_challenges_a) = 
                     verify_basefold_non_interactive_proof(
-                        verified_final_msg[0], log_n, NUM_FRI_QUERIES, None, &encoding_scheme, &mut verifier_transcript, a_commit
+                        verified_final_msg[0], log_n, NUM_FRI_QUERIES, ORACLE_SKIPPING, &encoding_scheme, &mut verifier_transcript, a_commit
                     );
                 let (fri_final_oracle_b, sumcheck_final_claim_b, mut basefold_challenges_b) = 
                     verify_basefold_non_interactive_proof(
-                        verified_final_msg[1], log_n, NUM_FRI_QUERIES, None, &encoding_scheme, &mut verifier_transcript, b_commit
+                        verified_final_msg[1], log_n, NUM_FRI_QUERIES, ORACLE_SKIPPING, &encoding_scheme, &mut verifier_transcript, b_commit
                     );
                 let (fri_final_oracle_c, sumcheck_final_claim_c, mut basefold_challenges_c) = 
                     verify_basefold_non_interactive_proof(
-                        verified_final_msg[2],log_n, NUM_FRI_QUERIES, None, &encoding_scheme, &mut verifier_transcript, c_commit
+                        verified_final_msg[2],log_n, NUM_FRI_QUERIES, ORACLE_SKIPPING, &encoding_scheme, &mut verifier_transcript, c_commit
                     );
 
                 // because we folded high to low, we need to reverse the challenges

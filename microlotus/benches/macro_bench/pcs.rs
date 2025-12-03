@@ -21,6 +21,7 @@ const RFC_SEED: u64 = 0;
 const LOG_NS: [usize; 5] = [8, 12, 16, 20, 24];
 const INV_LOG_RATE: usize = 1;
 const NUM_FRI_QUERIES: usize = 10;
+const ORACLE_SKIPPING: usize = 1;
 
 fn bench_fri_binius_log_n(c: &mut Criterion, log_n: usize) {
     let mut rng = StdRng::seed_from_u64(0u64);
@@ -39,7 +40,7 @@ fn bench_fri_binius_log_n(c: &mut Criterion, log_n: usize) {
 
     let encoding_scheme: RandomFoldableCode<K> = RandomFoldableCode::new(INV_LOG_RATE, RFC_SEED);
 
-    let mut pcs = FRIBinius::<F, K, MT>::new(log_n, INV_LOG_RATE, NUM_FRI_QUERIES, None);
+    let mut pcs = FRIBinius::<F, K, MT>::new(log_n, INV_LOG_RATE, NUM_FRI_QUERIES, ORACLE_SKIPPING);
 
     pcs.set_eval_claim(eval_claim);
     pcs.set_eval_point(eval_point);
@@ -87,7 +88,7 @@ fn bench_fri_binius_log_n(c: &mut Criterion, log_n: usize) {
             |mut verifier_transcript| {          // timed
                 let packed_mle_commit = FRIBinius::<F, K, MT>::read_commitment(&mut verifier_transcript).unwrap();
                 let result = verify_fri_binius_non_interactive::<F, K, MT>(
-                    packed_mle_commit, &mut verifier_transcript, &encoding_scheme, None, NUM_FRI_QUERIES
+                    packed_mle_commit, &mut verifier_transcript, &encoding_scheme, ORACLE_SKIPPING, NUM_FRI_QUERIES
                 ).unwrap();
                 black_box(result);
             },
@@ -110,7 +111,7 @@ fn bench_basefold_log_n(c: &mut Criterion, log_n: usize) {
     // setup
     let encoding_scheme: RandomFoldableCode<K> = RandomFoldableCode::new(INV_LOG_RATE, RFC_SEED);
     let mut transcript: ProverTranscript<K> = ProverTranscript::new(0u64);
-    let mut pcs = Basefold::<'_, K, MT>::new(log_n, INV_LOG_RATE, NUM_FRI_QUERIES, None);
+    let mut pcs = Basefold::<'_, K, MT>::new(log_n, INV_LOG_RATE, NUM_FRI_QUERIES, ORACLE_SKIPPING);
 
     let mut group = c.benchmark_group(format!("basefold_fermat_tower_log_n_{}", log_n));
 
@@ -155,7 +156,7 @@ fn bench_basefold_log_n(c: &mut Criterion, log_n: usize) {
                         eval_claim, 
                         log_n, 
                         NUM_FRI_QUERIES,
-                        None,
+                        ORACLE_SKIPPING,
                         &encoding_scheme, 
                         &mut verifier_transcript,
                         commitment,

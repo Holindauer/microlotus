@@ -44,13 +44,13 @@ where
         random_foldable_code: &'a RandomFoldableCode<K>,
         transcript: &mut ProverTranscript<K>,
         num_fri_queries: usize,
-        fri_oracle_skipping_arities: Option<Vec<usize>>,
+        target_oracle_skip_arity: usize,
     ) -> Self {
         profile!("SpeedySpartanBasefold::commit");
 
         // commit to witness - single commitment only
         let mut basefold_witness = Basefold::<'_, K, MT>::new(
-            witness.len().ilog2() as usize, inv_log_rate, num_fri_queries, fri_oracle_skipping_arities);
+            witness.len().ilog2() as usize, inv_log_rate, num_fri_queries, target_oracle_skip_arity);
 
         basefold_witness.commit(&witness, &random_foldable_code, transcript).unwrap();
 
@@ -104,7 +104,7 @@ where
         eval_point: &Vec<K>,
         log_n: usize,
         num_fri_queries: usize,
-        fri_oracle_skipping_arities: Option<Vec<usize>>,
+        target_oracle_skip_arity: usize,
         encoding_scheme: &RandomFoldableCode<K>,
         transcript: &mut VerifierTranscript<K>,
         commitment: KeccakDigest,
@@ -115,7 +115,7 @@ where
     
         let (final_fri_oracle_witness, final_sumcheck_claim_witness, basefold_challenges_witness) = 
             verify_basefold_non_interactive_proof(
-                eval_claim, log_n, num_fri_queries, fri_oracle_skipping_arities, encoding_scheme, transcript, commitment);
+                eval_claim, log_n, num_fri_queries, target_oracle_skip_arity, encoding_scheme, transcript, commitment);
     
         // fri folds high to low atm so we need to reverse the challenges
         let mut rev_basefold_challenges: Vec<K> = basefold_challenges_witness.to_vec();
@@ -138,6 +138,7 @@ where
         transcript: &mut VerifierTranscript<K>,
         unaggregated_poly_commitments: &Vec<KeccakDigest>,
         initial_aggregate_commitment: KeccakDigest,
+        target_oracle_skip_arity: usize,
         lambda_powers: Vec<K>,
     ) -> Result<Vec<K>, Error> {
         profile!("SpeedySpartanBasefold::verify_opening");
@@ -153,7 +154,7 @@ where
             inv_log_rate,
             num_polynomials,
             num_fri_queries,
-            None,
+            target_oracle_skip_arity,
             &encoding_scheme,
             transcript,
         ).unwrap();
@@ -176,7 +177,7 @@ mod tests {
         field::{fermat::FermatPrimeField, fermat_tower::FermatTower},
         snark::{preprocessor::{preprocess_circuit_basefold, PreprocessedCircuit}},
         compiler::circuit::{Circuit, example_circuit_log_k_valid, example_circuit_log_k_invalid},
-        iopp::merkle_tree::MerkleTreeKeccak,
+        iopp::{merkle_tree::MerkleTreeKeccak, fri::DEFAULT_ORACLE_SKIP},
         pcs::{ring_switching::lift_unpacked_mle_coeffs, batched_basefold::BatchedBasefold},
     };
 
@@ -193,7 +194,7 @@ mod tests {
 
         let mut preprocessed_circuit: PreprocessedCircuit<F, K, MT, Basefold<K, MT>, BatchedBasefold<K, MT>> = 
             preprocess_circuit_basefold::<F, K, MT, Basefold<K, MT>>(
-                circuit.clone(), INV_LOG_RATE, NUM_FRI_QUERIES, None, d, &encoding_scheme
+                circuit.clone(), INV_LOG_RATE, NUM_FRI_QUERIES, DEFAULT_ORACLE_SKIP, d, &encoding_scheme
             ).unwrap();
 
         let lifted_witness = lift_unpacked_mle_coeffs(&circuit.z);
@@ -205,7 +206,7 @@ mod tests {
                 &encoding_scheme,
                 &mut preprocessed_circuit.transcript,
                 NUM_FRI_QUERIES,
-                None
+                DEFAULT_ORACLE_SKIP
             );
 
         let mut verifier_transcript = 
@@ -217,7 +218,7 @@ mod tests {
             preprocessed_circuit,
             &mut verifier_transcript, 
             NUM_FRI_QUERIES, 
-            None,
+            DEFAULT_ORACLE_SKIP,
             &encoding_scheme,
         ).unwrap();
     }

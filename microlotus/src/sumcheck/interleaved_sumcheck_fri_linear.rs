@@ -8,7 +8,7 @@ use crate::{
     },
     iopp::{
         random_foldable_code::RandomFoldableCode,
-        fri::{FRI, FRIProver, verify_fri_queries},
+        fri::{FRI, FRIProver, verify_fri_queries, oracle_skip_by_target_increment},
         merkle_tree::{MerkleTree, KeccakDigest},
     },
     sumcheck::bivariate_mlecheck::BivariateMLECheckProver,
@@ -50,7 +50,7 @@ where
         claim: K,
         fold_direction: FoldDirection,
         num_fri_queries: usize,
-        fri_oracle_skipping_arities: Option<Vec<usize>>,
+        target_oracle_skip_arity: usize,
         inv_log_rate: usize,
         encoding_scheme: &'a RandomFoldableCode<K>,
         transcript: &mut ProverTranscript<K>
@@ -68,7 +68,7 @@ where
 
         // FRI commitment on each mle in the composition
         // The FRI commitment is made to r(x, z), which is +1 variable more than p and q
-        let mut fri = FRI::new(log_n + 1, inv_log_rate, fri_oracle_skipping_arities, &encoding_scheme);
+        let mut fri = FRI::new(log_n + 1, inv_log_rate, target_oracle_skip_arity, &encoding_scheme);
         fri.commit(&r, transcript).unwrap();
 
         // setup mle check prover for sumcheck over p(x) * q(x)
@@ -144,7 +144,7 @@ pub fn verify_interleaved_sumcheck_fri_batched<F: Field, K: ExtensionField<F>>(
     transcript: &mut VerifierTranscript<K>,
     encoding_scheme: RandomFoldableCode<K>,
     num_fri_queries: usize,
-    fri_oracle_skipping_arities: Option<Vec<usize>>,
+    target_oracle_skip_arity: usize,
     log_n: usize,
 ) {
     let claim = transcript.read_field_elm();
@@ -172,7 +172,7 @@ pub fn verify_interleaved_sumcheck_fri_batched<F: Field, K: ExtensionField<F>>(
     fri_commits.push(KeccakDigest(transcript.read_bytes().try_into().unwrap()));
 
     // verify FRI queries for the r(x, z) commitment
-    let fri_oracle_skipping_arities = fri_oracle_skipping_arities.unwrap_or(vec![1; log_n + 1]);
+    let fri_oracle_skipping_arities = oracle_skip_by_target_increment(log_n + 1, target_oracle_skip_arity).unwrap();
     verify_fri_queries(transcript, &fri_commits, &challenges, num_fri_queries, log_n + 1, &fri_oracle_skipping_arities, &encoding_scheme);
 
     // verify basefold main loop from each round msg and challenge read
@@ -253,6 +253,8 @@ mod tests {
         let q = random_mle::<K>(&mut rng, N_VARS);
         let p = random_mle::<K>(&mut rng, N_VARS);
 
+        let target_oracle_skip_arity = 1;
+
         let claim = BatchedInterleavedSumcheckProver::<'_, F, K, MT>::sum_composition(&p, &q);
 
         let mut prover_transcript = ProverTranscript::<K>::new(0);
@@ -266,7 +268,7 @@ mod tests {
             claim,
             FoldDirection::HighToLow, 
             NUM_FRI_QUERIES, 
-            None, 
+            target_oracle_skip_arity, 
             INV_LOG_RATE, 
             &encoding_scheme, 
             &mut prover_transcript
@@ -280,7 +282,7 @@ mod tests {
             &mut verifier_transcript, 
             encoding_scheme, 
             NUM_FRI_QUERIES, 
-            None,
+            target_oracle_skip_arity,
             N_VARS
         );
     }
@@ -292,6 +294,8 @@ mod tests {
 
         let q = random_mle::<K>(&mut rng, N_VARS);
         let p = random_mle::<K>(&mut rng, N_VARS);
+
+        let target_oracle_skip_arity = 1;
 
         let claim = BatchedInterleavedSumcheckProver::<'_, F, K, MT>::sum_composition(&p, &q) + K::ONE;
 
@@ -306,7 +310,7 @@ mod tests {
             claim,
             FoldDirection::HighToLow, 
             NUM_FRI_QUERIES, 
-            None, 
+            target_oracle_skip_arity, 
             INV_LOG_RATE, 
             &encoding_scheme, 
             &mut prover_transcript
@@ -320,7 +324,7 @@ mod tests {
             &mut verifier_transcript, 
             encoding_scheme, 
             NUM_FRI_QUERIES, 
-            None,
+            target_oracle_skip_arity,
             N_VARS
         );
     }

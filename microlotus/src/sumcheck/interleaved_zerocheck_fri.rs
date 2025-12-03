@@ -3,7 +3,10 @@ use crate::{
     field::{field::Field, extension_field::ExtensionField}, 
     sumcheck::{sumcheck::{SumcheckProver, FoldDirection, check_round_msg_consistency_quadratic},zerocheck::ZerocheckProver},
     pcs::basefold::BasefoldProver, 
-    iopp::{random_foldable_code::RandomFoldableCode, fri::{FRI, FRIProver, verify_fri_queries}, merkle_tree::{MerkleTree, KeccakDigest},},
+    iopp::{
+        random_foldable_code::RandomFoldableCode, merkle_tree::{MerkleTree, KeccakDigest},
+        fri::{FRI, FRIProver, verify_fri_queries, oracle_skip_by_target_increment}
+    },
     profile, 
 };
 
@@ -37,7 +40,7 @@ where
         c: Vec<K>,
         fold_direction: FoldDirection,
         num_fri_queries: usize,
-        fri_oracle_skipping_arities: Option<Vec<usize>>,
+        target_oracle_skip_arity: usize,
         inv_log_rate: usize,
         encoding_scheme: &'a RandomFoldableCode<K>,
         transcript: &mut ProverTranscript<K>
@@ -53,9 +56,9 @@ where
         let eq_zerocheck_challenge = tensor_expand(&zerocheck_challenges);
 
         // FRI commitment on each mle in the composition
-        let mut fri_a = FRI::new(log_n, inv_log_rate, fri_oracle_skipping_arities.clone(), &encoding_scheme);
-        let mut fri_b = FRI::new(log_n, inv_log_rate, fri_oracle_skipping_arities.clone(), &encoding_scheme);
-        let mut fri_c = FRI::new(log_n, inv_log_rate, fri_oracle_skipping_arities, &encoding_scheme);
+        let mut fri_a = FRI::new(log_n, inv_log_rate, target_oracle_skip_arity, &encoding_scheme);
+        let mut fri_b = FRI::new(log_n, inv_log_rate, target_oracle_skip_arity, &encoding_scheme);
+        let mut fri_c = FRI::new(log_n, inv_log_rate, target_oracle_skip_arity, &encoding_scheme);
 
         fri_a.commit(&a, transcript).unwrap();
         fri_b.commit(&b, transcript).unwrap();
@@ -156,11 +159,11 @@ pub fn verify_interleaved_zerocheck_fri_non_interactive_proof<F: Field, K: Exten
     transcript: &mut VerifierTranscript<K>,
     encoding_scheme: RandomFoldableCode<K>,
     num_fri_queries: usize,
-    fri_oracle_skipping_arities: Option<Vec<usize>>,
+    target_oracle_skip_arity: usize,
     log_n: usize,
 ) {
 
-    let fri_oracle_skipping_arities = fri_oracle_skipping_arities.unwrap_or(vec![1; log_n]);
+    let fri_oracle_skipping_arities = oracle_skip_by_target_increment(log_n, target_oracle_skip_arity).unwrap();
     
     // Verify that fri_oracle_skipping_arities sums to log_n
     let total_folds: usize = fri_oracle_skipping_arities.iter().sum();
@@ -244,7 +247,7 @@ mod tests {
     use crate::{
         field::{fermat::FermatPrimeField, fermat_tower::FermatTower},
         core::{utils::tensor_expand, test_utils::random_mle},
-        iopp::merkle_tree::MerkleTreeKeccak,
+        iopp::{merkle_tree::MerkleTreeKeccak, fri::DEFAULT_ORACLE_SKIP},
         pcs::ring_switching::lift_unpacked_mle_coeffs,
     };
     use rand::{rngs::StdRng, SeedableRng};
@@ -262,7 +265,6 @@ mod tests {
         fold_direction: FoldDirection,
         encoding_scheme: &RandomFoldableCode<K>,
         valid_claim: bool,
-        fri_oracle_skipping_arities: Option<Vec<usize>>
     ) -> (InterleavedZerocheckFRIProver<'_, F, K, MT>, Vec<K>, ProverTranscript<K>) {
         let mut rng = StdRng::seed_from_u64(0);
 
@@ -297,7 +299,7 @@ mod tests {
 
         let mut transcript = ProverTranscript::<K>::new(0);
         let prover = InterleavedZerocheckFRIProver::new(
-            a_lifted, b_lifted, c_lifted, fold_direction, NUM_FRI_QUERIES, fri_oracle_skipping_arities.clone(), INV_LOG_RATE, &encoding_scheme, &mut transcript);
+            a_lifted, b_lifted, c_lifted, fold_direction, NUM_FRI_QUERIES, DEFAULT_ORACLE_SKIP, INV_LOG_RATE, &encoding_scheme, &mut transcript);
 
         (prover, fold_challenges, transcript)
     }
@@ -306,7 +308,7 @@ mod tests {
         let encoding_scheme = RandomFoldableCode::new(INV_LOG_RATE, RFC_SEED);
 
         let (mut prover, _, mut transcript) =  setup_zerocheck_valid(
-            fold_direction, &encoding_scheme, valid_claim, None);
+            fold_direction, &encoding_scheme, valid_claim);
 
         prover.prove(&mut transcript).unwrap();
 
@@ -316,7 +318,7 @@ mod tests {
             &mut verifier_transcript,
             encoding_scheme,
             NUM_FRI_QUERIES,
-            None,
+            DEFAULT_ORACLE_SKIP,
             N_VARS
         );
     }

@@ -4,7 +4,7 @@ use microlotus::{
     field::{extension_field::ExtensionField, fermat::FermatPrimeField, fermat_tower::FermatTower, field::Field},    
     pcs::{fri_binius::{FRIBinius, verify_fri_binius_non_interactive}, ring_switching::{unpack_mle, lift_unpacked_mle_coeffs}, pcs::PCSProver},
     core::{transcript::ProverTranscript, utils::{inner_product, tensor_expand}},
-    iopp::{random_foldable_code::RandomFoldableCode, merkle_tree::MerkleTreeKeccak},
+    iopp::{random_foldable_code::RandomFoldableCode, merkle_tree::MerkleTreeKeccak, fri::DEFAULT_ORACLE_SKIP},
 };
 
 #[derive(Parser, Debug)]
@@ -62,7 +62,7 @@ fn main() {
 	let _guard = tracing_profile::init_tracing().unwrap();
 
     let mut pcs = FRIBinius::<'_, F, K, MT>::new( // TODO: should this be outside of the commit span?
-        args.log_n, args.inv_log_rate, args.num_fri_queries, None);
+        args.log_n, args.inv_log_rate, args.num_fri_queries, DEFAULT_ORACLE_SKIP);
 
     pcs.set_eval_claim(eval_claim);
     pcs.set_eval_point(eval_point);
@@ -94,7 +94,7 @@ fn main() {
         packed_mle_commit,
         &mut verifier_transcript, 
         &encoding_scheme, 
-        None,
+        DEFAULT_ORACLE_SKIP,
         args.num_fri_queries,
     ).unwrap();
 

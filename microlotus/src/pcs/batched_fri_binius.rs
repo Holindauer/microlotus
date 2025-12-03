@@ -26,7 +26,7 @@ where
     small_field_log_n: usize,
     inv_log_rate: usize,
     num_fri_queries: usize,
-    fri_oracle_skipping_arities: Option<Vec<usize>>,
+    target_oracle_skip_arity: usize,
     batched_basefold_prover: Option<BatchedBasefold<'a, K, MT>>,
     _phantom: PhantomData<(F, K)>,
 }
@@ -45,7 +45,7 @@ where
         small_field_log_n: usize,
         inv_log_rate: usize,
         num_fri_queries: usize,
-        fri_oracle_skipping_arities: Option<Vec<usize>>,
+        target_oracle_skip_arity: usize,
     ) -> Self {
         Self {
             packed_mles: None,   
@@ -54,7 +54,7 @@ where
             small_field_log_n,
             inv_log_rate,
             num_fri_queries,
-            fri_oracle_skipping_arities,
+            target_oracle_skip_arity,
             batched_basefold_prover: None, // wait to create basefold prover util commitment is made
             _phantom: PhantomData,
         }
@@ -99,7 +99,7 @@ where
 
         // make commitment to packed mle
         self.batched_basefold_prover = Some(BatchedBasefold::<'a, K, MT>::new(
-            large_field_log_n, self.inv_log_rate, self.num_fri_queries, self.fri_oracle_skipping_arities.clone()));
+            large_field_log_n, self.inv_log_rate, self.num_fri_queries, self.target_oracle_skip_arity));
             
         self.batched_basefold_prover.as_mut().unwrap().commit(packed_mles, encoding_scheme, transcript)?;
 
@@ -186,7 +186,7 @@ pub fn verify_batched_fri_binius_non_interactive<'a, F, K, MT>(
     transcript: &mut VerifierTranscript<K>,
     encoding_scheme: &'a RandomFoldableCode<K>,
     inv_log_rate: usize,
-    fri_oracle_skipping_arities: Option<Vec<usize>>,
+    target_oracle_skip_arity: usize,
     num_fri_queries: usize,
 ) -> Result<(Vec<K>, Vec<K>), Error>
 where
@@ -255,7 +255,7 @@ where
         inv_log_rate,
         num_mles,
         num_fri_queries,
-        fri_oracle_skipping_arities,
+        target_oracle_skip_arity,
         &encoding_scheme,
         transcript,
     ).unwrap();
@@ -287,7 +287,7 @@ mod tests {
     use crate::{
         field::{extension_field::ExtensionField, fermat::FermatPrimeField, fermat_tower::FermatTower},
         core::utils::{inner_product, tensor_expand},
-        iopp::merkle_tree::MerkleTreeKeccak,
+        iopp::{merkle_tree::MerkleTreeKeccak, fri::DEFAULT_ORACLE_SKIP},
         pcs::ring_switching::lift_unpacked_mle_coeffs,
     };
 
@@ -328,7 +328,7 @@ mod tests {
         if !valid_proof { eval_claims[0] = eval_claims[0] + K::ONE; }
 
         let mut pcs = BatchedFRIBinius::<'_, F, K, MT>::new(
-            SMALL_FIELD_LOG_N, INV_LOG_RATE, NUM_FRI_QUERIES, None);
+            SMALL_FIELD_LOG_N, INV_LOG_RATE, NUM_FRI_QUERIES, DEFAULT_ORACLE_SKIP);
 
         // commit 
         let mut prover_transcript = ProverTranscript::new(0u64);
@@ -354,7 +354,7 @@ mod tests {
         let (verified_eval_claim, verified_eval_point) = 
         verify_batched_fri_binius_non_interactive::<F, K, MT>(
             &unaggregated_poly_commitments, initial_aggregate_commitment, lambda_powers,
-            &mut verifier_transcript, &encoding_scheme, INV_LOG_RATE, None, NUM_FRI_QUERIES).unwrap();
+            &mut verifier_transcript, &encoding_scheme, INV_LOG_RATE, DEFAULT_ORACLE_SKIP, NUM_FRI_QUERIES).unwrap();
 
         for (i, eval_claim) in verified_eval_claim.iter().enumerate() {
             assert_eq!(*eval_claim, eval_claims[i]);

@@ -45,7 +45,7 @@ where
         random_foldable_code: &'a RandomFoldableCode<K>,
         transcript: &mut ProverTranscript<K>,
         num_fri_queries: usize,
-        fri_oracle_skipping_arities: Option<Vec<usize>>,
+        target_oracle_skip_arity: usize,
     ) -> Self {
         profile!("SpeedySpartanFRIBinius::commit");
 
@@ -54,7 +54,7 @@ where
 
         // commit to witness
         let mut fri_binius_witness = FRIBinius::<'_, F, K, MT>::new(
-            unpacked_log_n, inv_log_rate, num_fri_queries, fri_oracle_skipping_arities);    
+            unpacked_log_n, inv_log_rate, num_fri_queries, target_oracle_skip_arity);    
 
         fri_binius_witness.commit(&packed_witness, &random_foldable_code, transcript).unwrap();
 
@@ -125,6 +125,7 @@ where
         transcript: &mut VerifierTranscript<K>,
         unaggregated_poly_commitments: &Vec<KeccakDigest>,
         initial_aggregate_commitment: KeccakDigest,
+        target_oracle_skip_arity: usize,
         lambda_powers: Vec<K>,
     ) -> Result<Vec<K>, Error> {
 
@@ -133,7 +134,8 @@ where
         let (verified_eval_claim, verified_eval_point) = 
             verify_batched_fri_binius_non_interactive::<F, K, MT>(
                 &unaggregated_poly_commitments, initial_aggregate_commitment, lambda_powers,
-                transcript, &encoding_scheme, inv_log_rate, None, num_fri_queries).unwrap();
+                transcript, &encoding_scheme, inv_log_rate, target_oracle_skip_arity, num_fri_queries
+            ).unwrap();
 
         // sanity checks
         assert_eq!(verified_eval_point.len(), log_n);
@@ -148,7 +150,7 @@ where
         eval_point: &Vec<K>,
         log_n: usize,
         num_fri_queries: usize,
-        fri_oracle_skipping_arities: Option<Vec<usize>>,
+        target_oracle_skip_arity: usize,
         encoding_scheme: &RandomFoldableCode<K>,
         transcript: &mut VerifierTranscript<K>,
         commitment: KeccakDigest,
@@ -159,7 +161,7 @@ where
 
         let (verified_eval_claim, verified_eval_point, _verified_packed_mle_commit) = 
             verify_fri_binius_non_interactive::<F, K, MT>(
-                commitment, transcript, encoding_scheme, fri_oracle_skipping_arities, num_fri_queries)?;
+                commitment, transcript, encoding_scheme, target_oracle_skip_arity, num_fri_queries)?;
 
         // sanity checks
         assert_eq!(verified_eval_point.len(), log_n);
@@ -195,9 +197,11 @@ mod tests {
 
         let encoding_scheme = RandomFoldableCode::new(INV_LOG_RATE, RFC_SEED);
 
+        let target_oracle_skip_arity = 1;
+
         let mut preprocessed_circuit: PreprocessedCircuit<F, K, MT, FRIBinius<F, K, MT>, BatchedFRIBinius<F, K, MT>> = 
             preprocess_circuit_fri_binius::<F, K, MT, FRIBinius<F, K, MT>>(
-                circuit.clone(), INV_LOG_RATE, NUM_FRI_QUERIES, None, d, &encoding_scheme
+                circuit.clone(), INV_LOG_RATE, NUM_FRI_QUERIES, target_oracle_skip_arity, d, &encoding_scheme
             ).unwrap();
 
         let witness_lifted = lift_unpacked_mle_coeffs(&circuit.z);
@@ -210,7 +214,7 @@ mod tests {
                 &encoding_scheme,
                 &mut preprocessed_circuit.transcript,
                 NUM_FRI_QUERIES,
-                None
+                target_oracle_skip_arity
             );
 
         let mut verifier_transcript = 
@@ -224,7 +228,7 @@ mod tests {
             preprocessed_circuit,
             &mut verifier_transcript, 
             NUM_FRI_QUERIES, 
-            None,
+            target_oracle_skip_arity,
             &encoding_scheme,
         ).unwrap();
     }

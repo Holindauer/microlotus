@@ -4,9 +4,8 @@ use crate::{
     sumcheck::bivariate_mlecheck::BivariateMLECheckProver,
     core::{transcript::{ProverTranscript, VerifierTranscript}, utils::Error},
     iopp::{
-        batched_fri::{BatchedFRI, BatchedFRIProver, verify_batched_fri_queries},
-        random_foldable_code::RandomFoldableCode,
-        merkle_tree::{MerkleTree, KeccakDigest},
+        batched_fri::{BatchedFRI, BatchedFRIProver, verify_batched_fri_queries}, fri::{oracle_skip_by_target_increment},
+        random_foldable_code::RandomFoldableCode, merkle_tree::{MerkleTree, KeccakDigest},
     },
     pcs::{pcs::BatchedPCSProver, basefold::BasefoldProver},
     profile,
@@ -20,7 +19,7 @@ pub struct BatchedBasefold<'a, F: Field, MT: MerkleTree> {
     log_n: usize,
     inv_log_rate: usize,
     num_fri_queries: usize,
-    fri_oracle_skipping_arities: Option<Vec<usize>>,
+    target_oracle_skip_arity: usize,
     eval_claim: Option<F>,
     batched_fri: Option<BatchedFRI<'a, F, MT>>,
     aggregate_sumcheck: Option<BivariateMLECheckProver<F>>,
@@ -32,14 +31,13 @@ impl<'a, F: Field, MT: MerkleTree> BatchedBasefold<'a, F, MT> {
         log_n: usize, 
         inv_log_rate: usize, 
         num_fri_queries: usize, 
-        fri_oracle_skipping_arities: Option<Vec<usize>>
+        target_oracle_skip_arity: usize
     ) -> Self {
-        
         Self {
             log_n,
             inv_log_rate,
             num_fri_queries,
-            fri_oracle_skipping_arities,
+            target_oracle_skip_arity,
             eval_claim: None,
             batched_fri: None,
             num_polynomials: None,
@@ -60,7 +58,7 @@ impl<'a, F: Field, MT: MerkleTree> BatchedPCSProver<'a, F, MT> for BatchedBasefo
         self.batched_fri = Some(BatchedFRI::<F, MT>::new(
             self.log_n,
             self.inv_log_rate,
-            self.fri_oracle_skipping_arities.clone(),
+            self.target_oracle_skip_arity,
             encoding_scheme,
         ));
         self.batched_fri.as_mut().unwrap().commit(mles, transcript)?;
@@ -179,11 +177,11 @@ pub fn verify_batched_basefold_non_interactive_proof<F: Field>(
     inv_log_rate: usize,
     num_polynomials: usize,
     num_fri_queries: usize,
-    fri_oracle_skipping_arities: Option<Vec<usize>>,
+    target_oracle_skip_arity: usize,
     encoding_scheme: &RandomFoldableCode<F>,
     transcript: &mut VerifierTranscript<F>,
 ) -> Result<(F, F, Vec<F>), Error> {
-    let fri_oracle_skipping_arities = fri_oracle_skipping_arities.unwrap_or(vec![1; log_n]);
+    let fri_oracle_skipping_arities = oracle_skip_by_target_increment(log_n, target_oracle_skip_arity).unwrap();
 
     // Compute aggregate eval_claim
     let mut aggregate_eval_claim = F::ZERO;
@@ -264,7 +262,7 @@ mod tests {
     use crate::{
         field::baby_bear::BabyBearField,
         core::{utils::{inner_product, tensor_expand, eq_r_eval}, test_utils::random_mle},
-        iopp::merkle_tree::MerkleTreeKeccak,
+        iopp::{merkle_tree::MerkleTreeKeccak, fri::DEFAULT_ORACLE_SKIP},
     };
     use rand::{rngs::StdRng, SeedableRng};
 
@@ -287,7 +285,7 @@ mod tests {
         let encoding_scheme = RandomFoldableCode::new(INV_LOG_RATE, RFC_SEED);
         let mut transcript: ProverTranscript<F> = ProverTranscript::new(0u64);
 
-        let mut basefold_prover = BatchedBasefold::<'_, F, MT>::new(LOG_N, INV_LOG_RATE, NUM_FRI_QUERIES, None);
+        let mut basefold_prover = BatchedBasefold::<'_, F, MT>::new(LOG_N, INV_LOG_RATE, NUM_FRI_QUERIES, DEFAULT_ORACLE_SKIP);
 
         BatchedPCSProver::commit(&mut basefold_prover, &mles, &encoding_scheme, &mut transcript).unwrap();
         
@@ -317,7 +315,7 @@ mod tests {
             INV_LOG_RATE,
             NUM_MLES,
             NUM_FRI_QUERIES,
-            None,
+            DEFAULT_ORACLE_SKIP,
             &encoding_scheme,
             &mut verifier_transcript,
         ).unwrap();
