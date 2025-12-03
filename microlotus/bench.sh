@@ -1,13 +1,9 @@
-# cargo criterion --bench pcs --message-format=json > pcs_criterion.jsonl
-# cargo criterion --bench packed_sumcheck --message-format=json > packed_sumcheck_criterion.jsonl
-# cargo criterion --bench bivariate_mlecheck --message-format=json > bivariate_mlecheck_criterion.jsonl
-# cargo criterion --bench snark --message-format=json > snark_criterion.jsonl
-# cargo criterion --bench interleaved_zerocheck_fri --message-format=json > interleaved_zerocheck_fri_criterion.jsonl
-# cargo criterion --bench zerocheck_basefold --message-format=json > zerocheck_basefold_criterion.jsonl
+#!/bin/bash
 
-cargo criterion --bench packed_sumcheck --message-format=json >> criterion.jsonl
-cargo criterion --bench bivariate_mlecheck --message-format=json >> criterion.jsonl
-cargo criterion --bench zerocheck_basefold --message-format=json >> criterion.jsonl
-cargo criterion --bench interleaved_zerocheck_fri --message-format=json >> criterion.jsonl
-cargo criterion --bench pcs --message-format=json > criterion.jsonl
-cargo criterion --bench snark --message-format=json >> criterion.jsonl
+# run all benchmarks, collecting results into .jsonl files
+cargo criterion --bench pcs --message-format=json > pcs.jsonl
+RUSTFLAGS="-C target-cpu=native" cargo criterion --bench packed_sumcheck --message-format=json > packed_sumcheck.jsonl
+RUSTFLAGS="-C target-cpu=native" cargo criterion --bench bivariate_mlecheck --message-format=json > bivariate_mlecheck.jsonl
+RUSTFLAGS="-C target-cpu=native" cargo criterion --bench interleaved_zerocheck_fri --message-format=json > interleaved_zerocheck_fri.jsonl
+RUSTFLAGS="-C target-cpu=native" cargo criterion --bench zerocheck_basefold --message-format=json > zerocheck_basefold.jsonl
+RUSTFLAGS="-C target-cpu=native" cargo criterion --bench snark --message-format=json > snark.jsonl

@@ -17,13 +17,13 @@ const RFC_SEED: u64 = 0;
 const NUM_FRI_QUERIES: usize = 10;
 const INV_LOG_RATE: usize = 1;
 const ORACLE_SKIPPING: Option<Vec<usize>> = None;
-const LOG_NS: [usize; 5] = [8, 12, 16, 20, 24];
+const LOG_NS: [usize; 2] = [8, 12];
 
 fn bench_interleaved_zerocheck_fri_log_n(c: &mut Criterion, log_n: usize, fold_direction: FoldDirection) {
     let mut rng = StdRng::seed_from_u64(0u64);
 
     let mut group = c.benchmark_group(
-        format!("interleaved_zerocheck_fri_{:?}_2^{}", fold_direction, log_n));
+        format!("interleaved_zerocheck_fri_{:?}_log_n_{}", fold_direction, log_n));
 
     // a * b - c = 0
     let a = random_mle::<F>(&mut rng, log_n);

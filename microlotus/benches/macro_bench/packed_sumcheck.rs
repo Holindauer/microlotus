@@ -10,7 +10,7 @@ use microlotus::{
 type F = FermatPrimeField;
 type K = UnivariateExtension<F>;
 
-const LOG_NS: [usize; 5] = [8, 12, 16, 20, 24];
+const LOG_NS: [usize; 2] = [8, 12];
 
 fn bench_packed_sumcheck_log_n(c: &mut Criterion, unpacked_log_n: usize, fold_direction: FoldDirection) {
     let mut rng = StdRng::seed_from_u64(0);
@@ -26,7 +26,7 @@ fn bench_packed_sumcheck_log_n(c: &mut Criterion, unpacked_log_n: usize, fold_di
     let mut group = c.benchmark_group(
         format!("packed_sumcheck_{:?}_2^{}", fold_direction, unpacked_log_n));
 
-    group.bench_function("compute sum claim", |b| {
+    group.bench_function("compute_sum_claim", |b| {
         b.iter_batched(
             || (unpacked_mle_a.clone(), unpacked_mle_b.clone(), packed_mle_a.clone(), packed_mle_b.clone()),  // not timed
             |(unpacked_mle_a, unpacked_mle_b, packed_mle_a, packed_mle_b)| {                                  // timed
@@ -47,7 +47,7 @@ fn bench_packed_sumcheck_log_n(c: &mut Criterion, unpacked_log_n: usize, fold_di
     let unpacked_claim = inner_product(&unpacked_mle_a, &unpacked_mle_b);
     let prover = PackedSumcheck::new(packed_mle_a, packed_mle_b, unpacked_claim, fold_direction);
 
-    group.bench_function("relate packed and unpacked claims", |b| {
+    group.bench_function("verify_packed_claim", |b| {
         b.iter_batched(
             || prover.clone(),     // not timed
             |prover| {             // timed

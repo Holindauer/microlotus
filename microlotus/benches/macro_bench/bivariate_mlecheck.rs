@@ -9,7 +9,7 @@ use microlotus::{
 type FT = FermatTower<FermatPrimeField>;
 type UE = UnivariateExtension<FT>;
 
-const LOG_NS: [usize; 5] = [8, 12, 16, 20, 24];
+const LOG_NS: [usize; 2] = [8, 12];
 
 fn bench_bivariate_mlecheck_log_n<F: Field>(c: &mut Criterion, log_n: usize, fold_direction: FoldDirection, field_name: &str) {
     let mut rng = StdRng::seed_from_u64(0);

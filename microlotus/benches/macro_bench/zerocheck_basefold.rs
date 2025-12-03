@@ -10,7 +10,6 @@ use microlotus::{
     pcs::{basefold::{Basefold, verify_basefold_non_interactive_proof, check_fri_sumcheck_consistency}, pcs::PCSProver},
 };
 
-
 type F = FermatPrimeField;
 type K = FermatTower<F>;
 type MT = MerkleTreeKeccak;
@@ -18,13 +17,13 @@ type MT = MerkleTreeKeccak;
 const RFC_SEED: u64 = 0;
 const NUM_FRI_QUERIES: usize = 10;
 const INV_LOG_RATE: usize = 1;
-const LOG_NS: [usize; 5] = [8, 12, 16, 20, 24];
+const LOG_NS: [usize; 2] = [8, 12];
 
 fn bench_interleaved_zerocheck_fri_log_n(c: &mut Criterion, log_n: usize, fold_direction: FoldDirection) {
     let mut rng = StdRng::seed_from_u64(0u64);
 
     let mut group = c.benchmark_group(
-        format!("zerocheck_basefold_{:?}_2^{}", fold_direction, log_n));
+        format!("zerocheck_basefold_{:?}_log_n_{}", fold_direction, log_n));
 
     // a * b - c = 0
     let a = random_mle::<F>(&mut rng, log_n);
@@ -90,10 +89,6 @@ fn bench_interleaved_zerocheck_fri_log_n(c: &mut Criterion, log_n: usize, fold_d
     basefold_a_prover.commit(&a_lifted, &encoding_scheme, &mut transcript).unwrap();    
     basefold_b_prover.commit(&b_lifted, &encoding_scheme, &mut transcript).unwrap();    
     basefold_c_prover.commit(&c_lifted, &encoding_scheme, &mut transcript).unwrap();
-
-    
-
-
 
     group.bench_function("prove", |b| {
         b.iter_batched(

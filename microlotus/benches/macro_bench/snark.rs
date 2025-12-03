@@ -26,11 +26,13 @@ const RFC_SEED: u64 = 0;
 const INV_LOG_RATE: usize = 1;
 const NUM_FRI_QUERIES: usize = 10;
 const ORACLE_SKIPPING: Option<Vec<usize>> = None;
-const NUM_GATES_AND_SHOUT_DS: [(usize, usize); 11] = [
-    (8, 1), (8, 2), (8, 4), 
-    (12, 1), (12, 2), (12, 3), (12, 4), (12, 6), 
-    // (16, 1),  // too much memory at the moment
-    (16, 2), (16, 4), (16, 8),
+const NUM_GATES_AND_SHOUT_DS: [(usize, usize); 4] = [
+    (8, 2), (8, 4), 
+    (12, 2), (12, 3), 
+    // (8, 1), (8, 2), (8, 4), 
+    // (12, 1), (12, 2), (12, 3), (12, 4), (12, 6), 
+    // // (16, 1),  // too much memory at the moment
+    // (16, 2), (16, 4), (16, 8),
     ];
 
 fn bench_snark_fri_binius_n_gates(c: &mut Criterion, num_gates: usize, shout_d: usize) {
@@ -43,7 +45,7 @@ fn bench_snark_fri_binius_n_gates(c: &mut Criterion, num_gates: usize, shout_d: 
     let encoding_scheme = RandomFoldableCode::new(INV_LOG_RATE, RFC_SEED);
 
     // setup bench for heavy workloads (low sample size)
-    let mut group = c.benchmark_group(format!("snark_fri_binius_gates_2^{}_shout_d_{}", num_gates, shout_d));
+    let mut group = c.benchmark_group(format!("snark_fri_binius_gates_log_gates_{}_shout_d_{}", num_gates, shout_d));
     group.warm_up_time(std::time::Duration::from_millis(400));
     group.sample_size(12);
 
@@ -165,7 +167,7 @@ fn bench_snark_basefold_n_gates(c: &mut Criterion, num_gates: usize, shout_d: us
     let encoding_scheme = RandomFoldableCode::new(INV_LOG_RATE, RFC_SEED);
 
     // setup bench for heavy workloads (low sample size)
-    let mut group = c.benchmark_group(format!("snark_basefold_gates_2^{}_shout_d_{}", num_gates, shout_d));
+    let mut group = c.benchmark_group(format!("snark_basefold_gates_log_gates_{}_shout_d_{}", num_gates, shout_d));
     group.warm_up_time(std::time::Duration::from_millis(400));
     group.sample_size(12);
 
