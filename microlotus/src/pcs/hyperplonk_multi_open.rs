@@ -2,7 +2,6 @@
 
 #[cfg(test)]
 mod tests {
-    use super::*;
     use crate::{
         field::{fermat::FermatPrimeField, fermat_tower::FermatTower, field::Field},
         core::{test_utils::random_mle, utils::{tensor_expand, inner_product}},
@@ -17,7 +16,7 @@ mod tests {
     type K = FermatTower<F>;
 
     #[test]
-    fn test_hyperplonk_multi_open() {
+    fn test_hyperplonk_multi_open_sumcheck_identity() {
         let mut rng = StdRng::seed_from_u64(0u64);
 
         let polynomials: Vec<Vec<K>> = 
@@ -35,14 +34,21 @@ mod tests {
             eq_eval_points.iter().enumerate().map(|(i, eq_eval_point)| 
                 inner_product(eq_eval_point, &polynomials[i])).collect();
 
-        for poly_idx in 0..NUM_POLYNOMIALS {
-            let mut sum = K::ZERO;
-            for b in 0..N {
-                sum += polynomials[poly_idx][b] * eq_eval_points[poly_idx][b];
+        let zerocheck_challenge = (0..NUM_POLYNOMIALS).map(|_| K::random(&mut rng)).collect::<Vec<K>>();
+        let eq_zerocheck_challenge = tensor_expand(&zerocheck_challenge);
 
+        let mut sum = K::ZERO;
+        for i in 0..NUM_POLYNOMIALS {
+            let eq_zerocheck_challenge_i = eq_zerocheck_challenge[i];
+
+            let mut inner_sum = K::ZERO;
+            for b in 0..N {
+                inner_sum += polynomials[i][b] * eq_eval_points[i][b];
             }
-            
-            assert_eq!(sum - eval_claims[poly_idx], K::ZERO);
+
+            sum += (inner_sum - eval_claims[i]) * eq_zerocheck_challenge_i;
         }
+
+        assert_eq!(sum, K::ZERO);
     }
 }
