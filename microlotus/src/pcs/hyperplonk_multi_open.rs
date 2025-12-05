@@ -1,7 +1,134 @@
+use crate::{
+    field::{fermat::FermatPrimeField, fermat_tower::FermatTower, field::Field},
+    core::{test_utils::random_mle, utils::{tensor_expand, inner_product, Error}, transcript::{ProverTranscript, VerifierTranscript}},
+    sumcheck::{sumcheck::{SumcheckProver, FoldDirection, check_round_msg_consistency_quadratic}, bivariate_mlecheck::BivariateMLECheckProver},
+};
+use std::marker::PhantomData;
 
+
+// algorithm 4: https://eprint.iacr.org/2022/1355.pdf
+pub struct HyperPlonkMultiOpen<F: Field> {
+    s: F,
+    mlecheck_prover: BivariateMLECheckProver<F>,
+    log_n_aggregate_mle: usize,
+    _phantom: PhantomData<F>,
+}
+
+impl<F: Field> HyperPlonkMultiOpen<F> {
+    /// Assumes the transcript already contains commitments to each polynomial
+    pub fn new(
+        polynomials: &Vec<Vec<F>>,
+        eval_points: &Vec<Vec<F>>,
+        eval_claims: &Vec<F>,
+        fold_direction: FoldDirection,
+        transcript: &mut ProverTranscript<F>,
+    ) -> Self {
+        let num_polynomials = polynomials.len();
+        let log_num_polynomials = num_polynomials.ilog2() as usize;
+        let n = polynomials[0].len();
+
+        let eq_eval_points: Vec<Vec<F>> = 
+            eval_points.iter().map(|eval_point| tensor_expand(eval_point)).collect();
+
+        // sample verifier challenges
+        let zerocheck_challenge = transcript.sample_field_vector(log_num_polynomials);
+        let eq_zerocheck_challenge = tensor_expand(&zerocheck_challenge);
+
+        // construct aggregate mles
+        let mut g_i_b = vec![F::ZERO; num_polynomials * n];
+        let mut eq_constructed = vec![F::ZERO; num_polynomials * n];
+        for i in 0..num_polynomials {
+            for b in 0..n {
+                g_i_b[i * n + b] = polynomials[i][b] * eq_zerocheck_challenge[i]; 
+                eq_constructed[i * n + b] = eq_eval_points[i][b];
+            }
+        }
+
+        // sum claim
+        let s = (0..num_polynomials)
+            .map(|i| eq_zerocheck_challenge[i] * eval_claims[i])
+            .fold(F::ZERO, |acc, x| acc + x);
+
+        // write s to transcript
+        transcript.write_field_elm(s);
+        
+
+        debug_assert_eq!(inner_product(&g_i_b, &eq_constructed), s);
+
+        let log_n_aggregate_mle = g_i_b.len().ilog2() as usize;
+
+        let mlecheck_prover = BivariateMLECheckProver::new(
+            g_i_b, eq_constructed, s, fold_direction);
+
+        Self { s, mlecheck_prover, log_n_aggregate_mle, _phantom: PhantomData }
+    }
+
+    /// Commit to the aggregate mle
+    pub fn commit(&self, transcript: &mut ProverTranscript<F>) -> Result<(), Error> {
+        todo!()
+    }
+
+    pub fn prove(mut self, transcript: &mut ProverTranscript<F>) -> Result<(F, Vec<F>), Error> {
+        let mut claim = self.s;
+
+        let mut challenges = Vec::with_capacity(self.log_n_aggregate_mle);
+
+        for i in 0..self.log_n_aggregate_mle {
+            let g = self.execute().unwrap();
+            transcript.write_field_vec(&g);
+
+            challenges.push(transcript.sample_field_elm());
+            let next_claim = check_round_msg_consistency_quadratic(&g, claim, challenges[i]);
+
+            self.fold(challenges[i]).unwrap();
+            claim = next_claim;
+        }
+
+
+        // write final sumcheck check to transcript
+        let final_msg = self.finalize().unwrap();
+        transcript.write_field_vec(&final_msg);
+
+        let final_claim = final_msg[0] * final_msg[1];
+        assert_eq!(final_claim, claim, "final product check failed");
+        
+        Ok((final_claim, challenges))
+    }
+
+    pub fn verify(log_n: usize, log_n_polys: usize, transcript: &mut VerifierTranscript<F>) {
+
+        let zerocheck_challenge = transcript.sample_field_vector(log_n_polys);
+
+        let log_n_aggregate_mle = log_n + log_n_polys;
+
+        let mut claim = transcript.read_field_elm();
+
+
+        let mut challenges = Vec::with_capacity(log_n_aggregate_mle);
+        for i in 0..log_n_aggregate_mle {
+            let g = transcript.read_field_vec();
+            challenges.push(transcript.sample_field_elm());
+            
+            claim = check_round_msg_consistency_quadratic(&g, claim, challenges[i]);
+        }
+    }
+}
+
+impl<F: Field> SumcheckProver<F> for HyperPlonkMultiOpen<F> {
+    fn execute(&mut self) -> Result<Vec<F>, Error> {
+        self.mlecheck_prover.execute()
+    }
+    fn fold(&mut self, challenge: F) -> Result<(), Error> {
+        self.mlecheck_prover.fold(challenge)
+    }
+    fn finalize(self) -> Result<Vec<F>, Error> {
+        self.mlecheck_prover.finalize()
+    }
+}
 
 #[cfg(test)]
 mod tests {
+    use super::*;
     use crate::{
         field::{fermat::FermatPrimeField, fermat_tower::FermatTower, field::Field},
         core::{test_utils::random_mle, utils::{tensor_expand, inner_product}},
@@ -15,6 +142,45 @@ mod tests {
 
     type F = FermatPrimeField;
     type K = FermatTower<F>;
+
+    #[test]
+    fn test() {
+        let mut rng = StdRng::seed_from_u64(0u64);
+
+        let polynomials: Vec<Vec<K>> = 
+            (0..NUM_POLYNOMIALS).map(|_| random_mle::<K>(&mut rng, LOG_N) ).collect();
+
+        let eval_points: Vec<Vec<K>> = 
+            (0..NUM_POLYNOMIALS).map(|_| 
+                (0..LOG_N).map(|_| K::random(&mut rng)).collect()
+            ).collect();
+
+        let eq_eval_points: Vec<Vec<K>> = 
+            eval_points.iter().map(|eval_point| tensor_expand(eval_point)).collect();
+
+        let eval_claims: Vec<K> = 
+            eq_eval_points.iter().enumerate().map(|(i, eq_eval_point)| 
+                inner_product(eq_eval_point, &polynomials[i])).collect();
+
+        let mut transcript = ProverTranscript::<K>::new(0u64);
+        let fold_direction = FoldDirection::HighToLow;
+
+        let hyperplonk_multi_open = HyperPlonkMultiOpen::<K>::new(
+            &polynomials,
+            &eval_points,
+            &eval_claims,
+            fold_direction,
+            &mut transcript,
+        );
+
+        let (final_claim, challenges) = hyperplonk_multi_open.prove(&mut transcript).unwrap();
+
+        let mut verifier_transcript = transcript.to_verifier();
+        HyperPlonkMultiOpen::<K>::verify(LOG_N, LOG_NUM_POLYNOMIALS, &mut verifier_transcript);
+
+
+        
+    }
 
     #[test]
     fn test_hyperplonk_multi_open_sumcheck_identity() {
@@ -91,5 +257,57 @@ mod tests {
         });
 
         assert_eq!(lhs - s, K::ZERO);
+    }
+
+    #[test]
+    fn test_arithmetized_sumcheck_identity() {
+        let mut rng = StdRng::seed_from_u64(0u64);
+
+        let polynomials: Vec<Vec<K>> = 
+            (0..NUM_POLYNOMIALS).map(|_| random_mle::<K>(&mut rng, LOG_N) ).collect();
+
+        let eval_points: Vec<Vec<K>> = 
+            (0..NUM_POLYNOMIALS).map(|_| 
+                (0..LOG_N).map(|_| K::random(&mut rng)).collect()
+            ).collect();
+
+        let eq_eval_points: Vec<Vec<K>> = 
+            eval_points.iter().map(|eval_point| tensor_expand(eval_point)).collect();
+
+        let eval_claims: Vec<K> = 
+            eq_eval_points.iter().enumerate().map(|(i, eq_eval_point)| 
+                inner_product(eq_eval_point, &polynomials[i])).collect();
+
+        let zerocheck_challenge = (0..LOG_NUM_POLYNOMIALS).map(|_| K::random(&mut rng)).collect::<Vec<K>>();
+        let eq_zerocheck_challenge = tensor_expand(&zerocheck_challenge); 
+
+
+
+        let mut g_i_b = vec![vec![K::ZERO; N]; NUM_POLYNOMIALS];
+        for i in 0..NUM_POLYNOMIALS {
+            for b in 0..N {
+                g_i_b[i][b] = polynomials[i][b] * eq_zerocheck_challenge[i]; 
+            }
+        }
+
+        let mut eq_constructed = vec![vec![K::ZERO; N]; NUM_POLYNOMIALS];
+        for i in 0..NUM_POLYNOMIALS {
+            for b in 0..N {
+                eq_constructed[i][b] = eq_eval_points[i][b];
+            }
+        }
+
+        let s = (0..NUM_POLYNOMIALS)
+            .map(|i| eq_zerocheck_challenge[i] * eval_claims[i])
+            .fold(K::ZERO, |acc, x| acc + x);
+
+        let mut sum = K::ZERO;
+        for i in 0..NUM_POLYNOMIALS {
+            for b in 0..N {
+                sum += g_i_b[i][b] * eq_constructed[i][b];
+            }
+        }
+
+        assert_eq!(sum, s);
     }
 }
