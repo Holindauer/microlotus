@@ -1,7 +1,7 @@
 use crate::{
     field::{field::Field, extension_field::ExtensionField},
     core::{utils::{tensor_expand, inner_product, Error, eq_r_eval}, transcript::{ProverTranscript, VerifierTranscript}},
-    iopp::{merkle_tree::MerkleTree, random_foldable_code::RandomFoldableCode}, pcs::pcs::BatchedPCSProver,
+    iopp::{merkle_tree::MerkleTree, random_foldable_code::RandomFoldableCode},
     sumcheck::{
         sumcheck::{SumcheckProver, FoldDirection, check_round_msg_consistency_quadratic}, 
         bivariate_mlecheck::BivariateMLECheckProver
@@ -9,8 +9,10 @@ use crate::{
     pcs::{
         batched_basefold::{BatchedBasefold, verify_batched_basefold_non_interactive_proof, check_fri_sumcheck_consistency},
         batched_fri_binius::{BatchedFRIBinius, verify_batched_fri_binius_non_interactive},
+        pcs::BatchedPCSProver
     }
 };
+use std::marker::PhantomData;
 
 /// Multi-open routine from Hyperplonk, described in:
 /// algorithm 4: https://eprint.iacr.org/2022/1355.pdf
@@ -23,13 +25,24 @@ use crate::{
 /// This struct only handles the constraint satisfiability zerocheck for the multi-open
 /// routine. Before and after this zerocheck is proven, the prover must commit and 
 /// prover the openings of the polynomials involved at the multi-open folding challenges.
-pub struct HyperPlonkMultiOpen<F: Field> {
+pub struct HyperPlonkMultiOpen<'a, F, MT, BatchedPCS> 
+where
+    F: Field,
+    MT: MerkleTree,
+    BatchedPCS: BatchedPCSProver<'a, F, MT>,
+{
     s: F,
     mlecheck_prover: BivariateMLECheckProver<F>,
     log_n_aggregate_mle: usize,
+    _phantom: PhantomData<&'a (BatchedPCS, MT)>,
 }
 
-impl<F: Field> HyperPlonkMultiOpen<F> {
+impl<'a, F, MT, BatchedPCS> HyperPlonkMultiOpen<'a, F, MT, BatchedPCS>
+where
+    F: Field,
+    MT: MerkleTree,
+    BatchedPCS: BatchedPCSProver<'a, F, MT>,
+{
     /// Sets up the multi-open constraint mles and zerocheck. Uses batched fri
     /// (witin batched basefold) to commit and open each polynomial at its point.
     /// Assumes the transcript already contains commitments to each polynomial
@@ -74,7 +87,7 @@ impl<F: Field> HyperPlonkMultiOpen<F> {
         let mlecheck_prover = BivariateMLECheckProver::new(
             g_i_b, eq_constructed, s, fold_direction);
 
-        Self { s, mlecheck_prover, log_n_aggregate_mle }
+        Self { s, mlecheck_prover, log_n_aggregate_mle, _phantom: PhantomData }
     }
 
     /// Proves the sumcheck for the multi-open routine.
@@ -185,7 +198,11 @@ impl<F: Field> HyperPlonkMultiOpen<F> {
     }
 }
 
-impl<F: Field> SumcheckProver<F> for HyperPlonkMultiOpen<F> 
+impl<'a, F, MT, BatchedPCS> SumcheckProver<F> for HyperPlonkMultiOpen<'a, F, MT, BatchedPCS>
+where
+    F: Field,
+    MT: MerkleTree,
+    BatchedPCS: BatchedPCSProver<'a, F, MT>, 
 {
     fn execute(&mut self) -> Result<Vec<F>, Error> {
         self.mlecheck_prover.execute()
@@ -306,7 +323,7 @@ pub fn verify_hyperplonk_multi_open_basefold<F: Field, MT: MerkleTree>(
 
     // verify multi openings
     let (claimed_evals_at_a2, _, a2) = 
-        HyperPlonkMultiOpen::<F>::verify_sumcheck(
+        HyperPlonkMultiOpen::<'_, F, MT, BatchedBasefold<'_, F, MT>>::verify_sumcheck(
             &eval_claims, &eq_eval_points, log_n, log_n_polys, transcript
         ).unwrap();
 
@@ -334,7 +351,7 @@ pub fn verify_hyperplonk_multi_open_basefold<F: Field, MT: MerkleTree>(
     check_fri_sumcheck_consistency(fri_final_oracle, sumcheck_final_claim, eq_at_r);
 }
 
-pub fn verify_hyperplonk_multi_open_fri_binius<F: Field, K: ExtensionField<F>, MT: MerkleTree>(
+pub fn verify_hyperplonk_multi_open_fri_binius<F, K, MT>(
     eval_claims: &Vec<K>,
     eval_points: &Vec<Vec<K>>,
     n_polys: usize, 
@@ -344,7 +361,12 @@ pub fn verify_hyperplonk_multi_open_fri_binius<F: Field, K: ExtensionField<F>, M
     target_oracle_skip_arity: usize,
     encoding_scheme: &RandomFoldableCode<K>,
     transcript: &mut VerifierTranscript<K>
-) {
+)
+where
+    F: Field,
+    K: ExtensionField<F>,
+    MT: MerkleTree,
+{
     let log_n_polys = n_polys.ilog2() as usize;
 
     let eq_eval_points: Vec<Vec<K>> = 
@@ -355,7 +377,7 @@ pub fn verify_hyperplonk_multi_open_fri_binius<F: Field, K: ExtensionField<F>, M
         BatchedFRIBinius::<'_, F, K, MT>::read_aggregate_commitment(n_polys, transcript).unwrap();
 
     // verify multi openings
-    let (claimed_evals_at_a2, _, a2) = HyperPlonkMultiOpen::<K>::verify_sumcheck(
+    let (claimed_evals_at_a2, _, a2) = HyperPlonkMultiOpen::<'_, K, MT, BatchedFRIBinius<'_, F, K, MT>>::verify_sumcheck(
         &eval_claims, &eq_eval_points, log_n, log_n_polys, transcript
     ).unwrap();
 
@@ -437,7 +459,7 @@ mod tests {
         batched_pcs.commit(&polynomials, &encoding_scheme, &mut transcript).unwrap();
 
         // setup multi open prover
-        let hyperplonk_multi_open = HyperPlonkMultiOpen::<K>::new(
+        let hyperplonk_multi_open = HyperPlonkMultiOpen::<'_, K, MT, BatchedBasefold<'_, K, MT>>::new(
             &polynomials, &eval_points, &eval_claims, fold_direction, &mut transcript,
         );
 
@@ -495,7 +517,7 @@ mod tests {
         batched_pcs.commit(&packed_polynomials, &encoding_scheme, &mut transcript).unwrap();
 
         // setup multi open prover
-        let hyperplonk_multi_open = HyperPlonkMultiOpen::<K>::new(
+        let hyperplonk_multi_open = HyperPlonkMultiOpen::<'_, K, MT, BatchedFRIBinius<'_, F, K, MT>>::new(
             &lifted_polynomials, &lifted_eval_points, &lifted_eval_claims, fold_direction, &mut transcript,
         );
 
