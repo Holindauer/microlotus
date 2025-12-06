@@ -188,9 +188,12 @@ mod tests {
     use super::*;
     use crate::{
         field::{fermat::FermatPrimeField, fermat_tower::FermatTower, field::Field},
-        core::{test_utils::random_mle, utils::{tensor_expand, inner_product}},
+        core::{test_utils::random_mle, utils::{tensor_expand, inner_product, eq_r_eval}},
         iopp::{merkle_tree::MerkleTreeKeccak, random_foldable_code::RandomFoldableCode, fri::DEFAULT_ORACLE_SKIP},
-        pcs::{batched_basefold::{BatchedBasefold, verify_batched_basefold_non_interactive_proof}, pcs::BatchedPCSProver}
+        pcs::{
+            batched_basefold::{BatchedBasefold, verify_batched_basefold_non_interactive_proof},
+            basefold::{Basefold, check_fri_sumcheck_consistency}, pcs::BatchedPCSProver
+        }
     };
     use rand::{SeedableRng, rngs::StdRng};
 
@@ -257,7 +260,7 @@ mod tests {
 
         let (_, a2) = point.split_at(LOG_NUM_POLYNOMIALS);
         let eq_a2 = tensor_expand(a2);
-        
+
         let evals_at_multi_open_challenges_suffix: Vec<K> = (0..NUM_POLYNOMIALS)
             .map(|i| inner_product(&eq_a2, &polynomials[i]))
             .collect();
@@ -297,6 +300,14 @@ mod tests {
             &encoding_scheme,
             &mut verifier_transcript,
         ).unwrap();   
+
+        // fri folds high to low atm so we need to reverse the challenges
+        let mut rev_basefold_challenges: Vec<K> = basefold_challenges.to_vec();
+        rev_basefold_challenges.reverse();
+
+        let eq_at_r = eq_r_eval(&a2, &rev_basefold_challenges);
+
+        check_fri_sumcheck_consistency(fri_final_oracle, sumcheck_final_claim, eq_at_r);
     }
 
     #[test]
