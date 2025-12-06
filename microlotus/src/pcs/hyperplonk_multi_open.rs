@@ -22,10 +22,9 @@ use std::marker::PhantomData;
 /// potentially distinct evaluation points. At a high leve, we represent
 /// each mle eval as a constaint, and prove a zerocheck that each constraint
 /// is satisfied. 
-/// 
-/// This struct only handles the constraint satisfiability zerocheck for the multi-open
-/// routine. Before and after this zerocheck is proven, the prover must commit and 
-/// prover the openings of the polynomials involved at the multi-open folding challenges.
+
+
+/// Basefold Implementation of the multi-open routine.
 pub struct HyperPlonkMultiOpenBasefold<'a, F, K, MT, BatchedPCS> 
 where
     F: Field,
@@ -39,6 +38,7 @@ where
     _phantom: PhantomData<&'a (BatchedPCS, F, MT)>,
 }
 
+/// FRIBinius Implementation of the multi-open routine.
 pub struct HyperPlonkMultiOpenFRIBinius<'a, F, K, MT, BatchedPCS> 
 where
     F: Field,
@@ -52,7 +52,6 @@ where
     _phantom: PhantomData<&'a (BatchedPCS, F, MT)>,
 }
 
-/// PCS specific trait for how to handle openings for the sumcheck reduction
 pub trait HyperPlonkMultiOpen<'a, F, K, MT, BatchedPCS>
 where
     F: Field,
@@ -151,16 +150,24 @@ where
         Ok((claimed_evals_at_a2, a1.to_vec(), a2.to_vec()))
     }
 
-    
-    // fn prove_sumcheck_reduction_openings(    
-    //     multi_open_challenges: &[K],
-    //     polynomials: Vec<Vec<K>>,
-    //     mut batched_pcs: BatchedFRIBinius<F, K, MT>,
-    //     transcript: &mut ProverTranscript<K>) -> Result<(Vec<K>, Vec<K>), Error> {
-    // }
+    fn prove_sumcheck_reduction_openings(    
+        multi_open_challenges: Vec<K>,
+        polynomials: Vec<Vec<K>>,
+        batched_pcs: BatchedPCS,
+        transcript: &mut ProverTranscript<K>
+    ) -> Result<(Vec<K>, Vec<K>), Error>;
 
-    fn prove_sumcheck_reduction_openings(); 
-    fn verify_sumcheck_reduction_openings(); 
+    fn verify_sumcheck_reduction_openings(    
+        eval_claims: &Vec<K>,
+        eval_points: &Vec<Vec<K>>,
+        n_polys: usize, 
+        log_n: usize,
+        inv_log_rate: usize,
+        num_fri_queries: usize,
+        target_oracle_skip_arity: usize,
+        encoding_scheme: &RandomFoldableCode<K>,
+        transcript: &mut VerifierTranscript<K>
+    ) -> Result<(), Error>;
 }
 
 impl<'a, F, K, MT, BatchedPCS> HyperPlonkMultiOpen<'a, F, K, MT, BatchedPCS> for HyperPlonkMultiOpenBasefold<'a, F, K, MT, BatchedPCS>
@@ -222,8 +229,95 @@ where
         prove_sumcheck::<F, K, MT, BatchedPCS, Self>(self.mlecheck_prover, self.s, self.log_n_aggregate_mle, transcript)
     }
 
-    fn prove_sumcheck_reduction_openings() {}
-    fn verify_sumcheck_reduction_openings() {}
+    /// This is a bit of a round-about way to accomplish remark 3.3 of https://eprint.iacr.org/2022/1355.pdf 
+    /// without a homomorphic commitment scheme using the batched fri technique from https://eprint.iacr.org/2023/1071.pdf
+    /// because each of the polynomials are opened at the same point, we use a sumcheck to batch their openings
+    /// then we run fri on that aggregate linear combo, relating it to the original unaggrated mles.
+    /// 
+    /// The verifier will read the eval claims that have been written to the transcript and go on to prove them 
+    /// following the sumcheck final claims are checked.
+    fn prove_sumcheck_reduction_openings(
+        multi_open_challenges: Vec<K>,
+        polynomials: Vec<Vec<K>>,
+        batched_pcs: BatchedPCS,
+        transcript: &mut ProverTranscript<K>
+    ) -> Result<(Vec<K>, Vec<K>), Error>
+    {
+        let n_polynomials = polynomials.len();
+        let log_n_polynomials = n_polynomials.ilog2() as usize;
+    
+        // reverse because we pushed challenges in rev order
+        let mut point = multi_open_challenges.clone();
+        point.reverse();
+    
+        let (_, a2) = point.split_at(log_n_polynomials);
+        let eq_a2 = tensor_expand(a2);
+    
+        let evals_at_a2: Vec<K> = (0..n_polynomials)
+            .map(|i| inner_product(&eq_a2, &polynomials[i]))
+            .collect();
+    
+        transcript.write_field_vec(&evals_at_a2);
+    
+        let mut batched_pcs = batched_pcs;
+        batched_pcs.setup_sumcheck(evals_at_a2.clone(), polynomials, eq_a2.clone());
+        batched_pcs.prove(transcript)?;
+    
+        Ok((a2.to_vec(), evals_at_a2))
+    }
+
+
+    fn verify_sumcheck_reduction_openings(
+        eval_claims: &Vec<K>,
+        eval_points: &Vec<Vec<K>>,
+        n_polys: usize, 
+        log_n: usize,
+        inv_log_rate: usize,
+        num_fri_queries: usize,
+        target_oracle_skip_arity: usize,
+        encoding_scheme: &RandomFoldableCode<K>,
+        transcript: &mut VerifierTranscript<K>
+    ) -> Result<(), Error> {
+        let log_n_polys = n_polys.ilog2() as usize;
+
+        let eq_eval_points: Vec<Vec<K>> = 
+            eval_points.iter().map(|eval_point| tensor_expand(eval_point)).collect();
+    
+        // read batched basefold aggregated commitments
+        let (unaggregated_poly_commitments, aggregate_commitment, lambda_powers) = 
+            BatchedBasefold::<'_, K, MT>::read_aggregate_commitment(n_polys, transcript).unwrap();
+    
+        // verify multi openings
+        let (claimed_evals_at_a2, _, a2) = 
+            HyperPlonkMultiOpenBasefold::<'_, F, K, MT, BatchedBasefold<'_, K, MT>>::verify_sumcheck(
+                &eval_claims, &eq_eval_points, log_n, log_n_polys, transcript
+            ).unwrap();
+    
+        // verify batched basefold openings
+        let (fri_final_oracle, sumcheck_final_claim, basefold_challenges) = verify_batched_basefold_non_interactive_proof(
+            &unaggregated_poly_commitments,
+            aggregate_commitment,
+            lambda_powers,
+            claimed_evals_at_a2,
+            log_n,
+            inv_log_rate,
+            n_polys,
+            num_fri_queries,
+            target_oracle_skip_arity,
+            &encoding_scheme,
+            transcript,
+        ).unwrap();   
+    
+        // fri folds high to low atm so we need to reverse the challenges
+        let mut rev_basefold_challenges: Vec<K> = basefold_challenges.to_vec();
+        rev_basefold_challenges.reverse();
+    
+        let eq_at_r = eq_r_eval(&a2, &rev_basefold_challenges);
+    
+        check_fri_sumcheck_consistency(fri_final_oracle, sumcheck_final_claim, eq_at_r);
+
+        Ok(())
+    }
 }
 
 
@@ -285,9 +379,91 @@ where
     fn prove_sumcheck(self, transcript: &mut ProverTranscript<K>) -> Result<(K, Vec<K>), Error> {
         prove_sumcheck::<F, K, MT, BatchedPCS, Self>(self.mlecheck_prover, self.s, self.log_n_aggregate_mle, transcript)
     }
+        
+    /// This is a bit of a round-about way to accomplish remark 3.3 of https://eprint.iacr.org/2022/1355.pdf 
+    /// without a homomorphic commitment scheme using the batched fri technique from https://eprint.iacr.org/2023/1071.pdf
+    /// because each of the polynomials are opened at the same point, we use a sumcheck to batch their openings
+    /// then we run fri on that aggregate linear combo, relating it to the original unaggrated mles.
+    /// 
+    /// The verifier will read the eval claims that have been written to the transcript and go on to prove them 
+    /// following the sumcheck final claims are checked.
+    fn prove_sumcheck_reduction_openings(
+        multi_open_challenges: Vec<K>,
+        packed_polynomials: Vec<Vec<K>>,
+        mut batched_pcs: BatchedPCS,
+        transcript: &mut ProverTranscript<K>,
+    ) -> Result<(Vec<K>, Vec<K>), Error>
+    {
+        let unpacked_polynomials: Vec<Vec<F>> = packed_polynomials.iter().map(|mle| unpack_mle::<F, K>(mle)).collect();
+        let lifted_polynomials: Vec<Vec<K>> = unpacked_polynomials.iter().map(|poly| lift_unpacked_mle_coeffs::<F, K>(poly)).collect();
+    
+        let n_polynomials = lifted_polynomials.len();
+        let log_n_polynomials = n_polynomials.ilog2() as usize;
+    
+        // reverse because we pushed challenges in rev order
+        let mut point = multi_open_challenges.to_vec();
+        point.reverse();
+    
+        let (_, a2) = point.split_at(log_n_polynomials);
+        let eq_a2 = tensor_expand(a2); 
+    
+        // Evaluate using base field mles
+        let evals_at_a2: Vec<K> = (0..n_polynomials)
+            .map(|i| inner_product(&eq_a2, &lifted_polynomials[i]))
+            .collect();
+    
+        transcript.write_field_vec(&evals_at_a2);
+    
+        // setup batched fri binius proof
+        batched_pcs.set_eval_claims(evals_at_a2.clone());
+        batched_pcs.set_eval_point(a2.to_vec());
+        batched_pcs.set_mles(packed_polynomials);
+    
+        batched_pcs.prove(transcript)?;
+    
+        Ok((a2.to_vec(), evals_at_a2))
+    }
 
-    fn prove_sumcheck_reduction_openings() {}
-    fn verify_sumcheck_reduction_openings() {}
+
+    fn verify_sumcheck_reduction_openings(
+        eval_claims: &Vec<K>,
+        eval_points: &Vec<Vec<K>>,
+        n_polys: usize, 
+        log_n: usize,
+        inv_log_rate: usize,
+        num_fri_queries: usize,
+        target_oracle_skip_arity: usize,
+        encoding_scheme: &RandomFoldableCode<K>,
+        transcript: &mut VerifierTranscript<K>
+    ) -> Result<(), Error> {
+        let log_n_polys = n_polys.ilog2() as usize;
+
+        let eq_eval_points: Vec<Vec<K>> = 
+            eval_points.iter().map(|eval_point| tensor_expand(eval_point)).collect();
+    
+        // read batched basefold aggregated commitments
+        let (unaggregated_poly_commitments, aggregate_commitment, lambda_powers) = 
+            BatchedFRIBinius::<'_, F, K, MT>::read_aggregate_commitment(n_polys, transcript).unwrap();
+    
+        // verify multi openings
+        let (claimed_evals_at_a2, _, a2) = HyperPlonkMultiOpenFRIBinius::<'_, F, K, MT, BatchedFRIBinius<'_, F, K, MT>>::verify_sumcheck(
+            &eval_claims, &eq_eval_points, log_n, log_n_polys, transcript
+        ).unwrap();
+    
+        let (verified_eval_claim, verified_eval_point) = 
+            verify_batched_fri_binius_non_interactive::<F, K, MT>(
+                &unaggregated_poly_commitments, aggregate_commitment, lambda_powers,
+                transcript, &encoding_scheme, inv_log_rate, target_oracle_skip_arity, num_fri_queries
+            ).unwrap();
+    
+        // verify eval claims and point from the reduction proof
+        for (i, eval_claim) in verified_eval_claim.iter().enumerate() {
+            assert_eq!(*eval_claim, claimed_evals_at_a2[i]);
+        }
+        assert_eq!(verified_eval_point, a2);
+
+        Ok(())
+    }
 }
 
 /// Proves the sumcheck for the multi-open routine.
@@ -329,187 +505,6 @@ where
     debug_assert_eq!(final_claim, claim);
         
     Ok((final_claim, challenges))
-}
-
-/// This is a bit of a round-about way to accomplish remark 3.3 of https://eprint.iacr.org/2022/1355.pdf 
-/// without a homomorphic commitment scheme using the batched fri technique from https://eprint.iacr.org/2023/1071.pdf
-/// because each of the polynomials are opened at the same point, we use a sumcheck to batch their openings
-/// then we run fri on that aggregate linear combo, relating it to the original unaggrated mles.
-/// 
-/// The verifier will read the eval claims that have been written to the transcript and go on to prove them 
-/// following the sumcheck final claims are checked.
-pub fn prove_multi_open_sumcheck_eval_reductions_basefold<F, MT>(
-    multi_open_challenges: &Vec<F>, 
-    polynomials: Vec<Vec<F>>, 
-    batched_basefold: BatchedBasefold<F, MT>,
-    transcript: &mut ProverTranscript<F>
-) -> Result<(Vec<F>, Vec<F>), Error> 
-where
-    F: Field,
-    MT: MerkleTree,
-{
-    let n_polynomials = polynomials.len();
-    let log_n_polynomials = n_polynomials.ilog2() as usize;
-
-    // reverse because we pushed challenges in rev order
-    let mut point = multi_open_challenges.clone();
-    point.reverse();
-
-    let (_, a2) = point.split_at(log_n_polynomials);
-    let eq_a2 = tensor_expand(a2);
-
-    let evals_at_a2: Vec<F> = (0..n_polynomials)
-        .map(|i| inner_product(&eq_a2, &polynomials[i]))
-        .collect();
-
-    transcript.write_field_vec(&evals_at_a2);
-
-    let mut batched_basefold = batched_basefold;
-    batched_basefold.setup_sumcheck(evals_at_a2.clone(), polynomials, eq_a2.clone());
-    batched_basefold.prove(transcript)?;
-
-    Ok((a2.to_vec(), evals_at_a2))
-}
-
-/// This is a bit of a round-about way to accomplish remark 3.3 of https://eprint.iacr.org/2022/1355.pdf 
-/// without a homomorphic commitment scheme using the batched fri technique from https://eprint.iacr.org/2023/1071.pdf
-/// because each of the polynomials are opened at the same point, we use a sumcheck to batch their openings
-/// then we run fri on that aggregate linear combo, relating it to the original unaggrated mles.
-/// 
-/// The verifier will read the eval claims that have been written to the transcript and go on to prove them 
-/// following the sumcheck final claims are checked.
-pub fn prove_multi_open_sumcheck_eval_reductions_fri_binius<F, K, MT>(
-    multi_open_challenges: &[K],
-    packed_polynomials: Vec<Vec<K>>,
-    mut batched_fri_binius: BatchedFRIBinius<F, K, MT>,
-    transcript: &mut ProverTranscript<K>,
-) -> Result<(Vec<K>, Vec<K>), Error>
-where
-    F: Field,
-    K: Field + ExtensionField<F>,
-    MT: MerkleTree,
-{
-    let unpacked_polynomials: Vec<Vec<F>> = packed_polynomials.iter().map(|mle| unpack_mle::<F, K>(mle)).collect();
-    let lifted_polynomials: Vec<Vec<K>> = unpacked_polynomials.iter().map(|poly| lift_unpacked_mle_coeffs::<F, K>(poly)).collect();
-
-    let n_polynomials = lifted_polynomials.len();
-    let log_n_polynomials = n_polynomials.ilog2() as usize;
-
-    // reverse because we pushed challenges in rev order
-    let mut point = multi_open_challenges.to_vec();
-    point.reverse();
-
-    let (_, a2) = point.split_at(log_n_polynomials);
-    let eq_a2 = tensor_expand(a2); 
-
-    // Evaluate using base field mles
-    let evals_at_a2: Vec<K> = (0..n_polynomials)
-        .map(|i| inner_product(&eq_a2, &lifted_polynomials[i]))
-        .collect();
-
-    transcript.write_field_vec(&evals_at_a2);
-
-    // setup batched fri binius proof
-    batched_fri_binius.set_eval_claims(evals_at_a2.clone());
-    batched_fri_binius.set_eval_point(a2.to_vec());
-    batched_fri_binius.set_mles(packed_polynomials);
-
-    batched_fri_binius.prove(transcript)?;
-
-    Ok((a2.to_vec(), evals_at_a2))
-}
-
-pub fn verify_hyperplonk_multi_open_basefold<F: Field, K: Field + ExtensionField<F>, MT: MerkleTree>(
-    eval_claims: &Vec<K>,
-    eval_points: &Vec<Vec<K>>,
-    n_polys: usize, 
-    log_n: usize,
-    inv_log_rate: usize,
-    num_fri_queries: usize,
-    target_oracle_skip_arity: usize,
-    encoding_scheme: &RandomFoldableCode<K>,
-    transcript: &mut VerifierTranscript<K>
-) {
-    let log_n_polys = n_polys.ilog2() as usize;
-
-    let eq_eval_points: Vec<Vec<K>> = 
-        eval_points.iter().map(|eval_point| tensor_expand(eval_point)).collect();
-
-    // read batched basefold aggregated commitments
-    let (unaggregated_poly_commitments, aggregate_commitment, lambda_powers) = 
-        BatchedBasefold::<'_, K, MT>::read_aggregate_commitment(n_polys, transcript).unwrap();
-
-    // verify multi openings
-    let (claimed_evals_at_a2, _, a2) = 
-        HyperPlonkMultiOpenBasefold::<'_, F, K, MT, BatchedBasefold<'_, K, MT>>::verify_sumcheck(
-            &eval_claims, &eq_eval_points, log_n, log_n_polys, transcript
-        ).unwrap();
-
-    // verify batched basefold openings
-    let (fri_final_oracle, sumcheck_final_claim, basefold_challenges) = verify_batched_basefold_non_interactive_proof(
-        &unaggregated_poly_commitments,
-        aggregate_commitment,
-        lambda_powers,
-        claimed_evals_at_a2,
-        log_n,
-        inv_log_rate,
-        n_polys,
-        num_fri_queries,
-        target_oracle_skip_arity,
-        &encoding_scheme,
-        transcript,
-    ).unwrap();   
-
-    // fri folds high to low atm so we need to reverse the challenges
-    let mut rev_basefold_challenges: Vec<K> = basefold_challenges.to_vec();
-    rev_basefold_challenges.reverse();
-
-    let eq_at_r = eq_r_eval(&a2, &rev_basefold_challenges);
-
-    check_fri_sumcheck_consistency(fri_final_oracle, sumcheck_final_claim, eq_at_r);
-}
-
-pub fn verify_hyperplonk_multi_open_fri_binius<F, K, MT>(
-    eval_claims: &Vec<K>,
-    eval_points: &Vec<Vec<K>>,
-    n_polys: usize, 
-    log_n: usize,
-    inv_log_rate: usize,
-    num_fri_queries: usize,
-    target_oracle_skip_arity: usize,
-    encoding_scheme: &RandomFoldableCode<K>,
-    transcript: &mut VerifierTranscript<K>
-)
-where
-    F: Field,
-    K: ExtensionField<F>,
-    MT: MerkleTree,
-{
-    let log_n_polys = n_polys.ilog2() as usize;
-
-    let eq_eval_points: Vec<Vec<K>> = 
-        eval_points.iter().map(|eval_point| tensor_expand(eval_point)).collect();
-
-    // read batched basefold aggregated commitments
-    let (unaggregated_poly_commitments, aggregate_commitment, lambda_powers) = 
-        BatchedFRIBinius::<'_, F, K, MT>::read_aggregate_commitment(n_polys, transcript).unwrap();
-
-    // verify multi openings
-    let (claimed_evals_at_a2, _, a2) = HyperPlonkMultiOpenFRIBinius::<'_, F, K, MT, BatchedFRIBinius<'_, F, K, MT>>::verify_sumcheck(
-        &eval_claims, &eq_eval_points, log_n, log_n_polys, transcript
-    ).unwrap();
-
-    let (verified_eval_claim, verified_eval_point) = 
-        verify_batched_fri_binius_non_interactive::<F, K, MT>(
-            &unaggregated_poly_commitments, aggregate_commitment, lambda_powers,
-            transcript, &encoding_scheme, inv_log_rate, target_oracle_skip_arity, num_fri_queries
-        ).unwrap();
-
-    // verify eval claims and point from the reduction proof
-    for (i, eval_claim) in verified_eval_claim.iter().enumerate() {
-        assert_eq!(*eval_claim, claimed_evals_at_a2[i]);
-    }
-    assert_eq!(verified_eval_point, a2);
 }
 
 #[cfg(test)]
@@ -585,13 +580,13 @@ mod tests {
         let (_, multi_open_challenges) = hyperplonk_multi_open.prove_sumcheck(&mut transcript).unwrap();
 
         // prove sumcheck eval reduction
-        prove_multi_open_sumcheck_eval_reductions_basefold(
-            &multi_open_challenges, polynomials, batched_pcs, &mut transcript,
+        HyperPlonkMultiOpenBasefold::prove_sumcheck_reduction_openings(
+            multi_open_challenges, polynomials, batched_pcs, &mut transcript,
         ).unwrap();
 
         let mut verifier_transcript = transcript.to_verifier();
 
-        verify_hyperplonk_multi_open_basefold::<F, K, MT>(
+        HyperPlonkMultiOpenBasefold::<'_, F, K, MT, BatchedBasefold<'_, K, MT>>::verify_sumcheck_reduction_openings(
             &eval_claims,
             &eval_points, 
             NUM_POLYNOMIALS, 
@@ -601,7 +596,7 @@ mod tests {
             DEFAULT_ORACLE_SKIP,
             &encoding_scheme, 
             &mut verifier_transcript,
-        );
+        ).unwrap();
     }
 
     fn run_multi_open_fri_binius_non_interactive(valid_proof: bool) {
@@ -643,8 +638,8 @@ mod tests {
         let (_, multi_open_challenges) = hyperplonk_multi_open.prove_sumcheck(&mut transcript).unwrap();
 
         // prove sumcheck eval reduction
-        prove_multi_open_sumcheck_eval_reductions_fri_binius(
-            &multi_open_challenges,
+        HyperPlonkMultiOpenFRIBinius::prove_sumcheck_reduction_openings(
+            multi_open_challenges,
             packed_polynomials,
             batched_pcs,
             &mut transcript,
@@ -652,7 +647,7 @@ mod tests {
 
         let mut verifier_transcript = transcript.to_verifier();
 
-        verify_hyperplonk_multi_open_fri_binius::<F, K, MT>(
+        HyperPlonkMultiOpenFRIBinius::<'_, F, K, MT, BatchedFRIBinius<'_, F, K, MT>>::verify_sumcheck_reduction_openings(
             &lifted_eval_claims,
             &lifted_eval_points, 
             NUM_POLYNOMIALS, 
@@ -662,7 +657,7 @@ mod tests {
             DEFAULT_ORACLE_SKIP,
             &encoding_scheme, 
             &mut verifier_transcript,
-        );
+        ).unwrap();
     }
 
     #[test]
