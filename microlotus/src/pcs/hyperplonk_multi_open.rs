@@ -1,15 +1,30 @@
 use crate::{
     field::field::Field,
     core::{utils::{tensor_expand, inner_product, Error}, transcript::{ProverTranscript, VerifierTranscript}},
+    iopp::merkle_tree::MerkleTree, pcs::pcs::BatchedPCSProver,
     sumcheck::{
         sumcheck::{SumcheckProver, FoldDirection, check_round_msg_consistency_quadratic}, 
         bivariate_mlecheck::BivariateMLECheckProver
-    },
-    iopp::merkle_tree::MerkleTree, pcs::pcs::BatchedPCSProver,
+    }, 
+    pcs::batched_basefold::BatchedBasefold,
 };
 use std::marker::PhantomData;
 
-// algorithm 4: https://eprint.iacr.org/2022/1355.pdf
+/// Multi-open routine from Hyperplonk, described in:
+/// algorithm 4: https://eprint.iacr.org/2022/1355.pdf
+/// 
+/// Enables multiple, potentially distinct mles to be opened at multiple
+/// potentially distinct evaluation points. At a high leve, we represent
+/// each mle eval as a constaint, and prove a zerocheck that each constraint
+/// is satisfied. 
+/// 
+/// The protocol flow assumes that a batched basefold commitment has already been
+/// made to each polynomial and exists within the transcript. Then, calling new()
+/// will set up the multi-open constraint mles and zerocheck. Calling prove() will
+/// then run the sumcheck and return the challenges. After this, the prover should 
+/// call one of the provided prove_openings_ functions to prove the individual openings
+/// from the suffix of multi-open zerocheck challenges. That is, commitment and openings
+/// must be sandwhiched between the multi-open sumcheck. The verify pattern is the same.
 pub struct HyperPlonkMultiOpen<'a, F, MT, BatchedPCS> 
 where 
     F: Field,
@@ -28,6 +43,8 @@ where
     MT: MerkleTree,
     BatchedPCS: BatchedPCSProver<'a, F, MT>,
 {
+    /// Sets up the multi-open constraint mles and zerocheck. Uses batched fri
+    /// (witin batched basefold) to commit and open each polynomial at its point.
     /// Assumes the transcript already contains commitments to each polynomial
     pub fn new(
         polynomials: &Vec<Vec<F>>,
@@ -205,6 +222,40 @@ where
     }
 }
 
+/// This is a bit of a round-about way to accomplish remark 3.3 of https://eprint.iacr.org/2022/1355.pdf 
+/// without a homomorphic commitment scheme using the batched fri technique from https://eprint.iacr.org/2023/1071.pdf
+/// because each of the polynomials are opened at the same point, we use a sumcheck to batch their openings
+/// then we run fri on that aggregate linear combo, relating it to the original unaggrated mles.
+fn prove_multi_open_sumcheck_eval_reductions<F: Field, MT: MerkleTree>(
+    multi_open_challenges: &Vec<F>, 
+    polynomials: Vec<Vec<F>>, 
+    batched_pcs: BatchedBasefold<F, MT>,
+    transcript: &mut ProverTranscript<F>
+) -> Result<(Vec<F>, Vec<F>), Error> 
+{
+    let n_polynomials = polynomials.len();
+    let log_n_polynomials = n_polynomials.ilog2() as usize;
+
+    // reverse because we pushed challenges in rev order
+    let mut point = multi_open_challenges.clone();
+    point.reverse();
+
+    let (_, a2) = point.split_at(log_n_polynomials);
+    let eq_a2 = tensor_expand(a2);
+
+    let evals_at_a2: Vec<F> = (0..n_polynomials)
+        .map(|i| inner_product(&eq_a2, &polynomials[i]))
+        .collect();
+
+    transcript.write_field_vec(&evals_at_a2);
+
+    let mut batched_pcs = batched_pcs;
+    batched_pcs.setup_sumcheck(evals_at_a2.clone(), polynomials, eq_a2.clone());
+    batched_pcs.prove(transcript)?;
+
+    Ok((a2.to_vec(), evals_at_a2))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -252,7 +303,7 @@ mod tests {
     }
 
     #[test]
-    fn test_multi_open_non_interactive() {
+    fn test_multi_open_basefold_non_interactive() {
         let mut rng = StdRng::seed_from_u64(0u64);
 
         let (polynomials, eval_points, eq_eval_points, eval_claims) = setup_inputs(&mut rng);
@@ -271,34 +322,16 @@ mod tests {
 
         // setup multi open prover
         let hyperplonk_multi_open = HyperPlonkMultiOpen::<K, MT, BatchedBasefold<K, MT>>::new(
-            &polynomials,
-            &eval_points,
-            &eval_claims,
-            fold_direction,
-            &mut transcript,
+            &polynomials, &eval_points, &eval_claims, fold_direction, &mut transcript,
         );
 
-        // prove multi open
+        // prove multi open sumcheck
         let (_, multi_open_challenges) = hyperplonk_multi_open.prove(&mut transcript).unwrap();
 
-        // This is a bit of a round-about way to accomplish remark 3.3 of https://eprint.iacr.org/2022/1355.pdf 
-        // without a homomorphic commitment scheme using the batched fri technique from https://eprint.iacr.org/2023/1071.pdf
-        // because each of the polynomials are opened at the same point, we use a sumcheck to batch their openings
-        // then we run fri on that aggregate linear combo, relating it to the original unaggrated mles.
-        let mut point = multi_open_challenges.clone();
-        point.reverse();
-
-        let (_, a2) = point.split_at(LOG_NUM_POLYNOMIALS);
-        let eq_a2 = tensor_expand(a2);
-
-        let evals_at_a2: Vec<K> = (0..NUM_POLYNOMIALS)
-            .map(|i| inner_product(&eq_a2, &polynomials[i]))
-            .collect();
-
-        transcript.write_field_vec(&evals_at_a2);
-
-        batched_pcs.setup_sumcheck(evals_at_a2.clone(), polynomials, eq_a2.clone());
-        batched_pcs.prove(&mut transcript).unwrap();
+        // prove sumcheck eval reduction
+        let (a2, evals_at_a2) = prove_multi_open_sumcheck_eval_reductions(
+            &multi_open_challenges, polynomials, batched_pcs, &mut transcript,
+        ).unwrap();
 
         let mut verifier_transcript = transcript.to_verifier();
 
@@ -308,7 +341,7 @@ mod tests {
                 NUM_POLYNOMIALS, &mut verifier_transcript).unwrap();
 
         // verify multi openings
-        HyperPlonkMultiOpen::<K, MT, BatchedBasefold<K, MT>>::verify(
+        let (final_claim, folding_challenges, claimed_evals_at_a2) = HyperPlonkMultiOpen::<K, MT, BatchedBasefold<K, MT>>::verify(
             &eval_claims, 
             &eq_eval_points, 
             LOG_N, 
@@ -321,7 +354,7 @@ mod tests {
             &unaggregated_poly_commitments,
             aggregate_commitment,
             lambda_powers,
-            evals_at_a2,
+            claimed_evals_at_a2,
             LOG_N,
             INV_LOG_RATE,
             NUM_POLYNOMIALS,
