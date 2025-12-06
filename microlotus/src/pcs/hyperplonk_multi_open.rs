@@ -53,8 +53,7 @@ where
         let mut eq_constructed = vec![F::ZERO; num_polynomials * n];
         for i in 0..num_polynomials {
             for b in 0..n {
-                let idx = b * num_polynomials + i; // low bits = i, high bits = b
-                g_i_b[idx] = polynomials[i][b] * eq_zerocheck_challenge[i];
+                g_i_b[b * num_polynomials + i] = polynomials[i][b] * eq_zerocheck_challenge[i];
                 eq_constructed[b * num_polynomials + i] = eq_eval_points[i][b];
             }
         }
