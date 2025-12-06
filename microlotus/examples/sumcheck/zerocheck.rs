@@ -73,9 +73,9 @@ fn main() {
         sum_zerocheck_composition
     );
 
-    let mut basefold_a_prover = Basefold::<'_, K, MT>::new(args.n_vars, args.inv_log_rate, args.num_fri_queries, DEFAULT_ORACLE_SKIP);
-    let mut basefold_b_prover = Basefold::<'_, K, MT>::new(args.n_vars, args.inv_log_rate, args.num_fri_queries, DEFAULT_ORACLE_SKIP);
-    let mut basefold_c_prover = Basefold::<'_, K, MT>::new(args.n_vars, args.inv_log_rate, args.num_fri_queries, DEFAULT_ORACLE_SKIP);
+    let mut basefold_a_prover = Basefold::<K, MT>::new(args.n_vars, args.inv_log_rate, args.num_fri_queries, DEFAULT_ORACLE_SKIP);
+    let mut basefold_b_prover = Basefold::<K, MT>::new(args.n_vars, args.inv_log_rate, args.num_fri_queries, DEFAULT_ORACLE_SKIP);
+    let mut basefold_c_prover = Basefold::<K, MT>::new(args.n_vars, args.inv_log_rate, args.num_fri_queries, DEFAULT_ORACLE_SKIP);
 
     let _span = tracing::debug_span!("commit").entered();
     basefold_a_prover.commit(&a_lifted, &encoding_scheme, &mut transcript).unwrap();    

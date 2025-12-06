@@ -16,10 +16,10 @@ pub trait FRIProver<F: Field, MT: MerkleTree> {
 
 /// FRI prover for polynomials over a field F
 #[derive(Clone, Debug)]
-pub struct FRI<'a, F: Field, MT: MerkleTree> {
+pub struct FRI<F: Field, MT: MerkleTree> {
     pub log_n: usize,
     pub inv_log_rate: usize,
-    pub encoding_scheme: &'a RandomFoldableCode<F>,
+    pub encoding_scheme: RandomFoldableCode<F>,
     pub round_codewords: Vec<Vec<F>>,
     pub merkle_trees: Vec<MT>,
     pub round: usize,
@@ -29,12 +29,12 @@ pub struct FRI<'a, F: Field, MT: MerkleTree> {
     pub arity_cursor: usize,
 }
 
-impl<'a, F: Field, MT: MerkleTree> FRI<'a, F, MT> {
+impl<F: Field, MT: MerkleTree> FRI<F, MT> {
     pub fn new(
         log_n: usize,  
         inv_log_rate: usize,  
         target_oracle_skip_arity: usize,
-        encoding_scheme: &'a RandomFoldableCode<F>
+        encoding_scheme: &RandomFoldableCode<F>
     ) -> Self {
         profile!("FRI::new");
 
@@ -50,7 +50,7 @@ impl<'a, F: Field, MT: MerkleTree> FRI<'a, F, MT> {
         Self {
             log_n,
             inv_log_rate,
-            encoding_scheme,
+            encoding_scheme: encoding_scheme.clone(),
             round_codewords: Vec::new(),
             merkle_trees: Vec::new(),
             round: 0,
@@ -83,7 +83,7 @@ pub fn commit_codeword<F: Field, MT: MerkleTree>(
     Ok(())
 }
 
-impl<'a, F: Field, MT: MerkleTree> FRIProver<F, MT> for FRI<'a, F, MT> 
+impl<'a, F: Field, MT: MerkleTree> FRIProver<F, MT> for FRI<F, MT> 
 {
     fn commit(&mut self, polynomial: &[F], transcript: &mut ProverTranscript<F>) -> Result<(), Error> {
         profile!("FRI::commit");
@@ -187,7 +187,7 @@ impl<'a, F: Field, MT: MerkleTree> FRIProver<F, MT> for FRI<'a, F, MT>
                     round_idx,
                     self.log_n,
                     self.encoding_scheme.log_rate,
-                    self.encoding_scheme,
+                    &self.encoding_scheme,
                     challenges_i,
                 );
 

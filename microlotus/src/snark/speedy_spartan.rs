@@ -10,18 +10,18 @@ use crate::{
 
 /// SpeedySpartan SNARK prover trait
 #[allow(non_snake_case)]
-pub trait SpeedySpartanProver<'a, F, K, MT, PCS, BatchedPCS> 
+pub trait SpeedySpartanProver<F, K, MT, PCS, BatchedPCS> 
 where 
     F: Field,
     K: ExtensionField<F> + Field,
     MT: MerkleTree,
-    PCS: PCSProver<'a, K, MT>,
-    BatchedPCS: BatchedPCSProver<'a, K, MT>,
+    PCS: PCSProver<K, MT>,
+    BatchedPCS: BatchedPCSProver<K, MT>,
 {
     fn commit(
         witness: Vec<K>,
         inv_log_rate: usize,
-        random_foldable_code: &'a RandomFoldableCode<K>,
+        random_foldable_code: &RandomFoldableCode<K>,
         transcript: &mut ProverTranscript<K>,
         num_fri_queries: usize,
         target_oracle_skip_arity: usize,
@@ -35,15 +35,26 @@ where
         transcript: &mut ProverTranscript<K>,
     ) -> Result<(), Error>;
 
-    fn prove_batched_openings( 
+    // Returns the verified opening if successful, otherwise returns an error
+    fn verify_opening(
+        eval_point: &Vec<K>,
+        log_n: usize,
+        num_fri_queries: usize,
+        target_oracle_skip_arity: usize,
+        encoding_scheme: &RandomFoldableCode<K>,
+        transcript: &mut VerifierTranscript<K>,
+        commitment: KeccakDigest
+    ) -> Result<K, Error>;
+
+    fn prove_multi_opening( 
         eval_claims: Vec<K>,
         mles: Vec<Vec<K>>, 
-        eval_point: &Vec<K>,
-        pcs_prover: BatchedPCS,
+        eval_points: Vec<Vec<K>>,
+        batched_pcs_prover: BatchedPCS,
         transcript: &mut ProverTranscript<K>,
     ) -> Result<(), Error>;
 
-    fn verify_batched_opening(
+    fn verify_multi_opening(
         eval_point: &Vec<K>,
         log_n: usize,
         num_polynomials: usize,
@@ -56,17 +67,6 @@ where
         target_oracle_skip_arity: usize,
         lambda_powers: Vec<K>,
     ) -> Result<Vec<K>, Error>;
-
-    // Returns the verified opening if successful, otherwise returns an error
-    fn verify_opening(
-        eval_point: &Vec<K>,
-        log_n: usize,
-        num_fri_queries: usize,
-        target_oracle_skip_arity: usize,
-        encoding_scheme: &RandomFoldableCode<K>,
-        transcript: &mut VerifierTranscript<K>,
-        commitment: KeccakDigest
-    ) -> Result<K, Error>;
 
     fn zerocheck_round_message(z_A: &[K], z_B: &[K], z_C: &[K], q_m: &[K], eq_tau: &[K]) -> Vec<K> {
         profile!("SpeedySpartanProver::zerocheck_round_message");
@@ -112,7 +112,7 @@ where
     }
 
     fn prove(
-        c: PreprocessedCircuit<'a, F, K, MT, PCS, BatchedPCS>,
+        c: PreprocessedCircuit<F, K, MT, PCS, BatchedPCS>,
         witness: &Vec<K>,
         pcs_witness: PCS,
     ) -> Result<VerifierTranscript<K>, Error> {
@@ -185,26 +185,30 @@ where
         }
 
         // note: the openings are written to the transcript within the opening proof
-        let mut batched_pcs_provers = c.batched_pcs_provers;
-        for i in 0..d {
-            
-            let eval_claims = vec![addr_A_openings[i], addr_B_openings[i], addr_C_openings[i]];
-            let mles = vec![c.addr_A_d[i].clone(), c.addr_B_d[i].clone(), c.addr_C_d[i].clone()];
+        let mut batched_pcs_prover = c.batched_pcs_prover;
 
-            Self::prove_batched_openings(
-                eval_claims,
-                mles,
-                &addr_M_eval_points[i], 
-                batched_pcs_provers.remove(0),
-                &mut transcript
-            )?;
+        let mut eval_claims = Vec::with_capacity(d);
+        let mut eval_points = Vec::with_capacity(d);
+        let mut mles = Vec::with_capacity(d);
+        for i in 0..d {
+            eval_points.extend(vec![addr_M_eval_points[i].clone(), addr_M_eval_points[i].clone(), addr_M_eval_points[i].clone()]);
+            eval_claims.extend(vec![addr_A_openings[i], addr_B_openings[i], addr_C_openings[i]]);
+            mles.extend(vec![c.addr_A_d[i].clone(), c.addr_B_d[i].clone(), c.addr_C_d[i].clone()]);
         }
+
+        Self::prove_multi_opening(
+            eval_claims,
+            mles,
+            eval_points, 
+            batched_pcs_prover,
+            &mut transcript
+        )?;
 
         Ok(transcript.to_verifier())
     }
 
     fn verify(
-        circuit: PreprocessedCircuit<'a, F, K, MT, PCS, BatchedPCS>,
+        circuit: PreprocessedCircuit<F, K, MT, PCS, BatchedPCS>,
         transcript: &mut VerifierTranscript<K>,
         num_fri_queries: usize,
         target_oracle_skip_arity: usize,
@@ -284,7 +288,7 @@ where
         let log_n = addr_M_eval_points[0].len();
         let mut addr_M_openings = Vec::with_capacity(d);
         for i in 0..d {
-            addr_M_openings.push(Self::verify_batched_opening(
+            addr_M_openings.push(Self::verify_multi_opening(
                 &addr_M_eval_points[i],
                 log_n,
                 num_addr_polys,

@@ -4,36 +4,38 @@ use crate::{
     iopp::{merkle_tree::{MerkleTree, KeccakDigest}, random_foldable_code::RandomFoldableCode},
     pcs::{
         basefold::{check_fri_sumcheck_consistency, Basefold, verify_basefold_non_interactive_proof}, 
-        batched_basefold::verify_batched_basefold_non_interactive_proof,
-        pcs::{PCSProver, BatchedPCSProver}
+        batched_basefold::{verify_batched_basefold_non_interactive_proof, BatchedBasefold},
+        pcs::{PCSProver, BatchedPCSProver},
+        hyperplonk_multi_open::{HyperPlonkMultiOpenBasefold, HyperPlonkMultiOpen}
     },
     snark::speedy_spartan::SpeedySpartanProver,
+    sumcheck::sumcheck::FoldDirection,
     profile,
 };
 use std::marker::PhantomData;
 
 #[allow(non_snake_case)]
 #[derive(Clone)]
-pub struct SpeedySpartanBasefold<'a, F, K, MT, PCS, BatchedPCS>
+pub struct SpeedySpartanBasefold<F, K, MT, PCS, BatchedPCS>
 where   
     F: Field,
     K: ExtensionField<F> + Field,
     MT: MerkleTree,
-    PCS: PCSProver<'a, K, MT>,
-    BatchedPCS: BatchedPCSProver<'a, K, MT>,
+    PCS: PCSProver<K, MT>,
+    BatchedPCS: BatchedPCSProver<K, MT>,
 {
-    pub basefold_witness: Basefold<'a, K, MT>,
+    pub basefold_witness: Basefold<K, MT>,
     _phantom: PhantomData<(PCS, BatchedPCS, F)>,
 }
 
 #[allow(non_snake_case)]
-impl<'a, F, K, MT, PCS, BatchedPCS> SpeedySpartanProver<'a, F, K, MT, PCS, BatchedPCS> for SpeedySpartanBasefold<'a, F, K, MT, PCS, BatchedPCS> 
+impl<F, K, MT, PCS, BatchedPCS> SpeedySpartanProver<F, K, MT, PCS, BatchedPCS> for SpeedySpartanBasefold<F, K, MT, PCS, BatchedPCS> 
 where 
     F: Field,
     K: ExtensionField<F> + Field,
     MT: MerkleTree,
-    PCS: PCSProver<'a, K, MT>,
-    BatchedPCS: BatchedPCSProver<'a, K, MT>,
+    PCS: PCSProver<K, MT>,
+    BatchedPCS: BatchedPCSProver<K, MT>,
 {
     /// Makes a FRI commitment to the witness. Commitments to the circuit 
     /// polynomials are handled during the preprocessing phase.
@@ -41,7 +43,7 @@ where
     fn commit(
         witness: Vec<K>,
         inv_log_rate: usize,
-        random_foldable_code: &'a RandomFoldableCode<K>,
+        random_foldable_code: &RandomFoldableCode<K>,
         transcript: &mut ProverTranscript<K>,
         num_fri_queries: usize,
         target_oracle_skip_arity: usize,
@@ -49,7 +51,7 @@ where
         profile!("SpeedySpartanBasefold::commit");
 
         // commit to witness - single commitment only
-        let mut basefold_witness = Basefold::<'_, K, MT>::new(
+        let mut basefold_witness = Basefold::<K, MT>::new(
             witness.len().ilog2() as usize, inv_log_rate, num_fri_queries, target_oracle_skip_arity);
 
         basefold_witness.commit(&witness, &random_foldable_code, transcript).unwrap();
@@ -79,22 +81,41 @@ where
         Ok(())
     }
 
-    fn prove_batched_openings( 
+    fn prove_multi_opening( 
         eval_claims: Vec<K>,
         mles: Vec<Vec<K>>, 
-        eval_point: &Vec<K>,
-        pcs_prover: BatchedPCS,
-        transcript: &mut ProverTranscript<K>,
+        eval_points: Vec<Vec<K>>,
+        batched_pcs_prover: BatchedPCS,
+        mut transcript: &mut ProverTranscript<K>,
     ) -> Result<(), Error> {
 
-        let mut pcs_prover = pcs_prover;
+        // let mut pcs_prover = pcs_prover;
 
-        // set eval claim internally in pcs prover, write claim to transcript
-        let eq_eval_point = tensor_expand(eval_point);
-        pcs_prover.setup_sumcheck(eval_claims.clone(), mles, eq_eval_point);
-        transcript.write_field_vec(&eval_claims);
+        // // set eval claim internally in pcs prover, write claim to transcript
+        // let eq_eval_point = tensor_expand(eval_point);
+        // pcs_prover.setup_sumcheck(eval_claims.clone(), mles, eq_eval_point);
+        // transcript.write_field_vec(&eval_claims);
 
-        pcs_prover.prove(transcript)?;
+        // pcs_prover.prove(transcript)?;
+
+        let n_polynomials = mles.len();
+        let log_n = mles[0].len().ilog2() as usize;
+
+        let fold_direction = FoldDirection::HighToLow;
+
+        // setup multi open prover
+        let hyperplonk_multi_open = HyperPlonkMultiOpenBasefold::<F, K, MT, BatchedBasefold<K, MT>>::new(
+            &mles, &eval_points, &eval_claims, fold_direction, &mut transcript,
+        );
+
+        // prove multi open sumcheck
+        let (_, multi_open_challenges) = hyperplonk_multi_open.prove_sumcheck(&mut transcript).unwrap();
+
+
+        // prove sumcheck eval reduction
+        HyperPlonkMultiOpenBasefold::prove_sumcheck_reduction_openings(
+            multi_open_challenges, mles, batched_pcs_prover, transcript,
+        ).unwrap();
 
         Ok(())
     }
@@ -128,7 +149,7 @@ where
     }
 
     // Returns the verified opening if successful, otherwise returns an error
-    fn verify_batched_opening(
+    fn verify_multi_opening(
         eval_point: &Vec<K>,
         log_n: usize,
         num_polynomials: usize,

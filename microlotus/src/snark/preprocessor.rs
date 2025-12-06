@@ -20,16 +20,16 @@ use std::{marker::PhantomData, usize};
 /// Commitments made by the preprocessor are assumed to be correct for a given circuit.
 #[derive(Clone)]
 #[allow(non_snake_case)]
-pub struct PreprocessedCircuit<'a, F, K, MT, PCS, BatchedPCS>
+pub struct PreprocessedCircuit<F, K, MT, PCS, BatchedPCS>
 where
     F: Field,
     K: ExtensionField<F> + Field,
     MT: MerkleTree,
-    PCS: PCSProver<'a, K, MT>,
-    BatchedPCS: BatchedPCSProver<'a, K, MT>,
+    PCS: PCSProver<K, MT>,
+    BatchedPCS: BatchedPCSProver<K, MT>,
 {
     pub transcript: ProverTranscript<K>,
-    pub batched_pcs_provers: Vec<BatchedPCS>,
+    pub batched_pcs_prover: BatchedPCS,
 
     pub addr_A_d: Vec<Vec<K>>,
     pub addr_B_d: Vec<Vec<K>>,
@@ -43,7 +43,7 @@ where
     pub m: usize,
     pub n: usize,
     pub d: usize,
-    _phantom: PhantomData<&'a (F, PCS, MT)>,
+    _phantom: PhantomData<(F, PCS, MT)>,
 }
 
 /// Makes commitments to the the arithmetized circuit polynomials. Returns a prover
@@ -51,19 +51,19 @@ where
 /// generated the commitments. The prover recieves the transcript and pcs provers at the
 /// start of the online proof generation phase.
 #[allow(non_snake_case)]
-pub fn preprocess_circuit_basefold<'a, F, K, MT, PCS>(
+pub fn preprocess_circuit_basefold<F, K, MT, PCS>(
     circuit: Circuit<F, K>,
     inv_log_rate: usize,
     num_fri_queries: usize,
     target_oracle_skip_arity: usize,
     d: usize,
-    encoding_scheme: &'a RandomFoldableCode<K>
-) -> Result<PreprocessedCircuit<'a, F, K, MT, Basefold<'a, K, MT>, BatchedBasefold<'a, K, MT>>, Error> 
+    encoding_scheme: &RandomFoldableCode<K>
+) -> Result<PreprocessedCircuit<F, K, MT, Basefold<K, MT>, BatchedBasefold<K, MT>>, Error> 
 where
     F: Field,
     K: ExtensionField<F> + Field,
     MT: MerkleTree,
-    PCS: PCSProver<'a, K, MT>,
+    PCS: PCSProver<K, MT>,
 {
     let mut transcript = ProverTranscript::<K>::new(0u64);
 
@@ -85,25 +85,40 @@ where
     let addr_B_d: Vec<Vec<K>> = (0..d).map(|i| lift_unpacked_mle_coeffs(&flatten_matrix(&B_d[i]))).collect::<Vec<Vec<K>>>();
     let addr_C_d: Vec<Vec<K>> = (0..d).map(|i| lift_unpacked_mle_coeffs(&flatten_matrix(&C_d[i]))).collect::<Vec<Vec<K>>>();
 
-    let mut batched_pcs_provers = Vec::with_capacity(d);
-    for i in 0..d {
-        let mut batched_basefold_prover = BatchedBasefold::<'_, K, MT>::new(
-            addr_A_d[0].len().ilog2() as usize, 
-            inv_log_rate, 
-            num_fri_queries, 
-            target_oracle_skip_arity
+    // let mut batched_pcs_provers = Vec::with_capacity(d);
+    // for i in 0..d {
+    //     let mut batched_basefold_prover = BatchedBasefold::<'_, K, MT>::new(
+    //         addr_A_d[0].len().ilog2() as usize, 
+    //         inv_log_rate, 
+    //         num_fri_queries, 
+    //         target_oracle_skip_arity
+    //     );
+
+    //     let mles = vec![addr_A_d[i].clone(), addr_B_d[i].clone(), addr_C_d[i].clone()];
+
+    //     batched_basefold_prover.commit(&mles, &encoding_scheme, &mut transcript).unwrap();
+
+    //     batched_pcs_provers.push(batched_basefold_prover);
+    // }
+
+    let mut batched_pcs_prover = BatchedBasefold::<K, MT>::new(
+        addr_A_d[0].len().ilog2() as usize, 
+        inv_log_rate, 
+        num_fri_queries, 
+        target_oracle_skip_arity
         );
 
-        let mles = vec![addr_A_d[i].clone(), addr_B_d[i].clone(), addr_C_d[i].clone()];
-
-        batched_basefold_prover.commit(&mles, &encoding_scheme, &mut transcript).unwrap();
-
-        batched_pcs_provers.push(batched_basefold_prover);
+    let mut mles = Vec::with_capacity(d);
+    for i in 0..d {
+        mles.extend(vec![addr_A_d[i].clone(), addr_B_d[i].clone(), addr_C_d[i].clone()]);
     }
+
+    batched_pcs_prover.commit(&mles, &encoding_scheme, &mut transcript).unwrap();
+
 
     Ok(PreprocessedCircuit { 
         transcript, 
-        batched_pcs_provers,
+        batched_pcs_prover,
         addr_A_d, addr_B_d, addr_C_d,
         q_m: q_m_lifted,
         raw_addresses_A: circuit.raw_addresses_A,
@@ -121,19 +136,19 @@ where
 /// 
 /// The arithmetized circuit polynomails are in unpacked lifted representation.
 #[allow(non_snake_case)]
-pub fn preprocess_circuit_fri_binius<'a, F, K, MT, PCS>(
+pub fn preprocess_circuit_fri_binius<F, K, MT, PCS>(
     circuit: Circuit<F, K>,
     inv_log_rate: usize,
     num_fri_queries: usize,
     target_oracle_skip_arity: usize,
     d: usize,
-    encoding_scheme: &'a RandomFoldableCode<K>
-) -> Result<PreprocessedCircuit<'a, F, K, MT, FRIBinius<'a, F, K, MT>, BatchedFRIBinius<'a, F, K, MT>>, Error> 
+    encoding_scheme: &RandomFoldableCode<K>
+) -> Result<PreprocessedCircuit<F, K, MT, FRIBinius<F, K, MT>, BatchedFRIBinius<F, K, MT>>, Error> 
 where
     F: Field,
     K: ExtensionField<F> + Field,
     MT: MerkleTree,
-    PCS: PCSProver<'a, K, MT>,
+    PCS: PCSProver<K, MT>,
 {
     let mut transcript = ProverTranscript::<K>::new(0u64);
 
@@ -164,21 +179,20 @@ where
 
     // for each matrix M, commit to each of the d addr_M_i polynomials
     let unpacked_log_n = addr_A_d[0].len().ilog2() as usize;
-    let mut batched_pcs_provers = Vec::with_capacity(d);
+
+    let mut batched_pcs_prover = BatchedFRIBinius::<F, K, MT>::new(
+        unpacked_log_n, inv_log_rate, num_fri_queries, target_oracle_skip_arity);
+
+    let mut packed_mles = Vec::with_capacity(d);
     for i in 0..d {
-        let mut batched_basefold_prover = BatchedFRIBinius::<'_, F, K, MT>::new(
-            unpacked_log_n, inv_log_rate, num_fri_queries, target_oracle_skip_arity);
-
-        let packed_mles = vec![packed_addr_A_d[i].clone(), packed_addr_B_d[i].clone(), packed_addr_C_d[i].clone()];
-
-        batched_basefold_prover.commit(&packed_mles, &encoding_scheme, &mut transcript).unwrap();
-
-        batched_pcs_provers.push(batched_basefold_prover);
+        packed_mles.extend(vec![packed_addr_A_d[i].clone(), packed_addr_B_d[i].clone(), packed_addr_C_d[i].clone()]);
     }
+
+    batched_pcs_prover.commit(&packed_mles, &encoding_scheme, &mut transcript).unwrap();
 
     Ok(PreprocessedCircuit { 
         transcript, 
-        batched_pcs_provers,
+        batched_pcs_prover,
         addr_A_d: lift_subfield_matrix_elements(&addr_A_d),
         addr_B_d: lift_subfield_matrix_elements(&addr_B_d),
         addr_C_d: lift_subfield_matrix_elements(&addr_C_d),

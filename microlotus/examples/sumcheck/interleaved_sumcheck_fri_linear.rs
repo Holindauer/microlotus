@@ -38,7 +38,7 @@ fn main() {
     let q = random_mle::<K>(&mut rng, args.n_vars);
     let p = random_mle::<K>(&mut rng, args.n_vars);
 
-    let claim = BatchedInterleavedSumcheckProver::<'_, F, K, MT>::sum_composition(&p, &q);
+    let claim = BatchedInterleavedSumcheckProver::<F, K, MT>::sum_composition(&p, &q);
 
     let mut prover_transcript = ProverTranscript::<K>::new(0);
 
@@ -49,7 +49,7 @@ fn main() {
 
     // commit
 	let _span = tracing::debug_span!("commit").entered();
-    let mut prover: BatchedInterleavedSumcheckProver<'_, F, K, MT> = BatchedInterleavedSumcheckProver::new(
+    let mut prover: BatchedInterleavedSumcheckProver<F, K, MT> = BatchedInterleavedSumcheckProver::new(
         q, 
         p, 
         claim,

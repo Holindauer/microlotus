@@ -54,7 +54,7 @@ fn main() {
 
     let mut transcript: ProverTranscript<L> = ProverTranscript::new(0u64);
 
-    let mut basefold_prover = Basefold::<'_, L, MerkleTreeKeccak>::new(
+    let mut basefold_prover = Basefold::<L, MerkleTreeKeccak>::new(
         args.log_n, args.inv_log_rate, args.num_fri_queries, DEFAULT_ORACLE_SKIP);
 
     // commit

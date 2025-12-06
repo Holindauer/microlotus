@@ -8,7 +8,7 @@ use crate::{
 use std::marker::PhantomData;
 
 #[derive(Clone, Debug)]
-pub struct FRIBinius<'a, F, K, MT>
+pub struct FRIBinius<F, K, MT>
 where
     F: Field,
     K: Field + ExtensionField<F>,
@@ -21,11 +21,11 @@ where
     inv_log_rate: usize,
     num_fri_queries: usize,
     target_oracle_skip_arity: usize,
-    basefold_prover: Option<Basefold<'a, K, MT>>,
+    basefold_prover: Option<Basefold<K, MT>>,
     _phantom: PhantomData<(F, K)>,
 }
 
-impl<'a, F, K, MT> FRIBinius<'a, F, K, MT>
+impl<F, K, MT> FRIBinius<F, K, MT>
 where
     F: Field,
     K: Field + ExtensionField<F>,
@@ -77,7 +77,7 @@ where
     }
 }
 
-impl<'a, F, K, MT> PCSProver<'a, K, MT> for FRIBinius<'a, F, K, MT>
+impl<F, K, MT> PCSProver<K, MT> for FRIBinius<F, K, MT>
 where
     F: Field,
     K: Field + ExtensionField<F>,
@@ -86,13 +86,13 @@ where
     fn commit(
         &mut self, 
         packed_mle: &Vec<K>, 
-        encoding_scheme: &'a RandomFoldableCode<K>, 
+        encoding_scheme: &RandomFoldableCode<K>, 
         transcript: &mut ProverTranscript<K>
     ) -> Result<(), Error> {
         let large_field_log_n = self.small_field_log_n - Self::KAPPA;
 
         // make commitment to packed mle
-        self.basefold_prover = Some(Basefold::<'a, K, MT>::new(
+        self.basefold_prover = Some(Basefold::<K, MT>::new(
             large_field_log_n, self.inv_log_rate, self.num_fri_queries, self.target_oracle_skip_arity));
             
         self.basefold_prover.as_mut().unwrap().commit(packed_mle, encoding_scheme, transcript)?;
@@ -311,7 +311,7 @@ mod tests {
             false => inner_product(&eval_point_tensor, &lifted_small_field_mle) + K::ONE,
         };
 
-        let mut pcs = FRIBinius::<'_, F, K, MT>::new(
+        let mut pcs = FRIBinius::<F, K, MT>::new(
             SMALL_FIELD_LOG_N, INV_LOG_RATE, NUM_FRI_QUERIES, target_oracle_skip_arity);
 
         // commit 

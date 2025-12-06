@@ -15,26 +15,26 @@ use std::marker::PhantomData;
 
 #[allow(non_snake_case)]
 #[derive(Clone)]
-pub struct SpeedySpartanFRIBinius<'a, F, K, MT, PCS, BatchedPCS>
+pub struct SpeedySpartanFRIBinius<F, K, MT, PCS, BatchedPCS>
 where   
     F: Field,
     K: ExtensionField<F> + Field,
     MT: MerkleTree,
-    PCS: PCSProver<'a, K, MT>,
-    BatchedPCS: BatchedPCSProver<'a, K, MT>,
+    PCS: PCSProver<K, MT>,
+    BatchedPCS: BatchedPCSProver<K, MT>,
 {
-    pub fri_binius_witness: FRIBinius<'a, F, K, MT>,
+    pub fri_binius_witness: FRIBinius<F, K, MT>,
     _phantom: PhantomData<(PCS, BatchedPCS, F)>,
 }
 
 #[allow(non_snake_case)]
-impl<'a, F, K, MT, PCS, BatchedPCS> SpeedySpartanProver<'a, F, K, MT, PCS, BatchedPCS> for SpeedySpartanFRIBinius<'a, F, K, MT, PCS, BatchedPCS> 
+impl<F, K, MT, PCS, BatchedPCS> SpeedySpartanProver<F, K, MT, PCS, BatchedPCS> for SpeedySpartanFRIBinius<F, K, MT, PCS, BatchedPCS> 
 where 
     F: Field,
     K: ExtensionField<F> + Field,
     MT: MerkleTree,
-    PCS: PCSProver<'a, K, MT>,
-    BatchedPCS: BatchedPCSProver<'a, K, MT>,
+    PCS: PCSProver<K, MT>,
+    BatchedPCS: BatchedPCSProver<K, MT>,
 {
     /// Makes a FRI commitment to the witness. Commitments to the circuit 
     /// polynomials are handled during the preprocessing phase.
@@ -42,7 +42,7 @@ where
     fn commit(
         packed_witness: Vec<K>,
         inv_log_rate: usize,
-        random_foldable_code: &'a RandomFoldableCode<K>,
+        random_foldable_code: &RandomFoldableCode<K>,
         transcript: &mut ProverTranscript<K>,
         num_fri_queries: usize,
         target_oracle_skip_arity: usize,
@@ -53,7 +53,7 @@ where
         let unpacked_log_n = packed_log_n + K::LOG_DEGREE;
 
         // commit to witness
-        let mut fri_binius_witness = FRIBinius::<'_, F, K, MT>::new(
+        let mut fri_binius_witness = FRIBinius::<F, K, MT>::new(
             unpacked_log_n, inv_log_rate, num_fri_queries, target_oracle_skip_arity);    
 
         fri_binius_witness.commit(&packed_witness, &random_foldable_code, transcript).unwrap();
@@ -89,33 +89,33 @@ where
         Ok(())
     }
 
-    fn prove_batched_openings( 
+    fn prove_multi_opening( 
         eval_claims: Vec<K>,
         mles: Vec<Vec<K>>, 
-        eval_point: &Vec<K>,
+        eval_point: Vec<Vec<K>>,
         pcs_prover: BatchedPCS,
         transcript: &mut ProverTranscript<K>,
     ) -> Result<(), Error> {
-        let mut pcs_prover = pcs_prover;
+        // let mut pcs_prover = pcs_prover;
 
-        let unpacked_mles: Vec<Vec<F>> = mles.iter().map(|mle| unlift_mle_coeffs(mle)).collect();
-        let packed_mles = unpacked_mles.iter().map(|unpacked_mle| pack_mle(unpacked_mle)).collect::<Vec<Vec<K>>>();
+        // let unpacked_mles: Vec<Vec<F>> = mles.iter().map(|mle| unlift_mle_coeffs(mle)).collect();
+        // let packed_mles = unpacked_mles.iter().map(|unpacked_mle| pack_mle(unpacked_mle)).collect::<Vec<Vec<K>>>();
 
-        // set eval claim internally in pcs prover
-        pcs_prover.set_eval_claims(eval_claims.clone());
-        pcs_prover.set_mles(packed_mles);
-        pcs_prover.set_eval_point(eval_point.clone());
+        // // set eval claim internally in pcs prover
+        // pcs_prover.set_eval_claims(eval_claims.clone());
+        // pcs_prover.set_mles(packed_mles);
+        // pcs_prover.set_eval_point(eval_point.clone());
 
-        // write claim to transcript
-        transcript.write_field_vec(&eval_claims);
+        // // write claim to transcript
+        // transcript.write_field_vec(&eval_claims);
 
-        // prove eval claim
-        pcs_prover.prove(transcript)?;
+        // // prove eval claim
+        // pcs_prover.prove(transcript)?;
         
         Ok(())
     }
 
-    fn verify_batched_opening(
+    fn verify_multi_opening(
         eval_point: &Vec<K>,
         log_n: usize,
         num_polynomials: usize,

@@ -15,18 +15,18 @@ use crate::{
 /// https://eprint.iacr.org/2024/1571.pdf
 /// https://eprint.iacr.org/2023/1071.pdf
 #[derive(Clone, Debug)]
-pub struct BatchedBasefold<'a, F: Field, MT: MerkleTree> {
+pub struct BatchedBasefold<F: Field, MT: MerkleTree> {
     log_n: usize,
     inv_log_rate: usize,
     num_fri_queries: usize,
     target_oracle_skip_arity: usize,
     eval_claim: Option<F>,
-    batched_fri: Option<BatchedFRI<'a, F, MT>>,
+    batched_fri: Option<BatchedFRI<F, MT>>,
     aggregate_sumcheck: Option<BivariateMLECheckProver<F>>,
     num_polynomials: Option<usize>,
 }
     
-impl<'a, F: Field, MT: MerkleTree> BatchedBasefold<'a, F, MT> {
+impl<F: Field, MT: MerkleTree> BatchedBasefold<F, MT> {
     pub fn new(
         log_n: usize, 
         inv_log_rate: usize, 
@@ -46,11 +46,11 @@ impl<'a, F: Field, MT: MerkleTree> BatchedBasefold<'a, F, MT> {
     }
 }
 
-impl<'a, F: Field, MT: MerkleTree> BatchedPCSProver<'a, F, MT> for BatchedBasefold<'a, F, MT> {
+impl<F: Field, MT: MerkleTree> BatchedPCSProver<F, MT> for BatchedBasefold<F, MT> {
     fn commit(
         &mut self,
         mles: &Vec<Vec<F>>,
-        encoding_scheme: &'a RandomFoldableCode<F>,
+        encoding_scheme: &RandomFoldableCode<F>,
         transcript: &mut ProverTranscript<F>,
     ) -> Result<(), Error> {
         profile!("Basefold::commit");
@@ -59,7 +59,7 @@ impl<'a, F: Field, MT: MerkleTree> BatchedPCSProver<'a, F, MT> for BatchedBasefo
             self.log_n,
             self.inv_log_rate,
             self.target_oracle_skip_arity,
-            encoding_scheme,
+            encoding_scheme.clone(),
         ));
         self.batched_fri.as_mut().unwrap().commit(mles, transcript)?;
         self.num_polynomials = Some(mles.len());
@@ -135,7 +135,7 @@ impl<'a, F: Field, MT: MerkleTree> BatchedPCSProver<'a, F, MT> for BatchedBasefo
     }
 }
 
-impl<'a, F: Field, MT: MerkleTree> BasefoldProver<F> for BatchedBasefold<'a, F, MT> {
+impl<F: Field, MT: MerkleTree> BasefoldProver<F> for BatchedBasefold<F, MT> {
 
     fn execute(&mut self) -> Result<Vec<F>, Error> {
         profile!("Basefold::execute");
@@ -285,7 +285,7 @@ mod tests {
         let encoding_scheme = RandomFoldableCode::new(INV_LOG_RATE, RFC_SEED);
         let mut transcript: ProverTranscript<F> = ProverTranscript::new(0u64);
 
-        let mut basefold_prover = BatchedBasefold::<'_, F, MT>::new(LOG_N, INV_LOG_RATE, NUM_FRI_QUERIES, DEFAULT_ORACLE_SKIP);
+        let mut basefold_prover = BatchedBasefold::<F, MT>::new(LOG_N, INV_LOG_RATE, NUM_FRI_QUERIES, DEFAULT_ORACLE_SKIP);
 
         BatchedPCSProver::commit(&mut basefold_prover, &mles, &encoding_scheme, &mut transcript).unwrap();
         
@@ -304,7 +304,7 @@ mod tests {
             unaggregated_poly_commitments,
             initial_aggregate_commitment,
             lambda_powers
-        ) = BatchedBasefold::<'_, F, MT>::read_aggregate_commitment(NUM_MLES, &mut verifier_transcript).unwrap();
+        ) = BatchedBasefold::<F, MT>::read_aggregate_commitment(NUM_MLES, &mut verifier_transcript).unwrap();
 
         let (fri_final_oracle, sumcheck_final_claim, basefold_challenges) = verify_batched_basefold_non_interactive_proof(
             &unaggregated_poly_commitments,

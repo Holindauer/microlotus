@@ -30,33 +30,33 @@ pub trait BatchedFRIProver<F: Field, MT: MerkleTree> {
 /// The batched prover owns a FRI instance for the aggregate poly. It handles the consistency
 /// check for the aggregation directly.
 #[derive(Clone, Debug)]
-pub struct BatchedFRI<'a, F: Field, MT: MerkleTree> {
+pub struct BatchedFRI<F: Field, MT: MerkleTree> {
     pub log_n: usize,
     pub inv_log_rate: usize,
-    pub encoding_scheme: &'a RandomFoldableCode<F>,
-    pub fri: FRI<'a, F, MT>,
+    pub encoding_scheme: RandomFoldableCode<F>,
+    pub fri: FRI<F, MT>,
     pub unaggregated_codewords: Vec<Vec<F>>,
     pub unaggregated_merkle_trees: Vec<MT>,
     pub lambda_powers: Option<Vec<F>>,
 }
 
-impl<'a, F: Field, MT: MerkleTree> BatchedFRI<'a, F, MT> {
+impl<'a, F: Field, MT: MerkleTree> BatchedFRI<F, MT> {
     /// If no oracle skipping arities are provided, it is assumed the default arity is 1 across rounds
     pub fn new(
         log_n: usize,  
         inv_log_rate: usize,  
         target_oracle_skip_arity: usize,
-        encoding_scheme: &'a RandomFoldableCode<F>
+        encoding_scheme: RandomFoldableCode<F>
     ) -> Self {
         profile!("BatchedFRI::new");
 
         // init fri instance for the aggregate polynomial
-        let fri = FRI::new(log_n, inv_log_rate, target_oracle_skip_arity, encoding_scheme);
+        let fri = FRI::new(log_n, inv_log_rate, target_oracle_skip_arity, &encoding_scheme);
 
         Self {
             log_n,
             inv_log_rate,
-            encoding_scheme,
+            encoding_scheme: encoding_scheme.clone(),
             fri,
             unaggregated_codewords: Vec::new(),
             unaggregated_merkle_trees: Vec::new(),
@@ -72,7 +72,7 @@ impl<'a, F: Field, MT: MerkleTree> BatchedFRI<'a, F, MT> {
     }
 }
 
-impl<'a, F: Field, MT: MerkleTree> BatchedFRIProver<F, MT> for BatchedFRI<'a, F, MT> 
+impl<'a, F: Field, MT: MerkleTree> BatchedFRIProver<F, MT> for BatchedFRI<F, MT> 
 {
     fn commit(&mut self, polynomials: &Vec<Vec<F>>, transcript: &mut ProverTranscript<F>) -> Result<(), Error> {
         profile!("BatchedFRI::commit");
@@ -159,7 +159,7 @@ impl<'a, F: Field, MT: MerkleTree> BatchedFRIProver<F, MT> for BatchedFRI<'a, F,
                     round_idx,
                     self.log_n,
                     self.encoding_scheme.log_rate,
-                    self.encoding_scheme,
+                    &self.encoding_scheme,
                     challenges_i,
                 );
 
@@ -356,7 +356,7 @@ mod tests {
 
         // setup protocol
         let encoding_scheme = RandomFoldableCode::new(inv_log_rate, RFC_SEED);
-        let mut fri = BatchedFRI::<F, MT>::new(log_n, inv_log_rate, target_oracle_skip_arity, &encoding_scheme);
+        let mut fri = BatchedFRI::<F, MT>::new(log_n, inv_log_rate, target_oracle_skip_arity, encoding_scheme);
         let mut transcript = ProverTranscript::new(0);
 
         // FRI commit phase
@@ -396,7 +396,7 @@ mod tests {
             fri.log_n,
             fri.inv_log_rate,
             &fri.fri.oracle_skipping_arities,
-            fri.encoding_scheme,
+            &fri.encoding_scheme,
             NUM_MLES,
             NUM_QUERIES,
         );
