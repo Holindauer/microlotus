@@ -128,15 +128,6 @@ impl<F: Field> HyperPlonkMultiOpen<F> {
             .map(|i| eq_zerocheck_challenge[i] * eval_claims[i])
             .fold(F::ZERO, |acc, x| acc + x);
 
-        // construct aggregate eq 
-        let mut eq_constructed = vec![F::ZERO; num_polynomials * n];
-        for i in 0..num_polynomials {
-            for b in 0..n {
-                // i=low bits, b=high bits
-                eq_constructed[b * num_polynomials + i] = eq_eval_points[i][b];
-            }
-        }
-
         // verify sumcheck
         let mut folding_challenges = Vec::with_capacity(log_n_aggregate_mle);
         let mut claim = s;
@@ -214,12 +205,15 @@ impl<F: Field> SumcheckProver<F> for HyperPlonkMultiOpen<F>
 /// 
 /// The verifier will read the eval claims that have been written to the transcript and go on to prove them 
 /// following the sumcheck final claims are checked.
-pub fn prove_multi_open_sumcheck_eval_reductions_basefold<F: Field, MT: MerkleTree>(
+pub fn prove_multi_open_sumcheck_eval_reductions_basefold<F, MT>(
     multi_open_challenges: &Vec<F>, 
     polynomials: Vec<Vec<F>>, 
     batched_basefold: BatchedBasefold<F, MT>,
     transcript: &mut ProverTranscript<F>
 ) -> Result<(Vec<F>, Vec<F>), Error> 
+where
+    F: Field,
+    MT: MerkleTree,
 {
     let n_polynomials = polynomials.len();
     let log_n_polynomials = n_polynomials.ilog2() as usize;
