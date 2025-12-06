@@ -416,11 +416,13 @@ mod tests {
         (polynomials, eval_points, eq_eval_points, eval_claims)
     }
 
-    #[test]
-    fn test_multi_open_basefold_non_interactive() {
+    fn run_multi_open_basefold_non_interactive(valid_proof: bool) {
         let mut rng = StdRng::seed_from_u64(0u64);
 
-        let (polynomials, eval_points, _, eval_claims) = setup_inputs(&mut rng);
+        let (polynomials, eval_points, _, mut eval_claims) = setup_inputs(&mut rng);
+
+        // if the claim is invalid, corrupt an eval claim
+        if !valid_proof { eval_claims[0] = eval_claims[0] + K::ONE; }
 
         // setup
         let mut transcript = ProverTranscript::<K>::new(0u64);
@@ -463,11 +465,24 @@ mod tests {
     }
 
     #[test]
-    fn test_multi_open_fri_binius_non_interactive() {
+    fn test_multi_open_basefold_non_interactive_valid() {
+        run_multi_open_basefold_non_interactive(true);
+    }
+
+    #[test]
+    #[should_panic]
+    fn test_multi_open_basefold_non_interactive_invalid() {
+        run_multi_open_basefold_non_interactive(false);
+    }
+
+    fn run_multi_open_fri_binius_non_interactive(valid_proof: bool) {
         let mut rng = StdRng::seed_from_u64(0u64);
 
         // over the base field
-        let (polynomials, eval_points, _, eval_claims) = setup_inputs::<F>(&mut rng);
+        let (polynomials, eval_points, _, mut eval_claims) = setup_inputs::<F>(&mut rng);
+
+        // if the claim is invalid, corrupt an eval claim
+        if !valid_proof { eval_claims[0] = eval_claims[0] + F::ONE; }
 
         let packed_polynomials: Vec<Vec<K>> = 
             (0..NUM_POLYNOMIALS).map(|i| pack_mle::<F, K>(&polynomials[i])).collect();
@@ -522,6 +537,18 @@ mod tests {
             &encoding_scheme, 
             &mut verifier_transcript,
         );
+    }
+
+
+    #[test]
+    fn test_multi_open_fri_binius_non_interactive_valid() {
+        run_multi_open_fri_binius_non_interactive(true);
+    }
+
+    #[test] 
+    #[should_panic]
+    fn test_multi_open_fri_binius_non_interactive_invalid() {
+        run_multi_open_fri_binius_non_interactive(false);
     }
 
     #[test]
