@@ -397,13 +397,15 @@ mod tests {
     type MT = MerkleTreeKeccak;
 
     // multi open input setup
-    fn setup_inputs<F: Field>(rng: &mut StdRng) -> (Vec<Vec<F>>, Vec<Vec<F>>, Vec<Vec<F>>, Vec<F>) {
+    fn setup_inputs<F: Field>() -> (Vec<Vec<F>>, Vec<Vec<F>>, Vec<Vec<F>>, Vec<F>) {
+        let mut rng = StdRng::seed_from_u64(0u64);
+
         let polynomials: Vec<Vec<F>> = 
-            (0..NUM_POLYNOMIALS).map(|_| random_mle::<F>(rng, LOG_N) ).collect();
+            (0..NUM_POLYNOMIALS).map(|_| random_mle::<F>(&mut rng, LOG_N) ).collect();
 
         let eval_points: Vec<Vec<F>> = 
             (0..NUM_POLYNOMIALS).map(|_| 
-                (0..LOG_N).map(|_| F::random(rng)).collect()
+                (0..LOG_N).map(|_| F::random(&mut rng)).collect()
             ).collect();
 
         let eq_eval_points: Vec<Vec<F>> = 
@@ -417,9 +419,7 @@ mod tests {
     }
 
     fn run_multi_open_basefold_non_interactive(valid_proof: bool) {
-        let mut rng = StdRng::seed_from_u64(0u64);
-
-        let (polynomials, eval_points, _, mut eval_claims) = setup_inputs(&mut rng);
+        let (polynomials, eval_points, _, mut eval_claims) = setup_inputs();
 
         // if the claim is invalid, corrupt an eval claim
         if !valid_proof { eval_claims[0] = eval_claims[0] + K::ONE; }
@@ -464,22 +464,9 @@ mod tests {
         );
     }
 
-    #[test]
-    fn test_multi_open_basefold_non_interactive_valid() {
-        run_multi_open_basefold_non_interactive(true);
-    }
-
-    #[test]
-    #[should_panic]
-    fn test_multi_open_basefold_non_interactive_invalid() {
-        run_multi_open_basefold_non_interactive(false);
-    }
-
     fn run_multi_open_fri_binius_non_interactive(valid_proof: bool) {
-        let mut rng = StdRng::seed_from_u64(0u64);
-
         // over the base field
-        let (polynomials, eval_points, _, mut eval_claims) = setup_inputs::<F>(&mut rng);
+        let (polynomials, eval_points, _, mut eval_claims) = setup_inputs::<F>();
 
         // if the claim is invalid, corrupt an eval claim
         if !valid_proof { eval_claims[0] = eval_claims[0] + F::ONE; }
@@ -539,6 +526,16 @@ mod tests {
         );
     }
 
+    #[test]
+    fn test_multi_open_basefold_non_interactive_valid() {
+        run_multi_open_basefold_non_interactive(true);
+    }
+
+    #[test]
+    #[should_panic]
+    fn test_multi_open_basefold_non_interactive_invalid() {
+        run_multi_open_basefold_non_interactive(false);
+    }
 
     #[test]
     fn test_multi_open_fri_binius_non_interactive_valid() {
@@ -554,7 +551,8 @@ mod tests {
     #[test]
     fn test_hyperplonk_multi_open_sumcheck_identity() {
         let mut rng = StdRng::seed_from_u64(0u64);
-        let (polynomials, _, eq_eval_points, eval_claims) = setup_inputs(&mut rng);
+
+        let (polynomials, _, eq_eval_points, eval_claims) = setup_inputs();
 
         let zerocheck_challenge = (0..NUM_POLYNOMIALS).map(|_| K::random(&mut rng)).collect::<Vec<K>>();
         let eq_zerocheck_challenge = tensor_expand(&zerocheck_challenge);
@@ -577,7 +575,8 @@ mod tests {
     #[test]
     fn test_hyperplonk_multi_open_arithmetized_sumcheck_identity() {
         let mut rng = StdRng::seed_from_u64(0u64);
-        let (polynomials, _, eq_eval_points, eval_claims) = setup_inputs(&mut rng);
+        
+        let (polynomials, _, eq_eval_points, eval_claims) = setup_inputs();
 
         let zerocheck_challenge = (0..LOG_NUM_POLYNOMIALS).map(|_| K::random(&mut rng)).collect::<Vec<K>>();
         let eq_zerocheck_challenge = tensor_expand(&zerocheck_challenge); 
@@ -604,7 +603,7 @@ mod tests {
     fn test_arithmetized_sumcheck_identity() {
         let mut rng = StdRng::seed_from_u64(0u64);
 
-        let (polynomials, _, eq_eval_points, eval_claims) = setup_inputs(&mut rng);
+        let (polynomials, _, eq_eval_points, eval_claims) = setup_inputs();
 
         let zerocheck_challenge = (0..LOG_NUM_POLYNOMIALS).map(|_| K::random(&mut rng)).collect::<Vec<K>>();
         let eq_zerocheck_challenge = tensor_expand(&zerocheck_challenge); 
