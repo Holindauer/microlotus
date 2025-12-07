@@ -4,8 +4,7 @@ use crate::{
     iopp::{merkle_tree::{MerkleTree, KeccakDigest}, random_foldable_code::RandomFoldableCode},
     pcs::{
         basefold::{check_fri_sumcheck_consistency, Basefold, verify_basefold_non_interactive_proof}, 
-        batched_basefold::{verify_batched_basefold_non_interactive_proof, BatchedBasefold},
-        pcs::{PCSProver, BatchedPCSProver},
+        batched_basefold::BatchedBasefold, pcs::{PCSProver, BatchedPCSProver},
         hyperplonk_multi_open::{HyperPlonkMultiOpenBasefold, HyperPlonkMultiOpen}
     },
     snark::speedy_spartan::SpeedySpartanProver,
@@ -88,29 +87,17 @@ where
         batched_pcs_prover: BatchedPCS,
         mut transcript: &mut ProverTranscript<K>,
     ) -> Result<(), Error> {
-
-        // let mut pcs_prover = pcs_prover;
-
-        // // set eval claim internally in pcs prover, write claim to transcript
-        // let eq_eval_point = tensor_expand(eval_point);
-        // pcs_prover.setup_sumcheck(eval_claims.clone(), mles, eq_eval_point);
-        // transcript.write_field_vec(&eval_claims);
-
-        // pcs_prover.prove(transcript)?;
-
-        let n_polynomials = mles.len();
-        let log_n = mles[0].len().ilog2() as usize;
-
-        let fold_direction = FoldDirection::HighToLow;
+        profile!("SpeedySpartanBasefold::prove_multi_opening");
+        
+        transcript.write_field_vec(&eval_claims);
 
         // setup multi open prover
         let hyperplonk_multi_open = HyperPlonkMultiOpenBasefold::<F, K, MT, BatchedBasefold<K, MT>>::new(
-            &mles, &eval_points, &eval_claims, fold_direction, &mut transcript,
+            &mles, &eval_points, &eval_claims, FoldDirection::HighToLow, &mut transcript,
         );
 
         // prove multi open sumcheck
         let (_, multi_open_challenges) = hyperplonk_multi_open.prove_sumcheck(&mut transcript).unwrap();
-
 
         // prove sumcheck eval reduction
         HyperPlonkMultiOpenBasefold::prove_sumcheck_reduction_openings(
@@ -150,15 +137,15 @@ where
 
     // Returns the verified opening if successful, otherwise returns an error
     fn verify_multi_opening(
-        eval_point: &Vec<K>,
+        eval_points: &Vec<Vec<K>>,
         log_n: usize,
-        num_polynomials: usize,
+        n_mles: usize,
         num_fri_queries: usize,
         inv_log_rate: usize,
         encoding_scheme: &RandomFoldableCode<K>,
         transcript: &mut VerifierTranscript<K>,
-        unaggregated_poly_commitments: &Vec<KeccakDigest>,
-        initial_aggregate_commitment: KeccakDigest,
+        unaggregated_poly_commitments: Vec<KeccakDigest>,
+        aggregate_commitment: KeccakDigest,
         target_oracle_skip_arity: usize,
         lambda_powers: Vec<K>,
     ) -> Result<Vec<K>, Error> {
@@ -166,26 +153,20 @@ where
 
         let eval_claims = transcript.read_field_vec();
 
-        let (fri_final_oracle, sumcheck_final_claim, basefold_challenges) = verify_batched_basefold_non_interactive_proof(
-            &unaggregated_poly_commitments,
-            initial_aggregate_commitment,
+        HyperPlonkMultiOpenBasefold::<F, K, MT, BatchedBasefold<K, MT>>::verify(
+            unaggregated_poly_commitments,
+            aggregate_commitment,
             lambda_powers,
-            eval_claims.clone(),
-            log_n,
-            inv_log_rate,
-            num_polynomials,
-            num_fri_queries,
+            &eval_claims,
+            &eval_points, 
+            n_mles, 
+            log_n, 
+            inv_log_rate, 
+            num_fri_queries, 
             target_oracle_skip_arity,
-            &encoding_scheme,
+            &encoding_scheme, 
             transcript,
         ).unwrap();
-    
-        // fri folds high to low atm so we need to reverse the challenges
-        let mut rev_basefold_challenges: Vec<K> = basefold_challenges.to_vec();
-        rev_basefold_challenges.reverse();
-        let eq_at_r = eq_r_eval(&eval_point, &rev_basefold_challenges);
-    
-        check_fri_sumcheck_consistency(fri_final_oracle, sumcheck_final_claim, eq_at_r);
 
         Ok(eval_claims)
     }

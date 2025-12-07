@@ -5,10 +5,11 @@ use crate::{
     pcs::{
         fri_binius::{FRIBinius, verify_fri_binius_non_interactive}, 
         pcs::{PCSProver, BatchedPCSProver},
-        ring_switching::{unlift_mle_coeffs, pack_mle},
-        batched_fri_binius::verify_batched_fri_binius_non_interactive
+        ring_switching::{unlift_mle_coeffs, pack_mle}, batched_fri_binius::BatchedFRIBinius,
+        hyperplonk_multi_open::{HyperPlonkMultiOpenFRIBinius, HyperPlonkMultiOpen}
     },
     snark::speedy_spartan::SpeedySpartanProver,
+    sumcheck::sumcheck::FoldDirection,
     profile,
 };
 use std::marker::PhantomData;
@@ -92,55 +93,66 @@ where
     fn prove_multi_opening( 
         eval_claims: Vec<K>,
         mles: Vec<Vec<K>>, 
-        eval_point: Vec<Vec<K>>,
-        pcs_prover: BatchedPCS,
+        eval_points: Vec<Vec<K>>,
+        batched_pcs_prover: BatchedPCS,
         transcript: &mut ProverTranscript<K>,
     ) -> Result<(), Error> {
-        // let mut pcs_prover = pcs_prover;
+        
+        transcript.write_field_vec(&eval_claims);
 
-        // let unpacked_mles: Vec<Vec<F>> = mles.iter().map(|mle| unlift_mle_coeffs(mle)).collect();
-        // let packed_mles = unpacked_mles.iter().map(|unpacked_mle| pack_mle(unpacked_mle)).collect::<Vec<Vec<K>>>();
+        // setup multi open prover
+        let hyperplonk_multi_open = HyperPlonkMultiOpenFRIBinius::<F, K, MT, BatchedFRIBinius<F, K, MT>>::new(
+            &mles, &eval_points, &eval_claims, FoldDirection::HighToLow, transcript,
+        );
 
-        // // set eval claim internally in pcs prover
-        // pcs_prover.set_eval_claims(eval_claims.clone());
-        // pcs_prover.set_mles(packed_mles);
-        // pcs_prover.set_eval_point(eval_point.clone());
+        // prove multi open sumcheck
+        let (_, multi_open_challenges) = hyperplonk_multi_open.prove_sumcheck(transcript).unwrap();
 
-        // // write claim to transcript
-        // transcript.write_field_vec(&eval_claims);
+        // convert lifted unpacked mles to packed mles for FRI Binius
+        // prove_sumcheck_reduction_openings expects packed polynomials
+        let unpacked_mles: Vec<Vec<F>> = mles.iter().map(|mle| unlift_mle_coeffs(mle)).collect();
+        let packed_mles: Vec<Vec<K>> = unpacked_mles.iter().map(|unpacked_mle| pack_mle(unpacked_mle)).collect();
 
-        // // prove eval claim
-        // pcs_prover.prove(transcript)?;
+        // prove sumcheck eval reduction
+        HyperPlonkMultiOpenFRIBinius::prove_sumcheck_reduction_openings(
+            multi_open_challenges, packed_mles, batched_pcs_prover, transcript,
+        ).unwrap();
+
         
         Ok(())
     }
 
     fn verify_multi_opening(
-        eval_point: &Vec<K>,
+        eval_points: &Vec<Vec<K>>,
         log_n: usize,
         num_polynomials: usize,
         num_fri_queries: usize,
         inv_log_rate: usize,
         encoding_scheme: &RandomFoldableCode<K>,
         transcript: &mut VerifierTranscript<K>,
-        unaggregated_poly_commitments: &Vec<KeccakDigest>,
+        unaggregated_poly_commitments: Vec<KeccakDigest>,
         initial_aggregate_commitment: KeccakDigest,
         target_oracle_skip_arity: usize,
         lambda_powers: Vec<K>,
     ) -> Result<Vec<K>, Error> {
+        profile!("SpeedySpartanFRIBinius::verify_multi_opening");
 
         let eval_claims = transcript.read_field_vec();
 
-        let (verified_eval_claim, verified_eval_point) = 
-            verify_batched_fri_binius_non_interactive::<F, K, MT>(
-                &unaggregated_poly_commitments, initial_aggregate_commitment, lambda_powers,
-                transcript, &encoding_scheme, inv_log_rate, target_oracle_skip_arity, num_fri_queries
-            ).unwrap();
-
-        // sanity checks
-        assert_eq!(verified_eval_point.len(), log_n);
-        for i in 0..num_polynomials { assert_eq!(verified_eval_claim[i], eval_claims[i]); }
-        assert_eq!(verified_eval_point, *eval_point);
+        HyperPlonkMultiOpenFRIBinius::<F, K, MT, BatchedFRIBinius<F, K, MT>>::verify(
+            unaggregated_poly_commitments,
+            initial_aggregate_commitment,
+            lambda_powers,
+            &eval_claims,
+            &eval_points, 
+            num_polynomials, 
+            log_n, 
+            inv_log_rate, 
+            num_fri_queries, 
+            target_oracle_skip_arity,
+            &encoding_scheme, 
+            transcript,
+        ).unwrap();
 
         Ok(eval_claims)
     }

@@ -85,36 +85,25 @@ where
     let addr_B_d: Vec<Vec<K>> = (0..d).map(|i| lift_unpacked_mle_coeffs(&flatten_matrix(&B_d[i]))).collect::<Vec<Vec<K>>>();
     let addr_C_d: Vec<Vec<K>> = (0..d).map(|i| lift_unpacked_mle_coeffs(&flatten_matrix(&C_d[i]))).collect::<Vec<Vec<K>>>();
 
-    // let mut batched_pcs_provers = Vec::with_capacity(d);
-    // for i in 0..d {
-    //     let mut batched_basefold_prover = BatchedBasefold::<'_, K, MT>::new(
-    //         addr_A_d[0].len().ilog2() as usize, 
-    //         inv_log_rate, 
-    //         num_fri_queries, 
-    //         target_oracle_skip_arity
-    //     );
-
-    //     let mles = vec![addr_A_d[i].clone(), addr_B_d[i].clone(), addr_C_d[i].clone()];
-
-    //     batched_basefold_prover.commit(&mles, &encoding_scheme, &mut transcript).unwrap();
-
-    //     batched_pcs_provers.push(batched_basefold_prover);
-    // }
-
     let mut batched_pcs_prover = BatchedBasefold::<K, MT>::new(
         addr_A_d[0].len().ilog2() as usize, 
         inv_log_rate, 
         num_fri_queries, 
         target_oracle_skip_arity
-        );
+    );
 
-    let mut mles = Vec::with_capacity(d);
+    // collect all mles
+    let mut mles = Vec::with_capacity(d * 3);
     for i in 0..d {
         mles.extend(vec![addr_A_d[i].clone(), addr_B_d[i].clone(), addr_C_d[i].clone()]);
     }
 
-    batched_pcs_prover.commit(&mles, &encoding_scheme, &mut transcript).unwrap();
+    // pad mles to power of two if not already
+    while !mles.len().is_power_of_two() {
+        mles.push(vec![K::ZERO; addr_A_d[0].len()]);
+    }
 
+    batched_pcs_prover.commit(&mles, &encoding_scheme, &mut transcript).unwrap();
 
     Ok(PreprocessedCircuit { 
         transcript, 
@@ -164,9 +153,9 @@ where
     assert!(log_k % d == 0);
 
     // one hot matrices for each read access pattern in A B C
-    let A_d = d_dim_one_hot_matrix::<F>(&circuit.raw_addresses_A, n, d);
-    let B_d = d_dim_one_hot_matrix::<F>(&circuit.raw_addresses_B, n, d);
-    let C_d = d_dim_one_hot_matrix::<F>(&circuit.raw_addresses_C, n, d);
+    let A_d = d_dim_one_hot_matrix::<F>(&circuit.raw_addresses_A, m, d);
+    let B_d = d_dim_one_hot_matrix::<F>(&circuit.raw_addresses_B, m, d);
+    let C_d = d_dim_one_hot_matrix::<F>(&circuit.raw_addresses_C, m, d);
 
     // flatten each M_d into d addr_M polynomials
     let addr_A_d = (0..d).map(|i| flatten_matrix(&A_d[i])).collect::<Vec<Vec<F>>>();
@@ -183,11 +172,18 @@ where
     let mut batched_pcs_prover = BatchedFRIBinius::<F, K, MT>::new(
         unpacked_log_n, inv_log_rate, num_fri_queries, target_oracle_skip_arity);
 
-    let mut packed_mles = Vec::with_capacity(d);
+    // assemble packed mles
+    let mut packed_mles = Vec::with_capacity(d * 3);
     for i in 0..d {
         packed_mles.extend(vec![packed_addr_A_d[i].clone(), packed_addr_B_d[i].clone(), packed_addr_C_d[i].clone()]);
     }
 
+    // pad packed mles to power of two if not already
+    while !packed_mles.len().is_power_of_two() {
+        packed_mles.push(vec![K::ZERO; packed_addr_A_d[0].len()]);
+    }
+
+    // commit to packed mles
     batched_pcs_prover.commit(&packed_mles, &encoding_scheme, &mut transcript).unwrap();
 
     Ok(PreprocessedCircuit { 
