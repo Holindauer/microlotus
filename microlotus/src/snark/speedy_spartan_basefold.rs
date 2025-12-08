@@ -238,8 +238,8 @@ where
 mod tests {
     use super::*;
     use crate::{
-        field::{fermat::FermatPrimeField, fermat_tower::FermatTower},
-        snark::{preprocessor::{preprocess_circuit_basefold, PreprocessedCircuit}, speedy_spartan::BatchingLevel},
+        field::{fermat::FermatPrimeField, fermat_tower::FermatTower},   
+        snark::{preprocessor::{preprocess_circuit_basefold, PreprocessedCircuit}, speedy_spartan::PCSBatchingStrategy},
         compiler::circuit::{Circuit, example_circuit_log_k_valid, example_circuit_log_k_invalid},
         iopp::{merkle_tree::MerkleTreeKeccak, fri::DEFAULT_ORACLE_SKIP},
         pcs::{ring_switching::lift_unpacked_mle_coeffs, batched_basefold::BatchedBasefold},
@@ -253,14 +253,14 @@ mod tests {
     const NUM_FRI_QUERIES: usize = 10;
     const RFC_SEED: u64 = 0;
 
-    fn run_snark_proof_and_verify(circuit: Circuit<F, K>, d: usize, batching_level: BatchingLevel) {
+    fn run_snark_proof_and_verify(circuit: Circuit<F, K>, d: usize, pcs_batching_strategy: PCSBatchingStrategy) {
         let encoding_scheme = RandomFoldableCode::new(INV_LOG_RATE, RFC_SEED);
 
         let lifted_witness = lift_unpacked_mle_coeffs(&circuit.z);
 
         let mut preprocessed_circuit: PreprocessedCircuit<F, K, MT, Basefold<K, MT>, BatchedBasefold<K, MT>> = 
             preprocess_circuit_basefold::<F, K, MT, Basefold<K, MT>>(
-                circuit, INV_LOG_RATE, NUM_FRI_QUERIES, DEFAULT_ORACLE_SKIP, d, batching_level, &encoding_scheme
+                circuit, INV_LOG_RATE, NUM_FRI_QUERIES, DEFAULT_ORACLE_SKIP, d, pcs_batching_strategy, &encoding_scheme
             ).unwrap();
 
         let prover = 
@@ -289,61 +289,61 @@ mod tests {
 
     #[test]
     fn test_speedy_spartan_d1_basefold_multi_open_valid_proof() {
-        run_snark_proof_and_verify(example_circuit_log_k_valid::<F, K>(4), 1, BatchingLevel::MultiOpen);
+        run_snark_proof_and_verify(example_circuit_log_k_valid::<F, K>(4), 1, PCSBatchingStrategy::MultiOpen);
     }
 
     #[test]
     fn test_speedy_spartan_d2_basefold_multi_open_valid_proof() {
-        run_snark_proof_and_verify(example_circuit_log_k_valid::<F, K>(4), 2, BatchingLevel::MultiOpen);
+        run_snark_proof_and_verify(example_circuit_log_k_valid::<F, K>(4), 2, PCSBatchingStrategy::MultiOpen);
     }
 
     #[test]
     fn test_speedy_spartan_d4_basefold_multi_open_valid_proof() {
-        run_snark_proof_and_verify(example_circuit_log_k_valid::<F, K>(4), 4, BatchingLevel::MultiOpen);
+        run_snark_proof_and_verify(example_circuit_log_k_valid::<F, K>(4), 4, PCSBatchingStrategy::MultiOpen);
     }
 
     #[test] #[should_panic]
     fn test_speedy_spartan_d1_basefold_multi_open_invalid_proof() {
-        run_snark_proof_and_verify(example_circuit_log_k_invalid::<F, K>(4), 1, BatchingLevel::MultiOpen);
+        run_snark_proof_and_verify(example_circuit_log_k_invalid::<F, K>(4), 1, PCSBatchingStrategy::MultiOpen);
     }
 
     #[test] #[should_panic]
     fn test_speedy_spartan_d2_basefold_multi_open_invalid_proof() {
-        run_snark_proof_and_verify(example_circuit_log_k_invalid::<F, K>(4), 2, BatchingLevel::MultiOpen);
+        run_snark_proof_and_verify(example_circuit_log_k_invalid::<F, K>(4), 2, PCSBatchingStrategy::MultiOpen);
     }
 
     #[test] #[should_panic]
     fn test_speedy_spartan_d4_basefold_multi_open_invalid_proof() {
-        run_snark_proof_and_verify(example_circuit_log_k_invalid::<F, K>(4), 4, BatchingLevel::MultiOpen);
+        run_snark_proof_and_verify(example_circuit_log_k_invalid::<F, K>(4), 4, PCSBatchingStrategy::MultiOpen);
     }
 
     #[test]
     fn test_speedy_spartan_d1_basefold_batch_open_valid_proof() {
-        run_snark_proof_and_verify(example_circuit_log_k_valid::<F, K>(4), 1, BatchingLevel::BatchedOpen);
+        run_snark_proof_and_verify(example_circuit_log_k_valid::<F, K>(4), 1, PCSBatchingStrategy::BatchedOpen);
     }
 
     #[test]
     fn test_speedy_spartan_d2_basefold_batch_open_valid_proof() {
-        run_snark_proof_and_verify(example_circuit_log_k_valid::<F, K>(4), 2, BatchingLevel::BatchedOpen);
+        run_snark_proof_and_verify(example_circuit_log_k_valid::<F, K>(4), 2, PCSBatchingStrategy::BatchedOpen);
     }
 
     #[test]
     fn test_speedy_spartan_d4_basefold_batch_open_valid_proof() {
-        run_snark_proof_and_verify(example_circuit_log_k_valid::<F, K>(4), 4, BatchingLevel::BatchedOpen);
+        run_snark_proof_and_verify(example_circuit_log_k_valid::<F, K>(4), 4, PCSBatchingStrategy::BatchedOpen);
     }
 
     #[test] #[should_panic]
     fn test_speedy_spartan_d1_basefold_batch_open_invalid_proof() {
-        run_snark_proof_and_verify(example_circuit_log_k_invalid::<F, K>(4), 1, BatchingLevel::BatchedOpen);
+        run_snark_proof_and_verify(example_circuit_log_k_invalid::<F, K>(4), 1, PCSBatchingStrategy::BatchedOpen);
     }
 
     #[test] #[should_panic]
     fn test_speedy_spartan_d2_basefold_batch_open_invalid_proof() {
-        run_snark_proof_and_verify(example_circuit_log_k_invalid::<F, K>(4), 2, BatchingLevel::BatchedOpen);
+        run_snark_proof_and_verify(example_circuit_log_k_invalid::<F, K>(4), 2, PCSBatchingStrategy::BatchedOpen);
     }
 
     #[test] #[should_panic]
     fn test_speedy_spartan_d4_basefold_batch_open_invalid_proof() {
-        run_snark_proof_and_verify(example_circuit_log_k_invalid::<F, K>(4), 4, BatchingLevel::BatchedOpen);
+        run_snark_proof_and_verify(example_circuit_log_k_invalid::<F, K>(4), 4, PCSBatchingStrategy::BatchedOpen);
     }
 }

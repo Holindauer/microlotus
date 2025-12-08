@@ -10,7 +10,7 @@ use crate::{
 
 /// batching strategy for pcs proofs
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum BatchingLevel { 
+pub enum PCSBatchingStrategy { 
     BatchedOpen, // same poly batch opened at multiple points w/ batched basefold/fri
     MultiOpen    // multiple polys opened at multiple points w/ hyperplonk multi-open
 }
@@ -215,19 +215,19 @@ where
 
 
         // note: the eval claims are written to the transcript within the opening proof
-        match c.batching_level {
-            BatchingLevel::BatchedOpen => {
+        match c.pcs_batching_strategy {
+            PCSBatchingStrategy::BatchedOpen => {
                 let mut batched_pcs_provers = c.batched_pcs_provers.unwrap();
                 for i in 0..d {
-                    let eval_claims = vec![addr_A_openings[i], addr_B_openings[i], addr_C_openings[i]];
-                    let mles = vec![c.addr_A_d[i].clone(), c.addr_B_d[i].clone(), c.addr_C_d[i].clone()];
-
                     Self::prove_batched_opening(
-                        eval_claims, mles, &addr_M_eval_points[i],  batched_pcs_provers.remove(0), &mut transcript)?;
+                        vec![addr_A_openings[i], addr_B_openings[i], addr_C_openings[i]],           // eval claims 
+                        vec![c.addr_A_d[i].clone(), c.addr_B_d[i].clone(), c.addr_C_d[i].clone()],  // mles
+                        &addr_M_eval_points[i],  
+                        batched_pcs_provers.remove(0), &mut transcript)?;
                 }
 
             }
-            BatchingLevel::MultiOpen => {
+            PCSBatchingStrategy::MultiOpen => {
                 // collect eval points
                 let mut eval_claims = Vec::with_capacity(d);
                 let mut eval_points = Vec::with_capacity(d);
@@ -267,8 +267,8 @@ where
         let d = circuit.d;
 
         // read commitments to addr polys
-        let (unaggregated_commitments, aggregate_commitments, lambda_powers) = match circuit.batching_level {
-            BatchingLevel::BatchedOpen => {
+        let (unaggregated_commitments, aggregate_commitments, lambda_powers) = match circuit.pcs_batching_strategy {
+            PCSBatchingStrategy::BatchedOpen => {
 
                 let mut unaggregated_addr_poly_commitments = Vec::with_capacity(d);
                 let mut lambda_powers = Vec::with_capacity(d);
@@ -286,7 +286,7 @@ where
 
                 (unaggregated_addr_poly_commitments, aggregate_commitments, lambda_powers)
             }
-            BatchingLevel::MultiOpen => {
+            PCSBatchingStrategy::MultiOpen => {
                 let n_mles_committed = (3 * d).next_power_of_two();
                 let (unaggregated_commitments, aggregate_commitment, lambda_powers) = 
                     BatchedPCS::read_aggregate_commitment(n_mles_committed , transcript)?;
@@ -338,8 +338,8 @@ where
 
         // verify openings of each addr_M_d poly
         // note: the openings are written to the transcript within the opening proof, these are returned and collected
-        let addr_M_openings = match circuit.batching_level {
-            BatchingLevel::BatchedOpen => {
+        let addr_M_openings = match circuit.pcs_batching_strategy {
+            PCSBatchingStrategy::BatchedOpen => {
                 let num_addr_polys = 3;
                 // point to open for each addr_M_i poly
                 let mut addr_M_eval_points = Vec::with_capacity(d);
@@ -371,7 +371,7 @@ where
 
                 addr_M_openings.into_iter().flatten().collect()
             },
-            BatchingLevel::MultiOpen => {
+            PCSBatchingStrategy::MultiOpen => {
                 let log_n = r_address_chunks[0].len() + r_cycle_prime.len();
                 let mut addr_M_eval_points = Vec::with_capacity((3 * d).next_power_of_two());
         

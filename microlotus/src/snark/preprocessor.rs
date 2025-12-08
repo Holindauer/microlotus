@@ -11,7 +11,7 @@ use crate::{
         pcs::{PCSProver, BatchedPCSProver},
         ring_switching::{pack_mle, lift_unpacked_mle_coeffs, lift_subfield_matrix_elements}
     },
-    snark::speedy_spartan::BatchingLevel,
+    snark::speedy_spartan::PCSBatchingStrategy,
 };
 use std::{marker::PhantomData, usize};
 
@@ -47,7 +47,7 @@ where
     pub n: usize,
     pub d: usize,
 
-    pub batching_level: BatchingLevel,
+    pub pcs_batching_strategy: PCSBatchingStrategy,
     
     _phantom: PhantomData<(F, PCS, MT)>,
 }
@@ -63,7 +63,7 @@ pub fn preprocess_circuit_basefold<F, K, MT, PCS>(
     num_fri_queries: usize,
     target_oracle_skip_arity: usize,
     d: usize,
-    batching_level: BatchingLevel,
+    pcs_batching_strategy: PCSBatchingStrategy,
     encoding_scheme: &RandomFoldableCode<K>
 ) -> Result<PreprocessedCircuit<F, K, MT, Basefold<K, MT>, BatchedBasefold<K, MT>>, Error> 
 where
@@ -92,8 +92,8 @@ where
     let addr_B_d: Vec<Vec<K>> = (0..d).map(|i| lift_unpacked_mle_coeffs(&flatten_matrix(&B_d[i]))).collect::<Vec<Vec<K>>>();
     let addr_C_d: Vec<Vec<K>> = (0..d).map(|i| lift_unpacked_mle_coeffs(&flatten_matrix(&C_d[i]))).collect::<Vec<Vec<K>>>();
 
-    let (multi_open_pcs_prover, batched_pcs_provers) = match batching_level {
-        BatchingLevel::BatchedOpen => {
+    let (multi_open_pcs_prover, batched_pcs_provers) = match pcs_batching_strategy {
+        PCSBatchingStrategy::BatchedOpen => {
             let mut batched_pcs_provers = Vec::with_capacity(d);
             for i in 0..d {
                 let log_n = addr_A_d[0].len().ilog2() as usize;
@@ -109,7 +109,7 @@ where
 
             (None, Some(batched_pcs_provers))
         }
-        BatchingLevel::MultiOpen => {
+        PCSBatchingStrategy::MultiOpen => {
 
             let log_n = addr_A_d[0].len().ilog2() as usize;
             let mut multi_open_pcs_prover = BatchedBasefold::<K, MT>::new(
@@ -144,7 +144,7 @@ where
         m, 
         n, 
         d,
-        batching_level,
+        pcs_batching_strategy,
         _phantom: PhantomData 
     })
 }
@@ -160,7 +160,7 @@ pub fn preprocess_circuit_fri_binius<F, K, MT, PCS>(
     num_fri_queries: usize,
     target_oracle_skip_arity: usize,
     d: usize,
-    batching_level: BatchingLevel,
+    pcs_batching_strategy: PCSBatchingStrategy,
     encoding_scheme: &RandomFoldableCode<K>
 ) -> Result<PreprocessedCircuit<F, K, MT, FRIBinius<F, K, MT>, BatchedFRIBinius<F, K, MT>>, Error> 
 where
@@ -199,8 +199,8 @@ where
     // for each matrix M, commit to each of the d addr_M_i polynomials
     let unpacked_log_n = addr_A_d[0].len().ilog2() as usize;
 
-    let (multi_open_pcs_prover, batched_pcs_provers) = match batching_level {
-        BatchingLevel::BatchedOpen => {
+    let (multi_open_pcs_prover, batched_pcs_provers) = match pcs_batching_strategy {
+        PCSBatchingStrategy::BatchedOpen => {
            // for each matrix M, commit to each of the d addr_M_i polynomials
             let mut batched_pcs_provers = Vec::with_capacity(d);
             for i in 0..d {
@@ -209,14 +209,14 @@ where
                     unpacked_log_n, inv_log_rate, num_fri_queries, target_oracle_skip_arity);
 
                 let packed_mles = vec![packed_addr_A_d[i].clone(), packed_addr_B_d[i].clone(), packed_addr_C_d[i].clone()];
-                
+
                 batched_basefold_prover.commit(&packed_mles, &encoding_scheme, &mut transcript).unwrap();
                 batched_pcs_provers.push(batched_basefold_prover);
             }
 
             (None, Some(batched_pcs_provers))
         }
-        BatchingLevel::MultiOpen => {
+        PCSBatchingStrategy::MultiOpen => {
            
             let mut multi_open_pcs_prover = BatchedFRIBinius::<F, K, MT>::new(
                 unpacked_log_n, inv_log_rate, num_fri_queries, target_oracle_skip_arity);
@@ -251,7 +251,7 @@ where
         raw_addresses_B: circuit.raw_addresses_B,
         raw_addresses_C: circuit.raw_addresses_C,
         m, n, d,
-        batching_level,
+        pcs_batching_strategy,
         _phantom: PhantomData 
     })
 }

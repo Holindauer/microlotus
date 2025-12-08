@@ -3,7 +3,7 @@ use microlotus::{
     field::{fermat::FermatPrimeField, fermat_tower::FermatTower, field::Field},
     iopp::{random_foldable_code::RandomFoldableCode, merkle_tree::MerkleTreeKeccak, fri::DEFAULT_ORACLE_SKIP},
     snark::{
-        speedy_spartan::{SpeedySpartanProver, BatchingLevel}, 
+        speedy_spartan::{SpeedySpartanProver, PCSBatchingStrategy}, 
         speedy_spartan_basefold::SpeedySpartanBasefold,
         speedy_spartan_fri_binius::SpeedySpartanFRIBinius, 
         preprocessor::{preprocess_circuit_fri_binius, preprocess_circuit_basefold, PreprocessedCircuit}, 
@@ -33,7 +33,9 @@ struct Args {
     #[arg(long, default_value_t = 5)]
     shout_d: usize,
     #[arg(long, default_value = "fri_binius")] // or "basefold"
-    pcs: String
+    pcs: String,
+    #[arg(long, default_value = "batch_open")] // or "multi_open"
+    pcs_batching_strategy: String,
 }
 
 type F = FermatPrimeField;
@@ -63,6 +65,12 @@ fn setup_swifft() -> (Vec<F>, Vec<F>, Vec<F>) {
 fn prove_and_verify_swifft_fri_binius(args: Args, compiled_circuit: Circuit<F, K>) {
     let encoding_scheme = RandomFoldableCode::new(args.inv_log_rate, RFC_SEED);
 
+    let batching_strategy = match args.pcs_batching_strategy.as_str() {
+        "batch_open" => PCSBatchingStrategy::BatchedOpen,
+        "multi_open" => PCSBatchingStrategy::MultiOpen,
+        _ => panic!(),
+    };
+
     let _span = tracing::debug_span!("preprocess").entered();
     let mut preprocessed_circuit: PreprocessedCircuit<F, K, MT, FRIBinius<F, K, MT>, BatchedFRIBinius<F, K, MT>> = 
         preprocess_circuit_fri_binius::<F, K, MT, FRIBinius<F, K, MT>>(
@@ -71,7 +79,7 @@ fn prove_and_verify_swifft_fri_binius(args: Args, compiled_circuit: Circuit<F, K
             args.num_fri_queries, 
             DEFAULT_ORACLE_SKIP,
             args.shout_d,
-            BatchingLevel::MultiOpen,
+            batching_strategy,
             &encoding_scheme
         ).unwrap();
     drop(_span);
@@ -104,7 +112,7 @@ fn prove_and_verify_swifft_fri_binius(args: Args, compiled_circuit: Circuit<F, K
 
     // save proof to file
     verifier_transcript.save_proof(
-        &format!("swifft_fri_binius_shout_d_{}_proof.bin", args.shout_d)
+        &format!("swifft_fri_binius_shout_d_{}_batch_strategy_{}_proof.bin", args.shout_d, args.pcs_batching_strategy)
     ).unwrap();
 
     // Verify
@@ -123,6 +131,12 @@ fn prove_and_verify_swifft_fri_binius(args: Args, compiled_circuit: Circuit<F, K
 fn prove_and_verify_swifft_basefold(args: Args, compiled_circuit: Circuit<F, K>) {
     let encoding_scheme: RandomFoldableCode<K> = RandomFoldableCode::new(args.inv_log_rate, RFC_SEED);
 
+    let batching_strategy = match args.pcs_batching_strategy.as_str() {
+        "batch_open" => PCSBatchingStrategy::BatchedOpen,
+        "multi_open" => PCSBatchingStrategy::MultiOpen,
+        _ => panic!(),
+    };
+
     // Preprocess/commit to circuit
     let mut preprocessed_circuit: PreprocessedCircuit<F, K, MT, Basefold<K, MT>, BatchedBasefold<K, MT>> = 
         preprocess_circuit_basefold::<F, K, MT, Basefold<K, MT>>(
@@ -131,7 +145,7 @@ fn prove_and_verify_swifft_basefold(args: Args, compiled_circuit: Circuit<F, K>)
             args.num_fri_queries, 
             DEFAULT_ORACLE_SKIP,
             args.shout_d,
-            BatchingLevel::MultiOpen,
+            batching_strategy,
             &encoding_scheme
         ).unwrap();
 
@@ -161,7 +175,7 @@ fn prove_and_verify_swifft_basefold(args: Args, compiled_circuit: Circuit<F, K>)
 
     // save proof to file
     verifier_transcript.save_proof(
-        &format!("swifft_basefold_shout_d_{}_proof.bin", args.shout_d)
+        &format!("swifft_basefold_shout_d_{}_batch_strategy_{}_proof.bin", args.shout_d, args.pcs_batching_strategy)
     ).unwrap();
 
     // Verify
