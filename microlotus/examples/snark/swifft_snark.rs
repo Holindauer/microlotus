@@ -3,7 +3,7 @@ use microlotus::{
     field::{fermat::FermatPrimeField, fermat_tower::FermatTower, field::Field},
     iopp::{random_foldable_code::RandomFoldableCode, merkle_tree::MerkleTreeKeccak, fri::DEFAULT_ORACLE_SKIP},
     snark::{
-        speedy_spartan::SpeedySpartanProver, 
+        speedy_spartan::{SpeedySpartanProver, BatchingLevel}, 
         speedy_spartan_basefold::SpeedySpartanBasefold,
         speedy_spartan_fri_binius::SpeedySpartanFRIBinius, 
         preprocessor::{preprocess_circuit_fri_binius, preprocess_circuit_basefold, PreprocessedCircuit}, 
@@ -71,6 +71,7 @@ fn prove_and_verify_swifft_fri_binius(args: Args, compiled_circuit: Circuit<F, K
             args.num_fri_queries, 
             DEFAULT_ORACLE_SKIP,
             args.shout_d,
+            BatchingLevel::MultiOpen,
             &encoding_scheme
         ).unwrap();
     drop(_span);
@@ -130,6 +131,7 @@ fn prove_and_verify_swifft_basefold(args: Args, compiled_circuit: Circuit<F, K>)
             args.num_fri_queries, 
             DEFAULT_ORACLE_SKIP,
             args.shout_d,
+            BatchingLevel::MultiOpen,
             &encoding_scheme
         ).unwrap();
 

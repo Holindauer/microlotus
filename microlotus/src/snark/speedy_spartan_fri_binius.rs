@@ -4,8 +4,8 @@ use crate::{
     iopp::{merkle_tree::{MerkleTree, KeccakDigest}, random_foldable_code::RandomFoldableCode},
     pcs::{
         fri_binius::{FRIBinius, verify_fri_binius_non_interactive}, 
-        pcs::{PCSProver, BatchedPCSProver},
-        ring_switching::{unlift_mle_coeffs, pack_mle}, batched_fri_binius::BatchedFRIBinius,
+        pcs::{PCSProver, BatchedPCSProver}, ring_switching::{unlift_mle_coeffs, pack_mle}, 
+        batched_fri_binius::{BatchedFRIBinius, verify_batched_fri_binius_non_interactive},
         hyperplonk_multi_open::{HyperPlonkMultiOpenFRIBinius, HyperPlonkMultiOpen}
     },
     snark::speedy_spartan::SpeedySpartanProver,
@@ -90,6 +90,89 @@ where
         Ok(())
     }
 
+    // Returns the verified opening if successful, otherwise returns an error
+    fn verify_opening(
+        eval_point: &Vec<K>,
+        log_n: usize,
+        num_fri_queries: usize,
+        target_oracle_skip_arity: usize,
+        encoding_scheme: &RandomFoldableCode<K>,
+        transcript: &mut VerifierTranscript<K>,
+        commitment: KeccakDigest,
+    ) -> Result<K, Error> {
+        profile!("SpeedySpartanFRIBinius::verify_opening");
+
+        let eval_claim = transcript.read_field_elm();
+
+        let (verified_eval_claim, verified_eval_point, _verified_packed_mle_commit) = 
+            verify_fri_binius_non_interactive::<F, K, MT>(
+                commitment, transcript, encoding_scheme, target_oracle_skip_arity, num_fri_queries)?;
+
+        // sanity checks
+        assert_eq!(verified_eval_point.len(), log_n);
+        assert_eq!(verified_eval_claim, eval_claim);
+        assert_eq!(verified_eval_point, *eval_point);
+        assert_eq!(_verified_packed_mle_commit, commitment);
+
+        Ok(eval_claim)
+    }
+
+    fn prove_batched_opening( 
+        eval_claims: Vec<K>,
+        mles: Vec<Vec<K>>, 
+        eval_point: &Vec<K>,
+        pcs_prover: BatchedPCS,
+        transcript: &mut ProverTranscript<K>,
+    ) -> Result<(), Error> {
+        let mut pcs_prover = pcs_prover;
+
+        let unpacked_mles: Vec<Vec<F>> = mles.iter().map(|mle| unlift_mle_coeffs(mle)).collect();
+        let packed_mles = unpacked_mles.iter().map(|unpacked_mle| pack_mle(unpacked_mle)).collect::<Vec<Vec<K>>>();
+
+        // set eval claim internally in pcs prover
+        pcs_prover.set_eval_claims(eval_claims.clone());
+        pcs_prover.set_mles(packed_mles);
+        pcs_prover.set_eval_point(eval_point.clone());
+
+        // write claim to transcript
+        transcript.write_field_vec(&eval_claims);
+
+        // prove eval claim
+        pcs_prover.prove(transcript)?;
+        
+        Ok(())
+    }
+
+    fn verify_batched_opening(
+        eval_point: &Vec<K>,
+        log_n: usize,
+        num_polynomials: usize,
+        num_fri_queries: usize,
+        inv_log_rate: usize,
+        encoding_scheme: &RandomFoldableCode<K>,
+        transcript: &mut VerifierTranscript<K>,
+        unaggregated_poly_commitments: &Vec<KeccakDigest>,
+        initial_aggregate_commitment: KeccakDigest,
+        target_oracle_skip_arity: usize,
+        lambda_powers: Vec<K>,
+    ) -> Result<Vec<K>, Error> {
+
+        let eval_claims = transcript.read_field_vec();
+
+        let (verified_eval_claim, verified_eval_point) = 
+            verify_batched_fri_binius_non_interactive::<F, K, MT>(
+                &unaggregated_poly_commitments, initial_aggregate_commitment, lambda_powers,
+                transcript, &encoding_scheme, inv_log_rate, target_oracle_skip_arity, num_fri_queries
+            ).unwrap();
+
+        // sanity checks
+        assert_eq!(verified_eval_point.len(), log_n);
+        for i in 0..num_polynomials { assert_eq!(verified_eval_claim[i], eval_claims[i]); }
+        assert_eq!(verified_eval_point, *eval_point);
+
+        Ok(eval_claims)
+    }
+
     fn prove_multi_opening( 
         eval_claims: Vec<K>,
         mles: Vec<Vec<K>>, 
@@ -156,33 +239,6 @@ where
 
         Ok(eval_claims)
     }
-
-    // Returns the verified opening if successful, otherwise returns an error
-    fn verify_opening(
-        eval_point: &Vec<K>,
-        log_n: usize,
-        num_fri_queries: usize,
-        target_oracle_skip_arity: usize,
-        encoding_scheme: &RandomFoldableCode<K>,
-        transcript: &mut VerifierTranscript<K>,
-        commitment: KeccakDigest,
-    ) -> Result<K, Error> {
-        profile!("SpeedySpartanFRIBinius::verify_opening");
-
-        let eval_claim = transcript.read_field_elm();
-
-        let (verified_eval_claim, verified_eval_point, _verified_packed_mle_commit) = 
-            verify_fri_binius_non_interactive::<F, K, MT>(
-                commitment, transcript, encoding_scheme, target_oracle_skip_arity, num_fri_queries)?;
-
-        // sanity checks
-        assert_eq!(verified_eval_point.len(), log_n);
-        assert_eq!(verified_eval_claim, eval_claim);
-        assert_eq!(verified_eval_point, *eval_point);
-        assert_eq!(_verified_packed_mle_commit, commitment);
-
-        Ok(eval_claim)
-    }
 }
 
 #[cfg(test)]
@@ -192,7 +248,7 @@ mod tests {
         field::{fermat::FermatPrimeField, fermat_tower::FermatTower},
         iopp::merkle_tree::MerkleTreeKeccak,
         pcs::{ring_switching::{lift_unpacked_mle_coeffs, pack_mle}, batched_fri_binius::BatchedFRIBinius},
-        snark::{preprocessor::{preprocess_circuit_fri_binius, PreprocessedCircuit}},
+        snark::{preprocessor::{preprocess_circuit_fri_binius, PreprocessedCircuit}, speedy_spartan::BatchingLevel},
         compiler::{circuit::{Circuit, example_circuit_log_k_valid, example_circuit_log_k_invalid}}, 
     };
 
@@ -205,19 +261,19 @@ mod tests {
     const RFC_SEED: u64 = 0;
 
     // TODO move a generic version of this to test utils
-    fn run_snark_proof_and_verify(circuit: Circuit<F, K>, d: usize) {
+    fn run_snark_proof_and_verify(circuit: Circuit<F, K>, d: usize, batching_level: BatchingLevel) {
 
         let encoding_scheme = RandomFoldableCode::new(INV_LOG_RATE, RFC_SEED);
 
         let target_oracle_skip_arity = 1;
 
-        let mut preprocessed_circuit: PreprocessedCircuit<F, K, MT, FRIBinius<F, K, MT>, BatchedFRIBinius<F, K, MT>> = 
-            preprocess_circuit_fri_binius::<F, K, MT, FRIBinius<F, K, MT>>(
-                circuit.clone(), INV_LOG_RATE, NUM_FRI_QUERIES, target_oracle_skip_arity, d, &encoding_scheme
-            ).unwrap();
-
         let witness_lifted = lift_unpacked_mle_coeffs(&circuit.z);
         let witness_packed = pack_mle(&circuit.z);
+
+        let mut preprocessed_circuit: PreprocessedCircuit<F, K, MT, FRIBinius<F, K, MT>, BatchedFRIBinius<F, K, MT>> = 
+            preprocess_circuit_fri_binius::<F, K, MT, FRIBinius<F, K, MT>>(
+                circuit, INV_LOG_RATE, NUM_FRI_QUERIES, target_oracle_skip_arity, d, batching_level, &encoding_scheme
+            ).unwrap();
 
         let prover = 
             SpeedySpartanFRIBinius::<F, K, MT, FRIBinius<F, K, MT>, BatchedFRIBinius<F, K, MT>>::commit(
@@ -246,32 +302,62 @@ mod tests {
     }
 
     #[test]
-    fn test_speedy_spartan_fri_binius_d_eq_1_valid_proof() {
-        run_snark_proof_and_verify(example_circuit_log_k_valid::<F, K>(8), 1);
+    fn test_speedy_spartan_fri_binius_d1_valid_proof() {
+        run_snark_proof_and_verify(example_circuit_log_k_valid::<F, K>(8), 1, BatchingLevel::MultiOpen);
     }
 
     #[test]
-    fn test_speedy_spartan_fri_binius_d_eq_2_valid_proof() {
-        run_snark_proof_and_verify(example_circuit_log_k_valid::<F, K>(8), 2);
+    fn test_speedy_spartan_fri_binius_d2_valid_proof() {
+        run_snark_proof_and_verify(example_circuit_log_k_valid::<F, K>(8), 2, BatchingLevel::MultiOpen);
     }
 
     #[test]
-    fn test_speedy_spartan_fri_binius_d_eq_4_valid_proof() {
-        run_snark_proof_and_verify(example_circuit_log_k_valid::<F, K>(8), 4);
+    fn test_speedy_spartan_fri_binius_d4_valid_proof() {
+        run_snark_proof_and_verify(example_circuit_log_k_valid::<F, K>(8), 4, BatchingLevel::MultiOpen);
     }
 
     #[test] #[should_panic]
-    fn test_speedy_spartan_fri_binius_d_eq_1_invalid_proof() {
-        run_snark_proof_and_verify(example_circuit_log_k_invalid::<F, K>(8), 1);
+    fn test_speedy_spartan_fri_binius_d1_invalid_proof() {
+        run_snark_proof_and_verify(example_circuit_log_k_invalid::<F, K>(8), 1, BatchingLevel::MultiOpen);
     }
 
     #[test] #[should_panic]
-    fn test_speedy_spartan_fri_binius_d_eq_2_invalid_proof() {
-        run_snark_proof_and_verify(example_circuit_log_k_invalid::<F, K>(8), 2);
+    fn test_speedy_spartan_fri_binius_d2_invalid_proof() {
+        run_snark_proof_and_verify(example_circuit_log_k_invalid::<F, K>(8), 2, BatchingLevel::MultiOpen);
     }
 
     #[test] #[should_panic]
-    fn test_speedy_spartan_fri_binius_d_eq_4_invalid_proof() {
-        run_snark_proof_and_verify(example_circuit_log_k_invalid::<F, K>(8), 4);
+    fn test_speedy_spartan_fri_binius_d4_invalid_proof() {
+        run_snark_proof_and_verify(example_circuit_log_k_invalid::<F, K>(8), 4, BatchingLevel::MultiOpen);
+    }
+
+    #[test]
+    fn test_speedy_spartan_fri_binius_d1_batch_open_valid_proof() {
+        run_snark_proof_and_verify(example_circuit_log_k_valid::<F, K>(8), 1, BatchingLevel::BatchedOpen);
+    }
+
+    #[test]
+    fn test_speedy_spartan_fri_binius_d2_batch_open_valid_proof() {
+        run_snark_proof_and_verify(example_circuit_log_k_valid::<F, K>(8), 2, BatchingLevel::BatchedOpen);
+    }
+
+    #[test]
+    fn test_speedy_spartan_fri_binius_d4_batch_open_valid_proof() {
+        run_snark_proof_and_verify(example_circuit_log_k_valid::<F, K>(8), 4, BatchingLevel::BatchedOpen);
+    }
+
+    #[test] #[should_panic]
+    fn test_speedy_spartan_fri_binius_d1_batch_open_invalid_proof() {
+        run_snark_proof_and_verify(example_circuit_log_k_invalid::<F, K>(8), 1, BatchingLevel::BatchedOpen);
+    }
+
+    #[test] #[should_panic]
+    fn test_speedy_spartan_fri_binius_d2_batch_open_invalid_proof() {
+        run_snark_proof_and_verify(example_circuit_log_k_invalid::<F, K>(8), 2, BatchingLevel::BatchedOpen);
+    }
+
+    #[test] #[should_panic]
+    fn test_speedy_spartan_fri_binius_d4_batch_open_invalid_proof() {
+        run_snark_proof_and_verify(example_circuit_log_k_invalid::<F, K>(8), 4, BatchingLevel::BatchedOpen);
     }
 }

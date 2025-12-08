@@ -4,7 +4,7 @@ use crate::{
     iopp::{merkle_tree::{MerkleTree, KeccakDigest}, random_foldable_code::RandomFoldableCode},
     pcs::{
         basefold::{check_fri_sumcheck_consistency, Basefold, verify_basefold_non_interactive_proof}, 
-        batched_basefold::BatchedBasefold, pcs::{PCSProver, BatchedPCSProver},
+        batched_basefold::{BatchedBasefold, verify_batched_basefold_non_interactive_proof}, pcs::{PCSProver, BatchedPCSProver},
         hyperplonk_multi_open::{HyperPlonkMultiOpenBasefold, HyperPlonkMultiOpen}
     },
     snark::speedy_spartan::SpeedySpartanProver,
@@ -80,33 +80,6 @@ where
         Ok(())
     }
 
-    fn prove_multi_opening( 
-        eval_claims: Vec<K>,
-        mles: Vec<Vec<K>>, 
-        eval_points: Vec<Vec<K>>,
-        batched_pcs_prover: BatchedPCS,
-        mut transcript: &mut ProverTranscript<K>,
-    ) -> Result<(), Error> {
-        profile!("SpeedySpartanBasefold::prove_multi_opening");
-        
-        transcript.write_field_vec(&eval_claims);
-
-        // setup multi open prover
-        let hyperplonk_multi_open = HyperPlonkMultiOpenBasefold::<F, K, MT, BatchedBasefold<K, MT>>::new(
-            &mles, &eval_points, &eval_claims, FoldDirection::HighToLow, &mut transcript,
-        );
-
-        // prove multi open sumcheck
-        let (_, multi_open_challenges) = hyperplonk_multi_open.prove_sumcheck(&mut transcript).unwrap();
-
-        // prove sumcheck eval reduction
-        HyperPlonkMultiOpenBasefold::prove_sumcheck_reduction_openings(
-            multi_open_challenges, mles, batched_pcs_prover, transcript,
-        ).unwrap();
-
-        Ok(())
-    }
-
     // Returns the verified opening if successful, otherwise returns an error
     fn verify_opening(
         eval_point: &Vec<K>,
@@ -133,6 +106,95 @@ where
         check_fri_sumcheck_consistency(final_fri_oracle_witness, final_sumcheck_claim_witness, eq_at_r);
 
         Ok(eval_claim)
+    }
+
+    fn prove_batched_opening( 
+        eval_claims: Vec<K>,
+        mles: Vec<Vec<K>>, 
+        eval_point: &Vec<K>,
+        pcs_prover: BatchedPCS,
+        transcript: &mut ProverTranscript<K>,
+    ) -> Result<(), Error> {
+
+        let mut pcs_prover = pcs_prover;
+
+        // set eval claim internally in pcs prover, write claim to transcript
+        let eq_eval_point = tensor_expand(eval_point);
+        pcs_prover.setup_sumcheck(eval_claims.clone(), mles, eq_eval_point);
+        transcript.write_field_vec(&eval_claims);
+
+        pcs_prover.prove(transcript)?;
+
+        Ok(())
+    }
+
+    // Returns the verified opening if successful, otherwise returns an error
+    fn verify_batched_opening(
+        eval_point: &Vec<K>,
+        log_n: usize,
+        num_polynomials: usize,
+        num_fri_queries: usize,
+        inv_log_rate: usize,
+        encoding_scheme: &RandomFoldableCode<K>,
+        transcript: &mut VerifierTranscript<K>,
+        unaggregated_poly_commitments: &Vec<KeccakDigest>,
+        initial_aggregate_commitment: KeccakDigest,
+        target_oracle_skip_arity: usize,
+        lambda_powers: Vec<K>,
+    ) -> Result<Vec<K>, Error> {
+        profile!("SpeedySpartanBasefold::verify_opening");
+
+        let eval_claims = transcript.read_field_vec();
+
+        let (fri_final_oracle, sumcheck_final_claim, basefold_challenges) = verify_batched_basefold_non_interactive_proof(
+            &unaggregated_poly_commitments,
+            initial_aggregate_commitment,
+            lambda_powers,
+            eval_claims.clone(),
+            log_n,
+            inv_log_rate,
+            num_polynomials,
+            num_fri_queries,
+            target_oracle_skip_arity,
+            &encoding_scheme,
+            transcript,
+        ).unwrap();
+    
+        // fri folds high to low atm so we need to reverse the challenges
+        let mut rev_basefold_challenges: Vec<K> = basefold_challenges.to_vec();
+        rev_basefold_challenges.reverse();
+        let eq_at_r = eq_r_eval(&eval_point, &rev_basefold_challenges);
+    
+        check_fri_sumcheck_consistency(fri_final_oracle, sumcheck_final_claim, eq_at_r);
+
+        Ok(eval_claims)
+    }
+
+    fn prove_multi_opening( 
+        eval_claims: Vec<K>,
+        mles: Vec<Vec<K>>, 
+        eval_points: Vec<Vec<K>>,
+        batched_pcs_prover: BatchedPCS,
+        mut transcript: &mut ProverTranscript<K>,
+    ) -> Result<(), Error> {
+        profile!("SpeedySpartanBasefold::prove_multi_opening");
+        
+        transcript.write_field_vec(&eval_claims);
+
+        // setup multi open prover
+        let hyperplonk_multi_open = HyperPlonkMultiOpenBasefold::<F, K, MT, BatchedBasefold<K, MT>>::new(
+            &mles, &eval_points, &eval_claims, FoldDirection::HighToLow, &mut transcript,
+        );
+
+        // prove multi open sumcheck
+        let (_, multi_open_challenges) = hyperplonk_multi_open.prove_sumcheck(&mut transcript).unwrap();
+
+        // prove sumcheck eval reduction
+        HyperPlonkMultiOpenBasefold::prove_sumcheck_reduction_openings(
+            multi_open_challenges, mles, batched_pcs_prover, transcript,
+        ).unwrap();
+
+        Ok(())
     }
 
     // Returns the verified opening if successful, otherwise returns an error
@@ -177,7 +239,7 @@ mod tests {
     use super::*;
     use crate::{
         field::{fermat::FermatPrimeField, fermat_tower::FermatTower},
-        snark::{preprocessor::{preprocess_circuit_basefold, PreprocessedCircuit}},
+        snark::{preprocessor::{preprocess_circuit_basefold, PreprocessedCircuit}, speedy_spartan::BatchingLevel},
         compiler::circuit::{Circuit, example_circuit_log_k_valid, example_circuit_log_k_invalid},
         iopp::{merkle_tree::MerkleTreeKeccak, fri::DEFAULT_ORACLE_SKIP},
         pcs::{ring_switching::lift_unpacked_mle_coeffs, batched_basefold::BatchedBasefold},
@@ -191,15 +253,15 @@ mod tests {
     const NUM_FRI_QUERIES: usize = 10;
     const RFC_SEED: u64 = 0;
 
-    fn run_snark_proof_and_verify(circuit: Circuit<F, K>, d: usize) {
+    fn run_snark_proof_and_verify(circuit: Circuit<F, K>, d: usize, batching_level: BatchingLevel) {
         let encoding_scheme = RandomFoldableCode::new(INV_LOG_RATE, RFC_SEED);
+
+        let lifted_witness = lift_unpacked_mle_coeffs(&circuit.z);
 
         let mut preprocessed_circuit: PreprocessedCircuit<F, K, MT, Basefold<K, MT>, BatchedBasefold<K, MT>> = 
             preprocess_circuit_basefold::<F, K, MT, Basefold<K, MT>>(
-                circuit.clone(), INV_LOG_RATE, NUM_FRI_QUERIES, DEFAULT_ORACLE_SKIP, d, &encoding_scheme
+                circuit, INV_LOG_RATE, NUM_FRI_QUERIES, DEFAULT_ORACLE_SKIP, d, batching_level, &encoding_scheme
             ).unwrap();
-
-        let lifted_witness = lift_unpacked_mle_coeffs(&circuit.z);
 
         let prover = 
             SpeedySpartanBasefold::<F, K, MT, Basefold<K, MT>, BatchedBasefold<K, MT>>::commit(
@@ -226,32 +288,62 @@ mod tests {
     }
 
     #[test]
-    fn test_speedy_spartan_d_eq_1_basefold_valid_proof() {
-        run_snark_proof_and_verify(example_circuit_log_k_valid::<F, K>(4), 1);
+    fn test_speedy_spartan_d1_basefold_multi_open_valid_proof() {
+        run_snark_proof_and_verify(example_circuit_log_k_valid::<F, K>(4), 1, BatchingLevel::MultiOpen);
     }
 
     #[test]
-    fn test_speedy_spartan_d_eq_2_basefold_valid_proof() {
-        run_snark_proof_and_verify(example_circuit_log_k_valid::<F, K>(4), 2);
+    fn test_speedy_spartan_d2_basefold_multi_open_valid_proof() {
+        run_snark_proof_and_verify(example_circuit_log_k_valid::<F, K>(4), 2, BatchingLevel::MultiOpen);
     }
 
     #[test]
-    fn test_speedy_spartan_d_eq_4_basefold_valid_proof() {
-        run_snark_proof_and_verify(example_circuit_log_k_valid::<F, K>(4), 4);
+    fn test_speedy_spartan_d4_basefold_multi_open_valid_proof() {
+        run_snark_proof_and_verify(example_circuit_log_k_valid::<F, K>(4), 4, BatchingLevel::MultiOpen);
     }
 
     #[test] #[should_panic]
-    fn test_speedy_spartan_d_eq_2_basefold_invalid_proof() {
-        run_snark_proof_and_verify(example_circuit_log_k_invalid::<F, K>(4), 2);
+    fn test_speedy_spartan_d1_basefold_multi_open_invalid_proof() {
+        run_snark_proof_and_verify(example_circuit_log_k_invalid::<F, K>(4), 1, BatchingLevel::MultiOpen);
     }
 
     #[test] #[should_panic]
-    fn test_speedy_spartan_d_eq_1_basefold_invalid_proof() {
-        run_snark_proof_and_verify(example_circuit_log_k_invalid::<F, K>(4), 1);
+    fn test_speedy_spartan_d2_basefold_multi_open_invalid_proof() {
+        run_snark_proof_and_verify(example_circuit_log_k_invalid::<F, K>(4), 2, BatchingLevel::MultiOpen);
     }
 
     #[test] #[should_panic]
-    fn test_speedy_spartan_d_eq_4_basefold_invalid_proof() {
-        run_snark_proof_and_verify(example_circuit_log_k_invalid::<F, K>(4), 4);
+    fn test_speedy_spartan_d4_basefold_multi_open_invalid_proof() {
+        run_snark_proof_and_verify(example_circuit_log_k_invalid::<F, K>(4), 4, BatchingLevel::MultiOpen);
+    }
+
+    #[test]
+    fn test_speedy_spartan_d1_basefold_batch_open_valid_proof() {
+        run_snark_proof_and_verify(example_circuit_log_k_valid::<F, K>(4), 1, BatchingLevel::BatchedOpen);
+    }
+
+    #[test]
+    fn test_speedy_spartan_d2_basefold_batch_open_valid_proof() {
+        run_snark_proof_and_verify(example_circuit_log_k_valid::<F, K>(4), 2, BatchingLevel::BatchedOpen);
+    }
+
+    #[test]
+    fn test_speedy_spartan_d4_basefold_batch_open_valid_proof() {
+        run_snark_proof_and_verify(example_circuit_log_k_valid::<F, K>(4), 4, BatchingLevel::BatchedOpen);
+    }
+
+    #[test] #[should_panic]
+    fn test_speedy_spartan_d1_basefold_batch_open_invalid_proof() {
+        run_snark_proof_and_verify(example_circuit_log_k_invalid::<F, K>(4), 1, BatchingLevel::BatchedOpen);
+    }
+
+    #[test] #[should_panic]
+    fn test_speedy_spartan_d2_basefold_batch_open_invalid_proof() {
+        run_snark_proof_and_verify(example_circuit_log_k_invalid::<F, K>(4), 2, BatchingLevel::BatchedOpen);
+    }
+
+    #[test] #[should_panic]
+    fn test_speedy_spartan_d4_basefold_batch_open_invalid_proof() {
+        run_snark_proof_and_verify(example_circuit_log_k_invalid::<F, K>(4), 4, BatchingLevel::BatchedOpen);
     }
 }
