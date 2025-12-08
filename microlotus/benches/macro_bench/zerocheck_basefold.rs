@@ -20,7 +20,7 @@ const INV_LOG_RATE: usize = 1;
 const LOG_NS: [usize; 5] = [8, 12, 16, 20, 24];
 const ORACLE_SKIPPING: usize = 1;
 
-fn bench_interleaved_zerocheck_fri_log_n(c: &mut Criterion, log_n: usize, fold_direction: FoldDirection) {
+fn bench_zerocheck_basefold_log_n(c: &mut Criterion, log_n: usize, fold_direction: FoldDirection) {
     let mut rng = StdRng::seed_from_u64(0u64);
 
     let mut group = c.benchmark_group(
@@ -208,13 +208,13 @@ fn bench_interleaved_zerocheck_fri_log_n(c: &mut Criterion, log_n: usize, fold_d
     group.finish();
 }
 
-fn bench_interleaved_zerocheck_fri_all(c: &mut Criterion) {
+fn bench_zerocheck_basefold_all(c: &mut Criterion) {
     for fold_direction in [FoldDirection::HighToLow, FoldDirection::LowToHigh] {
         for log_n in LOG_NS {
-            bench_interleaved_zerocheck_fri_log_n(c, log_n, fold_direction);
+            bench_zerocheck_basefold_log_n(c, log_n, fold_direction);
         }
     }
 }
 
-criterion_group!(benches, bench_interleaved_zerocheck_fri_all);
+criterion_group!(benches, bench_zerocheck_basefold_all);
 criterion_main!(benches);
