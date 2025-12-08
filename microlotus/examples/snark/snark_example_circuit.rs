@@ -3,7 +3,7 @@ use microlotus::{
     field::{fermat::FermatPrimeField, fermat_tower::FermatTower},
     iopp::{random_foldable_code::RandomFoldableCode, merkle_tree::MerkleTreeKeccak, fri::DEFAULT_ORACLE_SKIP},
     snark::{
-        speedy_spartan::{SpeedySpartanProver, PCSBatchingStrategy}, 
+        speedy_spartan::{SpeedySpartanProver, PCSBatchingStrategy, SpeedySpartanParams}, 
         speedy_spartan_basefold::SpeedySpartanBasefold,
         speedy_spartan_fri_binius::SpeedySpartanFRIBinius, 
         preprocessor::{preprocess_circuit_fri_binius, preprocess_circuit_basefold, PreprocessedCircuit}, 
@@ -15,7 +15,7 @@ use microlotus::{
         basefold::Basefold,
         batched_fri_binius::BatchedFRIBinius,
         batched_basefold::BatchedBasefold
-    }
+    },
 };
 
 #[derive(Parser, Debug)]
@@ -61,30 +61,24 @@ fn prove_and_verify_fri_binius(args: Args) {
         _ => panic!(),
     };
 
+    let params = SpeedySpartanParams::<K> {
+        inv_log_rate: args.inv_log_rate,
+        num_fri_queries: args.num_fri_queries,
+        target_oracle_skip_arity: DEFAULT_ORACLE_SKIP,
+        pcs_batching_strategy: batching_strategy,
+        encoding_scheme: encoding_scheme,
+        d: args.shout_d,
+    };
+
     let _span = tracing::debug_span!("preprocess").entered();
     let mut preprocessed_circuit: PreprocessedCircuit<F, K, MT, FRIBinius<F, K, MT>, BatchedFRIBinius<F, K, MT>> = 
-        preprocess_circuit_fri_binius::<F, K, MT, FRIBinius<F, K, MT>>(
-            compiled_circuit.clone(), 
-            args.inv_log_rate, 
-            args.num_fri_queries, 
-            DEFAULT_ORACLE_SKIP,
-            args.shout_d,
-            batching_strategy,
-            &encoding_scheme
-        ).unwrap();
+        preprocess_circuit_fri_binius::<F, K, MT, FRIBinius<F, K, MT>>(compiled_circuit, params.clone()).unwrap();
     drop(_span);
 
     // Commit to witness
     let _span = tracing::debug_span!("commit").entered();
-    let prover = 
-    SpeedySpartanFRIBinius::<F, K, MT, FRIBinius<F, K, MT>, BatchedFRIBinius<F, K, MT>>::commit(
-            witness_packed,
-            args.inv_log_rate, 
-            &encoding_scheme,
-            &mut preprocessed_circuit.transcript,
-            args.num_fri_queries,
-            DEFAULT_ORACLE_SKIP
-        );
+    let prover = SpeedySpartanFRIBinius::<F, K, MT, FRIBinius<F, K, MT>, BatchedFRIBinius<F, K, MT>>::commit(
+        witness_packed, &mut preprocessed_circuit.transcript, &params);
     drop(_span);
 
     // Prove
@@ -107,12 +101,7 @@ fn prove_and_verify_fri_binius(args: Args) {
     // Verify
     let _span = tracing::debug_span!("verify").entered();
     SpeedySpartanFRIBinius::<F, K, MT, FRIBinius<F, K, MT>, BatchedFRIBinius<F, K, MT>>::verify(
-        preprocessed_circuit,
-        &mut verifier_transcript, 
-        args.num_fri_queries,   
-        DEFAULT_ORACLE_SKIP,
-        &encoding_scheme,
-    ).unwrap();
+        preprocessed_circuit, &mut verifier_transcript, &params).unwrap();
     drop(_span);
 }
 
@@ -133,30 +122,25 @@ fn prove_and_verify_basefold(args: Args) {
         _ => panic!(),
     };
 
+    let params = SpeedySpartanParams::<K> {
+        inv_log_rate: args.inv_log_rate,
+        num_fri_queries: args.num_fri_queries,
+        target_oracle_skip_arity: DEFAULT_ORACLE_SKIP,
+        pcs_batching_strategy: batching_strategy,
+        encoding_scheme: encoding_scheme,
+        d: args.shout_d,
+    };
+
     let _span = tracing::debug_span!("preprocess").entered();
     let mut preprocessed_circuit: PreprocessedCircuit<F, K, MT, Basefold<K, MT>, BatchedBasefold<K, MT>> = 
-        preprocess_circuit_basefold::<F, K, MT, Basefold<K, MT>>(
-            compiled_circuit.clone(), 
-            args.inv_log_rate, 
-            args.num_fri_queries, 
-            DEFAULT_ORACLE_SKIP,
-            args.shout_d,
-            batching_strategy,
-            &encoding_scheme
-        ).unwrap();
+        preprocess_circuit_basefold::<F, K, MT, Basefold<K, MT>>(compiled_circuit, params.clone()).unwrap();
     drop(_span);
 
     // Commit to witness
     let _span = tracing::debug_span!("commit").entered();
     let prover = 
         SpeedySpartanBasefold::<F, K, MT, Basefold<K, MT>, BatchedBasefold<K, MT>>::commit(
-            witness_lifted.clone(),
-            args.inv_log_rate, 
-            &encoding_scheme,
-            &mut preprocessed_circuit.transcript,
-            args.num_fri_queries,
-            DEFAULT_ORACLE_SKIP
-        );
+            witness_lifted.clone(), &mut preprocessed_circuit.transcript, &params);
     drop(_span);
 
     // Prove
@@ -179,12 +163,7 @@ fn prove_and_verify_basefold(args: Args) {
     // Verify
     let _span = tracing::debug_span!("verify").entered();
     SpeedySpartanBasefold::<F, K, MT, Basefold<K, MT>, BatchedBasefold<K, MT>>::verify(
-        preprocessed_circuit,
-        &mut verifier_transcript, 
-        args.num_fri_queries, 
-        DEFAULT_ORACLE_SKIP,
-        &encoding_scheme,
-    ).unwrap();
+        preprocessed_circuit, &mut verifier_transcript, &params).unwrap();
     drop(_span);
 }
 

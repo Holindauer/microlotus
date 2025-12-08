@@ -3,7 +3,7 @@ use microlotus::{
     field::{fermat::FermatPrimeField, fermat_tower::FermatTower, field::Field},
     iopp::{random_foldable_code::RandomFoldableCode, merkle_tree::MerkleTreeKeccak, fri::DEFAULT_ORACLE_SKIP},
     snark::{
-        speedy_spartan::{SpeedySpartanProver, PCSBatchingStrategy}, 
+        speedy_spartan::{SpeedySpartanProver, PCSBatchingStrategy, SpeedySpartanParams}, 
         speedy_spartan_basefold::SpeedySpartanBasefold,
         speedy_spartan_fri_binius::SpeedySpartanFRIBinius, 
         preprocessor::{preprocess_circuit_fri_binius, preprocess_circuit_basefold, PreprocessedCircuit}, 
@@ -71,33 +71,28 @@ fn prove_and_verify_swifft_fri_binius(args: Args, compiled_circuit: Circuit<F, K
         _ => panic!(),
     };
 
-    let _span = tracing::debug_span!("preprocess").entered();
-    let mut preprocessed_circuit: PreprocessedCircuit<F, K, MT, FRIBinius<F, K, MT>, BatchedFRIBinius<F, K, MT>> = 
-        preprocess_circuit_fri_binius::<F, K, MT, FRIBinius<F, K, MT>>(
-            compiled_circuit.clone(), 
-            args.inv_log_rate, 
-            args.num_fri_queries, 
-            DEFAULT_ORACLE_SKIP,
-            args.shout_d,
-            batching_strategy,
-            &encoding_scheme
-        ).unwrap();
-    drop(_span);
+    let params = SpeedySpartanParams::<K> {
+        inv_log_rate: args.inv_log_rate,
+        num_fri_queries: args.num_fri_queries,
+        target_oracle_skip_arity: DEFAULT_ORACLE_SKIP,
+        pcs_batching_strategy: batching_strategy,
+        encoding_scheme: encoding_scheme,
+        d: args.shout_d,
+    };
 
     let witness_lifted = lift_unpacked_mle_coeffs(&compiled_circuit.z);
     let witness_packed = pack_mle(&compiled_circuit.z);
+
+    let _span = tracing::debug_span!("preprocess").entered();
+    let mut preprocessed_circuit: PreprocessedCircuit<F, K, MT, FRIBinius<F, K, MT>, BatchedFRIBinius<F, K, MT>> = 
+        preprocess_circuit_fri_binius::<F, K, MT, FRIBinius<F, K, MT>>(compiled_circuit, params.clone()).unwrap();
+    drop(_span);
 
     // Commit to witness
     let _span = tracing::debug_span!("commit").entered();
     let prover = 
         SpeedySpartanFRIBinius::<F, K, MT, FRIBinius<F, K, MT>, BatchedFRIBinius<F, K, MT>>::commit(
-            witness_packed,
-            args.inv_log_rate, 
-            &encoding_scheme,
-            &mut preprocessed_circuit.transcript,
-            args.num_fri_queries,
-            DEFAULT_ORACLE_SKIP
-        );
+            witness_packed, &mut preprocessed_circuit.transcript, &params);
     drop(_span);
 
     // Prove
@@ -118,59 +113,45 @@ fn prove_and_verify_swifft_fri_binius(args: Args, compiled_circuit: Circuit<F, K
     // Verify
     let _span = tracing::debug_span!("verify").entered();
     SpeedySpartanFRIBinius::<F, K, MT, FRIBinius<F, K, MT>, BatchedFRIBinius<F, K, MT>>::verify(
-        preprocessed_circuit,
-        &mut verifier_transcript, 
-        args.num_fri_queries, 
-        DEFAULT_ORACLE_SKIP,
-        &encoding_scheme,
-    ).unwrap();
+        preprocessed_circuit, &mut verifier_transcript,  &params).unwrap();
     drop(_span);
 }
 
 /// proves using basefold pcs in snark backend
 fn prove_and_verify_swifft_basefold(args: Args, compiled_circuit: Circuit<F, K>) {
-    let encoding_scheme: RandomFoldableCode<K> = RandomFoldableCode::new(args.inv_log_rate, RFC_SEED);
+    let encoding_scheme = RandomFoldableCode::new(args.inv_log_rate, RFC_SEED);
 
     let batching_strategy = match args.pcs_batching_strategy.as_str() {
         "batch_open" => PCSBatchingStrategy::BatchedOpen,
-        "multi_open" => PCSBatchingStrategy::MultiOpen,
-        _ => panic!(),
+        "multi_open" => PCSBatchingStrategy::MultiOpen, _ => panic!(),
     };
+
+    let params = SpeedySpartanParams::<K> {
+        inv_log_rate: args.inv_log_rate,
+        num_fri_queries: args.num_fri_queries,
+        target_oracle_skip_arity: DEFAULT_ORACLE_SKIP,
+        pcs_batching_strategy: batching_strategy,
+        encoding_scheme: encoding_scheme,
+        d: args.shout_d,
+    };
+    let lifted_witness: Vec<K> = lift_unpacked_mle_coeffs(&compiled_circuit.z);
 
     // Preprocess/commit to circuit
     let mut preprocessed_circuit: PreprocessedCircuit<F, K, MT, Basefold<K, MT>, BatchedBasefold<K, MT>> = 
-        preprocess_circuit_basefold::<F, K, MT, Basefold<K, MT>>(
-            compiled_circuit.clone(), 
-            args.inv_log_rate, 
-            args.num_fri_queries, 
-            DEFAULT_ORACLE_SKIP,
-            args.shout_d,
-            batching_strategy,
-            &encoding_scheme
-        ).unwrap();
+        preprocess_circuit_basefold::<F, K, MT, Basefold<K, MT>>(compiled_circuit, params.clone()).unwrap();
 
-    let lifted_witness: Vec<K> = lift_unpacked_mle_coeffs(&compiled_circuit.z);
 
     // Commit to witness
     let _span = tracing::debug_span!("commit").entered();
     let prover = SpeedySpartanBasefold::<F, K, MT, Basefold<K, MT>, BatchedBasefold<K, MT>>::commit(
-        lifted_witness.clone(),
-        args.inv_log_rate, 
-        &encoding_scheme,
-        &mut preprocessed_circuit.transcript,
-        args.num_fri_queries,
-        DEFAULT_ORACLE_SKIP
-    );
+        lifted_witness.clone(), &mut preprocessed_circuit.transcript, &params);
     drop(_span);
 
     // Prove
     let _span = tracing::debug_span!("prove").entered();
     let mut verifier_transcript = 
         SpeedySpartanBasefold::<F, K, MT, Basefold<K, MT>, BatchedBasefold<K, MT>>::prove(
-            preprocessed_circuit.clone(),
-            &lifted_witness,
-            prover.basefold_witness,
-        ).unwrap();
+            preprocessed_circuit.clone(), &lifted_witness, prover.basefold_witness).unwrap();
     drop(_span);
 
     // save proof to file
@@ -181,12 +162,7 @@ fn prove_and_verify_swifft_basefold(args: Args, compiled_circuit: Circuit<F, K>)
     // Verify
     let _span = tracing::debug_span!("verify").entered();
     SpeedySpartanBasefold::<F, K, MT, Basefold<K, MT>, BatchedBasefold<K, MT>>::verify(
-        preprocessed_circuit,
-        &mut verifier_transcript, 
-        args.num_fri_queries, 
-        DEFAULT_ORACLE_SKIP,
-        &encoding_scheme,
-    ).unwrap();
+        preprocessed_circuit, &mut verifier_transcript, &params).unwrap();
     drop(_span);
 }
 
