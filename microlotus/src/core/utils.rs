@@ -198,6 +198,32 @@ fn inner_product_par<F: Field>(a: &[F], b: &[F]) -> F {
 }
 
 #[inline(always)]
+pub fn tensor_expand_in_place<F: Field>(challenges: &[F], eq: &mut [F]) {
+    profile!("tensor_expand_in_place");
+
+    let n = challenges.len();
+    debug_assert_eq!(eq.len(), 1 << n);
+
+    // start with all ones
+    for x in eq.iter_mut() {
+        *x = F::ONE;
+    }
+
+    for (i, &c_i) in challenges.iter().enumerate() {
+        let shift = 1 << i;
+        for h in 0..shift {
+
+
+            let temp = eq[h] * c_i;
+            eq[shift | h] = temp;
+            eq[h] -= temp;
+
+
+        }
+    }
+}
+
+#[inline(always)]
 pub fn tensor_expand<F: Field>(challenges: &[F]) -> Vec<F> {
     if cfg!(feature = "parallel") {
         tensor_expand_par(challenges)
