@@ -43,7 +43,7 @@ fn bench_batched_fri(c: &mut Criterion) {
             group.bench_function(BenchmarkId::new("commit + prove", id.clone()), |b| {
                 b.iter_batched(
                     || {
-                        let mut batched_fri = BatchedFRI::<F, MT>::new(log_n, INV_LOG_RATE, DEFAULT_ORACLE_SKIP, &encoding_scheme);
+                        let mut batched_fri = BatchedFRI::<F, MT>::new(log_n, INV_LOG_RATE, DEFAULT_ORACLE_SKIP, encoding_scheme.clone());
                         let mut transcript = ProverTranscript::<F>::new(0);
                         batched_fri.commit(&polynomials, &mut transcript).unwrap();
                         
@@ -64,7 +64,7 @@ fn bench_batched_fri(c: &mut Criterion) {
             group.bench_function(BenchmarkId::new("verify", id.clone()), |b| {
                 b.iter_batched(
                     || {
-                        let mut batched_fri = BatchedFRI::<F, MT>::new(log_n, INV_LOG_RATE, DEFAULT_ORACLE_SKIP, &encoding_scheme);
+                        let mut batched_fri = BatchedFRI::<F, MT>::new(log_n, INV_LOG_RATE, DEFAULT_ORACLE_SKIP, encoding_scheme.clone());
                         let mut prover_transcript = ProverTranscript::<F>::new(0);
                         batched_fri.commit(&polynomials, &mut prover_transcript).unwrap();
                         
@@ -89,7 +89,7 @@ fn bench_batched_fri(c: &mut Criterion) {
                             batched_fri.log_n,
                             INV_LOG_RATE,
                             &oracle_skipping_arities,
-                            batched_fri.encoding_scheme,
+                            &batched_fri.encoding_scheme,
                             NUM_POLYNOMIALS,
                             num_queries,
                         ));
