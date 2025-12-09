@@ -15,6 +15,16 @@ pub enum PCSBatchingStrategy {
     MultiOpen    // multiple polys opened at multiple points w/ hyperplonk multi-open
 }
 
+#[derive(Clone)]
+pub struct SpeedySpartanParams<F: Field>{
+    pub inv_log_rate: usize,
+    pub num_fri_queries: usize,
+    pub target_oracle_skip_arity: usize,
+    pub pcs_batching_strategy: PCSBatchingStrategy,
+    pub encoding_scheme: RandomFoldableCode<F>,
+    pub d: usize,
+}
+
 /// SpeedySpartan SNARK prover trait
 #[allow(non_snake_case)]
 pub trait SpeedySpartanProver<F, K, MT, PCS, BatchedPCS> 
@@ -27,11 +37,8 @@ where
 {
     fn commit(
         witness: Vec<K>,
-        inv_log_rate: usize,
-        random_foldable_code: &RandomFoldableCode<K>,
         transcript: &mut ProverTranscript<K>,
-        num_fri_queries: usize,
-        target_oracle_skip_arity: usize,
+        params: &SpeedySpartanParams<K>,
     ) -> Self; 
 
     fn prove_opening( 
@@ -46,11 +53,9 @@ where
     fn verify_opening(
         eval_point: &Vec<K>,
         log_n: usize,
-        num_fri_queries: usize,
-        target_oracle_skip_arity: usize,
-        encoding_scheme: &RandomFoldableCode<K>,
         transcript: &mut VerifierTranscript<K>,
-        commitment: KeccakDigest
+        commitment: KeccakDigest,
+        params: &SpeedySpartanParams<K>,
     ) -> Result<K, Error>;
 
     fn prove_batched_opening( 
@@ -65,14 +70,11 @@ where
         eval_point: &Vec<K>,
         log_n: usize,
         num_polynomials: usize,
-        num_fri_queries: usize,
-        inv_log_rate: usize,
-        encoding_scheme: &RandomFoldableCode<K>,
         transcript: &mut VerifierTranscript<K>,
         unaggregated_poly_commitments: &Vec<KeccakDigest>,
         initial_aggregate_commitment: KeccakDigest,
-        target_oracle_skip_arity: usize,
         lambda_powers: Vec<K>,
+        params: &SpeedySpartanParams<K>,
     ) -> Result<Vec<K>, Error>;
 
     fn prove_multi_opening( 
@@ -87,14 +89,15 @@ where
         eval_points: &Vec<Vec<K>>,
         log_n: usize,
         num_polynomials: usize,
-        num_fri_queries: usize,
-        inv_log_rate: usize,
-        encoding_scheme: &RandomFoldableCode<K>,
+        // num_fri_queries: usize,
+        // inv_log_rate: usize,
+        // encoding_scheme: &RandomFoldableCode<K>,
         transcript: &mut VerifierTranscript<K>,
         unaggregated_poly_commitments: Vec<KeccakDigest>,
         initial_aggregate_commitment: KeccakDigest,
-        target_oracle_skip_arity: usize,
+        // target_oracle_skip_arity: usize,
         lambda_powers: Vec<K>,
+        params: &SpeedySpartanParams<K>,
     ) -> Result<Vec<K>, Error>;
 
     fn zerocheck_round_message(z_A: &[K], z_B: &[K], z_C: &[K], q_m: &[K], eq_tau: &[K]) -> Vec<K> {
@@ -147,10 +150,12 @@ where
     ) -> Result<VerifierTranscript<K>, Error> {
         profile!("SpeedySpartanProver::prove");
 
+        let params = c.params;
+
         // retrieve parameters from preprocessed circuit
         let mut transcript = c.transcript;
         let mut q_m = c.q_m;
-        let (m, n, d) = (c.m, c.n, c.d); // num constraints, num witness elms + io
+        let (m, n, d) = (c.m, c.n, params.d); // num constraints, num witness elms + io
         let (s, s_prime) = (m.ilog2() as usize, n.ilog2() as usize);
 
         // zA, zB, zC are virtual mles representing the matrix vector products Az, Bz, Cz
@@ -215,7 +220,7 @@ where
 
 
         // note: the eval claims are written to the transcript within the opening proof
-        match c.pcs_batching_strategy {
+        match params.pcs_batching_strategy {
             PCSBatchingStrategy::BatchedOpen => {
                 let mut batched_pcs_provers = c.batched_pcs_provers.unwrap();
                 for i in 0..d {
@@ -256,18 +261,16 @@ where
     fn verify(
         circuit: PreprocessedCircuit<F, K, MT, PCS, BatchedPCS>,
         transcript: &mut VerifierTranscript<K>,
-        num_fri_queries: usize,
-        target_oracle_skip_arity: usize,
-        encoding_scheme: &RandomFoldableCode<K>,
+        params: &SpeedySpartanParams<K>,
     ) -> Result<(), Error> {
         profile!("speedy_spartan::verify");
     
         let (m, n) = (circuit.m, circuit.n);  // num constraints, num witness elms + io
         let (s, s_prime) = (m.ilog2() as usize, n.ilog2() as usize);
-        let d = circuit.d;
+        let d = params.d;
 
         // read commitments to addr polys
-        let (unaggregated_commitments, aggregate_commitments, lambda_powers) = match circuit.pcs_batching_strategy {
+        let (unaggregated_commitments, aggregate_commitments, lambda_powers) = match params.pcs_batching_strategy {
             PCSBatchingStrategy::BatchedOpen => {
 
                 let mut unaggregated_addr_poly_commitments = Vec::with_capacity(d);
@@ -332,13 +335,13 @@ where
 
         // Verify openings
         let z_opening = Self::verify_opening(
-            &r_address, s_prime, num_fri_queries, target_oracle_skip_arity, encoding_scheme, transcript, witness_commit)?;
+            &r_address, s_prime, transcript, witness_commit, params)?;
 
         let r_address_chunks = r_address_chunks_lsb::<K>(&r_address, s_prime, d);
 
         // verify openings of each addr_M_d poly
         // note: the openings are written to the transcript within the opening proof, these are returned and collected
-        let addr_M_openings = match circuit.pcs_batching_strategy {
+        let addr_M_openings = match params.pcs_batching_strategy {
             PCSBatchingStrategy::BatchedOpen => {
                 let num_addr_polys = 3;
                 // point to open for each addr_M_i poly
@@ -358,14 +361,11 @@ where
                         &addr_M_eval_points[i],
                         log_n,
                         num_addr_polys,
-                        num_fri_queries,
-                        encoding_scheme.log_rate,
-                        encoding_scheme,
                         transcript,
                         &unaggregated_commitments[i],
                         aggregate_commitments[i],
-                        target_oracle_skip_arity,
                         lambda_powers[i].clone(),
+                        params,
                     ).unwrap());        
                 }
 
@@ -393,14 +393,11 @@ where
                     &addr_M_eval_points,
                     log_n,
                     n_mles_committed,
-                    num_fri_queries,
-                    encoding_scheme.log_rate, 
-                    encoding_scheme,
                     transcript,
                     unaggregated_commitments[0].clone(),
                     aggregate_commitments[0].clone(),
-                    target_oracle_skip_arity,
                     lambda_powers[0].clone(),
+                    params,
                 )?
             }
         };

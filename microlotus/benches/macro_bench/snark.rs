@@ -3,7 +3,7 @@ use microlotus::{
     field::{fermat::FermatPrimeField, fermat_tower::FermatTower},
     iopp::{random_foldable_code::RandomFoldableCode, merkle_tree::MerkleTreeKeccak,},
     snark::{
-        speedy_spartan::{SpeedySpartanProver, PCSBatchingStrategy}, 
+        speedy_spartan::{SpeedySpartanProver, PCSBatchingStrategy, SpeedySpartanParams}, 
         speedy_spartan_basefold::SpeedySpartanBasefold,
         speedy_spartan_fri_binius::SpeedySpartanFRIBinius, 
         preprocessor::{preprocess_circuit_fri_binius, preprocess_circuit_basefold, PreprocessedCircuit}, 
@@ -45,20 +45,22 @@ fn bench_snark_fri_binius_n_gates(c: &mut Criterion, num_gates: usize, shout_d: 
     // setup bench for heavy workloads (low sample size)
     let mut group = c.benchmark_group(format!("snark_fri_binius_gates_log_gates_{}_shout_d_{}", num_gates, shout_d));
 
+    let params = SpeedySpartanParams::<K> {
+        inv_log_rate: INV_LOG_RATE,
+        num_fri_queries: NUM_FRI_QUERIES,
+        target_oracle_skip_arity: ORACLE_SKIPPING,
+        pcs_batching_strategy: pcs_batching_strategy,
+        encoding_scheme: encoding_scheme,
+        d: shout_d,
+    };
+
     group.bench_function("preprocess", |b| {
         b.iter_batched(
             || compiled_circuit.clone(), // not timed
             |compiled_circuit| {         // timed
                 let preprocessed_circuit: PreprocessedCircuit<F, K, MT, FRIBinius<F, K, MT>, BatchedFRIBinius<F, K, MT>> = 
                     preprocess_circuit_fri_binius::<F, K, MT, FRIBinius<F, K, MT>>(
-                        compiled_circuit, 
-                        INV_LOG_RATE, 
-                        NUM_FRI_QUERIES, 
-                        ORACLE_SKIPPING,
-                        shout_d,
-                        pcs_batching_strategy,
-                        &encoding_scheme
-                    ).unwrap();
+                        compiled_circuit, params.clone()).unwrap();
 
                 black_box(preprocessed_circuit);
             },
@@ -68,28 +70,14 @@ fn bench_snark_fri_binius_n_gates(c: &mut Criterion, num_gates: usize, shout_d: 
 
     // commit manually for next benchmark
     let mut preprocessed_circuit: PreprocessedCircuit<F, K, MT, FRIBinius<F, K, MT>, BatchedFRIBinius<F, K, MT>> = 
-        preprocess_circuit_fri_binius::<F, K, MT, FRIBinius<F, K, MT>>(
-            compiled_circuit.clone(), 
-            INV_LOG_RATE, 
-            NUM_FRI_QUERIES, 
-            ORACLE_SKIPPING,
-            shout_d,
-            pcs_batching_strategy,
-            &encoding_scheme
-        ).unwrap();
+        preprocess_circuit_fri_binius::<F, K, MT, FRIBinius<F, K, MT>>(compiled_circuit.clone(), params.clone()).unwrap();
 
     group.bench_function("commit", |b| {
         b.iter_batched(
             || (witness_packed.clone(), preprocessed_circuit.transcript.clone()), // not timed
             |(witness_packed, mut transcript)| {                                  // timed
                 let prover =  SpeedySpartanFRIBinius::<F, K, MT, FRIBinius<F, K, MT>, BatchedFRIBinius<F, K, MT>>::commit(
-                    witness_packed,
-                    INV_LOG_RATE, 
-                    &encoding_scheme,
-                    &mut transcript,
-                    NUM_FRI_QUERIES,
-                    ORACLE_SKIPPING
-                );
+                    witness_packed, &mut transcript, &params);
 
                 black_box(prover);
             },
@@ -100,13 +88,7 @@ fn bench_snark_fri_binius_n_gates(c: &mut Criterion, num_gates: usize, shout_d: 
     // commit witness manually for next benchmark
     let prover =  
         SpeedySpartanFRIBinius::<F, K, MT, FRIBinius<F, K, MT>, BatchedFRIBinius<F, K, MT>>::commit(
-            witness_packed,
-            INV_LOG_RATE, 
-            &encoding_scheme,
-            &mut preprocessed_circuit.transcript,
-            NUM_FRI_QUERIES,
-            ORACLE_SKIPPING
-        );
+            witness_packed, &mut preprocessed_circuit.transcript, &params);
 
     group.bench_function("prove", |b| {
         b.iter_batched(
@@ -140,11 +122,7 @@ fn bench_snark_fri_binius_n_gates(c: &mut Criterion, num_gates: usize, shout_d: 
             || (preprocessed_circuit.clone(), verifier_transcript.clone()), // not timed
             |(preprocessed_circuit, mut verifier_transcript)| {             // timed
                 let result = SpeedySpartanFRIBinius::<F, K, MT, FRIBinius<F, K, MT>, BatchedFRIBinius<F, K, MT>>::verify(
-                    preprocessed_circuit,
-                    &mut verifier_transcript, 
-                    NUM_FRI_QUERIES, 
-                    ORACLE_SKIPPING,
-                    &encoding_scheme,
+                    preprocessed_circuit, &mut verifier_transcript,  &params
                 ).unwrap();
 
                 black_box(result);
@@ -167,20 +145,22 @@ fn bench_snark_basefold_n_gates(c: &mut Criterion, num_gates: usize, shout_d: us
     // setup bench for heavy workloads (low sample size)
     let mut group = c.benchmark_group(format!("snark_basefold_gates_log_gates_{}_shout_d_{}", num_gates, shout_d));
 
+    let params = SpeedySpartanParams::<K> {
+        inv_log_rate: INV_LOG_RATE,
+        num_fri_queries: NUM_FRI_QUERIES,
+        target_oracle_skip_arity: ORACLE_SKIPPING,
+        pcs_batching_strategy: pcs_batching_strategy,
+        encoding_scheme: encoding_scheme,
+        d: shout_d,
+    };
+
     group.bench_function("preprocess", |b| {
         b.iter_batched(
             || compiled_circuit.clone(), // not timed
             |compiled_circuit| {         // timed
                 let preprocessed_circuit: PreprocessedCircuit<F, K, MT, Basefold<K, MT>, BatchedBasefold<K, MT>> = 
                     preprocess_circuit_basefold::<F, K, MT, Basefold<K, MT>>(
-                        compiled_circuit, 
-                        INV_LOG_RATE, 
-                        NUM_FRI_QUERIES, 
-                        ORACLE_SKIPPING,
-                        shout_d,
-                        pcs_batching_strategy,
-                        &encoding_scheme
-                    ).unwrap();
+                        compiled_circuit, params.clone()).unwrap();
 
                 black_box(preprocessed_circuit);
             },
@@ -190,15 +170,7 @@ fn bench_snark_basefold_n_gates(c: &mut Criterion, num_gates: usize, shout_d: us
 
     // commit manually for next benchmark
     let mut preprocessed_circuit: PreprocessedCircuit<F, K, MT, Basefold<K, MT>, BatchedBasefold<K, MT>> = 
-        preprocess_circuit_basefold::<F, K, MT, Basefold<K, MT>>(
-            compiled_circuit.clone(), 
-            INV_LOG_RATE, 
-            NUM_FRI_QUERIES, 
-            ORACLE_SKIPPING,
-            shout_d,
-            pcs_batching_strategy,
-            &encoding_scheme
-        ).unwrap();
+        preprocess_circuit_basefold::<F, K, MT, Basefold<K, MT>>(compiled_circuit.clone(), params.clone()).unwrap();
 
     group.bench_function("commit", |b| {
         b.iter_batched(
@@ -206,13 +178,7 @@ fn bench_snark_basefold_n_gates(c: &mut Criterion, num_gates: usize, shout_d: us
             |(witness_lifted, mut transcript)| {                                  // timed
                 let prover = 
                     SpeedySpartanBasefold::<F, K, MT, Basefold<K, MT>, BatchedBasefold<K, MT>>::commit(
-                        witness_lifted,
-                        INV_LOG_RATE, 
-                        &encoding_scheme,
-                        &mut transcript,
-                        NUM_FRI_QUERIES,
-                        ORACLE_SKIPPING
-                    );
+                        witness_lifted, &mut transcript, &params);
 
                 black_box(prover);
             },
@@ -223,13 +189,7 @@ fn bench_snark_basefold_n_gates(c: &mut Criterion, num_gates: usize, shout_d: us
     // commit witness manually for next benchmark
     let prover = 
         SpeedySpartanBasefold::<F, K, MT, Basefold<K, MT>, BatchedBasefold<K, MT>>::commit(
-            witness_lifted.clone(),
-            INV_LOG_RATE, 
-            &encoding_scheme,
-            &mut preprocessed_circuit.transcript,
-            NUM_FRI_QUERIES,
-            ORACLE_SKIPPING
-        );
+            witness_lifted.clone(), &mut preprocessed_circuit.transcript, &params);
 
     group.bench_function("prove", |b| {
         b.iter_batched(
@@ -261,12 +221,7 @@ fn bench_snark_basefold_n_gates(c: &mut Criterion, num_gates: usize, shout_d: us
             || (preprocessed_circuit.clone(), verifier_transcript.clone()), // not timed
             |(preprocessed_circuit, mut verifier_transcript)| {             // timed
                 let result = SpeedySpartanBasefold::<F, K, MT, Basefold<K, MT>, BatchedBasefold<K, MT>>::verify(
-                    preprocessed_circuit,
-                    &mut verifier_transcript, 
-                    NUM_FRI_QUERIES, 
-                    ORACLE_SKIPPING,
-                    &encoding_scheme,
-                ).unwrap();
+                    preprocessed_circuit, &mut verifier_transcript, &params).unwrap();
 
                 black_box(result);
             },

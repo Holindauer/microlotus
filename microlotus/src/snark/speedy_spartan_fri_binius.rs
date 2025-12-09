@@ -1,14 +1,13 @@
 use crate::{
-    field::{Field, extension_field::ExtensionField},
+    field::{Field, extension_field::ExtensionField}, iopp::{merkle_tree::{MerkleTree, KeccakDigest}},
     core::{transcript::{ProverTranscript, VerifierTranscript}, utils::Error},
-    iopp::{merkle_tree::{MerkleTree, KeccakDigest}, random_foldable_code::RandomFoldableCode},
     pcs::{
         fri_binius::{FRIBinius, verify_fri_binius_non_interactive}, 
         pcs::{PCSProver, BatchedPCSProver}, ring_switching::{unlift_mle_coeffs, pack_mle}, 
         batched_fri_binius::{BatchedFRIBinius, verify_batched_fri_binius_non_interactive},
         hyperplonk_multi_open::{HyperPlonkMultiOpenFRIBinius, HyperPlonkMultiOpen}
     },
-    snark::speedy_spartan::SpeedySpartanProver,
+    snark::speedy_spartan::{SpeedySpartanProver, SpeedySpartanParams},
     sumcheck::sumcheck::FoldDirection,
     profile,
 };
@@ -40,14 +39,7 @@ where
     /// Makes a FRI commitment to the witness. Commitments to the circuit 
     /// polynomials are handled during the preprocessing phase.
     #[allow(non_snake_case)]
-    fn commit(
-        packed_witness: Vec<K>,
-        inv_log_rate: usize,
-        random_foldable_code: &RandomFoldableCode<K>,
-        transcript: &mut ProverTranscript<K>,
-        num_fri_queries: usize,
-        target_oracle_skip_arity: usize,
-    ) -> Self {
+    fn commit(packed_witness: Vec<K>, transcript: &mut ProverTranscript<K>, params: &SpeedySpartanParams<K>) -> Self {
         profile!("SpeedySpartanFRIBinius::commit");
 
         let packed_log_n = packed_witness.len().ilog2() as usize;
@@ -55,9 +47,9 @@ where
 
         // commit to witness
         let mut fri_binius_witness = FRIBinius::<F, K, MT>::new(
-            unpacked_log_n, inv_log_rate, num_fri_queries, target_oracle_skip_arity);    
+            unpacked_log_n, params.inv_log_rate, params.num_fri_queries, params.target_oracle_skip_arity);    
 
-        fri_binius_witness.commit(&packed_witness, &random_foldable_code, transcript).unwrap();
+        fri_binius_witness.commit(&packed_witness, &params.encoding_scheme, transcript).unwrap();
 
         Self { fri_binius_witness, _phantom: PhantomData }
     }
@@ -94,11 +86,9 @@ where
     fn verify_opening(
         eval_point: &Vec<K>,
         log_n: usize,
-        num_fri_queries: usize,
-        target_oracle_skip_arity: usize,
-        encoding_scheme: &RandomFoldableCode<K>,
         transcript: &mut VerifierTranscript<K>,
         commitment: KeccakDigest,
+        params: &SpeedySpartanParams<K>,
     ) -> Result<K, Error> {
         profile!("SpeedySpartanFRIBinius::verify_opening");
 
@@ -106,7 +96,7 @@ where
 
         let (verified_eval_claim, verified_eval_point, _verified_packed_mle_commit) = 
             verify_fri_binius_non_interactive::<F, K, MT>(
-                commitment, transcript, encoding_scheme, target_oracle_skip_arity, num_fri_queries)?;
+                commitment, transcript, &params.encoding_scheme, params.target_oracle_skip_arity, params.num_fri_queries)?;
 
         // sanity checks
         assert_eq!(verified_eval_point.len(), log_n);
@@ -147,14 +137,11 @@ where
         eval_point: &Vec<K>,
         log_n: usize,
         num_polynomials: usize,
-        num_fri_queries: usize,
-        inv_log_rate: usize,
-        encoding_scheme: &RandomFoldableCode<K>,
         transcript: &mut VerifierTranscript<K>,
         unaggregated_poly_commitments: &Vec<KeccakDigest>,
         initial_aggregate_commitment: KeccakDigest,
-        target_oracle_skip_arity: usize,
         lambda_powers: Vec<K>,
+        params: &SpeedySpartanParams<K>,
     ) -> Result<Vec<K>, Error> {
 
         let eval_claims = transcript.read_field_vec();
@@ -162,7 +149,7 @@ where
         let (verified_eval_claim, verified_eval_point) = 
             verify_batched_fri_binius_non_interactive::<F, K, MT>(
                 &unaggregated_poly_commitments, initial_aggregate_commitment, lambda_powers,
-                transcript, &encoding_scheme, inv_log_rate, target_oracle_skip_arity, num_fri_queries
+                transcript, &params.encoding_scheme, params.inv_log_rate, params.target_oracle_skip_arity, params.num_fri_queries
             ).unwrap();
 
         // sanity checks
@@ -209,14 +196,11 @@ where
         eval_points: &Vec<Vec<K>>,
         log_n: usize,
         num_polynomials: usize,
-        num_fri_queries: usize,
-        inv_log_rate: usize,
-        encoding_scheme: &RandomFoldableCode<K>,
         transcript: &mut VerifierTranscript<K>,
         unaggregated_poly_commitments: Vec<KeccakDigest>,
         initial_aggregate_commitment: KeccakDigest,
-        target_oracle_skip_arity: usize,
         lambda_powers: Vec<K>,
+        params: &SpeedySpartanParams<K>,
     ) -> Result<Vec<K>, Error> {
         profile!("SpeedySpartanFRIBinius::verify_multi_opening");
 
@@ -230,10 +214,10 @@ where
             &eval_points, 
             num_polynomials, 
             log_n, 
-            inv_log_rate, 
-            num_fri_queries, 
-            target_oracle_skip_arity,
-            &encoding_scheme, 
+            params.inv_log_rate, 
+            params.num_fri_queries, 
+            params.target_oracle_skip_arity,
+            &params.encoding_scheme, 
             transcript,
         ).unwrap();
 
@@ -246,7 +230,7 @@ mod tests {
     use super::*;
     use crate::{
         field::{fermat::FermatPrimeField, fermat_tower::FermatTower},
-        iopp::merkle_tree::MerkleTreeKeccak,
+        iopp::{merkle_tree::MerkleTreeKeccak, random_foldable_code::RandomFoldableCode},
         pcs::{ring_switching::{lift_unpacked_mle_coeffs, pack_mle}, batched_fri_binius::BatchedFRIBinius},
         snark::{preprocessor::{preprocess_circuit_fri_binius, PreprocessedCircuit}, speedy_spartan::PCSBatchingStrategy},
         compiler::{circuit::{Circuit, example_circuit_log_k_valid, example_circuit_log_k_invalid}}, 
@@ -270,35 +254,31 @@ mod tests {
         let witness_lifted = lift_unpacked_mle_coeffs(&circuit.z);
         let witness_packed = pack_mle(&circuit.z);
 
+        let params = SpeedySpartanParams::<K> {
+            inv_log_rate: INV_LOG_RATE,
+            num_fri_queries: NUM_FRI_QUERIES,
+            target_oracle_skip_arity: target_oracle_skip_arity,
+            pcs_batching_strategy: pcs_batching_strategy,
+            encoding_scheme: encoding_scheme,
+            d: d,
+        };
+
         let mut preprocessed_circuit: PreprocessedCircuit<F, K, MT, FRIBinius<F, K, MT>, BatchedFRIBinius<F, K, MT>> = 
-            preprocess_circuit_fri_binius::<F, K, MT, FRIBinius<F, K, MT>>(
-                circuit, INV_LOG_RATE, NUM_FRI_QUERIES, target_oracle_skip_arity, d, pcs_batching_strategy, &encoding_scheme
-            ).unwrap();
+            preprocess_circuit_fri_binius::<F, K, MT, FRIBinius<F, K, MT>>(circuit, params.clone()).unwrap();
 
         let prover = 
             SpeedySpartanFRIBinius::<F, K, MT, FRIBinius<F, K, MT>, BatchedFRIBinius<F, K, MT>>::commit(
                 witness_packed,
-                INV_LOG_RATE, 
-                &encoding_scheme,
                 &mut preprocessed_circuit.transcript,
-                NUM_FRI_QUERIES,
-                target_oracle_skip_arity
+                &params,
             );
 
         let mut verifier_transcript = 
             SpeedySpartanFRIBinius::<F, K, MT, FRIBinius<F, K, MT>, BatchedFRIBinius<F, K, MT>>::prove(
-                preprocessed_circuit.clone(),
-                &witness_lifted,
-                prover.fri_binius_witness,
-            ).unwrap();
+                preprocessed_circuit.clone(), &witness_lifted, prover.fri_binius_witness).unwrap();
 
         SpeedySpartanFRIBinius::<F, K, MT, FRIBinius<F, K, MT>, BatchedFRIBinius<F, K, MT>>::verify(
-            preprocessed_circuit,
-            &mut verifier_transcript, 
-            NUM_FRI_QUERIES, 
-            target_oracle_skip_arity,
-            &encoding_scheme,
-        ).unwrap();
+            preprocessed_circuit, &mut verifier_transcript, &params).unwrap();
     }
 
     #[test]
