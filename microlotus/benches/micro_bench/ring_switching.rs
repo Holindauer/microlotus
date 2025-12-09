@@ -88,6 +88,41 @@ fn bench_ring_switch_eq_indicator(c: &mut Criterion) {
     }
 }
 
+fn bench_ring_switch_eq_eval_methods(c: &mut Criterion) {
+    let mut rng = StdRng::seed_from_u64(0);
+
+    for &z_size in &[4, 6, 8, 10, 12] {
+        let eval_point_upper: Vec<K> = (0..z_size).map(|_| K::random(&mut rng)).collect();
+        let batching_scalars: Vec<K> = (0..K::LOG_DEGREE).map(|_| K::random(&mut rng)).collect();
+        let challenges: Vec<K> = (0..z_size).map(|_| K::random(&mut rng)).collect();
+        
+        c.bench_function(&format!("ring_switch_eq_eval_manual_fold_z_size{}", z_size), |bench| {
+            bench.iter(|| {
+                let rs_eq_mle = ring_switch_eq_indicator::<F, K>(&eval_point_upper, &batching_scalars);
+                let mut folded = rs_eq_mle;
+                for r in &challenges {
+                    let half = folded.len() / 2;
+                    folded = (0..half)
+                        .map(|i| folded[i] + (folded[i + half] - folded[i]) * *r)
+                        .collect::<Vec<K>>();
+                }
+                assert_eq!(folded.len(), 1);
+                folded[0]
+            })
+        });
+        
+        let mut challenges_rev = challenges.clone();
+        challenges_rev.reverse();
+        c.bench_function(&format!("ring_switch_eq_eval_succinct_z_size{}", z_size), |bench| {
+            bench.iter(|| {
+                let mut challenges_rev = challenges.clone();
+                challenges_rev.reverse();
+                ring_switch_eq_eval::<F, K>(&eval_point_upper, &batching_scalars, &challenges_rev)
+            })
+        });
+    }
+}
+
 fn ring_switching_bench(c: &mut Criterion) {
     bench_pack_mle(c);
     bench_unpack_mle(c);
@@ -95,6 +130,7 @@ fn ring_switching_bench(c: &mut Criterion) {
     bench_unlift_mle_coeffs(c);
     bench_lift_subfield_matrix_elements(c);
     bench_ring_switch_eq_indicator(c);
+    bench_ring_switch_eq_eval_methods(c);
 }
 
 criterion_group!(benches, ring_switching_bench);

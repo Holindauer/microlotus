@@ -2,7 +2,7 @@ use crate::{
     field::{extension_field::ExtensionField, field::Field},
     core::{transcript::{ProverTranscript, VerifierTranscript}, utils::{inner_product, tensor_expand, Error}},
     iopp::{random_foldable_code::RandomFoldableCode, merkle_tree::{MerkleTree, KeccakDigest}},
-    pcs::{tensor_algebra::TensorAlgebra, ring_switching::{ring_switch_eq_indicator, unpack_mle}, pcs::PCSProver, basefold::{verify_basefold_non_interactive_proof, check_fri_sumcheck_consistency, Basefold}},
+    pcs::{tensor_algebra::TensorAlgebra, ring_switching::{ring_switch_eq_indicator, ring_switch_eq_eval, unpack_mle}, pcs::PCSProver, basefold::{verify_basefold_non_interactive_proof, check_fri_sumcheck_consistency, Basefold}},
     profile,
 };
 use std::marker::PhantomData;
@@ -244,19 +244,9 @@ where
         packed_mle_commitment
     );
 
-    // ! there is a way more succint way to do this eq eval
-    // For the ring switch PCS, we need to compute the equality indicator evaluation
-    // using the batching scalars and the evaluation point upper part
-    let rs_eq_mle = ring_switch_eq_indicator(&eval_point_upper, &batching_scalars);
-    let mut folded = rs_eq_mle;
-    for r in challenges {
-        let half = folded.len() / 2;
-        folded = (0..half)
-            .map(|i| folded[i] + (folded[i + half] - folded[i]) * r)
-            .collect::<Vec<K>>();
-    }
-    assert_eq!(folded.len(), 1);
-    let eq_at_r = folded[0];
+    let mut challenges_rev = challenges.to_vec();
+    challenges_rev.reverse();
+    let eq_at_r = ring_switch_eq_eval(&eval_point_upper, &batching_scalars, &challenges_rev);
 
     // verify fri sumcheck consistency
     check_fri_sumcheck_consistency(fri_final_oracle, sumcheck_final_claim, eq_at_r);

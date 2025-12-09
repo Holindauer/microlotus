@@ -1,6 +1,6 @@
 use crate::{
     field::{extension_field::ExtensionField, field::Field},
-    core::utils::{tensor_expand},
+    core::utils::{tensor_expand, tensor_expand_in_place},
     profile,
 };
 
@@ -27,6 +27,47 @@ where
 
     rs_eq_mle
 }
+
+pub fn ring_switch_eq_eval_tensors<F, K>(z_tensor: &[K], batching_scalars_tensor: &[K], eq_eval_tensor: &[K]) -> K
+where
+    F: Field,
+    K: Field + ExtensionField<F>,
+{
+    profile!("ring_switch_eq_eval_tensors");
+
+    debug_assert_eq!(z_tensor.len(), eq_eval_tensor.len());
+
+    let mut acc = K::ZERO;
+
+    for (&z_val, &eq_eval_w) in z_tensor.iter().zip(eq_eval_tensor.iter()) {
+        let mut rs_eq_mle_vertex = K::ZERO;
+        for (lambda_u, small_field_elm) in batching_scalars_tensor.iter().zip(K::basis_decompose(z_val)) {
+            rs_eq_mle_vertex += *lambda_u * K::lift(small_field_elm);
+        }
+
+        acc += rs_eq_mle_vertex * eq_eval_w;
+    }
+
+    acc
+}
+
+/// evaluates the ring switched eq ind at a point 
+pub fn ring_switch_eq_eval<F, K>(z: &[K],batching_scalars: &[K],eval_point: &[K]) -> K
+where
+    F: Field,
+    K: Field + ExtensionField<F>,
+{
+    let mut z_tensor = vec![K::ONE; 1 << z.len()];
+    let mut bs_tensor = vec![K::ONE; 1 << batching_scalars.len()];
+    let mut eval_tensor = vec![K::ONE; 1 << eval_point.len()];
+
+    tensor_expand_in_place(z, &mut z_tensor);
+    tensor_expand_in_place(batching_scalars, &mut bs_tensor);
+    tensor_expand_in_place(eval_point, &mut eval_tensor);
+
+    ring_switch_eq_eval_tensors::<F, K>(&z_tensor, &bs_tensor, &eval_tensor)
+}
+
 
 /// decomposes a packed multilinear extension into the concatenation of its subfield basis decompositions
 pub fn unpack_mle<F, K>(packed_mle: &[K]) -> Vec<F>
@@ -108,11 +149,40 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{field::{fermat::FermatPrimeField, fermat_tower::FermatTower}};
+    use crate::{
+        field::{fermat::FermatPrimeField, fermat_tower::FermatTower}, core::utils::inner_product, 
+    };
     use rand::{SeedableRng, rngs::StdRng};
 
     type F = FermatPrimeField;
     type K = FermatTower<F>;
+
+    #[test]
+    fn test_rs_eq_eval_off_hypercube() {
+        let mut rng = StdRng::seed_from_u64(0u64);
+
+        let log_n = 12;
+        let kappa = K::LOG_DEGREE;
+        let ell_prime = log_n - kappa;
+
+        let r: Vec<K> = (0..ell_prime).map(|_| K::random(&mut rng)).collect();
+        let batching_scalars: Vec<K> = (0..kappa).map(|_| K::random(&mut rng)).collect();
+
+        // compute full rs eq using indicator
+        let rs_eq_mle = ring_switch_eq_indicator::<F, K>(&r, &batching_scalars);
+
+        // sample an eval point
+        let eval_point_off_cube: Vec<K> = (0..ell_prime).map(|_| K::random(&mut rng)).collect();
+        let eq_eval_point_off_cube = tensor_expand(&eval_point_off_cube);
+
+        // compute inner product from full rs rq
+        let rs_eq_mle_off_cube = inner_product(&rs_eq_mle, &eq_eval_point_off_cube);
+
+        // compute rs eq using succint eval
+        let rs_eval = ring_switch_eq_eval(&r, &batching_scalars, &eval_point_off_cube);
+
+        assert_eq!(rs_eq_mle_off_cube, rs_eval);
+    }
 
     #[test]
     fn test_pack_unpack_multiple_of_extension_degree() {
