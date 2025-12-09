@@ -2,6 +2,10 @@
 
 ![Nelumbo nucifera](nelumbo-nucifera.jpg)
 
+Mircolotus is a high performance SNARK library written in Rust, enabling efficient arithemtization of lattice primitives defined over small prime fields. It enables protocols such as the SWIFFT compression function and LM08 signatures to be arithmetized directly over their native field without needing to represent their field's modulo operator in circuit logic. This gives rise to circuits with a smaller gate count overall. 
+
+The cryptographic backend is a SpeedySpartan prover instantiated with the FRI-Binius PCS. Microlotus instantiates FRI-Binius without the additive NTT, using random foldable codes as the underlying encoding scheme. This enables small prime field multilinear openings that leverage the packing/ring-switching techniques of DP24. Beyond the main SNARK prover, microlotus also provides protocol level optimizations for fast sumchecks and PCS proofs with packing.
+
 # Features
 
 Fields:
