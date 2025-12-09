@@ -61,7 +61,7 @@ fn main() {
 
 	let _guard = tracing_profile::init_tracing().unwrap();
 
-    let mut pcs = FRIBinius::<'_, F, K, MT>::new( // TODO: should this be outside of the commit span?
+    let mut pcs = FRIBinius::<F, K, MT>::new( // TODO: should this be outside of the commit span?
         args.log_n, args.inv_log_rate, args.num_fri_queries, DEFAULT_ORACLE_SKIP);
 
     pcs.set_eval_claim(eval_claim);

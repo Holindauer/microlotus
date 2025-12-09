@@ -14,7 +14,7 @@ use crate::{
 use std::marker::PhantomData;
 
 #[derive(Clone, Debug)]
-pub struct BatchedFRIBinius<'a, F, K, MT>
+pub struct BatchedFRIBinius<F, K, MT>
 where
     F: Field,
     K: Field + ExtensionField<F>,
@@ -27,11 +27,11 @@ where
     inv_log_rate: usize,
     num_fri_queries: usize,
     target_oracle_skip_arity: usize,
-    batched_basefold_prover: Option<BatchedBasefold<'a, K, MT>>,
+    batched_basefold_prover: Option<BatchedBasefold<K, MT>>,
     _phantom: PhantomData<(F, K)>,
 }
 
-impl<'a, F, K, MT> BatchedFRIBinius<'a, F, K, MT>
+impl<F, K, MT> BatchedFRIBinius<F, K, MT>
 where
     F: Field,
     K: Field + ExtensionField<F>,
@@ -83,7 +83,7 @@ where
     }
 }
 
-impl<'a, F, K, MT> BatchedPCSProver<'a, K, MT> for BatchedFRIBinius<'a, F, K, MT>
+impl<F, K, MT> BatchedPCSProver<K, MT> for BatchedFRIBinius<F, K, MT>
 where
     F: Field,
     K: Field + ExtensionField<F>,
@@ -92,13 +92,13 @@ where
     fn commit(
         &mut self, 
         packed_mles: &Vec<Vec<K>>, 
-        encoding_scheme: &'a RandomFoldableCode<K>, 
+        encoding_scheme: &RandomFoldableCode<K>, 
         transcript: &mut ProverTranscript<K>
     ) -> Result<(), Error> {
         let large_field_log_n = self.small_field_log_n - Self::KAPPA;
 
         // make commitment to packed mle
-        self.batched_basefold_prover = Some(BatchedBasefold::<'a, K, MT>::new(
+        self.batched_basefold_prover = Some(BatchedBasefold::<K, MT>::new(
             large_field_log_n, self.inv_log_rate, self.num_fri_queries, self.target_oracle_skip_arity));
             
         self.batched_basefold_prover.as_mut().unwrap().commit(packed_mles, encoding_scheme, transcript)?;
@@ -327,7 +327,7 @@ mod tests {
 
         if !valid_proof { eval_claims[0] = eval_claims[0] + K::ONE; }
 
-        let mut pcs = BatchedFRIBinius::<'_, F, K, MT>::new(
+        let mut pcs = BatchedFRIBinius::<F, K, MT>::new(
             SMALL_FIELD_LOG_N, INV_LOG_RATE, NUM_FRI_QUERIES, DEFAULT_ORACLE_SKIP);
 
         // commit 
@@ -348,7 +348,7 @@ mod tests {
             unaggregated_poly_commitments,
             initial_aggregate_commitment,
             lambda_powers
-        ) = BatchedFRIBinius::<'_, F, K, MT>::read_aggregate_commitment(NUM_MLES, &mut verifier_transcript).unwrap();
+        ) = BatchedFRIBinius::<F, K, MT>::read_aggregate_commitment(NUM_MLES, &mut verifier_transcript).unwrap();
 
 
         let (verified_eval_claim, verified_eval_point) = 

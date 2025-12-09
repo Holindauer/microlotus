@@ -71,7 +71,7 @@ fn main() {
 	let _guard = tracing_profile::init_tracing().unwrap();
 
     let _span = tracing::debug_span!("commit").entered();
-    let mut prover: BatchedInterleavedZerocheckProver<'_, F, K, MT> = BatchedInterleavedZerocheckProver::new(
+    let mut prover: BatchedInterleavedZerocheckProver<F, K, MT> = BatchedInterleavedZerocheckProver::new(
         a_lifted, 
         b_lifted, 
         c_lifted, 

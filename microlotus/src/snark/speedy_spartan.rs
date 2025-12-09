@@ -8,20 +8,27 @@ use crate::{
     profile,
 };
 
+/// batching strategy for pcs proofs
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PCSBatchingStrategy { 
+    BatchedOpen, // same poly batch opened at multiple points w/ batched basefold/fri
+    MultiOpen    // multiple polys opened at multiple points w/ hyperplonk multi-open
+}
+
 /// SpeedySpartan SNARK prover trait
 #[allow(non_snake_case)]
-pub trait SpeedySpartanProver<'a, F, K, MT, PCS, BatchedPCS> 
+pub trait SpeedySpartanProver<F, K, MT, PCS, BatchedPCS> 
 where 
     F: Field,
     K: ExtensionField<F> + Field,
     MT: MerkleTree,
-    PCS: PCSProver<'a, K, MT>,
-    BatchedPCS: BatchedPCSProver<'a, K, MT>,
+    PCS: PCSProver<K, MT>,
+    BatchedPCS: BatchedPCSProver<K, MT>,
 {
     fn commit(
         witness: Vec<K>,
         inv_log_rate: usize,
-        random_foldable_code: &'a RandomFoldableCode<K>,
+        random_foldable_code: &RandomFoldableCode<K>,
         transcript: &mut ProverTranscript<K>,
         num_fri_queries: usize,
         target_oracle_skip_arity: usize,
@@ -35,7 +42,18 @@ where
         transcript: &mut ProverTranscript<K>,
     ) -> Result<(), Error>;
 
-    fn prove_batched_openings( 
+    // Returns the verified opening if successful, otherwise returns an error
+    fn verify_opening(
+        eval_point: &Vec<K>,
+        log_n: usize,
+        num_fri_queries: usize,
+        target_oracle_skip_arity: usize,
+        encoding_scheme: &RandomFoldableCode<K>,
+        transcript: &mut VerifierTranscript<K>,
+        commitment: KeccakDigest
+    ) -> Result<K, Error>;
+
+    fn prove_batched_opening( 
         eval_claims: Vec<K>,
         mles: Vec<Vec<K>>, 
         eval_point: &Vec<K>,
@@ -57,16 +75,27 @@ where
         lambda_powers: Vec<K>,
     ) -> Result<Vec<K>, Error>;
 
-    // Returns the verified opening if successful, otherwise returns an error
-    fn verify_opening(
-        eval_point: &Vec<K>,
+    fn prove_multi_opening( 
+        eval_claims: Vec<K>,
+        mles: Vec<Vec<K>>, 
+        eval_points: Vec<Vec<K>>,
+        batched_pcs_prover: BatchedPCS,
+        transcript: &mut ProverTranscript<K>,
+    ) -> Result<(), Error>;
+
+    fn verify_multi_opening(
+        eval_points: &Vec<Vec<K>>,
         log_n: usize,
+        num_polynomials: usize,
         num_fri_queries: usize,
-        target_oracle_skip_arity: usize,
+        inv_log_rate: usize,
         encoding_scheme: &RandomFoldableCode<K>,
         transcript: &mut VerifierTranscript<K>,
-        commitment: KeccakDigest
-    ) -> Result<K, Error>;
+        unaggregated_poly_commitments: Vec<KeccakDigest>,
+        initial_aggregate_commitment: KeccakDigest,
+        target_oracle_skip_arity: usize,
+        lambda_powers: Vec<K>,
+    ) -> Result<Vec<K>, Error>;
 
     fn zerocheck_round_message(z_A: &[K], z_B: &[K], z_C: &[K], q_m: &[K], eq_tau: &[K]) -> Vec<K> {
         profile!("SpeedySpartanProver::zerocheck_round_message");
@@ -112,7 +141,7 @@ where
     }
 
     fn prove(
-        c: PreprocessedCircuit<'a, F, K, MT, PCS, BatchedPCS>,
+        c: PreprocessedCircuit<F, K, MT, PCS, BatchedPCS>,
         witness: &Vec<K>,
         pcs_witness: PCS,
     ) -> Result<VerifierTranscript<K>, Error> {
@@ -171,7 +200,7 @@ where
         let (r_address, r_cycle_prime, addr_A_openings, addr_B_openings, addr_C_openings, witness_opening) = 
             shout_batched.prove(&mut transcript)?;
 
-        // prove openings
+        // prove witness opening
         Self::prove_opening(witness_opening, witness.to_vec(), &r_address, pcs_witness, &mut transcript)?;
 
         let r_address_chunks = r_address_chunks_lsb::<K>(&r_address, s_prime, d);
@@ -184,27 +213,48 @@ where
             addr_M_eval_points.push(eval_point);
         }
 
-        // note: the openings are written to the transcript within the opening proof
-        let mut batched_pcs_provers = c.batched_pcs_provers;
-        for i in 0..d {
-            
-            let eval_claims = vec![addr_A_openings[i], addr_B_openings[i], addr_C_openings[i]];
-            let mles = vec![c.addr_A_d[i].clone(), c.addr_B_d[i].clone(), c.addr_C_d[i].clone()];
 
-            Self::prove_batched_openings(
-                eval_claims,
-                mles,
-                &addr_M_eval_points[i], 
-                batched_pcs_provers.remove(0),
-                &mut transcript
-            )?;
+        // note: the eval claims are written to the transcript within the opening proof
+        match c.pcs_batching_strategy {
+            PCSBatchingStrategy::BatchedOpen => {
+                let mut batched_pcs_provers = c.batched_pcs_provers.unwrap();
+                for i in 0..d {
+                    Self::prove_batched_opening(
+                        vec![addr_A_openings[i], addr_B_openings[i], addr_C_openings[i]],           // eval claims 
+                        vec![c.addr_A_d[i].clone(), c.addr_B_d[i].clone(), c.addr_C_d[i].clone()],  // mles
+                        &addr_M_eval_points[i],  
+                        batched_pcs_provers.remove(0), &mut transcript)?;
+                }
+
+            }
+            PCSBatchingStrategy::MultiOpen => {
+                // collect eval points
+                let mut eval_claims = Vec::with_capacity(d);
+                let mut eval_points = Vec::with_capacity(d);
+                let mut mles = Vec::with_capacity(d);
+                for i in 0..d {
+                    eval_points.extend(vec![addr_M_eval_points[i].clone(), addr_M_eval_points[i].clone(), addr_M_eval_points[i].clone()]);
+                    eval_claims.extend(vec![addr_A_openings[i], addr_B_openings[i], addr_C_openings[i]]);
+                    mles.extend(vec![c.addr_A_d[i].clone(), c.addr_B_d[i].clone(), c.addr_C_d[i].clone()]);
+                }
+                
+                // pad eval points to power of two if not
+                while !mles.len().is_power_of_two() {
+                    mles.push(vec![K::ZERO; c.addr_A_d[0].len()]);
+                    eval_claims.push(K::ZERO);
+                    eval_points.push(vec![K::ZERO; c.addr_A_d[0].len().ilog2() as usize]);
+                }
+
+                Self::prove_multi_opening(
+                    eval_claims, mles, eval_points, c.multi_open_pcs_prover.unwrap(), &mut transcript)?;
+            }
         }
 
         Ok(transcript.to_verifier())
     }
 
     fn verify(
-        circuit: PreprocessedCircuit<'a, F, K, MT, PCS, BatchedPCS>,
+        circuit: PreprocessedCircuit<F, K, MT, PCS, BatchedPCS>,
         transcript: &mut VerifierTranscript<K>,
         num_fri_queries: usize,
         target_oracle_skip_arity: usize,
@@ -216,19 +266,34 @@ where
         let (s, s_prime) = (m.ilog2() as usize, n.ilog2() as usize);
         let d = circuit.d;
 
-        let mut unaggregated_addr_poly_commitments = Vec::with_capacity(d);
-        let mut lambda_powers = Vec::with_capacity(d);
-        let mut aggregate_commitments = Vec::with_capacity(d);
+        // read commitments to addr polys
+        let (unaggregated_commitments, aggregate_commitments, lambda_powers) = match circuit.pcs_batching_strategy {
+            PCSBatchingStrategy::BatchedOpen => {
 
-        let num_addr_polys = 3; // TODO rm magic number
-        for _ in 0..d {
-            let (unaggregated_commitments, aggregate_commitment, lambda_pows) = 
-                BatchedPCS::read_aggregate_commitment(num_addr_polys , transcript)?;
+                let mut unaggregated_addr_poly_commitments = Vec::with_capacity(d);
+                let mut lambda_powers = Vec::with_capacity(d);
+                let mut aggregate_commitments = Vec::with_capacity(d);
+        
+                let num_addr_polys = 3; // TODO rm magic number
+                for _ in 0..d {
+                    let (unaggregated_commitments, aggregate_commitment, lambda_pows) = 
+                        BatchedPCS::read_aggregate_commitment(num_addr_polys , transcript)?;
+        
+                    unaggregated_addr_poly_commitments.push(unaggregated_commitments);
+                    aggregate_commitments.push(aggregate_commitment);
+                    lambda_powers.push(lambda_pows);
+                }
 
-            unaggregated_addr_poly_commitments.push(unaggregated_commitments);
-            aggregate_commitments.push(aggregate_commitment);
-            lambda_powers.push(lambda_pows);
-        }
+                (unaggregated_addr_poly_commitments, aggregate_commitments, lambda_powers)
+            }
+            PCSBatchingStrategy::MultiOpen => {
+                let n_mles_committed = (3 * d).next_power_of_two();
+                let (unaggregated_commitments, aggregate_commitment, lambda_powers) = 
+                    BatchedPCS::read_aggregate_commitment(n_mles_committed , transcript)?;
+
+                (vec![unaggregated_commitments; d], vec![aggregate_commitment; d], vec![lambda_powers; d])
+            }
+        };
 
         // read the witness committed to by the prover
         let witness_commit = PCS::read_commitment(transcript)?;
@@ -271,38 +336,79 @@ where
 
         let r_address_chunks = r_address_chunks_lsb::<K>(&r_address, s_prime, d);
 
-        // point to open for each addr_M_i poly
-        let mut addr_M_eval_points = Vec::with_capacity(d);
-        for i in 0..d {
-            let mut eval_point = r_address_chunks[i].clone();
-            eval_point.extend(&r_cycle_prime);
-            addr_M_eval_points.push(eval_point);
-        }
-
         // verify openings of each addr_M_d poly
-        // note: the openings are written to the transcript within the opening proof, thesea returned and collected
-        let log_n = addr_M_eval_points[0].len();
-        let mut addr_M_openings = Vec::with_capacity(d);
-        for i in 0..d {
-            addr_M_openings.push(Self::verify_batched_opening(
-                &addr_M_eval_points[i],
-                log_n,
-                num_addr_polys,
-                num_fri_queries,
-                encoding_scheme.log_rate,
-                encoding_scheme,
-                transcript,
-                &unaggregated_addr_poly_commitments[i],
-                aggregate_commitments[i],
-                target_oracle_skip_arity,
-                lambda_powers[i].clone(),
-            ).unwrap());        
-        }
+        // note: the openings are written to the transcript within the opening proof, these are returned and collected
+        let addr_M_openings = match circuit.pcs_batching_strategy {
+            PCSBatchingStrategy::BatchedOpen => {
+                let num_addr_polys = 3;
+                // point to open for each addr_M_i poly
+                let mut addr_M_eval_points = Vec::with_capacity(d);
+                for i in 0..d {
+                    let mut eval_point = r_address_chunks[i].clone();
+                    eval_point.extend(&r_cycle_prime);
+                    addr_M_eval_points.push(eval_point);
+                }
+        
+                // verify openings of each addr_M_d poly
+                // note: the openings are written to the transcript within the opening proof, thesea returned and collected
+                let log_n = addr_M_eval_points[0].len();
+                let mut addr_M_openings = Vec::with_capacity(d);
+                for i in 0..d {
+                    addr_M_openings.push(Self::verify_batched_opening(
+                        &addr_M_eval_points[i],
+                        log_n,
+                        num_addr_polys,
+                        num_fri_queries,
+                        encoding_scheme.log_rate,
+                        encoding_scheme,
+                        transcript,
+                        &unaggregated_commitments[i],
+                        aggregate_commitments[i],
+                        target_oracle_skip_arity,
+                        lambda_powers[i].clone(),
+                    ).unwrap());        
+                }
+
+                addr_M_openings.into_iter().flatten().collect()
+            },
+            PCSBatchingStrategy::MultiOpen => {
+                let log_n = r_address_chunks[0].len() + r_cycle_prime.len();
+                let mut addr_M_eval_points = Vec::with_capacity((3 * d).next_power_of_two());
+        
+                for i in 0..d {
+                    let mut p = r_address_chunks[i].clone();
+                    p.extend(&r_cycle_prime);
+                    addr_M_eval_points.extend(vec![p.clone(), p.clone(), p.clone()]);  // same for all three addr polys
+                }
+        
+                // pad to power-of-two with a dummy point of the correct arity
+                while addr_M_eval_points.len() < (3 * d).next_power_of_two() {
+                    addr_M_eval_points.push(vec![K::ZERO; log_n]);
+                }
+
+                let n_mles_committed = (3 * d).next_power_of_two();
+        
+                // verify multi openings of addr polys
+                Self::verify_multi_opening(
+                    &addr_M_eval_points,
+                    log_n,
+                    n_mles_committed,
+                    num_fri_queries,
+                    encoding_scheme.log_rate, 
+                    encoding_scheme,
+                    transcript,
+                    unaggregated_commitments[0].clone(),
+                    aggregate_commitments[0].clone(),
+                    target_oracle_skip_arity,
+                    lambda_powers[0].clone(),
+                )?
+            }
+        };
 
         // compute the products of each addr_M_d within the argument
-        let addr_A_openings_product = (0..d).fold(K::ONE, |acc, i| acc * addr_M_openings[i][0]);
-        let addr_B_openings_product = (0..d).fold(K::ONE, |acc, i| acc * addr_M_openings[i][1]);
-        let addr_C_openings_product = (0..d).fold(K::ONE, |acc, i| acc * addr_M_openings[i][2]);
+        let addr_A_openings_product = (0..d).fold(K::ONE, |acc, i| acc * addr_M_openings[3 * i]);
+        let addr_B_openings_product = (0..d).fold(K::ONE, |acc, i| acc * addr_M_openings[3 * i + 1]);
+        let addr_C_openings_product = (0..d).fold(K::ONE, |acc, i| acc * addr_M_openings[3 * i + 2]);
 
         let eq_r_at_r_cycle = eq_r_eval(&r_cycle, &r_cycle_prime);
 

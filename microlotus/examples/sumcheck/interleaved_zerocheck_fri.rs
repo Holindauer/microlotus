@@ -67,8 +67,8 @@ fn main() {
 	let _guard = tracing_profile::init_tracing().unwrap();
 
     let _span = tracing::debug_span!("commit").entered();
-    let mut prover: InterleavedZerocheckFRIProver<'_, F, K, MT> = InterleavedZerocheckFRIProver::new(
-        a_lifted, 
+    let mut prover: InterleavedZerocheckFRIProver<F, K, MT> = InterleavedZerocheckFRIProver::new(
+        a_lifted,   
         b_lifted, 
         c_lifted, 
         FOLD_DIRECTION,

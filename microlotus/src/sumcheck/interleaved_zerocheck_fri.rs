@@ -13,7 +13,7 @@ use crate::{
 /// Interleaved Zerocheck/FRI Prover
 /// Zerocheck composition: C(x) = (a(x) * b(x) - c(x)) * eq_r(x)
 #[derive(Clone, Debug)]
-pub struct InterleavedZerocheckFRIProver<'a, F, K, MT> 
+pub struct InterleavedZerocheckFRIProver<F, K, MT> 
 where 
     F: Field,
     K: ExtensionField<F>,
@@ -21,14 +21,14 @@ where
 {
     pub fold_direction: FoldDirection,
     pub zerocheck_prover: ZerocheckProver<F, K>,
-    pub fri_a: FRI<'a, K, MT>,
-    pub fri_b: FRI<'a, K, MT>,
-    pub fri_c: FRI<'a, K, MT>,
+    pub fri_a: FRI<K, MT>,
+    pub fri_b: FRI<K, MT>,
+    pub fri_c: FRI<K, MT>,
     num_fri_queries: usize,
     log_n: usize,
 }
 
-impl<'a, F, K, MT> InterleavedZerocheckFRIProver<'a, F, K, MT> 
+impl<F, K, MT> InterleavedZerocheckFRIProver<F, K, MT> 
 where 
     F: Field,
     K: ExtensionField<F>,
@@ -42,7 +42,7 @@ where
         num_fri_queries: usize,
         target_oracle_skip_arity: usize,
         inv_log_rate: usize,
-        encoding_scheme: &'a RandomFoldableCode<K>,
+        encoding_scheme: &RandomFoldableCode<K>,
         transcript: &mut ProverTranscript<K>
     ) -> Self {
         profile!("InterleavedZerocheckFRIProver::new");
@@ -120,7 +120,7 @@ where
     }
 }
 
-impl<'a, F, K, MT> BasefoldProver<K> for InterleavedZerocheckFRIProver<'a, F, K, MT> 
+impl<F, K, MT> BasefoldProver<K> for InterleavedZerocheckFRIProver<F, K, MT> 
 where 
     F: Field,
     K: ExtensionField<F>,
@@ -265,7 +265,7 @@ mod tests {
         fold_direction: FoldDirection,
         encoding_scheme: &RandomFoldableCode<K>,
         valid_claim: bool,
-    ) -> (InterleavedZerocheckFRIProver<'_, F, K, MT>, Vec<K>, ProverTranscript<K>) {
+    ) -> (InterleavedZerocheckFRIProver<F, K, MT>, Vec<K>, ProverTranscript<K>) {
         let mut rng = StdRng::seed_from_u64(0);
 
         // valid r1cs composition: (a * b) - c = 0
@@ -281,7 +281,7 @@ mod tests {
         let c_lifted = lift_unpacked_mle_coeffs(&c);
 
         // subfield composition is zero over all points in the domain
-        let sum_composition = InterleavedZerocheckFRIProver::<'_, F, K, MT>::sum_composition(&a, &b, &c);
+        let sum_composition = InterleavedZerocheckFRIProver::<F, K, MT>::sum_composition(&a, &b, &c);
         assert_eq!(sum_composition, F::ZERO);
 
         let zerocheck_challenges = (0..N_VARS).map(|_| K::random(&mut rng)).collect::<Vec<K>>();
@@ -290,7 +290,7 @@ mod tests {
         // evaluating the composition at a random point will also be 0 if the
         // the composition truly evaluates to the zero polynomial
         let sum_zerocheck_composition = 
-            InterleavedZerocheckFRIProver::<'_, F, K, MT>::sum_zerocheck_composition(
+            InterleavedZerocheckFRIProver::<F, K, MT>::sum_zerocheck_composition(
                 &a_lifted, &b_lifted, &c_lifted, &eq_zerocheck_challenge);
 
         assert_eq!(sum_zerocheck_composition, K::ZERO);

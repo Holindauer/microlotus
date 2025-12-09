@@ -3,7 +3,7 @@ use microlotus::{
     field::{fermat::FermatPrimeField, fermat_tower::FermatTower},
     iopp::{random_foldable_code::RandomFoldableCode, merkle_tree::MerkleTreeKeccak,},
     snark::{
-        speedy_spartan::SpeedySpartanProver, 
+        speedy_spartan::{SpeedySpartanProver, PCSBatchingStrategy}, 
         speedy_spartan_basefold::SpeedySpartanBasefold,
         speedy_spartan_fri_binius::SpeedySpartanFRIBinius, 
         preprocessor::{preprocess_circuit_fri_binius, preprocess_circuit_basefold, PreprocessedCircuit}, 
@@ -33,7 +33,7 @@ const NUM_GATES_AND_SHOUT_DS: [(usize, usize); 11] = [
     (16, 2), (16, 4), (16, 8),
     ];
 
-fn bench_snark_fri_binius_n_gates(c: &mut Criterion, num_gates: usize, shout_d: usize) {
+fn bench_snark_fri_binius_n_gates(c: &mut Criterion, num_gates: usize, shout_d: usize, pcs_batching_strategy: PCSBatchingStrategy) {
     
     // inputs
     let compiled_circuit: Circuit<F, K> = example_circuit_log_k_valid::<F, K>(num_gates);
@@ -56,6 +56,7 @@ fn bench_snark_fri_binius_n_gates(c: &mut Criterion, num_gates: usize, shout_d: 
                         NUM_FRI_QUERIES, 
                         ORACLE_SKIPPING,
                         shout_d,
+                        pcs_batching_strategy,
                         &encoding_scheme
                     ).unwrap();
 
@@ -73,6 +74,7 @@ fn bench_snark_fri_binius_n_gates(c: &mut Criterion, num_gates: usize, shout_d: 
             NUM_FRI_QUERIES, 
             ORACLE_SKIPPING,
             shout_d,
+            pcs_batching_strategy,
             &encoding_scheme
         ).unwrap();
 
@@ -154,7 +156,7 @@ fn bench_snark_fri_binius_n_gates(c: &mut Criterion, num_gates: usize, shout_d: 
     group.finish();
 }
 
-fn bench_snark_basefold_n_gates(c: &mut Criterion, num_gates: usize, shout_d: usize) {
+fn bench_snark_basefold_n_gates(c: &mut Criterion, num_gates: usize, shout_d: usize, pcs_batching_strategy: PCSBatchingStrategy) {
         
     // inputs
     let compiled_circuit: Circuit<F, K> = example_circuit_log_k_valid::<F, K>(num_gates);
@@ -176,6 +178,7 @@ fn bench_snark_basefold_n_gates(c: &mut Criterion, num_gates: usize, shout_d: us
                         NUM_FRI_QUERIES, 
                         ORACLE_SKIPPING,
                         shout_d,
+                        pcs_batching_strategy,
                         &encoding_scheme
                     ).unwrap();
 
@@ -193,6 +196,7 @@ fn bench_snark_basefold_n_gates(c: &mut Criterion, num_gates: usize, shout_d: us
             NUM_FRI_QUERIES, 
             ORACLE_SKIPPING,
             shout_d,
+            pcs_batching_strategy,
             &encoding_scheme
         ).unwrap();
 
@@ -275,13 +279,17 @@ fn bench_snark_basefold_n_gates(c: &mut Criterion, num_gates: usize, shout_d: us
 
 fn bench_snark_fri_binius_all(c: &mut Criterion) {
     for (num_gates, shout_d) in NUM_GATES_AND_SHOUT_DS {
-        bench_snark_fri_binius_n_gates(c, num_gates, shout_d);
+        for pcs_batching_strategy in [PCSBatchingStrategy::BatchedOpen, PCSBatchingStrategy::MultiOpen] {
+            bench_snark_fri_binius_n_gates(c, num_gates, shout_d, pcs_batching_strategy);
+        }
     }
 }
 
 fn bench_snark_basefold_all(c: &mut Criterion) {
-    for (num_gates, shout_d) in NUM_GATES_AND_SHOUT_DS {
-        bench_snark_basefold_n_gates(c, num_gates, shout_d);
+    for pcs_batching_strategy in [PCSBatchingStrategy::BatchedOpen, PCSBatchingStrategy::MultiOpen] {
+        for (num_gates, shout_d) in NUM_GATES_AND_SHOUT_DS {
+            bench_snark_basefold_n_gates(c, num_gates, shout_d, pcs_batching_strategy);
+        }
     }
 }
 

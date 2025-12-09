@@ -59,7 +59,7 @@ fn bench_interleaved_zerocheck_fri_log_n(c: &mut Criterion, log_n: usize, fold_d
             || (a_lifted.clone(), b_lifted.clone(), c_lifted.clone(), transcript.clone()),  // not timed
             |(a_lifted, b_lifted, c_lifted, mut transcript)| {                          // timed
 
-                let prover: InterleavedZerocheckFRIProver<'_, F, K, MT> = InterleavedZerocheckFRIProver::new(
+                let prover: InterleavedZerocheckFRIProver<F, K, MT> = InterleavedZerocheckFRIProver::new(
                     a_lifted, b_lifted, c_lifted, fold_direction, NUM_FRI_QUERIES,
                     ORACLE_SKIPPING, INV_LOG_RATE, &encoding_scheme, &mut transcript
                 );
@@ -71,7 +71,7 @@ fn bench_interleaved_zerocheck_fri_log_n(c: &mut Criterion, log_n: usize, fold_d
     });
 
     // commit manually for next benchmark
-    let mut prover: InterleavedZerocheckFRIProver<'_, F, K, MT> = InterleavedZerocheckFRIProver::new(
+    let mut prover: InterleavedZerocheckFRIProver<F, K, MT> = InterleavedZerocheckFRIProver::new(
         a_lifted, b_lifted, c_lifted, fold_direction, NUM_FRI_QUERIES,
         ORACLE_SKIPPING, INV_LOG_RATE, &encoding_scheme, &mut transcript
     );

@@ -27,17 +27,17 @@ pub trait BasefoldProver<F: Field> {
 /// proofs via the relation:
 ///     fri_final * eq_r(r) == final_sumcheck_claim
 #[derive(Clone, Debug)]
-pub struct Basefold<'a, F: Field, MT: MerkleTree> {
+pub struct Basefold<F: Field, MT: MerkleTree> {
     log_n: usize,
     inv_log_rate: usize,
     num_fri_queries: usize,
     target_oracle_skip_arity: usize,
     eval_claim: Option<F>,
-    fri: Option<FRI<'a, F, MT>>,
+    fri: Option<FRI<F, MT>>,
     sumcheck: Option<BivariateMLECheckProver<F>>,
 }
     
-impl<'a, F: Field, MT: MerkleTree> Basefold<'a, F, MT> {
+impl<F: Field, MT: MerkleTree> Basefold<F, MT> {
     pub fn new(log_n: usize, inv_log_rate: usize, num_fri_queries: usize, target_oracle_skip_arity: usize) -> Self {
         Self { 
             log_n, inv_log_rate, num_fri_queries, target_oracle_skip_arity, 
@@ -46,13 +46,13 @@ impl<'a, F: Field, MT: MerkleTree> Basefold<'a, F, MT> {
     }
 }
 
-impl<'a, F: Field, MT: MerkleTree>PCSProver<'a, F, MT> for Basefold<'a, F, MT> {
+impl<F: Field, MT: MerkleTree>PCSProver<F, MT> for Basefold<F, MT> {
     // In some protocols, we may require that a commitment is made first, and the eval claim for 
     // that mle is made known later on as a result/output of some other protocol.
     fn commit(
         &mut self,
         mle: &Vec<F>,
-        encoding_scheme: &'a RandomFoldableCode<F>,
+        encoding_scheme: &RandomFoldableCode<F>,
         transcript: &mut ProverTranscript<F>,
     ) -> Result<(), Error> {
         profile!("Basefold::new_with_unknown_eval_claim");
@@ -111,7 +111,7 @@ impl<'a, F: Field, MT: MerkleTree>PCSProver<'a, F, MT> for Basefold<'a, F, MT> {
     }
 }
 
-impl<'a, F: Field, MT: MerkleTree> BasefoldProver<F> for Basefold<'a, F, MT> {
+impl<F: Field, MT: MerkleTree> BasefoldProver<F> for Basefold<F, MT> {
 
     fn execute(&mut self) -> Result<Vec<F>, Error> {
         profile!("Basefold::execute");
@@ -248,7 +248,7 @@ mod tests {
         let encoding_scheme = RandomFoldableCode::new(INV_LOG_RATE, RFC_SEED);
         let mut transcript: ProverTranscript<F> = ProverTranscript::new(0u64);
 
-        let mut basefold_prover = Basefold::<'_, F, MT>::new(LOG_N, INV_LOG_RATE, NUM_FRI_QUERIES, DEFAULT_ORACLE_SKIP);
+        let mut basefold_prover = Basefold::<F, MT>::new(LOG_N, INV_LOG_RATE, NUM_FRI_QUERIES, DEFAULT_ORACLE_SKIP);
 
         basefold_prover.commit(&mle, &encoding_scheme, &mut transcript).unwrap();
         basefold_prover.setup_sumcheck(eval_claim, mle, eval_point_tensor.clone());

@@ -4,7 +4,7 @@ use crate::{
     iopp::{random_foldable_code::RandomFoldableCode, merkle_tree::{MerkleTree, KeccakDigest}},
 };
 
-pub trait PCSProver<'a, F, MT>
+pub trait PCSProver<F, MT>
 where
     F: Field,
     MT: MerkleTree,
@@ -12,7 +12,7 @@ where
     /// Commit to the provided mle
     fn commit(&mut self,
         mle: &Vec<F>,
-        encoding_scheme: &'a RandomFoldableCode<F>,
+        encoding_scheme: &RandomFoldableCode<F>,
         transcript: &mut ProverTranscript<F>,
     ) -> Result<(), Error>;
     
@@ -30,7 +30,7 @@ where
     fn prove(self, transcript: &mut ProverTranscript<F>) -> Result<(), Error>;
 }
 
-pub trait BatchedPCSProver<'a, F, MT>
+pub trait BatchedPCSProver<F, MT>
 where
     F: Field,
     MT: MerkleTree,
@@ -38,7 +38,7 @@ where
     /// Commit to the provided mle
     fn commit(&mut self,
         mles: &Vec<Vec<F>>,
-        encoding_scheme: &'a RandomFoldableCode<F>,
+        encoding_scheme: &RandomFoldableCode<F>,
         transcript: &mut ProverTranscript<F>,
     ) -> Result<(), Error>;
     

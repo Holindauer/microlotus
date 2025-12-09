@@ -23,14 +23,14 @@ use std::marker::PhantomData;
 /// 
 /// And q(alpha), p(alpha) are extracted from r(alpha, z) by interpolation
 #[derive(Clone, Debug)]
-pub struct BatchedInterleavedSumcheckProver<'a, F, K, MT> 
+pub struct BatchedInterleavedSumcheckProver<F, K, MT> 
 where 
     F: Field,
     K: ExtensionField<F>,
     MT: MerkleTree,
 {
     pub fold_direction: FoldDirection,
-    pub fri: FRI<'a, K, MT>,
+    pub fri: FRI<K, MT>,
     pub mlecheck_prover: BivariateMLECheckProver<K>,
     claim: K,
     num_fri_queries: usize,
@@ -38,7 +38,7 @@ where
     _phantom: PhantomData<F>,
 }
 
-impl<'a, F, K, MT> BatchedInterleavedSumcheckProver<'a, F, K, MT> 
+impl<F, K, MT> BatchedInterleavedSumcheckProver<F, K, MT> 
 where 
     F: Field,
     K: ExtensionField<F>,
@@ -52,7 +52,7 @@ where
         num_fri_queries: usize,
         target_oracle_skip_arity: usize,
         inv_log_rate: usize,
-        encoding_scheme: &'a RandomFoldableCode<K>,
+        encoding_scheme: &RandomFoldableCode<K>,
         transcript: &mut ProverTranscript<K>
     ) -> Self {
         profile!("BatchedInterleavedSumcheck::new");
@@ -115,7 +115,7 @@ where
     }
 }
 
-impl<'a, F, K, MT> BasefoldProver<K> for BatchedInterleavedSumcheckProver<'a, F, K, MT> 
+impl<F, K, MT> BasefoldProver<K> for BatchedInterleavedSumcheckProver<F, K, MT> 
 where 
     F: Field,
     K: ExtensionField<F>,
@@ -255,14 +255,14 @@ mod tests {
 
         let target_oracle_skip_arity = 1;
 
-        let claim = BatchedInterleavedSumcheckProver::<'_, F, K, MT>::sum_composition(&p, &q);
+        let claim = BatchedInterleavedSumcheckProver::<F, K, MT>::sum_composition(&p, &q);
 
         let mut prover_transcript = ProverTranscript::<K>::new(0);
 
         // encoding scheme for the r(x, z) commitment, which is +1 variable more than p and q
         let encoding_scheme = RandomFoldableCode::new(INV_LOG_RATE, RFC_SEED);
 
-        let mut prover: BatchedInterleavedSumcheckProver<'_, F, K, MT> = BatchedInterleavedSumcheckProver::new(
+        let mut prover: BatchedInterleavedSumcheckProver<F, K, MT> = BatchedInterleavedSumcheckProver::new(
             q, 
             p, 
             claim,
@@ -297,14 +297,14 @@ mod tests {
 
         let target_oracle_skip_arity = 1;
 
-        let claim = BatchedInterleavedSumcheckProver::<'_, F, K, MT>::sum_composition(&p, &q) + K::ONE;
+        let claim = BatchedInterleavedSumcheckProver::<F, K, MT>::sum_composition(&p, &q) + K::ONE;
 
         let mut prover_transcript = ProverTranscript::<K>::new(0);
 
         // encoding scheme for the r(x, z) commitment, which is +1 variable more than p and q
         let encoding_scheme = RandomFoldableCode::new(INV_LOG_RATE, RFC_SEED);
 
-        let mut prover: BatchedInterleavedSumcheckProver<'_, F, K, MT> = BatchedInterleavedSumcheckProver::new(
+        let mut prover: BatchedInterleavedSumcheckProver<F, K, MT> = BatchedInterleavedSumcheckProver::new(
             q,
             p, 
             claim,
