@@ -173,7 +173,7 @@ impl <F: Field> ShoutReadCheck<F> {
 
     /// Proves the SHOUT read check sumcheck for general d.
     pub fn prove(mut self, transcript: &mut ProverTranscript<F>) -> Result<(F, Vec<F>, Vec<F>), Error> {
-        profile!("ShoutReadCheckGeneralD::prove");
+        profile!("ShoutReadCheck::prove");
 
         let bits_per_chunk = self.log_k / self.d;
        
@@ -239,7 +239,7 @@ impl <F: Field> ShoutReadCheck<F> {
 
     /// Verifies the provers sumcheck proof. Openings must be proven on top of this to verify the sumcheck reduction.
     pub fn verify(eval_claim: F, log_k: usize, log_t: usize, transcript: &mut VerifierTranscript<F>) -> Result<(F, Vec<F>, Vec<F>), Error> {
-        profile!("ShoutReadCheckGeneralD::verify");
+        profile!("ShoutReadCheck::verify");
         
         let mut r_address = Vec::with_capacity(log_k);
         let mut r_cycle_prime = Vec::with_capacity(log_t);
@@ -269,6 +269,7 @@ impl <F: Field> ShoutReadCheck<F> {
         bit_position_in_chunk: usize, 
         k_idx: usize, 
     ) -> [F; 3] {
+        profile!("ShoutReadCheck::round_message_k_variables");
         
         let two = F::ONE + F::ONE;
         let one_minus_two = F::ONE - two;
@@ -307,7 +308,7 @@ impl <F: Field> ShoutReadCheck<F> {
     /// necessary based on the d parameter. The round message needs d+2 evaluations to interpolate the product 
     /// within the shout sumcheck argument.
     pub fn round_message_j_variables(eq_r: &[F], addr_M_d: &Vec<Vec<F>>, val_raddr: F) -> Vec<F> {
-        profile!("ShoutReadCheckGeneralD::round_message_j_variables");
+        profile!("ShoutReadCheck::round_message_j_variables");
         
         let n = eq_r.len();
 
@@ -362,6 +363,7 @@ impl <F: Field> ShoutReadCheck<F> {
         *v = out;
     }
 
+    /// Performs the final consistency check in SHOUT using verified openings.
     pub fn validate_openings_d_log_k(
         final_sumcheck_claim: F,
         val_opening: F, 
@@ -369,7 +371,7 @@ impl <F: Field> ShoutReadCheck<F> {
         r_cycle: &Vec<F>, 
         r_cycle_prime: &Vec<F>, 
     ) {
-        profile!("validate_openings_d_log_k");
+        profile!("ShoutReadCheck::validate_openings_d_log_k");
         
         let d = addr_M_d_openings.len();
         let rae_prod = (0..d).fold(F::ONE, |acc, i| acc * addr_M_d_openings[i]);
