@@ -19,15 +19,15 @@ pub struct PrefixSuffixTable<F: Field> {
 /// This optimization is slightly unintuitive, but results in a significant speedup to the SHOUT
 /// PIOP for general d. To understand it, note that an MLE that represents a one hot vector is 
 /// highly structured and sparse. This enables us to compute the folding logic without explicitly
-/// performing all linear interpolations at each step.
+/// performing all linear interpolations across folding pairs.
 /// 
-/// Consider the 3 variate MLE of one hot encoding of 3  = [0 0 1 0 0 0 0 0]. In a normal high to 
-/// low fold pattern, we will take pairs of adjacent even/odd lagrange coefficients and linearly
-/// interpolate pairs at the challenge for the round.
+/// Consider the 3 variate MLE of the one hot encoding of 3  = [0 0 1 0 0 0 0 0]. In a normal high 
+/// to low folding pattern, we will take pairs of adjacent even/odd lagrange coefficients and linearly
+/// interpolate at the folding challenge for the round.
 /// 
 /// 000: 0   -->  (1-a)*0 + a*0 = 0  | 00: 0 --> (1-b)*0 + ab = ab | i 0: ab --> (1-c)*ab + 0*ab = ab(1-c) <-- fully folded at (a, b, c)
 /// 001: 0   -----^                  |           ^                 |            ^
-/// 010: 1   -->  (1-a)*0 + a*1 = a  | 01: 0 ----^                 |            ^
+/// 010: 1   -->  (1-a)*0 + a*1 = a  | 01: a ----^                 |            ^
 /// 011: 0   -----^                  |                             |            ^
 /// 100: 0   -->  (1-a)*0 + a*0 = 0  | 10: 0 --> (1-b)*0 + b*0 = 0 | i 1: 0  ---^ (1-r)*0 + r*0 = 0 
 /// 101: 0   -----^                  |           ^                 |
@@ -37,14 +37,16 @@ pub struct PrefixSuffixTable<F: Field> {
 /// Notice however, that we are able to fold the MLE in a more efficient way by predicting the parity
 /// of the bit we are folding at over the indices of the MLE (ordered in canonical order of lagrange
 /// basis poly coeffs). This enables us to read the bit corresponding to the round index of the sumcheck
-/// and compute the final result of the folded MLE at that index by multiplying our predicted interpolation
-/// factor into a multiplicative accumulator.
+/// and compute the final result of the folded MLE at that index accumulating the predicted interpolation
+/// factor.
 /// 
-/// It doesnt stop there though. In shout, we dont just do this for one MLE, we do it for every access of
-/// the read only memory. As a result, when we perform initial log_k rounds of the SHOUT read check sumcheck,
-/// we do this 1 << log_t times. The prefix suffix table represents a table of the fully folded one hot address
-/// MLEs over the first log_k rounds, multiplicatively accumulated into the lagrange coefficients of the other
-/// polynomials not folded in the first log_k rounds.
+/// It doesnt stop there though. In shout, we dont just do this for one MLE, we do it for every access 
+/// of the read-only memory. As a result, when we perform initial log_k rounds of the SHOUT read check 
+/// sumcheck, we do this 1 << log_t times. The prefix suffix table represents a table of the fully folded 
+/// one hot address MLEs over the first log_k rounds, multiplicatively accumulated into the lagrange 
+/// coefficients of the other polynomials not folded in the first log_k rounds. This is why we set the 
+/// initial fixed weights of the table to eq_r_cycle, because we only fold that polynomial in the latter
+/// log_t rounds.
 impl <F: Field> PrefixSuffixTable<F> {
     pub fn new(eq_r_cycle: Vec<F>, indices: Vec<usize>, t: usize, d: usize, log_k: usize) -> Self {
 
@@ -83,7 +85,7 @@ impl <F: Field> PrefixSuffixTable<F> {
     }
 }
 
-/// The SHOUT PIOP for general d is a read-only memory check (look up argument) that is 
+/// The SHOUT PIOP for general d is a read-only memory check (look-up argument) that is 
 /// an extension of Generalized-Lasso. The prover and verifier agree upon the MLE ~Val(x), 
 /// representing a read only memory. The multilinear extension ~ra(k, t) represents a 2D
 /// matrix w/ one hot rows. These rows encode the addresses of the memory access pattern
@@ -101,7 +103,7 @@ impl <F: Field> PrefixSuffixTable<F> {
 /// W/ folding challenges r_address over the first log(K) rounds and r_cycle_prime sampled 
 /// over the final log_t rounds. By randomly sampling a point r_cycle following the commitment,
 /// the verifier can be assured that so long as one of the read values is correct, the prover
-/// is truthful for the rest.
+/// is truthful for the rest with high probability.
 /// 
 /// In the hash-based SNARK context, opening large sparse MLEs is a major bottleneck on both 
 /// commitment and sumcheck runtimes. SHOUT provides a parameter d that enables the ~ra MLE
@@ -109,12 +111,12 @@ impl <F: Field> PrefixSuffixTable<F> {
 /// reconstruct the original access pattern. Note that the d-ary kronecker product of the 
 /// d components of a d-dimensional one hot vector is the original one hot vector.
 ///
-/// This is done by converting each row fo the read access matrix into a d-dimensional one 
+/// This is done by converting each row of the read access matrix into a d-dimensional one 
 /// hot vector. In this way, the prover can now commit to d smaller MLEs and open each of 
 /// them individually, rather than opening a single very large MLE. 
 /// 
 /// The sumcheck in the general d case is slightly more complicated since it works with d
-/// address polynomials instead of just one. The sumcheck will reduce to 
+/// address polynomials instead of just one. The sumcheck in this case becomes:
 /// 
 /// ~rv(r_{cycle}) = 
 ///     \sum_{k=(k_1, ..., k_d) \in (\{0,1\}^{log(k)/d})^d, j \in \{0,1\}^{log(t)}}  
@@ -122,6 +124,17 @@ impl <F: Field> PrefixSuffixTable<F> {
 ///     (\prod_{i=1}^d \tilde{ra_i}(k_i, j)) *
 ///     \tilde{Val}(k)
 /// 
+/// Note that the first log_k rounds fold d different address (read-access) polynomials at 
+/// different challenges throughout the folding rounds. The log_k rounds are split into d 
+/// chunks of size log_k/d. The general structure of the first log_k rounds is to fold the 
+/// log_k/d variables in one read access polynomial at a time before moving on to the next. 
+/// We use a combination of the prefix-suffix table along with traditional folding logic to 
+/// implement the sumcheck prover. The reason is that just folding the polynomials normally
+/// does not arrange them into the broader context of the sumcheck, requiring additional 
+/// work beyond just folding to efficiently compute the round message. The prefix-suffix 
+/// table is used primarily here to perform this bookkeeping. We also simultaneously fold 
+/// normally so that we can extract the folded results of the individual d address mles for 
+/// use in folding in the final log_t rounds.
 #[allow(non_snake_case)]
 pub struct ShoutReadCheck<F: Field> {
     pub eval_claim: F,
