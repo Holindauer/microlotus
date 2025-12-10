@@ -35,6 +35,9 @@ PCS:
 - [x] Basefold
 - [x] FRI-Binius
 - [ ] Packed Basefold
+- [x] Batched Openings
+    - [x] Distinct MLEs, Same Point
+    - [x] Distinct MLEs, Distinct Points
 
 SNARK
 - [x] Speedy Spartan

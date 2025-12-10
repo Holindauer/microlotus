@@ -1,13 +1,12 @@
 use crate::{
     field::{Field, extension_field::ExtensionField}, iopp::merkle_tree::{MerkleTree, KeccakDigest},
     core::{transcript::{ProverTranscript, VerifierTranscript}, utils::{Error, eq_r_eval, tensor_expand}},
+    snark::speedy_spartan::{SpeedySpartanProver, SpeedySpartanParams}, sumcheck::sumcheck::FoldDirection,
     pcs::{
         basefold::{check_fri_sumcheck_consistency, Basefold, verify_basefold_non_interactive_proof}, 
         batched_basefold::{BatchedBasefold, verify_batched_basefold_non_interactive_proof}, pcs::{PCSProver, BatchedPCSProver},
         hyperplonk_multi_open::{HyperPlonkMultiOpenBasefold, HyperPlonkMultiOpen}
     },
-    snark::speedy_spartan::{SpeedySpartanProver, SpeedySpartanParams},
-    sumcheck::sumcheck::FoldDirection,
     profile,
 };
 use std::marker::PhantomData;

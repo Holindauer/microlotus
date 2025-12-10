@@ -5,6 +5,7 @@ use crate::{
     profile,
 };
 
+/// Prefix Suffix Table Optimization for the SHOUT PIOP
 pub struct PrefixSuffixTable<F: Field> {
     pub prefix_weights_free: Vec<Vec<F>>,
     pub prefix_weights_fixed: Vec<F>,
@@ -15,6 +16,37 @@ pub struct PrefixSuffixTable<F: Field> {
     pub bits_per_chunk: usize
 }
 
+/// This optimization is slightly unintuitive, but results in a significant speedup to the SHOUT
+/// PIOP for general d. To understand it, note that an MLE that represents a one hot vector is 
+/// highly structured and sparse. This enables us to compute the folding logic without explicitly
+/// performing all linear interpolations across folding pairs.
+/// 
+/// Consider the 3 variate MLE of the one hot encoding of 3  = [0 0 1 0 0 0 0 0]. In a normal high 
+/// to low folding pattern, we will take pairs of adjacent even/odd lagrange coefficients and linearly
+/// interpolate at the folding challenge for the round.
+/// 
+/// 000: 0   -->  (1-a)*0 + a*0 = 0  | 00: 0 --> (1-b)*0 + ab = ab | i 0: ab --> (1-c)*ab + 0*ab = ab(1-c) <-- fully folded at (a, b, c)
+/// 001: 0   -----^                  |           ^                 |            ^
+/// 010: 1   -->  (1-a)*0 + a*1 = a  | 01: a ----^                 |            ^
+/// 011: 0   -----^                  |                             |            ^
+/// 100: 0   -->  (1-a)*0 + a*0 = 0  | 10: 0 --> (1-b)*0 + b*0 = 0 | i 1: 0  ---^ (1-r)*0 + r*0 = 0 
+/// 101: 0   -----^                  |           ^                 |
+/// 110: 0   -->  (1-a)*0 + a*0 = 0  | 11: 0 ----^                 |
+/// 111: 0   -----^                  |                             |
+/// 
+/// Notice however, that we are able to fold the MLE in a more efficient way by predicting the parity
+/// of the bit we are folding at over the indices of the MLE (ordered in canonical order of lagrange
+/// basis poly coeffs). This enables us to read the bit corresponding to the round index of the sumcheck
+/// and compute the final result of the folded MLE at that index accumulating the predicted interpolation
+/// factor.
+/// 
+/// It doesnt stop there though. In shout, we dont just do this for one MLE, we do it for every access 
+/// of the read-only memory. As a result, when we perform initial log_k rounds of the SHOUT read check 
+/// sumcheck, we do this 1 << log_t times. The prefix suffix table represents a table of the fully folded 
+/// one hot address MLEs over the first log_k rounds, multiplicatively accumulated into the lagrange 
+/// coefficients of the other polynomials not folded in the first log_k rounds. This is why we set the 
+/// initial fixed weights of the table to eq_r_cycle, because we only fold that polynomial in the latter
+/// log_t rounds.
 impl <F: Field> PrefixSuffixTable<F> {
     pub fn new(eq_r_cycle: Vec<F>, indices: Vec<usize>, t: usize, d: usize, log_k: usize) -> Self {
 
@@ -53,7 +85,56 @@ impl <F: Field> PrefixSuffixTable<F> {
     }
 }
 
-/// Shout prover for general d
+/// The SHOUT PIOP for general d is a read-only memory check (look-up argument) that is 
+/// an extension of Generalized-Lasso. The prover and verifier agree upon the MLE ~Val(x), 
+/// representing a read only memory. The multilinear extension ~ra(k, t) represents a 2D
+/// matrix w/ one hot rows. These rows encode the addresses of the memory access pattern
+/// claimed by the prover. ~rv(j) = \sum_{k \in \{0,1\}^log(K)} Val(k) * ra(k, j) is the
+/// value read by the prover at address j. There are additional booleanity checks to be 
+/// performed to ensure that the prover is not lying about the one hot matrices themselves,
+/// but for our use case (SpeedySpartan), these matrices are committed to by the preprocessor, 
+/// which is a trusted party.
+/// 
+/// The prover convinces the verifier that the read access pattern is correct by sampling
+/// a random address challenge r_cycle and proving the sumcheck
+/// 
+/// ~rv(r_cycle) = \sum_{k \in \{0,1\}^log(K)} Val(k) * ra(k, r_cycle)
+/// 
+/// W/ folding challenges r_address over the first log(K) rounds and r_cycle_prime sampled 
+/// over the final log_t rounds. By randomly sampling a point r_cycle following the commitment,
+/// the verifier can be assured that so long as one of the read values is correct, the prover
+/// is truthful for the rest with high probability.
+/// 
+/// In the hash-based SNARK context, opening large sparse MLEs is a major bottleneck on both 
+/// commitment and sumcheck runtimes. SHOUT provides a parameter d that enables the ~ra MLE
+/// to be split into d different MLEs that combined restore the information necessary to 
+/// reconstruct the original access pattern. Note that the d-ary kronecker product of the 
+/// d components of a d-dimensional one hot vector is the original one hot vector.
+///
+/// This is done by converting each row of the read access matrix into a d-dimensional one 
+/// hot vector. In this way, the prover can now commit to d smaller MLEs and open each of 
+/// them individually, rather than opening a single very large MLE. 
+/// 
+/// The sumcheck in the general d case is slightly more complicated since it works with d
+/// address polynomials instead of just one. The sumcheck in this case becomes:
+/// 
+/// ~rv(r_{cycle}) = 
+///     \sum_{k=(k_1, ..., k_d) \in (\{0,1\}^{log(k)/d})^d, j \in \{0,1\}^{log(t)}}  
+///     \tilde{eq}(r_{cycle}, j) *
+///     (\prod_{i=1}^d \tilde{ra_i}(k_i, j)) *
+///     \tilde{Val}(k)
+/// 
+/// Note that the first log_k rounds fold d different address (read-access) polynomials at 
+/// different challenges throughout the folding rounds. The log_k rounds are split into d 
+/// chunks of size log_k/d. The general structure of the first log_k rounds is to fold the 
+/// log_k/d variables in one read access polynomial at a time before moving on to the next. 
+/// We use a combination of the prefix-suffix table along with traditional folding logic to 
+/// implement the sumcheck prover. The reason is that just folding the polynomials normally
+/// does not arrange them into the broader context of the sumcheck, requiring additional 
+/// work beyond just folding to efficiently compute the round message. The prefix-suffix 
+/// table is used primarily here to perform this bookkeeping. We also simultaneously fold 
+/// normally so that we can extract the folded results of the individual d address mles for 
+/// use in folding in the final log_t rounds.
 #[allow(non_snake_case)]
 pub struct ShoutReadCheck<F: Field> {
     pub eval_claim: F,
@@ -68,7 +149,8 @@ pub struct ShoutReadCheck<F: Field> {
 
 #[allow(non_snake_case)]
 impl <F: Field> ShoutReadCheck<F> {
-    /// Assumes a commitment has already been made to the address polynomials.
+    // Instatiates a new SHOUT read check instance. Sets up the prefix suffix table for the first
+    // log_k rounds. Assumes a commitment has already been made to the address polynomials.
     pub fn new(
         val: Vec<F>, 
         addr_M_d: Vec<Vec<F>>, 
@@ -89,9 +171,9 @@ impl <F: Field> ShoutReadCheck<F> {
         Self { eval_claim, val, addr_M_d, eq_r_cycle, prefix_suffix_table, log_k, log_t, d }
     }
 
-    /// prove SHOUT w/ general d
+    /// Proves the SHOUT read check sumcheck for general d.
     pub fn prove(mut self, transcript: &mut ProverTranscript<F>) -> Result<(F, Vec<F>, Vec<F>), Error> {
-        profile!("ShoutReadCheckGeneralD::prove");
+        profile!("ShoutReadCheck::prove");
 
         let bits_per_chunk = self.log_k / self.d;
        
@@ -155,9 +237,9 @@ impl <F: Field> ShoutReadCheck<F> {
         Ok((claim, r_address, r_cycle_prime))
     }
 
-    // Verifies the provers sumcheck proof. Openings must be proven on top of this to verify the sumcheck reduction.
+    /// Verifies the provers sumcheck proof. Openings must be proven on top of this to verify the sumcheck reduction.
     pub fn verify(eval_claim: F, log_k: usize, log_t: usize, transcript: &mut VerifierTranscript<F>) -> Result<(F, Vec<F>, Vec<F>), Error> {
-        profile!("ShoutReadCheckGeneralD::verify");
+        profile!("ShoutReadCheck::verify");
         
         let mut r_address = Vec::with_capacity(log_k);
         let mut r_cycle_prime = Vec::with_capacity(log_t);
@@ -178,6 +260,7 @@ impl <F: Field> ShoutReadCheck<F> {
     }
 
 
+    /// Computes the degree 3 round message for the first log_k rounds.
     #[inline(always)]
     pub fn round_message_k_variables(
         val: &Vec<F>, 
@@ -186,6 +269,7 @@ impl <F: Field> ShoutReadCheck<F> {
         bit_position_in_chunk: usize, 
         k_idx: usize, 
     ) -> [F; 3] {
+        profile!("ShoutReadCheck::round_message_k_variables");
         
         let two = F::ONE + F::ONE;
         let one_minus_two = F::ONE - two;
@@ -224,7 +308,7 @@ impl <F: Field> ShoutReadCheck<F> {
     /// necessary based on the d parameter. The round message needs d+2 evaluations to interpolate the product 
     /// within the shout sumcheck argument.
     pub fn round_message_j_variables(eq_r: &[F], addr_M_d: &Vec<Vec<F>>, val_raddr: F) -> Vec<F> {
-        profile!("ShoutReadCheckGeneralD::round_message_j_variables");
+        profile!("ShoutReadCheck::round_message_j_variables");
         
         let n = eq_r.len();
 
@@ -279,6 +363,7 @@ impl <F: Field> ShoutReadCheck<F> {
         *v = out;
     }
 
+    /// Performs the final consistency check in SHOUT using verified openings.
     pub fn validate_openings_d_log_k(
         final_sumcheck_claim: F,
         val_opening: F, 
@@ -286,7 +371,7 @@ impl <F: Field> ShoutReadCheck<F> {
         r_cycle: &Vec<F>, 
         r_cycle_prime: &Vec<F>, 
     ) {
-        profile!("validate_openings_d_log_k");
+        profile!("ShoutReadCheck::validate_openings_d_log_k");
         
         let d = addr_M_d_openings.len();
         let rae_prod = (0..d).fold(F::ONE, |acc, i| acc * addr_M_d_openings[i]);

@@ -1,9 +1,10 @@
 use crate::{
-    field::{extension_field::ExtensionField, field::Field},
-    core::{transcript::{ProverTranscript, VerifierTranscript}, utils::{inner_product, tensor_expand, Error}},
+    field::{extension_field::ExtensionField, field::Field}, core::{transcript::{ProverTranscript, VerifierTranscript}, 
+    utils::{inner_product, tensor_expand, Error}}, profile,
     iopp::{random_foldable_code::RandomFoldableCode, merkle_tree::{MerkleTree, KeccakDigest}},
-    pcs::{tensor_algebra::TensorAlgebra, ring_switching::{ring_switch_eq_indicator, ring_switch_eq_eval, unpack_mle}, pcs::PCSProver, basefold::{verify_basefold_non_interactive_proof, check_fri_sumcheck_consistency, Basefold}},
-    profile,
+    pcs::{tensor_algebra::TensorAlgebra, ring_switching::{ring_switch_eq_indicator, ring_switch_eq_eval, unpack_mle}, 
+        pcs::PCSProver, basefold::{verify_basefold_non_interactive_proof, check_fri_sumcheck_consistency, Basefold}
+    },
 };
 use std::marker::PhantomData;
 
@@ -25,6 +26,30 @@ where
     _phantom: PhantomData<(F, K)>,
 }
 
+/// FRI-Binius is a polynomial commitment scheme for openings of a multilinear defined over the 
+/// base field of an extension field to be opened at a point over the extension field. The original
+/// FRI-Binius PCS uses the additive NTT instead of reed-soloman codes for FRI commitments. This 
+/// is because reed-solomn codes will not work if the alphabet size of the field is smaller than 
+/// the message being encoded. The DP24 use of the additive NTT is tailored for the context of 
+/// binary fields / towers of binary fields. However, the target field for this implementation is 
+/// Z_257, which is not a binary field and also results into the same issue were we to use reed 
+/// soloman codes. As a result, we use field agnostic random foldable codes instead. 
+/// 
+/// The mechanics of FRI-Binius fall into two main phases. First, the prover commits to the packed
+/// multilinear extension. Packing refers to a straightforward concatenation of chunks of lagrange 
+/// coefficients of the mle into extension field elements. The prover then sends a partial eval of 
+/// the unpacked mle at the upper variables of the eval point to the verifier. This accomplishes a
+/// complete argument, but not soundness. 
+/// 
+/// To resolve the soundness error, FRI-Binius uses the ring-switching technique to first basis 
+/// decompose the elements of the partial eval at the upper variables into a 2D matrix of subfield 
+/// elements. This matrix is transposed and recombined. There is a clever algebraic manipulation 
+/// from the paper that relates an eval of the packed MLE to this basis decomposition/recombination.
+/// This opening is performed using basefold over the extension.
+/// 
+/// The notation is somewhat dense, so it is left out here. But for full details, refer to the paper
+/// 
+/// https://eprint.iacr.org/2024/504.pdf
 impl<F, K, MT> FRIBinius<F, K, MT>
 where
     F: Field,
