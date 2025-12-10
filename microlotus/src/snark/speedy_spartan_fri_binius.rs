@@ -13,7 +13,6 @@ use crate::{
 };
 use std::marker::PhantomData;
 
-#[allow(non_snake_case)]
 #[derive(Clone)]
 pub struct SpeedySpartanFRIBinius<F, K, MT, PCS, BatchedPCS>
 where   
