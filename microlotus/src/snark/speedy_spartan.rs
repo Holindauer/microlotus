@@ -27,23 +27,25 @@ pub struct SpeedySpartanParams<F: Field>{
 }
 
 /// This trait outlines the core logic for proving and verifying a SpeedySpartan SNARK proof.
-/// Instantiations based on a particular PCS are implemented at the instance level.
+/// Instantiations based on a particular PCS have their opening logic implemented at the 
+/// instance level.
 /// 
 /// Prior to witness commitment and proof generation, a trusted party (the preprocessor) will
 /// commit to a circuit. The arithmetization scheme in this implementation is a variation of 
 /// plonkish that enables addition and multiplication gates. The term with (1 - q_m(x)) is the
 /// addition gate, expressing that at index x, the value of A(x) + B(x) = C(x). The term with
-/// q_m(x) * (A(x) * B(x) - C(x)) is the multiplication gate, expressing that at index x, the 
-/// value of A(x) * B(x) = C(x). This equation below represents the circuit as polynomials, 
-/// however the preprocessor will output them as matrices A, B, C with each row representing 
-/// the one hot encoding of the indices read from the witness at a given gate x. 
+/// q_m(x) is the multiplication gate, expressing that at index x, that A(x) * B(x) = C(x). 
+/// The equation below represents the circuit as polynomials, however the preprocessor will 
+/// output them as matrices A, B, C with each row representing the one hot encoding of indices 
+/// read from the witness at a given gate x. q_m is a wirining polynomial that selects for the 
+/// gate type at x.
 /// 
 /// f(x) = (1 - q_m(x)) * (A(x) + B(x) - C(x)) + q_m(x) * (A(x) * B(x) - C(x))
 /// 
 /// The matrix M \in {A, B, C} can be viewed as the multilinear extension ~M(x, y) where x is 
 /// the row index, y is the column index. The polynomial f will evaluate to 0 at all x iff the 
-/// witness is valid for the given circuit. The multilinear extension ~z_M(x) only selects out 
-/// the row of matrix M corresponding to the index x.
+/// witness is valid for the given circuit. The multilinear extension ~z_M(x) shown below selects 
+/// out the row of matrix M corresponding to the index x.
 /// 
 /// ~z_M(x) = \sum_{y \in \{0,1\}^s'}  M(x, y) * z(y)
 /// 
@@ -54,8 +56,7 @@ pub struct SpeedySpartanParams<F: Field>{
 /// bind a proof to a particular circuit. This is what is meant by committing to the circuit. 
 /// The prover then commits to z = (w, x), which is both the witness w and public io inputs x.
 /// 
-/// 
-/// Proof generation begins when with the zerocheck on g(x) for all x in the domain. Note that 
+/// Proof generation begins when with a zerocheck on g(x) for all x in the domain. Note that 
 /// tau is a challenge sampled by the verifier for the zerocheck. This zerocheck ensures that 
 /// across all gates, the purported witness + io inputs satisfy the constraints imposed by the 
 /// circuit wiring from matrices A, B, C and selector q_m.
@@ -69,8 +70,8 @@ pub struct SpeedySpartanParams<F: Field>{
 /// 
 /// c = ~eq(tau, r) * f(r)
 /// 
-/// The prover will send the evaluation claims v_A, v_B, v_C to the verifier. These evaluations 
-/// the evaluations of addr_M(r), which were computed during the zerocheck.
+/// The prover will send the evaluation claims v_A, v_B, v_C to the verifier. Note that these
+/// evaluations addr_M(r) were computed during the zerocheck folding.
 /// 
 /// v_A = ~z_A(r), 
 /// v_B = ~z_B(r), 
@@ -81,13 +82,13 @@ pub struct SpeedySpartanParams<F: Field>{
 /// c = ~eq(tau, r) * ((1 - q_m(r)) * (v_A + v_B - v_C) + q_m(r) * (v_A * v_B - v_C))
 /// 
 /// At this point, the prover has shown that the witness + io satisfy the the circuit wiring
-/// at every gate, but he has not shown that the witness + io are being properly read from the
-/// matrix M at each gate. To show this, the prover and verifier engage in the SHOUT read 
-/// checking sumcheck argument. 
+/// at every gate, but he has not shown that the witness + io are being properly read using 
+/// the correct read access pattern specified by the matrix M at each gate. To show this, 
+/// the prover and verifier engage in the SHOUT read checking sumcheck argument. 
 /// 
-/// NOTE: for shout parameter > d, we keep track of d different address polynomials for each 
+/// NOTE: if shout parameter d > 1, we keep track of d different address polynomials for each 
 /// matrix M. For the full details of the protocol, refer to section 9.1 of twist and shout:
-/// https://eprint.iacr.org/2025/105.pdf
+/// https://eprint.iacr.org/2025/105.pdf and the shout read check implementation in shout.rs.
 #[allow(non_snake_case)]
 pub trait SpeedySpartanProver<F, K, MT, PCS, BatchedPCS> 
 where 
@@ -382,7 +383,6 @@ where
     
         // read sampled tau from transcript
         let tau = transcript.sample_field_vector(s);
-        let eq_tau = tensor_expand(&tau);
     
         // retrieve round msgs and challenges from transcript for initial sumcheck
         let mut r_cycle = Vec::with_capacity(s);
