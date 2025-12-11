@@ -31,15 +31,24 @@ impl<F: Field, MT: MerkleTree> BatchedBasefold<F, MT> {
         log_n: usize, 
         inv_log_rate: usize, 
         num_fri_queries: usize, 
-        target_oracle_skip_arity: usize
+        target_oracle_skip_arity: usize,
+        encoding_scheme: RandomFoldableCode<F>
     ) -> Self {
+
+        let batched_fri = BatchedFRI::<F, MT>::new(
+            log_n,
+            inv_log_rate,
+            target_oracle_skip_arity,
+            encoding_scheme,
+        );
+
         Self {
             log_n,
             inv_log_rate,
             num_fri_queries,
             target_oracle_skip_arity,
             eval_claim: None,
-            batched_fri: None,
+            batched_fri: Some(batched_fri),
             num_polynomials: None,
             aggregate_sumcheck: None,
         }
@@ -55,14 +64,21 @@ impl<F: Field, MT: MerkleTree> BatchedPCSProver<F, MT> for BatchedBasefold<F, MT
     ) -> Result<(), Error> {
         profile!("Basefold::commit");
 
-        self.batched_fri = Some(BatchedFRI::<F, MT>::new(
-            self.log_n,
-            self.inv_log_rate,
-            self.target_oracle_skip_arity,
-            encoding_scheme.clone(),
-        ));
+        // self.batched_fri = Some(BatchedFRI::<F, MT>::new(
+        //     self.log_n,
+        //     self.inv_log_rate,
+        //     self.target_oracle_skip_arity,
+        //     encoding_scheme.clone(),
+        // ));
         self.batched_fri.as_mut().unwrap().commit(mles, transcript)?;
         self.num_polynomials = Some(mles.len());
+        Ok(())
+    }
+
+    fn accept_commitments(&mut self, polynomials: &Vec<Vec<F>>, commitments: Vec<(Vec<u8>, Vec<F>, MT)>, transcript: &mut ProverTranscript<F>) -> Result<(), Error> {
+        
+        self.batched_fri.as_mut().unwrap().accept_commitments(polynomials, commitments, transcript)?;
+        self.num_polynomials = Some(polynomials.len());
         Ok(())
     }
 
@@ -285,7 +301,7 @@ mod tests {
         let encoding_scheme = RandomFoldableCode::new(INV_LOG_RATE, RFC_SEED);
         let mut transcript: ProverTranscript<F> = ProverTranscript::new(0u64);
 
-        let mut basefold_prover = BatchedBasefold::<F, MT>::new(LOG_N, INV_LOG_RATE, NUM_FRI_QUERIES, DEFAULT_ORACLE_SKIP);
+        let mut basefold_prover = BatchedBasefold::<F, MT>::new(LOG_N, INV_LOG_RATE, NUM_FRI_QUERIES, DEFAULT_ORACLE_SKIP, encoding_scheme.clone());
 
         BatchedPCSProver::commit(&mut basefold_prover, &mles, &encoding_scheme, &mut transcript).unwrap();
         

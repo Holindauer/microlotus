@@ -9,6 +9,7 @@ pub const DEFAULT_ORACLE_SKIP: usize = 1;
 
 pub trait FRIProver<F: Field, MT: MerkleTree> {
     fn commit(&mut self, polynomial: &[F], transcript: &mut ProverTranscript<F>) -> Result<(), Error>;
+    fn accept_commitment(&mut self, commitment: (Vec<u8>, Vec<F>, MT), transcript: &mut ProverTranscript<F>) -> Result<(), Error>;
     fn fold(&mut self, challenge: F, transcript: &mut ProverTranscript<F>) -> Result<(), Error>;
     fn prove_queries(&mut self, num_queries: usize, transcript: &mut ProverTranscript<F>) -> Result<(), Error>;
     fn finalize(&self, transcript: &mut ProverTranscript<F>) -> Result<F, Error>;
@@ -64,7 +65,7 @@ impl<F: Field, MT: MerkleTree> FRI<F, MT> {
 
 #[inline(always)]
 pub fn compute_merkle_commitment<F: Field, MT: MerkleTree>(codeword: &[F], merkle_tree: &mut MT) -> Result<Vec<u8>, Error> {
-    profile!("compute_merkle_commitment");
+    profile!("FRI::compute_merkle_commitment");
 
     let serialized_codeword = serialize_field_elements(codeword);
     let merkle_input: Vec<&[u8]> = serialized_codeword.iter().map(|x| x.as_slice()).collect();
@@ -75,7 +76,6 @@ pub fn compute_merkle_commitment<F: Field, MT: MerkleTree>(codeword: &[F], merkl
     let root_bytes = merkle_tree.digest_to_bytes(&root);
 
     Ok(root_bytes)
-
 }
 
 // Make a merkle commitment to one codeword. Independent of round.
@@ -104,6 +104,16 @@ impl<'a, F: Field, MT: MerkleTree> FRIProver<F, MT> for FRI<F, MT>
 
         // save round codeword for later query proving
         self.round_codewords.push(round_codeword);
+
+        Ok(())
+    }
+
+    fn accept_commitment(&mut self, commitment: (Vec<u8>, Vec<F>, MT), transcript: &mut ProverTranscript<F>) -> Result<(), Error> {
+        let (root_bytes, codeword, merkle_tree) = commitment;
+        
+        transcript.write_bytes(&root_bytes);
+        self.merkle_trees.push(merkle_tree);
+        self.round_codewords.push(codeword);
 
         Ok(())
     }

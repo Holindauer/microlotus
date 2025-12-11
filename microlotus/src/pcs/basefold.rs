@@ -66,6 +66,12 @@ impl<F: Field, MT: MerkleTree>PCSProver<F, MT> for Basefold<F, MT> {
         Ok(())
     }
 
+    #[inline(always)]
+    fn accept_commitment(&mut self, commitment: (Vec<u8>, Vec<F>, MT), transcript: &mut ProverTranscript<F>) -> Result<(), Error> {
+        self.fri.as_mut().unwrap().accept_commitment(commitment, transcript)?;
+        Ok(())
+    }
+
     // Method to set the eval claim and initialize sumcheck after the fact
     fn setup_sumcheck(&mut self, eval_claim: F, mle: Vec<F>, transparent_mle: Vec<F>) {
         profile!("Basefold::set_eval_claim");

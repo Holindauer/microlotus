@@ -27,7 +27,7 @@ where
     inv_log_rate: usize,
     num_fri_queries: usize,
     target_oracle_skip_arity: usize,
-    batched_basefold_prover: Option<BatchedBasefold<K, MT>>,
+    batched_basefold_prover: BatchedBasefold<K, MT>,
     _phantom: PhantomData<(F, K)>,
 }
 
@@ -46,7 +46,13 @@ where
         inv_log_rate: usize,
         num_fri_queries: usize,
         target_oracle_skip_arity: usize,
+        encoding_scheme: RandomFoldableCode<K>,
     ) -> Self {
+        let large_field_log_n = small_field_log_n - Self::KAPPA;
+
+        let batched_basefold_prover = BatchedBasefold::<K, MT>::new(
+            large_field_log_n, inv_log_rate, num_fri_queries, target_oracle_skip_arity, encoding_scheme);
+            
         Self {
             packed_mles: None,   
             eval_point: None,
@@ -55,7 +61,7 @@ where
             inv_log_rate,
             num_fri_queries,
             target_oracle_skip_arity,
-            batched_basefold_prover: None, // wait to create basefold prover util commitment is made
+            batched_basefold_prover, 
             _phantom: PhantomData,
         }
     }
@@ -95,15 +101,12 @@ where
         encoding_scheme: &RandomFoldableCode<K>, 
         transcript: &mut ProverTranscript<K>
     ) -> Result<(), Error> {
-        let large_field_log_n = self.small_field_log_n - Self::KAPPA;
+        self.batched_basefold_prover.commit(packed_mles, encoding_scheme, transcript)
+    }
 
-        // make commitment to packed mle
-        self.batched_basefold_prover = Some(BatchedBasefold::<K, MT>::new(
-            large_field_log_n, self.inv_log_rate, self.num_fri_queries, self.target_oracle_skip_arity));
-            
-        self.batched_basefold_prover.as_mut().unwrap().commit(packed_mles, encoding_scheme, transcript)?;
-
-        Ok(())
+    #[inline(always)]
+    fn accept_commitments(&mut self, polynomials: &Vec<Vec<K>>, commitments: Vec<(Vec<u8>, Vec<K>, MT)>, transcript: &mut ProverTranscript<K>) -> Result<(), Error> {
+        self.batched_basefold_prover.accept_commitments(polynomials, commitments, transcript)
     }
 
     fn set_mles(&mut self, packed_mles: Vec<Vec<K>>) {
@@ -169,9 +172,9 @@ where
         let rs_eq_mle = ring_switch_eq_indicator(&eval_point_upper, &batching_scalars);
 
         // prove batched basefold 
-        self.batched_basefold_prover.as_mut().unwrap().setup_sumcheck(
+        self.batched_basefold_prover.setup_sumcheck(
             verifier_computed_sumcheck_claims, packed_mles, rs_eq_mle);
-        self.batched_basefold_prover.take().unwrap().prove(transcript)?;
+        self.batched_basefold_prover.prove(transcript)?;
 
         Ok(())
     }
@@ -319,7 +322,7 @@ mod tests {
         if !valid_proof { eval_claims[0] = eval_claims[0] + K::ONE; }
 
         let mut pcs = BatchedFRIBinius::<F, K, MT>::new(
-            SMALL_FIELD_LOG_N, INV_LOG_RATE, NUM_FRI_QUERIES, DEFAULT_ORACLE_SKIP);
+            SMALL_FIELD_LOG_N, INV_LOG_RATE, NUM_FRI_QUERIES, DEFAULT_ORACLE_SKIP, encoding_scheme.clone());
 
         // commit 
         let mut prover_transcript = ProverTranscript::new(0u64);

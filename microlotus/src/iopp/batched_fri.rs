@@ -15,6 +15,7 @@ use rayon::prelude::*;
 
 pub trait BatchedFRIProver<F: Field, MT: MerkleTree> {
     fn commit(&mut self, polynomials: &Vec<Vec<F>>, transcript: &mut ProverTranscript<F>) -> Result<(), Error>;
+    fn accept_commitments(&mut self, polynomials: &Vec<Vec<F>>, commitments: Vec<(Vec<u8>, Vec<F>, MT)>, transcript: &mut ProverTranscript<F>) -> Result<(), Error>;
     fn fold(&mut self, challenge: F, transcript: &mut ProverTranscript<F>) -> Result<(), Error>;
     fn prove_queries(&mut self, num_queries: usize, transcript: &mut ProverTranscript<F>) -> Result<(), Error>;
     fn finalize(&self, transcript: &mut ProverTranscript<F>) -> Result<F, Error>;
@@ -90,16 +91,21 @@ impl<'a, F: Field, MT: MerkleTree> BatchedFRI<F, MT> {
 
     #[cfg(feature = "parallel")]
     #[inline(always)]
+    pub fn encode_and_compute_merkle_root_par(polynomials: &Vec<Vec<F>>, encoding_scheme: &RandomFoldableCode<F>) -> Vec<(Vec<u8>, Vec<F>, MT)> {
+        polynomials.par_iter().map(|polynomial| {
+            let codeword = encoding_scheme.encode(polynomial);
+            let mut merkle_tree = MT::new();
+            let root_bytes: Vec<u8> =
+                compute_merkle_commitment(&codeword, &mut merkle_tree).unwrap();
+            (root_bytes, codeword, merkle_tree)
+        }).collect()
+    }
+
+    #[cfg(feature = "parallel")]
+    #[inline(always)]
     fn commit_aggregate_par(&mut self, polynomials: &Vec<Vec<F>>, transcript: &mut ProverTranscript<F>) {
         let commitments: Vec<(Vec<u8>, Vec<F>, MT)> = 
-            polynomials.par_iter().map(|polynomial| {
-                // mt merkle root computation
-                let codeword = self.encoding_scheme.encode(polynomial);
-                let mut merkle_tree = MT::new();
-                let root_bytes: Vec<u8> =
-                    compute_merkle_commitment(&codeword, &mut merkle_tree).unwrap();
-                (root_bytes, codeword, merkle_tree)
-            }).collect();
+            Self::encode_and_compute_merkle_root_par(polynomials, &self.encoding_scheme);
     
         // write to transcript and instance state once synced
         for (root_bytes, codeword, merkle_tree) in commitments {
@@ -142,6 +148,32 @@ impl<'a, F: Field, MT: MerkleTree> BatchedFRIProver<F, MT> for BatchedFRI<F, MT>
 {
     fn commit(&mut self, polynomials: &Vec<Vec<F>>, transcript: &mut ProverTranscript<F>) -> Result<(), Error> {
         self.commit_maybe_par(polynomials, transcript)?;
+        Ok(())
+    }
+
+    fn accept_commitments(&mut self, polynomials: &Vec<Vec<F>>, commitments: Vec<(Vec<u8>, Vec<F>, MT)>, transcript: &mut ProverTranscript<F>) -> Result<(), Error> {
+        for (root_bytes, codeword, merkle_tree) in commitments {
+            transcript.write_bytes(&root_bytes);
+            self.unaggregated_merkle_trees.push(merkle_tree);
+            self.unaggregated_codewords.push(codeword);
+        }
+
+        // set batching scalars
+        self.set_lambda_powers(transcript, self.unaggregated_codewords.len());
+    
+        // aggregate polynomials with batching scalar powers into a single poly
+        let n = 1 << self.log_n;
+        let mut aggregate_polynomial = vec![F::ZERO; n];
+        let lambda_powers = self.lambda_powers.as_ref().unwrap();
+        for (i, polynomial) in polynomials.iter().enumerate() {
+            for j in 0..n {
+                aggregate_polynomial[j] += lambda_powers[i] * polynomial[j];
+            }
+        }
+
+        // commit to the aggregate polynomial
+        self.fri.commit(&aggregate_polynomial, transcript)?;
+
         Ok(())
     }
 
@@ -492,29 +524,32 @@ mod tests {
 }
 
 
+/* 
 // ! multi
 
-// echo "multi open par" && echo && \
-// PERFETTO_TRACE_FILE_PATH=snark_multi_open_par.perfetto-trace RUSTFLAGS="-C target-cpu=native" cargo run --example snark_example_circuit --release --features "parallel,profile" -- --log-n-gates 14 --shout-d 7 --pcs-batching-strategy multi_open && \
-// PERFETTO_TRACE_FILE_PATH=snark_multi_open_seq.perfetto-trace RUSTFLAGS="-C target-cpu=native" cargo run --example snark_example_circuit --release --features profile -- --log-n-gates 14 --shout-d 7 --pcs-batching-strategy multi_open
+echo "multi open" && echo && \
+RUSTFLAGS='-D warnings' PERFETTO_TRACE_FILE_PATH=snark_multi_open_par.perfetto-trace RUSTFLAGS="-C target-cpu=native" cargo run --example snark_example_circuit --release --features "parallel,profile" -- --log-n-gates 14 --shout-d 7 --pcs-batching-strategy multi_open && \
+RUSTFLAGS='-D warnings' PERFETTO_TRACE_FILE_PATH=snark_multi_open_seq.perfetto-trace RUSTFLAGS="-C target-cpu=native" cargo run --example snark_example_circuit --release --features profile -- --log-n-gates 14 --shout-d 7 --pcs-batching-strategy multi_open
 
 
-// no profile
+no profile
 
-// echo "multi open par" && echo && \
-// PERFETTO_TRACE_FILE_PATH=snark_multi_open_par.perfetto-trace RUSTFLAGS="-C target-cpu=native" cargo run --example snark_example_circuit --release --features "parallel" -- --log-n-gates 14 --shout-d 7 --pcs-batching-strategy multi_open && \
-// PERFETTO_TRACE_FILE_PATH=snark_multi_open_seq.perfetto-trace RUSTFLAGS="-C target-cpu=native" cargo run --example snark_example_circuit --release -- --log-n-gates 14 --shout-d 7 --pcs-batching-strategy multi_open
+echo "multi open" && echo && \
+RUSTFLAGS="-D warnings" PERFETTO_TRACE_FILE_PATH=snark_multi_open_par.perfetto-trace RUSTFLAGS="-C target-cpu=native" cargo run --example snark_example_circuit --release --features "parallel" -- --log-n-gates 14 --shout-d 7 --pcs-batching-strategy multi_open && \
+RUSTFLAGS="-D warnings" PERFETTO_TRACE_FILE_PATH=snark_multi_open_seq.perfetto-trace RUSTFLAGS="-C target-cpu=native" cargo run --example snark_example_circuit --release -- --log-n-gates 14 --shout-d 7 --pcs-batching-strategy multi_open
 
 
 // ! batch
 
-// echo "multi open par" && echo && \
-// PERFETTO_TRACE_FILE_PATH=snark_batch_open_par.perfetto-trace RUSTFLAGS="-C target-cpu=native" cargo run --example snark_example_circuit --release --features "parallel,profile" -- --log-n-gates 14 --shout-d 7 --pcs-batching-strategy batch_open && \
-// PERFETTO_TRACE_FILE_PATH=snark_batch_open_seq.perfetto-trace RUSTFLAGS="-C target-cpu=native" cargo run --example snark_example_circuit --release --features profile -- --log-n-gates 14 --shout-d 7 --pcs-batching-strategy batch_open
+echo "batch open " && echo && \
+RUSTFLAGS="-D warnings" PERFETTO_TRACE_FILE_PATH=snark_batch_open_par.perfetto-trace RUSTFLAGS="-C target-cpu=native" cargo run --example snark_example_circuit --release --features "parallel,profile" -- --log-n-gates 14 --shout-d 7 --pcs-batching-strategy batch_open && \
+RUSTFLAGS="-D warnings" PERFETTO_TRACE_FILE_PATH=snark_batch_open_seq.perfetto-trace RUSTFLAGS="-C target-cpu=native" cargo run --example snark_example_circuit --release --features profile -- --log-n-gates 14 --shout-d 7 --pcs-batching-strategy batch_open
 
 
-// no profile
+no profile
 
-// echo "multi open par" && echo && \
-// PERFETTO_TRACE_FILE_PATH=snark_batch_open_par.perfetto-trace RUSTFLAGS="-C target-cpu=native" cargo run --example snark_example_circuit --release --features "parallel" -- --log-n-gates 14 --shout-d 7 --pcs-batching-strategy batch_open && \
-// PERFETTO_TRACE_FILE_PATH=snark_batch_open_seq.perfetto-trace RUSTFLAGS="-C target-cpu=native" cargo run --example snark_example_circuit --release -- --log-n-gates 14 --shout-d 7 --pcs-batching-strategy batch_open
+echo batch && echo && \
+RUSTFLAGS="-D warnings" PERFETTO_TRACE_FILE_PATH=snark_batch_open_par.perfetto-trace RUSTFLAGS="-C target-cpu=native" cargo run --example snark_example_circuit --release --features "parallel" -- --log-n-gates 14 --shout-d 7 --pcs-batching-strategy batch_open && \
+RUSTFLAGS="-D warnings" PERFETTO_TRACE_FILE_PATH=snark_batch_open_seq.perfetto-trace RUSTFLAGS="-C target-cpu=native" cargo run --example snark_example_circuit --release -- --log-n-gates 14 --shout-d 7 --pcs-batching-strategy batch_open
+
+*/
