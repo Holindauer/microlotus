@@ -1,13 +1,15 @@
+#[allow(unused_imports)] // conditional comp doesnt recognize rayon when not enabled, false causing syntax errors
 use crate::{
     field::field::Field,
     core::{utils::Error, transcript::{ProverTranscript, VerifierTranscript}},
     iopp::{
-        fri::{commit_codeword, interp_from_challenge_points, determine_interp_indices, FRI, FRIProver}, 
+        fri::{commit_codeword, compute_merkle_commitment, interp_from_challenge_points, determine_interp_indices, FRI, FRIProver}, 
         merkle_tree::{MerkleTree, InclusionProof, KeccakDigest, MerkleTreeKeccak},
         random_foldable_code::RandomFoldableCode, 
     },
     profile,
 };
+
 #[cfg(feature = "parallel")]
 use rayon::prelude::*;
 
@@ -505,3 +507,14 @@ mod tests {
 
 
 // ! batch
+
+// echo "multi open par" && echo && \
+// PERFETTO_TRACE_FILE_PATH=snark_batch_open_par.perfetto-trace RUSTFLAGS="-C target-cpu=native" cargo run --example snark_example_circuit --release --features "parallel,profile" -- --log-n-gates 14 --shout-d 7 --pcs-batching-strategy batch_open && \
+// PERFETTO_TRACE_FILE_PATH=snark_batch_open_seq.perfetto-trace RUSTFLAGS="-C target-cpu=native" cargo run --example snark_example_circuit --release --features profile -- --log-n-gates 14 --shout-d 7 --pcs-batching-strategy batch_open
+
+
+// no profile
+
+// echo "multi open par" && echo && \
+// PERFETTO_TRACE_FILE_PATH=snark_batch_open_par.perfetto-trace RUSTFLAGS="-C target-cpu=native" cargo run --example snark_example_circuit --release --features "parallel" -- --log-n-gates 14 --shout-d 7 --pcs-batching-strategy batch_open && \
+// PERFETTO_TRACE_FILE_PATH=snark_batch_open_seq.perfetto-trace RUSTFLAGS="-C target-cpu=native" cargo run --example snark_example_circuit --release -- --log-n-gates 14 --shout-d 7 --pcs-batching-strategy batch_open
