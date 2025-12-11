@@ -8,6 +8,8 @@ use crate::{
     },
     profile,
 };
+#[cfg(feature = "parallel")]
+use rayon::prelude::*;
 
 pub trait BatchedFRIProver<F: Field, MT: MerkleTree> {
     fn commit(&mut self, polynomials: &Vec<Vec<F>>, transcript: &mut ProverTranscript<F>) -> Result<(), Error>;
@@ -70,39 +72,74 @@ impl<'a, F: Field, MT: MerkleTree> BatchedFRI<F, MT> {
         let lambda_powers = (0..num_polynomials).fold(vec![lambda], |mut acc, i| { acc.push(acc[i] * lambda); acc });
         self.lambda_powers = Some(lambda_powers);
     }
+
+    #[inline(always)]
+    fn commit_aggregate_seq(&mut self, polynomials: &Vec<Vec<F>>, transcript: &mut ProverTranscript<F>) {
+        // commit to unaggregated polynomials
+        for polynomial in polynomials {
+            let codeword = self.encoding_scheme.encode(polynomial);
+            let mut merkle_tree = MT::new();
+            commit_codeword(&codeword, transcript, &mut merkle_tree).unwrap();
+
+            self.unaggregated_merkle_trees.push(merkle_tree);
+            self.unaggregated_codewords.push(codeword);
+        }
+    }
+
+    #[cfg(feature = "parallel")]
+    #[inline(always)]
+    fn commit_aggregate_par(&mut self, polynomials: &Vec<Vec<F>>, transcript: &mut ProverTranscript<F>) {
+        let commitments: Vec<(Vec<u8>, Vec<F>, MT)> = 
+            polynomials.par_iter().map(|polynomial| {
+                // mt merkle root computation
+                let codeword = self.encoding_scheme.encode(polynomial);
+                let mut merkle_tree = MT::new();
+                let root_bytes: Vec<u8> =
+                    compute_merkle_commitment(&codeword, &mut merkle_tree).unwrap();
+                (root_bytes, codeword, merkle_tree)
+            }).collect();
+    
+        // write to transcript and instance state once synced
+        for (root_bytes, codeword, merkle_tree) in commitments {
+            transcript.write_bytes(&root_bytes);
+            self.unaggregated_merkle_trees.push(merkle_tree);
+            self.unaggregated_codewords.push(codeword);
+        }
+    }
+
+    #[inline(always)]
+    fn commit_maybe_par(&mut self, polynomials: &Vec<Vec<F>>, transcript: &mut ProverTranscript<F>) -> Result<(), Error> {
+            profile!("BatchedFRI::commit");
+    
+            #[cfg(feature = "parallel")]
+            self.commit_aggregate_par(polynomials, transcript);
+            #[cfg(not(feature = "parallel"))]
+            self.commit_aggregate_seq(polynomials, transcript);
+    
+            // set batching scalars
+            self.set_lambda_powers(transcript, self.unaggregated_codewords.len());
+    
+            // aggregate polynomials with batching scalar powers into a single poly
+            let n = 1 << self.log_n;
+            let mut aggregate_polynomial = vec![F::ZERO; n];
+            let lambda_powers = self.lambda_powers.as_ref().unwrap();
+            for (i, polynomial) in polynomials.iter().enumerate() {
+                for j in 0..n {
+                    aggregate_polynomial[j] += lambda_powers[i] * polynomial[j];
+                }
+            }
+    
+            // commit to the aggregate polynomial
+            self.fri.commit(&aggregate_polynomial, transcript)?;
+        
+        Ok(())
+    }
 }
 
 impl<'a, F: Field, MT: MerkleTree> BatchedFRIProver<F, MT> for BatchedFRI<F, MT> 
 {
     fn commit(&mut self, polynomials: &Vec<Vec<F>>, transcript: &mut ProverTranscript<F>) -> Result<(), Error> {
-        profile!("BatchedFRI::commit");
-
-        // commit to unaggregated polynomials
-        for polynomial in polynomials {
-            let codeword = self.encoding_scheme.encode(polynomial);
-            let mut merkle_tree = MT::new();
-            commit_codeword(&codeword, transcript, &mut merkle_tree)?;
-
-            self.unaggregated_merkle_trees.push(merkle_tree);
-            self.unaggregated_codewords.push(codeword);
-        }
-
-        // set batching scalars
-        self.set_lambda_powers(transcript, self.unaggregated_codewords.len());
-
-        // aggregate polynomials with batching scalar powers into a single poly
-        let n = 1 << self.log_n;
-        let mut aggregate_polynomial = vec![F::ZERO; n];
-        let lambda_powers = self.lambda_powers.as_ref().unwrap();
-        for (i, polynomial) in polynomials.iter().enumerate() {
-            for j in 0..n {
-                aggregate_polynomial[j] += lambda_powers[i] * polynomial[j];
-            }
-        }
-
-        // commit to the aggregate polynomial
-        self.fri.commit(&aggregate_polynomial, transcript)?;
-
+        self.commit_maybe_par(polynomials, transcript)?;
         Ok(())
     }
 
@@ -451,3 +488,20 @@ mod tests {
         run_batched_fri_composable(LOG_N, 4, false);
     }
 }
+
+
+// ! multi
+
+// echo "multi open par" && echo && \
+// PERFETTO_TRACE_FILE_PATH=snark_multi_open_par.perfetto-trace RUSTFLAGS="-C target-cpu=native" cargo run --example snark_example_circuit --release --features "parallel,profile" -- --log-n-gates 14 --shout-d 7 --pcs-batching-strategy multi_open && \
+// PERFETTO_TRACE_FILE_PATH=snark_multi_open_seq.perfetto-trace RUSTFLAGS="-C target-cpu=native" cargo run --example snark_example_circuit --release --features profile -- --log-n-gates 14 --shout-d 7 --pcs-batching-strategy multi_open
+
+
+// no profile
+
+// echo "multi open par" && echo && \
+// PERFETTO_TRACE_FILE_PATH=snark_multi_open_par.perfetto-trace RUSTFLAGS="-C target-cpu=native" cargo run --example snark_example_circuit --release --features "parallel" -- --log-n-gates 14 --shout-d 7 --pcs-batching-strategy multi_open && \
+// PERFETTO_TRACE_FILE_PATH=snark_multi_open_seq.perfetto-trace RUSTFLAGS="-C target-cpu=native" cargo run --example snark_example_circuit --release -- --log-n-gates 14 --shout-d 7 --pcs-batching-strategy multi_open
+
+
+// ! batch

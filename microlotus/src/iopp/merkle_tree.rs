@@ -2,7 +2,7 @@ use sha3::{Digest, Keccak256};
 use crate::profile;
 use rayon::prelude::*;
 
-pub trait MerkleTree: Clone {
+pub trait MerkleTree: Clone + Send + Sync {
     type Digest;
 
     fn new() -> Self;
@@ -116,21 +116,23 @@ impl MerkleTree for MerkleTreeKeccak {
 
     // Ingest multiple data elements (byte arrays), extending the leaf vector
     fn ingest_data(&mut self, data: &[&[u8]]) {
-        #[cfg(feature = "parallel")] {
-            self.ingest_data_par(data);
-        }
-        #[cfg(not(feature = "parallel"))] {
-            self.ingest_data_seq(data);
-        }
+        // #[cfg(feature = "parallel")] {
+        //     self.ingest_data_par(data);
+        // }
+        // #[cfg(not(feature = "parallel"))] {
+        //     self.ingest_data_seq(data);
+        // }
+        self.ingest_data_seq(data);
     }
 
     fn build_tree(&mut self) {
-        #[cfg(feature = "parallel")] {
-            self.build_tree_par();
-        }
-        #[cfg(not(feature = "parallel"))] {
-            self.build_tree_seq();
-        }
+        // #[cfg(feature = "parallel")] {
+        //     self.build_tree_par();
+        // }
+        // #[cfg(not(feature = "parallel"))] {
+        //     self.build_tree_seq();
+        // }
+        self.build_tree_seq();
     }
 
     /// Compute the merkle root from the stored leaves

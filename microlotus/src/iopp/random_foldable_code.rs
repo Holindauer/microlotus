@@ -17,11 +17,12 @@ impl<F: Field> RandomFoldableCode<F> {
     }
 
     pub fn encode(&self, coeffs: &[F]) -> Vec<F> {
-        if cfg!(feature = "parallel") {
-            self.encode_par(coeffs)
-        } else {
-            self.encode_seq(coeffs)
-        }
+        // if cfg!(feature = "parallel") {
+        //     self.encode_par(coeffs)
+        // } else {
+        //     self.encode_seq(coeffs)
+        // }
+        self.encode_seq(coeffs)
     }
 
     pub fn encode_seq(&self, coeffs: &[F]) -> Vec<F> {

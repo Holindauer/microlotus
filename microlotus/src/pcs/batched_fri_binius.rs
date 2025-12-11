@@ -138,7 +138,6 @@ where
 
         let eval_point_upper = &eval_point[K::LOG_DEGREE..];
 
-        // let subfield_mle = unpack_mle(&packed_mle);
         let subfield_mles: Vec<Vec<F>> = packed_mles.iter().map(
             |packed_mle| unpack_mle(packed_mle)).collect();
 

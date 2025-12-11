@@ -166,11 +166,12 @@ pub fn eq_r_eval<F: Field>(x: &[F], r: &[F]) -> F {
 
 #[inline(always)]
 pub fn inner_product<F: Field>(a: &[F], b: &[F]) -> F {
-    if cfg!(feature = "parallel") {
-        inner_product_par(a, b)
-    } else {
-        inner_product_seq(a, b)
-    }
+    // if cfg!(feature = "parallel") {
+    //     inner_product_par(a, b)
+    // } else {
+    //     inner_product_seq(a, b)
+    // }
+    inner_product_seq(a, b)
 }
 
 // Sequential inner product
@@ -219,11 +220,13 @@ pub fn tensor_expand_in_place<F: Field>(challenges: &[F], eq: &mut [F]) {
 
 #[inline(always)]
 pub fn tensor_expand<F: Field>(challenges: &[F]) -> Vec<F> {
-    if cfg!(feature = "parallel") {
-        tensor_expand_par(challenges)
-    } else {
-        tensor_expand_seq(challenges)
-    }
+    // if cfg!(feature = "parallel") {
+    //     tensor_expand_par(challenges)
+    // } else {
+    //     tensor_expand_seq(challenges)
+    // }
+
+    tensor_expand_seq(challenges)
 }
 
 
@@ -270,11 +273,13 @@ fn tensor_expand_par<F: Field + Send + Sync>(challenges: &[F]) -> Vec<F> {
 
 #[inline(always)]
 pub fn fold_mle_low_to_high<F: Field>(mle: &mut Vec<F>, challenge: F) {
-    if cfg!(feature = "parallel") {
-        fold_mle_low_to_high_inplace_par(mle, challenge);
-    } else {
-        fold_mle_low_to_high_seq(mle, challenge)
-    }
+    // if cfg!(feature = "parallel") {
+    //     fold_mle_low_to_high_inplace_par(mle, challenge);
+    // } else {
+    //     fold_mle_low_to_high_seq(mle, challenge)
+    // }
+
+    fold_mle_low_to_high_seq(mle, challenge)
 }
 
 // Folds a challenge into the low variables of an mle
@@ -313,11 +318,13 @@ fn fold_mle_low_to_high_inplace_par<F: Field>(mle: &mut Vec<F>, challenge: F) {
 
 #[inline(always)]
 pub fn fold_mle_high_to_low<F: Field>(mle: &mut Vec<F>, challenge: F) {
-    if cfg!(feature = "parallel") {
-        fold_mle_high_to_low_par(mle, challenge);
-    } else {
-        fold_mle_high_to_low_seq(mle, challenge);
-    }
+    // if cfg!(feature = "parallel") {
+    //     fold_mle_high_to_low_par(mle, challenge);
+    // } else {
+    //     fold_mle_high_to_low_seq(mle, challenge);
+    // }
+
+    fold_mle_high_to_low_seq(mle, challenge)
 }
 
 // Folds a challenge into the high variables of an mle
@@ -365,11 +372,13 @@ pub fn fold_codeword_high_to_low<F: Field>(
     round: usize,
     preimage_log_n: usize, // log n of thepre image of the unfolded codeword
 ) {
-    if cfg!(feature = "parallel") {
-        fold_codeword_high_to_low_par(values, challenge, encoding_scheme, round, preimage_log_n);
-    } else {
-        fold_codeword_high_to_low_seq(values, challenge, encoding_scheme, round, preimage_log_n);
-    }
+    // if cfg!(feature = "parallel") {
+    //     fold_codeword_high_to_low_par(values, challenge, encoding_scheme, round, preimage_log_n);
+    // } else {
+    //     fold_codeword_high_to_low_seq(values, challenge, encoding_scheme, round, preimage_log_n);
+    // }
+
+    fold_codeword_high_to_low_seq(values, challenge, encoding_scheme, round, preimage_log_n)
 }
 
 #[inline(always)]

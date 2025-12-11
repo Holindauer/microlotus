@@ -62,13 +62,9 @@ impl<F: Field, MT: MerkleTree> FRI<F, MT> {
     }
 }
 
-// Make a merkle commitment to one codeword. Independent of round.
-pub fn commit_codeword<F: Field, MT: MerkleTree>(
-    codeword: &[F], 
-    transcript: &mut ProverTranscript<F>,
-    merkle_tree: &mut MT
-) -> Result<(), Error> {
-    profile!("commit_codeword");
+#[inline(always)]
+pub fn compute_merkle_commitment<F: Field, MT: MerkleTree>(codeword: &[F], merkle_tree: &mut MT) -> Result<Vec<u8>, Error> {
+    profile!("compute_merkle_commitment");
 
     let serialized_codeword = serialize_field_elements(codeword);
     let merkle_input: Vec<&[u8]> = serialized_codeword.iter().map(|x| x.as_slice()).collect();
@@ -78,8 +74,17 @@ pub fn commit_codeword<F: Field, MT: MerkleTree>(
     let root = merkle_tree.compute_root();
     let root_bytes = merkle_tree.digest_to_bytes(&root);
 
-    transcript.write_bytes(&root_bytes);
+    Ok(root_bytes)
 
+}
+
+// Make a merkle commitment to one codeword. Independent of round.
+pub fn commit_codeword<F: Field, MT: MerkleTree>(
+    codeword: &[F], transcript: &mut ProverTranscript<F>, merkle_tree: &mut MT
+) -> Result<(), Error> {
+    profile!("commit_codeword");
+
+    transcript.write_bytes(&compute_merkle_commitment(codeword, merkle_tree)?);
     Ok(())
 }
 
