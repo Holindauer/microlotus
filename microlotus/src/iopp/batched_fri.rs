@@ -1,4 +1,4 @@
-#[allow(unused_imports)] // conditional comp doesnt recognize rayon when not enabled, false causing syntax errors
+#[allow(unused_imports)] // conditional comp doesnt recognize rayon when not enabled, causing false syntax errors
 use crate::{
     field::field::Field,
     core::{utils::Error, transcript::{ProverTranscript, VerifierTranscript}},
