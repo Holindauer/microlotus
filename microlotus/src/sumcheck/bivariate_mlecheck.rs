@@ -1,5 +1,5 @@
 use crate::{
-    core::utils::{fold_mle_high_to_low, fold_mle_low_to_high, Error},
+    core::{utils::{fold_mle_high_to_low, fold_mle_low_to_high, Error}, parallel},
     profile, field::field::Field, 
     sumcheck::sumcheck::{SumcheckProver, FoldDirection}
 };
@@ -87,19 +87,22 @@ impl<F: Field> SumcheckProver<F> for BivariateMLECheckProver<F> {
         // evaluations
         Ok(vec![g_at_0, g_at_1, g_at_alpha])
     }
-
     
     fn fold(&mut self, challenge: F) -> Result<(), Error> {
         profile!("MleCheckProver::fold");
         
         match self.fold_direction {
             FoldDirection::HighToLow => {
-                fold_mle_high_to_low(&mut self.mle, challenge);
-                fold_mle_high_to_low(&mut self.transparent_mle, challenge);
+                parallel::maybe_join2(
+                    || fold_mle_high_to_low(&mut self.mle, challenge),
+                    || fold_mle_high_to_low(&mut self.transparent_mle, challenge),
+                );
             }
             FoldDirection::LowToHigh => {
-                fold_mle_low_to_high(&mut self.mle, challenge);
-                fold_mle_low_to_high(&mut self.transparent_mle, challenge);
+                parallel::maybe_join2(
+                    || fold_mle_low_to_high(&mut self.mle, challenge),
+                    || fold_mle_low_to_high(&mut self.transparent_mle, challenge),
+                );
             }
         }
         

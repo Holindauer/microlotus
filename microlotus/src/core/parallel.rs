@@ -2,6 +2,22 @@
 use rayon::join;
 
 #[inline]
+pub fn maybe_join2<A, B, RA, RB>(a: A, b: B) -> (RA, RB)
+where
+    A: FnOnce() -> RA + Send,
+    B: FnOnce() -> RB + Send,
+    RA: Send,
+    RB: Send,
+{
+    #[cfg(feature = "parallel")] {
+        join(a, b)
+    }
+    #[cfg(not(feature = "parallel"))] {
+        (a(), b())
+    }
+}
+
+#[inline]
 pub fn maybe_join3<A, B, C, RA, RB, RC>(a: A, b: B, c: C) -> (RA, RB, RC)
 where
     A: FnOnce() -> RA + Send,
