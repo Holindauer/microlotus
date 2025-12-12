@@ -43,7 +43,7 @@ fn bench_snark_fri_binius_n_gates(c: &mut Criterion, num_gates: usize, shout_d: 
     let encoding_scheme = RandomFoldableCode::new(INV_LOG_RATE, RFC_SEED);
 
     // setup bench for heavy workloads (low sample size)
-    let mut group = c.benchmark_group(format!("snark_fri_binius_gates_log_gates_{}_shout_d_{}", num_gates, shout_d));
+    let mut group = c.benchmark_group(format!("snark_fri_binius_gates_log_gates_{}_shout_d_{}_{:?}", num_gates, shout_d, pcs_batching_strategy));
 
     let params = SpeedySpartanParams::<K> {
         inv_log_rate: INV_LOG_RATE,
@@ -143,7 +143,7 @@ fn bench_snark_basefold_n_gates(c: &mut Criterion, num_gates: usize, shout_d: us
     let encoding_scheme = RandomFoldableCode::new(INV_LOG_RATE, RFC_SEED);
 
     // setup bench for heavy workloads (low sample size)
-    let mut group = c.benchmark_group(format!("snark_basefold_gates_log_gates_{}_shout_d_{}", num_gates, shout_d));
+    let mut group = c.benchmark_group(format!("snark_basefold_gates_log_gates_{}_shout_d_{}_{:?}", num_gates, shout_d, pcs_batching_strategy));
 
     let params = SpeedySpartanParams::<K> {
         inv_log_rate: INV_LOG_RATE,
