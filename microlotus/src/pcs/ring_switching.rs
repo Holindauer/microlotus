@@ -75,6 +75,8 @@ where
     F: Field,
     K: Field + ExtensionField<F>,
 {
+    profile!("unpack_mle");
+    
     let expected_size = packed_mle.len() * (1 << K::LOG_DEGREE);
     let mut result = Vec::with_capacity(expected_size);
     for &elm in packed_mle {

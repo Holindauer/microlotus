@@ -64,12 +64,6 @@ impl<F: Field, MT: MerkleTree> BatchedPCSProver<F, MT> for BatchedBasefold<F, MT
     ) -> Result<(), Error> {
         profile!("Basefold::commit");
 
-        // self.batched_fri = Some(BatchedFRI::<F, MT>::new(
-        //     self.log_n,
-        //     self.inv_log_rate,
-        //     self.target_oracle_skip_arity,
-        //     encoding_scheme.clone(),
-        // ));
         self.batched_fri.as_mut().unwrap().commit(mles, transcript)?;
         self.num_polynomials = Some(mles.len());
         Ok(())

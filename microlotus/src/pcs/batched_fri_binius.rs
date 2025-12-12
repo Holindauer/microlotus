@@ -1,3 +1,7 @@
+#[allow(unused_imports)]
+#[cfg(feature = "parallel")]
+use rayon::prelude::*;
+
 use crate::{
     field::{extension_field::ExtensionField, field::Field},
     core::{transcript::{ProverTranscript, VerifierTranscript}, utils::{inner_product, tensor_expand, Error}},
@@ -141,12 +145,23 @@ where
 
         let eval_point_upper = &eval_point[K::LOG_DEGREE..];
 
-        let subfield_mles: Vec<Vec<F>> = packed_mles.iter().map(
-            |packed_mle| unpack_mle(packed_mle)).collect();
-
-        // partial eval of the small field mle at the upper variables
-        let s_hat_vs = subfield_mles.iter().map(|subfield_mle| 
-            Self::compute_s_hat_v(subfield_mle, eval_point_upper, self.small_field_log_n)).collect::<Vec<Vec<K>>>();
+        // unpack and compute s_hat_v in a single parallel iteration
+        let s_hat_vs = {
+            let eval_point_upper_ref = eval_point_upper;
+            let log_n = self.small_field_log_n;
+            #[cfg(feature = "parallel")] {
+                packed_mles.par_iter().map(|packed_mle| {
+                    let subfield_mle = unpack_mle(packed_mle);
+                    Self::compute_s_hat_v(&subfield_mle, eval_point_upper_ref, log_n)
+                }).collect::<Vec<Vec<K>>>()
+            }
+            #[cfg(not(feature = "parallel"))] {
+                packed_mles.iter().map(|packed_mle| {
+                    let subfield_mle = unpack_mle(packed_mle);
+                    Self::compute_s_hat_v(&subfield_mle, eval_point_upper_ref, log_n)
+                }).collect::<Vec<Vec<K>>>()
+            }
+        };
 
         // write s_hat_v to transcript
         for s_hat_v in &s_hat_vs {
