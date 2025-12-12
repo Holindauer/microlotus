@@ -19,7 +19,7 @@ pub struct BatchedBasefold<F: Field, MT: MerkleTree> {
     log_n: usize,
     num_fri_queries: usize,
     eval_claim: Option<F>,
-    batched_fri: Option<BatchedFRI<F, MT>>,
+    batched_fri: BatchedFRI<F, MT>,
     aggregate_sumcheck: Option<BivariateMLECheckProver<F>>,
     num_polynomials: Option<usize>,
 }
@@ -44,7 +44,7 @@ impl<F: Field, MT: MerkleTree> BatchedBasefold<F, MT> {
             log_n,
             num_fri_queries,
             eval_claim: None,
-            batched_fri: Some(batched_fri),
+            batched_fri: batched_fri,
             num_polynomials: None,
             aggregate_sumcheck: None,
         }
@@ -59,14 +59,14 @@ impl<F: Field, MT: MerkleTree> BatchedPCSProver<F, MT> for BatchedBasefold<F, MT
     ) -> Result<(), Error> {
         profile!("Basefold::commit");
 
-        self.batched_fri.as_mut().unwrap().commit(mles, transcript)?;
+        self.batched_fri.commit(mles, transcript)?;
         self.num_polynomials = Some(mles.len());
         Ok(())
     }
 
     #[inline(always)]
     fn accept_commitments(&mut self, polynomials: &Vec<Vec<F>>, commitments: Vec<(Vec<u8>, Vec<F>, MT)>, transcript: &mut ProverTranscript<F>) -> Result<(), Error> {
-        self.batched_fri.as_mut().unwrap().accept_commitments(polynomials, commitments, transcript)?;
+        self.batched_fri.accept_commitments(polynomials, commitments, transcript)?;
         self.num_polynomials = Some(polynomials.len());
         Ok(())
     }
@@ -77,11 +77,10 @@ impl<F: Field, MT: MerkleTree> BatchedPCSProver<F, MT> for BatchedBasefold<F, MT
 
     fn setup_sumcheck(&mut self, eval_claims: Vec<F>, mles: Vec<Vec<F>>, transparent_mle: Vec<F>) {
         profile!("Basefold::setup_sumcheck_batched");
-        assert!(self.aggregate_sumcheck.is_none() && self.batched_fri.is_some());
+        assert!(self.aggregate_sumcheck.is_none());
         
         // get batching scalars set by in fri commitment
-        let batched_fri = self.batched_fri.as_ref().unwrap();
-        let lambda_powers = batched_fri.lambda_powers.as_ref().unwrap();
+        let lambda_powers = self.batched_fri.lambda_powers.as_ref().unwrap();
         
         // compute aggregate eval claim from fri batching scalar powers
         let mut aggregate_eval_claim = F::ZERO;
@@ -129,12 +128,10 @@ impl<F: Field, MT: MerkleTree> BatchedPCSProver<F, MT> for BatchedBasefold<F, MT
         transcript.write_field_elm(claim);
 
         // get final fri oracle
-        let batched_fri = self.batched_fri.as_ref().unwrap();
-        let _fri_final_oracle = batched_fri.finalize(transcript).unwrap();
+        let _fri_final_oracle = self.batched_fri.finalize(transcript).unwrap();
 
         // Prove batched FRI queries
-        let batched_fri = self.batched_fri.as_mut().unwrap();
-        batched_fri.prove_queries(self.num_fri_queries, transcript)?;
+        self.batched_fri.prove_queries(self.num_fri_queries, transcript)?;
 
         Ok(())
     }
@@ -150,15 +147,13 @@ impl<F: Field, MT: MerkleTree> BasefoldProver<F> for BatchedBasefold<F, MT> {
     fn fold(&mut self, challenge: F, transcript: &mut ProverTranscript<F>) -> Result<(), Error> {
         profile!("Basefold::fold");
         self.aggregate_sumcheck.as_mut().unwrap().fold(challenge)?;
-        let batched_fri = self.batched_fri.as_mut().expect("batched_fri not initialized");
-        batched_fri.fold(challenge, transcript)?;
+        self.batched_fri.fold(challenge, transcript)?;
         Ok(())
     }
 
     fn finalize(self, transcript: &mut ProverTranscript<F>) -> Result<(Vec<F>, Vec<F>), Error> {
         profile!("Basefold::finalize");
-        let batched_fri = self.batched_fri.as_ref().expect("batched_fri not initialized");
-        let fri_final_oracle = batched_fri.finalize(transcript)?;
+        let fri_final_oracle = self.batched_fri.finalize(transcript)?;
         let sumcheck_final_claim = self.aggregate_sumcheck.unwrap().finalize()?;
         Ok((vec![fri_final_oracle], sumcheck_final_claim))
     }
