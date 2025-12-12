@@ -222,23 +222,6 @@ impl MerkleTreeKeccak {
         self.tree_built = false;
     }
 
-    // pub fn ingest_data_par(&mut self, data: &[&[u8]]) {
-    //     profile!("MerkleTreeKeccak::ingest_data_par");
-        
-    //     let new_leaves: Vec<KeccakDigest> = data.par_iter().map(|d| Self::hash_single(d)).collect();
-        
-    //     // If levels is empty, create the first level with new leaves
-    //     if self.levels.is_empty() {
-    //         self.levels.push(new_leaves);
-    //     } else {
-    //         // Extend the existing first level (leaves)
-    //         self.levels[0].extend(new_leaves);
-    //     }
-        
-    //     // ingesting new data means the tree needs to be rebuilt
-    //     self.tree_built = false;
-    // }
-
     pub fn build_tree_seq(&mut self) {
         profile!("MerkleTreeKeccak::build_tree_seq");
         
