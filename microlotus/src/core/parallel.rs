@@ -1,6 +1,15 @@
 #[cfg(feature = "parallel")]
 use rayon::join;
 
+// these maybe_join functions are used to conditionally compile the execution of 
+// a bunch of closures either sequentially or with each closure on its own thread.
+// this could probably be a macro, but for now it will remain seperate functions
+// for readability unless usage grows...
+//
+// spawned threads will join recursively, creating a tree of spawned threads w/ 
+// concurrent execution. This is usefull when a few jobs with small worksize are
+// executed sequentially, but would be too small for fine grain parallelism...
+
 #[inline]
 pub fn maybe_join2<A, B, RA, RB>(a: A, b: B) -> (RA, RB)
 where
