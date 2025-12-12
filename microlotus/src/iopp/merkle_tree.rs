@@ -255,37 +255,6 @@ impl MerkleTreeKeccak {
 
         self.tree_built = true;
     }
-
-    pub fn build_tree_par(&mut self) {
-        profile!("MerkleTreeKeccak::build_tree_par");
-        
-        if self.tree_built {
-            return; // Tree already built
-        }
-
-        assert!(!self.levels.is_empty() && !self.levels[0].is_empty());
-
-        // Move leaves out without cloning
-        let leaves = std::mem::take(&mut self.levels[0]);
-        self.levels.clear();
-        self.levels.push(leaves);
-        
-        // Build tree level by level with parallel hashing
-        while self.levels.last().unwrap().len() > 1 {
-            let cur = self.levels.last().unwrap();
-            let next: Vec<KeccakDigest> = cur.par_chunks(2).map(|pair| {
-                if pair.len() == 2 { 
-                    Self::hash_pair(&pair[0], &pair[1]) 
-                } else { 
-                    pair[0] // carry-up
-                }
-            }).collect();
-            
-            self.levels.push(next);
-        }
-
-        self.tree_built = true;
-    }
 }
 
 
@@ -402,36 +371,6 @@ mod tests {
         let root = t.compute_root();
         assert!(MerkleTreeKeccak::verify_inclusion_proof(&data[0], &original_proof, &root));
         assert!(MerkleTreeKeccak::verify_inclusion_proof(&data[0], &deserialized_proof, &root));
-    }
-
-    #[test]
-    fn parallel_matches_sequential_merkle_tree() {
-        for size in [4, 8, 16, 32, 64, 128] {
-            let data = generate_random_data(size);
-            let refs: Vec<&[u8]> = data.iter().map(|v| v.as_slice()).collect();
-
-            // Build sequential tree
-            let mut tree_seq = MerkleTreeKeccak::new();
-            tree_seq.ingest_data(&refs);
-            tree_seq.build_tree_seq();
-            let root_seq = tree_seq.compute_root();
-
-            // Build parallel tree
-            let mut tree_par = MerkleTreeKeccak::new();
-            tree_par.ingest_data(&refs);
-            tree_par.build_tree_par();
-            let root_par = tree_par.compute_root();
-
-            // Roots should be identical
-            assert_eq!(root_seq, root_par);
-
-            // All inclusion proofs should be identical
-            for item in &data {
-                let proof_seq = tree_seq.inclusion_proof(item);
-                let proof_par = tree_par.inclusion_proof(item);
-                assert_eq!(proof_seq, proof_par);
-            }
-        }
     }
 
     #[test]
