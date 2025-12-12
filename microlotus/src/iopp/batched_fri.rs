@@ -522,21 +522,3 @@ mod tests {
         run_batched_fri_composable(LOG_N, 4, false);
     }
 }
-
-
-/* 
-
-RUSTFLAGS='-D warnings' PERFETTO_TRACE_FILE_PATH=snark_multi_open_par.perfetto-trace RUSTFLAGS="-C target-cpu=native" cargo run --example snark_example_circuit --release --features "parallel,profile" -- --log-n-gates 14 --shout-d 7 --pcs-batching-strategy multi_open && \
-RUSTFLAGS='-D warnings' PERFETTO_TRACE_FILE_PATH=snark_multi_open_seq.perfetto-trace RUSTFLAGS="-C target-cpu=native" cargo run --example snark_example_circuit --release --features profile -- --log-n-gates 14 --shout-d 7 --pcs-batching-strategy multi_open && \
-RUSTFLAGS="-D warnings" PERFETTO_TRACE_FILE_PATH=snark_batch_open_par.perfetto-trace RUSTFLAGS="-C target-cpu=native" cargo run --example snark_example_circuit --release --features "parallel,profile" -- --log-n-gates 14 --shout-d 7 --pcs-batching-strategy batch_open && \
-RUSTFLAGS="-D warnings" PERFETTO_TRACE_FILE_PATH=snark_batch_open_seq.perfetto-trace RUSTFLAGS="-C target-cpu=native" cargo run --example snark_example_circuit --release --features profile -- --log-n-gates 14 --shout-d 7 --pcs-batching-strategy batch_open
-
-
-no profile
-
-RUSTFLAGS="-D warnings" PERFETTO_TRACE_FILE_PATH=snark_multi_open_par.perfetto-trace RUSTFLAGS="-C target-cpu=native" cargo run --example snark_example_circuit --release --features "parallel" -- --log-n-gates 14 --shout-d 7 --pcs-batching-strategy multi_open && \
-RUSTFLAGS="-D warnings" PERFETTO_TRACE_FILE_PATH=snark_multi_open_seq.perfetto-trace RUSTFLAGS="-C target-cpu=native" cargo run --example snark_example_circuit --release -- --log-n-gates 14 --shout-d 7 --pcs-batching-strategy multi_open && \
-RUSTFLAGS="-D warnings" PERFETTO_TRACE_FILE_PATH=snark_batch_open_par.perfetto-trace RUSTFLAGS="-C target-cpu=native" cargo run --example snark_example_circuit --release --features "parallel" -- --log-n-gates 14 --shout-d 7 --pcs-batching-strategy batch_open && \
-RUSTFLAGS="-D warnings" PERFETTO_TRACE_FILE_PATH=snark_batch_open_seq.perfetto-trace RUSTFLAGS="-C target-cpu=native" cargo run --example snark_example_circuit --release -- --log-n-gates 14 --shout-d 7 --pcs-batching-strategy batch_open
-
-*/

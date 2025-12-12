@@ -5,7 +5,7 @@ use rayon::prelude::*;
 use crate::{
     field::{Field, extension_field::ExtensionField},
     sumcheck::sumcheck::check_round_msg_consistency_quartic,
-    core::{transcript::{ProverTranscript, VerifierTranscript}, utils::{Error, tensor_expand, fold_mle_low_to_high, inner_product, lerp, eq_r_eval}},
+    core::{transcript::{ProverTranscript, VerifierTranscript}, utils::{Error, tensor_expand, fold_mle_low_to_high, inner_product, lerp, eq_r_eval}, parallel},
     iopp::{merkle_tree::{MerkleTree, KeccakDigest}, random_foldable_code::RandomFoldableCode},
     snark::{shout_batched::SHOUTReadCheckBatched, preprocessor::PreprocessedCircuit},
     pcs::pcs::{PCSProver, BatchedPCSProver},
@@ -318,11 +318,14 @@ where
             claim = check_round_msg_consistency_quartic(&g, claim, r_cycle[i]);
 
             // fold each mle
-            fold_mle_low_to_high(&mut zA, r_cycle[i]);
-            fold_mle_low_to_high(&mut zB, r_cycle[i]);
-            fold_mle_low_to_high(&mut zC, r_cycle[i]);
-            fold_mle_low_to_high(&mut q_m, r_cycle[i]);
-            fold_mle_low_to_high(&mut eq_tau, r_cycle[i]);
+            let r_cycle_val = r_cycle[i];
+            parallel::maybe_join5(
+                || fold_mle_low_to_high(&mut zA, r_cycle_val),
+                || fold_mle_low_to_high(&mut zB, r_cycle_val),
+                || fold_mle_low_to_high(&mut zC, r_cycle_val),
+                || fold_mle_low_to_high(&mut q_m, r_cycle_val),
+                || fold_mle_low_to_high(&mut eq_tau, r_cycle_val),
+            );
         }
 
         // write vA, vB, vC to transcript

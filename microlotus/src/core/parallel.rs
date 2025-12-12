@@ -40,3 +40,26 @@ where
         (a(), b(), c(), d())
     }
 }
+
+#[inline]
+pub fn maybe_join5<A, B, C, D, E, RA, RB, RC, RD, RE>(a: A, b: B, c: C, d: D, e: E) -> (RA, RB, RC, RD, RE)
+where
+    A: FnOnce() -> RA + Send,
+    B: FnOnce() -> RB + Send,
+    C: FnOnce() -> RC + Send,
+    D: FnOnce() -> RD + Send,
+    E: FnOnce() -> RE + Send,
+    RA: Send,
+    RB: Send,
+    RC: Send,
+    RD: Send,
+    RE: Send,
+{
+    #[cfg(feature = "parallel")] { // tree of spawning threads
+        let ((ra, rb), ((rc, rd), re)) = join(|| join(a, b), || join(|| join(c, d), e));
+        (ra, rb, rc, rd, re)
+    }
+    #[cfg(not(feature = "parallel"))] {
+        (a(), b(), c(), d(), e())
+    }
+}
