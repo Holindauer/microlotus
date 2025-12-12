@@ -40,7 +40,6 @@ where
     /// Commit to the provided mle
     fn commit(&mut self,
         mles: &Vec<Vec<F>>,
-        encoding_scheme: &RandomFoldableCode<F>,
         transcript: &mut ProverTranscript<F>,
     ) -> Result<(), Error>;
 

@@ -1,6 +1,5 @@
 use sha3::{Digest, Keccak256};
 use crate::profile;
-use rayon::prelude::*;
 
 pub trait MerkleTree: Clone + Send + Sync {
     type Digest;

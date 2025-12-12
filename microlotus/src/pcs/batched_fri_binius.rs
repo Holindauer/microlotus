@@ -28,9 +28,6 @@ where
     eval_point: Option<Vec<K>>,
     eval_claims: Option<Vec<K>>,
     small_field_log_n: usize,
-    inv_log_rate: usize,
-    num_fri_queries: usize,
-    target_oracle_skip_arity: usize,
     batched_basefold_prover: BatchedBasefold<K, MT>,
     _phantom: PhantomData<(F, K)>,
 }
@@ -62,9 +59,6 @@ where
             eval_point: None,
             eval_claims: None,
             small_field_log_n,
-            inv_log_rate,
-            num_fri_queries,
-            target_oracle_skip_arity,
             batched_basefold_prover, 
             _phantom: PhantomData,
         }
@@ -102,10 +96,9 @@ where
     fn commit(
         &mut self, 
         packed_mles: &Vec<Vec<K>>, 
-        encoding_scheme: &RandomFoldableCode<K>, 
         transcript: &mut ProverTranscript<K>
     ) -> Result<(), Error> {
-        self.batched_basefold_prover.commit(packed_mles, encoding_scheme, transcript)
+        self.batched_basefold_prover.commit(packed_mles, transcript)
     }
 
     #[inline(always)]
@@ -341,7 +334,7 @@ mod tests {
 
         // commit 
         let mut prover_transcript = ProverTranscript::new(0u64);
-        pcs.commit(&packed_mles, &encoding_scheme, &mut prover_transcript).unwrap();
+        pcs.commit(&packed_mles, &mut prover_transcript).unwrap();
 
         pcs.set_eval_claims(eval_claims.clone());
         pcs.set_eval_point(eval_point.clone());

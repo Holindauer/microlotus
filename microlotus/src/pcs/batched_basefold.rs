@@ -17,9 +17,7 @@ use crate::{
 #[derive(Clone, Debug)]
 pub struct BatchedBasefold<F: Field, MT: MerkleTree> {
     log_n: usize,
-    inv_log_rate: usize,
     num_fri_queries: usize,
-    target_oracle_skip_arity: usize,
     eval_claim: Option<F>,
     batched_fri: Option<BatchedFRI<F, MT>>,
     aggregate_sumcheck: Option<BivariateMLECheckProver<F>>,
@@ -44,9 +42,7 @@ impl<F: Field, MT: MerkleTree> BatchedBasefold<F, MT> {
 
         Self {
             log_n,
-            inv_log_rate,
             num_fri_queries,
-            target_oracle_skip_arity,
             eval_claim: None,
             batched_fri: Some(batched_fri),
             num_polynomials: None,
@@ -59,7 +55,6 @@ impl<F: Field, MT: MerkleTree> BatchedPCSProver<F, MT> for BatchedBasefold<F, MT
     fn commit(
         &mut self,
         mles: &Vec<Vec<F>>,
-        encoding_scheme: &RandomFoldableCode<F>,
         transcript: &mut ProverTranscript<F>,
     ) -> Result<(), Error> {
         profile!("Basefold::commit");
@@ -69,8 +64,8 @@ impl<F: Field, MT: MerkleTree> BatchedPCSProver<F, MT> for BatchedBasefold<F, MT
         Ok(())
     }
 
+    #[inline(always)]
     fn accept_commitments(&mut self, polynomials: &Vec<Vec<F>>, commitments: Vec<(Vec<u8>, Vec<F>, MT)>, transcript: &mut ProverTranscript<F>) -> Result<(), Error> {
-        
         self.batched_fri.as_mut().unwrap().accept_commitments(polynomials, commitments, transcript)?;
         self.num_polynomials = Some(polynomials.len());
         Ok(())
@@ -297,7 +292,7 @@ mod tests {
 
         let mut basefold_prover = BatchedBasefold::<F, MT>::new(LOG_N, INV_LOG_RATE, NUM_FRI_QUERIES, DEFAULT_ORACLE_SKIP, encoding_scheme);
 
-        BatchedPCSProver::commit(&mut basefold_prover, &mles, &encoding_scheme, &mut transcript).unwrap();
+        BatchedPCSProver::commit(&mut basefold_prover, &mles, &mut transcript).unwrap();
         
         // Compute individual eval_claims for each MLE
         let mut eval_claims: Vec<F> = mles.iter()

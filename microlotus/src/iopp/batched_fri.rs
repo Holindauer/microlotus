@@ -75,6 +75,7 @@ impl<'a, F: Field, MT: MerkleTree> BatchedFRI<F, MT> {
         self.lambda_powers = Some(lambda_powers);
     }
 
+    #[allow(unused)] // cargo wont recognize this w/o conditional comp w/ --features parallel
     #[inline(always)]
     fn commit_aggregate_seq(&mut self, polynomials: &Vec<Vec<F>>, transcript: &mut ProverTranscript<F>) {
         // commit to unaggregated polynomials
