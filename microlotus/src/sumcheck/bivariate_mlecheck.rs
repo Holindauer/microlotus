@@ -1,3 +1,7 @@
+#[allow(unused_imports)]
+#[cfg(feature = "parallel")]
+use rayon::prelude::*;
+
 use crate::{
     core::{utils::{fold_mle_high_to_low, fold_mle_low_to_high, Error}, parallel},
     profile, field::field::Field, 
@@ -42,49 +46,164 @@ impl<F: Field> SumcheckProver<F> for BivariateMLECheckProver<F> {
         let cur_len = self.mle.len();
         let n_half = cur_len >> 1;
 
-        let (mut g_at_0, mut g_at_1, mut g_at_alpha) = (F::ZERO, F::ZERO, F::ZERO);
         let two = F::ONE + F::ONE;
+        const MIN_PARALLEL_SIZE: usize = 1 << 12;
 
-        match self.fold_direction {
+        let (g_at_0, g_at_1, g_at_alpha) = match self.fold_direction {
             FoldDirection::HighToLow => {
-                for i in 0..n_half {
-                    let a_lo = self.mle[i];
-                    let a_hi = self.mle[n_half + i];
-                    let b_lo = self.transparent_mle[i];
-                    let b_hi = self.transparent_mle[n_half + i];
+                if cur_len >= MIN_PARALLEL_SIZE {
+                    #[cfg(feature = "parallel")] {
+                        (0..n_half)
+                            .into_par_iter()
+                            .fold(
+                                || (F::ZERO, F::ZERO, F::ZERO),
+                                |(mut g0, mut g1, mut ga), i| {
+                                    profile!("BivariateMLECheckProver::execute_parallel_hot_loop");
+                                    
+                                    let a_lo = self.mle[i];
+                                    let a_hi = self.mle[n_half + i];
+                                    let b_lo = self.transparent_mle[i];
+                                    let b_hi = self.transparent_mle[n_half + i];
 
-                    let da = a_hi - a_lo;
-                    let db = b_hi - b_lo;
+                                    let da = a_hi - a_lo;
+                                    let db = b_hi - b_lo;
 
-                    g_at_0 += a_lo * b_lo;
-                    g_at_1 += a_hi * b_hi;
+                                    g0 += a_lo * b_lo;
+                                    g1 += a_hi * b_hi;
 
-                    let a_alpha = a_lo + two * da;
-                    let b_alpha = b_lo + two * db;
-                    g_at_alpha += a_alpha * b_alpha;
+                                    let a_alpha = a_lo + two * da;
+                                    let b_alpha = b_lo + two * db;
+                                    ga += a_alpha * b_alpha;
+
+                                    (g0, g1, ga)
+                                }
+                            )
+                            .reduce(
+                                || (F::ZERO, F::ZERO, F::ZERO),
+                                |(g0_a, g1_a, ga_a), (g0_b, g1_b, ga_b)| {
+                                    (g0_a + g0_b, g1_a + g1_b, ga_a + ga_b)
+                                }
+                            )
+                    }
+                    #[cfg(not(feature = "parallel"))] {
+                        let (mut g_at_0, mut g_at_1, mut g_at_alpha) = (F::ZERO, F::ZERO, F::ZERO);
+                        for i in 0..n_half {
+                            let a_lo = self.mle[i];
+                            let a_hi = self.mle[n_half + i];
+                            let b_lo = self.transparent_mle[i];
+                            let b_hi = self.transparent_mle[n_half + i];
+
+                            let da = a_hi - a_lo;
+                            let db = b_hi - b_lo;
+
+                            g_at_0 += a_lo * b_lo;
+                            g_at_1 += a_hi * b_hi;
+
+                            let a_alpha = a_lo + two * da;
+                            let b_alpha = b_lo + two * db;
+                            g_at_alpha += a_alpha * b_alpha;
+                        }
+                        (g_at_0, g_at_1, g_at_alpha)
+                    }
+                } else {
+                    let (mut g_at_0, mut g_at_1, mut g_at_alpha) = (F::ZERO, F::ZERO, F::ZERO);
+                    for i in 0..n_half {
+                        let a_lo = self.mle[i];
+                        let a_hi = self.mle[n_half + i];
+                        let b_lo = self.transparent_mle[i];
+                        let b_hi = self.transparent_mle[n_half + i];
+
+                        let da = a_hi - a_lo;
+                        let db = b_hi - b_lo;
+
+                        g_at_0 += a_lo * b_lo;
+                        g_at_1 += a_hi * b_hi;
+
+                        let a_alpha = a_lo + two * da;
+                        let b_alpha = b_lo + two * db;
+                        g_at_alpha += a_alpha * b_alpha;
+                    }
+                    (g_at_0, g_at_1, g_at_alpha)
                 }
             }
             FoldDirection::LowToHigh => {
-                for i in 0..n_half {                    
-                    let a_lo = self.mle[i << 1];
-                    let a_hi = self.mle[(i << 1) | 1];
-                    let b_lo = self.transparent_mle[i << 1];
-                    let b_hi = self.transparent_mle[(i << 1) | 1];
+                if cur_len >= MIN_PARALLEL_SIZE {
+                    #[cfg(feature = "parallel")] {
+                        (0..n_half)
+                            .into_par_iter()
+                            .fold(
+                                || (F::ZERO, F::ZERO, F::ZERO),
+                                |(mut g0, mut g1, mut ga), i| {
+                                    profile!("BivariateMLECheckProver::execute_parallel_hot_loop");
 
-                    let da = a_hi - a_lo;
-                    let db = b_hi - b_lo;
+                                    let a_lo = self.mle[i << 1];
+                                    let a_hi = self.mle[(i << 1) | 1];
+                                    let b_lo = self.transparent_mle[i << 1];
+                                    let b_hi = self.transparent_mle[(i << 1) | 1];
 
-                    g_at_0 += a_lo * b_lo;
-                    g_at_1 += a_hi * b_hi;
+                                    let da = a_hi - a_lo;
+                                    let db = b_hi - b_lo;
 
-                    let a_alpha = a_lo + two * da;
-                    let b_alpha = b_lo + two * db;
-                    g_at_alpha += a_alpha * b_alpha;
+                                    g0 += a_lo * b_lo;
+                                    g1 += a_hi * b_hi;
+
+                                    let a_alpha = a_lo + two * da;
+                                    let b_alpha = b_lo + two * db;
+                                    ga += a_alpha * b_alpha;
+
+                                    (g0, g1, ga)
+                                }
+                            )
+                            .reduce(
+                                || (F::ZERO, F::ZERO, F::ZERO),
+                                |(g0_a, g1_a, ga_a), (g0_b, g1_b, ga_b)| {
+                                    (g0_a + g0_b, g1_a + g1_b, ga_a + ga_b)
+                                }
+                            )
+                    }
+                    #[cfg(not(feature = "parallel"))] {
+                        let (mut g_at_0, mut g_at_1, mut g_at_alpha) = (F::ZERO, F::ZERO, F::ZERO);
+                        for i in 0..n_half {                    
+                            let a_lo = self.mle[i << 1];
+                            let a_hi = self.mle[(i << 1) | 1];
+                            let b_lo = self.transparent_mle[i << 1];
+                            let b_hi = self.transparent_mle[(i << 1) | 1];
+
+                            let da = a_hi - a_lo;
+                            let db = b_hi - b_lo;
+
+                            g_at_0 += a_lo * b_lo;
+                            g_at_1 += a_hi * b_hi;
+
+                            let a_alpha = a_lo + two * da;
+                            let b_alpha = b_lo + two * db;
+                            g_at_alpha += a_alpha * b_alpha;
+                        }
+                        (g_at_0, g_at_1, g_at_alpha)
+                    }
+                } else {
+                    let (mut g_at_0, mut g_at_1, mut g_at_alpha) = (F::ZERO, F::ZERO, F::ZERO);
+                    for i in 0..n_half {                    
+                        let a_lo = self.mle[i << 1];
+                        let a_hi = self.mle[(i << 1) | 1];
+                        let b_lo = self.transparent_mle[i << 1];
+                        let b_hi = self.transparent_mle[(i << 1) | 1];
+
+                        let da = a_hi - a_lo;
+                        let db = b_hi - b_lo;
+
+                        g_at_0 += a_lo * b_lo;
+                        g_at_1 += a_hi * b_hi;
+
+                        let a_alpha = a_lo + two * da;
+                        let b_alpha = b_lo + two * db;
+                        g_at_alpha += a_alpha * b_alpha;
+                    }
+                    (g_at_0, g_at_1, g_at_alpha)
                 }
             }
-        }
+        };
 
-        // evaluations
         Ok(vec![g_at_0, g_at_1, g_at_alpha])
     }
     
