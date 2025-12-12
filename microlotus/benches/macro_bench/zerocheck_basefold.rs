@@ -148,7 +148,7 @@ fn bench_zerocheck_basefold_log_n(c: &mut Criterion, log_n: usize, fold_directio
 
     group.bench_function("verify", |b| {
         b.iter_batched(
-            || (verifier_transcript.clone(), encoding_scheme.clone()),  // not timed
+            || (verifier_transcript.clone(), encoding_scheme),  // not timed
             |(mut verifier_transcript, encoding_scheme)| {              // timed
 
                 // read commitments to a,b,c

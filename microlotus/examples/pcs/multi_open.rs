@@ -73,7 +73,7 @@ fn run_multi_open_basefold_non_interactive(
 
     // commit to each polynomial separely w/ batched basefold
     let mut batched_pcs = BatchedBasefold::<K, MT>::new(
-        log_n, inv_log_rate, num_fri_queries, DEFAULT_ORACLE_SKIP, encoding_scheme.clone());
+        log_n, inv_log_rate, num_fri_queries, DEFAULT_ORACLE_SKIP, encoding_scheme);
 
     let _guard = tracing_profile::init_tracing().unwrap();
 
@@ -154,7 +154,7 @@ fn run_multi_open_fri_binius_non_interactive(
 
     // commit to each polynomial separely w/ batched fri binius
     let mut batched_pcs = BatchedFRIBinius::<F, K, MT>::new(
-        log_n, inv_log_rate, num_fri_queries, DEFAULT_ORACLE_SKIP, encoding_scheme.clone());
+        log_n, inv_log_rate, num_fri_queries, DEFAULT_ORACLE_SKIP, encoding_scheme);
 
     // commit to each polynomial using batched fri
     batched_pcs.commit(&packed_polynomials, &encoding_scheme, &mut transcript).unwrap();

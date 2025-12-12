@@ -568,7 +568,7 @@ mod tests {
 
         // commit to each polynomial separely w/ batched basefold
         let mut batched_pcs = BatchedBasefold::<K, MT>::new(
-            LOG_N, INV_LOG_RATE, NUM_FRI_QUERIES, DEFAULT_ORACLE_SKIP, encoding_scheme.clone()); 
+            LOG_N, INV_LOG_RATE, NUM_FRI_QUERIES, DEFAULT_ORACLE_SKIP, encoding_scheme); 
 
         // commit to each polynomial using batched fri
         batched_pcs.commit(&polynomials, &encoding_scheme, &mut transcript).unwrap();
@@ -634,7 +634,7 @@ mod tests {
 
         // commit to each polynomial separely w/ batched basefold
         let mut batched_pcs = BatchedFRIBinius::<F, K, MT>::new(
-            LOG_N, INV_LOG_RATE, NUM_FRI_QUERIES, DEFAULT_ORACLE_SKIP, encoding_scheme.clone());
+            LOG_N, INV_LOG_RATE, NUM_FRI_QUERIES, DEFAULT_ORACLE_SKIP, encoding_scheme);
 
         // commit to each polynomial using batched fri
         batched_pcs.commit(&packed_polynomials, &encoding_scheme, &mut transcript).unwrap();

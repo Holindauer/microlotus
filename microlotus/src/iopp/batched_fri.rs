@@ -61,7 +61,7 @@ impl<'a, F: Field, MT: MerkleTree> BatchedFRI<F, MT> {
         Self {
             log_n,
             inv_log_rate,
-            encoding_scheme: encoding_scheme.clone(),
+            encoding_scheme,
             fri,
             unaggregated_codewords: Vec::new(),
             unaggregated_merkle_trees: Vec::new(),

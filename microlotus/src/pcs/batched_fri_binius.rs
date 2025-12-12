@@ -337,7 +337,7 @@ mod tests {
         if !valid_proof { eval_claims[0] = eval_claims[0] + K::ONE; }
 
         let mut pcs = BatchedFRIBinius::<F, K, MT>::new(
-            SMALL_FIELD_LOG_N, INV_LOG_RATE, NUM_FRI_QUERIES, DEFAULT_ORACLE_SKIP, encoding_scheme.clone());
+            SMALL_FIELD_LOG_N, INV_LOG_RATE, NUM_FRI_QUERIES, DEFAULT_ORACLE_SKIP, encoding_scheme);
 
         // commit 
         let mut prover_transcript = ProverTranscript::new(0u64);

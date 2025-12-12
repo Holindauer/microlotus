@@ -295,7 +295,7 @@ mod tests {
         let encoding_scheme = RandomFoldableCode::new(INV_LOG_RATE, RFC_SEED);
         let mut transcript: ProverTranscript<F> = ProverTranscript::new(0u64);
 
-        let mut basefold_prover = BatchedBasefold::<F, MT>::new(LOG_N, INV_LOG_RATE, NUM_FRI_QUERIES, DEFAULT_ORACLE_SKIP, encoding_scheme.clone());
+        let mut basefold_prover = BatchedBasefold::<F, MT>::new(LOG_N, INV_LOG_RATE, NUM_FRI_QUERIES, DEFAULT_ORACLE_SKIP, encoding_scheme);
 
         BatchedPCSProver::commit(&mut basefold_prover, &mles, &encoding_scheme, &mut transcript).unwrap();
         

@@ -4,7 +4,7 @@ use blake3::Hasher;
 use std::marker::PhantomData;
 use rayon::prelude::*;
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Copy, Debug)]
 pub struct RandomFoldableCode<F: Field> {
     pub log_rate: usize,
     pub seed: u64,

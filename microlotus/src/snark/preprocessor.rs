@@ -92,7 +92,7 @@ where
             for i in 0..params.d {
                 let log_n = addr_A_d[0].len().ilog2() as usize;
                 let mut batched_basefold_prover = BatchedBasefold::<K, MT>::new(
-                    log_n, params.inv_log_rate, params.num_fri_queries, params.target_oracle_skip_arity, params.encoding_scheme.clone());
+                    log_n, params.inv_log_rate, params.num_fri_queries, params.target_oracle_skip_arity, params.encoding_scheme);
 
                 let mles = vec![addr_A_d[i].clone(), addr_B_d[i].clone(), addr_C_d[i].clone()];
 
@@ -107,7 +107,7 @@ where
 
             let log_n = addr_A_d[0].len().ilog2() as usize;
             let mut multi_open_pcs_prover = BatchedBasefold::<K, MT>::new(
-                log_n, params.inv_log_rate, params.num_fri_queries, params.target_oracle_skip_arity, params.encoding_scheme.clone());
+                log_n, params.inv_log_rate, params.num_fri_queries, params.target_oracle_skip_arity, params.encoding_scheme);
 
             // collect all mles
             let mut mles = Vec::with_capacity(params.d * 3);
@@ -217,7 +217,7 @@ where
             // Now accept them in groups of 3 for each i
             for i in 0..params.d {
                 let mut batched_pcs_prover = BatchedFRIBinius::<F, K, MT>::new(
-                    unpacked_log_n, params.inv_log_rate, params.num_fri_queries, params.target_oracle_skip_arity, params.encoding_scheme.clone());
+                    unpacked_log_n, params.inv_log_rate, params.num_fri_queries, params.target_oracle_skip_arity, params.encoding_scheme);
 
                 // Extract the 3 polynomials for index i
                 let packed_mles = vec![
@@ -242,7 +242,7 @@ where
         PCSBatchingStrategy::MultiOpen => {
            
             let mut multi_open_pcs_prover = BatchedFRIBinius::<F, K, MT>::new(
-                unpacked_log_n, params.inv_log_rate, params.num_fri_queries, params.target_oracle_skip_arity, params.encoding_scheme.clone());
+                unpacked_log_n, params.inv_log_rate, params.num_fri_queries, params.target_oracle_skip_arity, params.encoding_scheme);
 
             // assemble packed mles
             let mut packed_mles = Vec::with_capacity(params.d * 3);
