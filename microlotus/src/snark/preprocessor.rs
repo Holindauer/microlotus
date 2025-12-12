@@ -1,3 +1,4 @@
+#[allow(unused_imports)]
 use crate::{
     field::{Field, extension_field::ExtensionField},
     core::{transcript::ProverTranscript, utils::{flatten_matrix, Error, d_dim_one_hot_matrix}},
