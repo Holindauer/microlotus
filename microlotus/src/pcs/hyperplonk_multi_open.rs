@@ -568,10 +568,10 @@ mod tests {
 
         // commit to each polynomial separely w/ batched basefold
         let mut batched_pcs = BatchedBasefold::<K, MT>::new(
-            LOG_N, INV_LOG_RATE, NUM_FRI_QUERIES, DEFAULT_ORACLE_SKIP);
+            LOG_N, INV_LOG_RATE, NUM_FRI_QUERIES, DEFAULT_ORACLE_SKIP, encoding_scheme); 
 
         // commit to each polynomial using batched fri
-        batched_pcs.commit(&polynomials, &encoding_scheme, &mut transcript).unwrap();
+        batched_pcs.commit(&polynomials, &mut transcript).unwrap();
 
         // setup multi open prover
         let hyperplonk_multi_open = HyperPlonkMultiOpenBasefold::<F, K, MT, BatchedBasefold<K, MT>>::new(
@@ -634,10 +634,10 @@ mod tests {
 
         // commit to each polynomial separely w/ batched basefold
         let mut batched_pcs = BatchedFRIBinius::<F, K, MT>::new(
-            LOG_N, INV_LOG_RATE, NUM_FRI_QUERIES, DEFAULT_ORACLE_SKIP);
+            LOG_N, INV_LOG_RATE, NUM_FRI_QUERIES, DEFAULT_ORACLE_SKIP, encoding_scheme);
 
         // commit to each polynomial using batched fri
-        batched_pcs.commit(&packed_polynomials, &encoding_scheme, &mut transcript).unwrap();
+        batched_pcs.commit(&packed_polynomials, &mut transcript).unwrap();
 
         // setup multi open prover
         let hyperplonk_multi_open = HyperPlonkMultiOpenFRIBinius::<F, K, MT, BatchedFRIBinius<F, K, MT>>::new(

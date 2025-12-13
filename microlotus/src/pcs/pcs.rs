@@ -15,6 +15,8 @@ where
         encoding_scheme: &RandomFoldableCode<F>,
         transcript: &mut ProverTranscript<F>,
     ) -> Result<(), Error>;
+
+    fn accept_commitment(&mut self, commitment: (Vec<u8>, Vec<F>, MT), transcript: &mut ProverTranscript<F>) -> Result<(), Error>;
     
     // For modularity, the eval claim, mle, and eval point can be set up independently, or all at 
     // once if an inner product argument is being made (for example: basefold).
@@ -38,9 +40,10 @@ where
     /// Commit to the provided mle
     fn commit(&mut self,
         mles: &Vec<Vec<F>>,
-        encoding_scheme: &RandomFoldableCode<F>,
         transcript: &mut ProverTranscript<F>,
     ) -> Result<(), Error>;
+
+    fn accept_commitments(&mut self, polynomials: &Vec<Vec<F>>, commitments: Vec<(Vec<u8>, Vec<F>, MT)>, transcript: &mut ProverTranscript<F>) -> Result<(), Error>;
     
     // For modularity, the eval claim, mle, and eval point can be set up independently, or all at 
     // once if an inner product argument is being made (for example: basefold).

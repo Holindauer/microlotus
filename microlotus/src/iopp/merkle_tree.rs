@@ -1,8 +1,7 @@
 use sha3::{Digest, Keccak256};
 use crate::profile;
-use rayon::prelude::*;
 
-pub trait MerkleTree: Clone {
+pub trait MerkleTree: Clone + Send + Sync {
     type Digest;
 
     fn new() -> Self;
@@ -116,21 +115,11 @@ impl MerkleTree for MerkleTreeKeccak {
 
     // Ingest multiple data elements (byte arrays), extending the leaf vector
     fn ingest_data(&mut self, data: &[&[u8]]) {
-        #[cfg(feature = "parallel")] {
-            self.ingest_data_par(data);
-        }
-        #[cfg(not(feature = "parallel"))] {
-            self.ingest_data_seq(data);
-        }
+        self.ingest_data_seq(data);
     }
 
     fn build_tree(&mut self) {
-        #[cfg(feature = "parallel")] {
-            self.build_tree_par();
-        }
-        #[cfg(not(feature = "parallel"))] {
-            self.build_tree_seq();
-        }
+        self.build_tree_seq();
     }
 
     /// Compute the merkle root from the stored leaves
@@ -232,23 +221,6 @@ impl MerkleTreeKeccak {
         self.tree_built = false;
     }
 
-    pub fn ingest_data_par(&mut self, data: &[&[u8]]) {
-        profile!("MerkleTreeKeccak::ingest_data_par");
-        
-        let new_leaves: Vec<KeccakDigest> = data.par_iter().map(|d| Self::hash_single(d)).collect();
-        
-        // If levels is empty, create the first level with new leaves
-        if self.levels.is_empty() {
-            self.levels.push(new_leaves);
-        } else {
-            // Extend the existing first level (leaves)
-            self.levels[0].extend(new_leaves);
-        }
-        
-        // ingesting new data means the tree needs to be rebuilt
-        self.tree_built = false;
-    }
-
     pub fn build_tree_seq(&mut self) {
         profile!("MerkleTreeKeccak::build_tree_seq");
         
@@ -276,37 +248,6 @@ impl MerkleTreeKeccak {
                 };
                 next.push(parent);
             }
-            
-            self.levels.push(next);
-        }
-
-        self.tree_built = true;
-    }
-
-    pub fn build_tree_par(&mut self) {
-        profile!("MerkleTreeKeccak::build_tree_par");
-        
-        if self.tree_built {
-            return; // Tree already built
-        }
-
-        assert!(!self.levels.is_empty() && !self.levels[0].is_empty());
-
-        // Move leaves out without cloning
-        let leaves = std::mem::take(&mut self.levels[0]);
-        self.levels.clear();
-        self.levels.push(leaves);
-        
-        // Build tree level by level with parallel hashing
-        while self.levels.last().unwrap().len() > 1 {
-            let cur = self.levels.last().unwrap();
-            let next: Vec<KeccakDigest> = cur.par_chunks(2).map(|pair| {
-                if pair.len() == 2 { 
-                    Self::hash_pair(&pair[0], &pair[1]) 
-                } else { 
-                    pair[0] // carry-up
-                }
-            }).collect();
             
             self.levels.push(next);
         }
@@ -429,36 +370,6 @@ mod tests {
         let root = t.compute_root();
         assert!(MerkleTreeKeccak::verify_inclusion_proof(&data[0], &original_proof, &root));
         assert!(MerkleTreeKeccak::verify_inclusion_proof(&data[0], &deserialized_proof, &root));
-    }
-
-    #[test]
-    fn parallel_matches_sequential_merkle_tree() {
-        for size in [4, 8, 16, 32, 64, 128] {
-            let data = generate_random_data(size);
-            let refs: Vec<&[u8]> = data.iter().map(|v| v.as_slice()).collect();
-
-            // Build sequential tree
-            let mut tree_seq = MerkleTreeKeccak::new();
-            tree_seq.ingest_data(&refs);
-            tree_seq.build_tree_seq();
-            let root_seq = tree_seq.compute_root();
-
-            // Build parallel tree
-            let mut tree_par = MerkleTreeKeccak::new();
-            tree_par.ingest_data(&refs);
-            tree_par.build_tree_par();
-            let root_par = tree_par.compute_root();
-
-            // Roots should be identical
-            assert_eq!(root_seq, root_par);
-
-            // All inclusion proofs should be identical
-            for item in &data {
-                let proof_seq = tree_seq.inclusion_proof(item);
-                let proof_par = tree_par.inclusion_proof(item);
-                assert_eq!(proof_seq, proof_par);
-            }
-        }
     }
 
     #[test]

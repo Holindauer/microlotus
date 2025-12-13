@@ -1,5 +1,4 @@
 use crate::{field::field::Field, iopp::random_foldable_code::RandomFoldableCode};
-use rayon::prelude::*;
 
 pub type Error = Box<dyn std::error::Error>;
 
@@ -166,35 +165,10 @@ pub fn eq_r_eval<F: Field>(x: &[F], r: &[F]) -> F {
 
 #[inline(always)]
 pub fn inner_product<F: Field>(a: &[F], b: &[F]) -> F {
-    if cfg!(feature = "parallel") {
-        inner_product_par(a, b)
-    } else {
-        inner_product_seq(a, b)
-    }
-}
-
-// Sequential inner product
-#[inline(always)]
-fn inner_product_seq<F: Field>(a: &[F], b: &[F]) -> F {
     profile!("inner_product");
 
     debug_assert_eq!(a.len(), b.len());
     (0..a.len()).fold(F::ZERO, |acc, i| acc + a[i] * b[i])
-}
-
-/// Multi threaded inner product
-#[inline(always)]
-fn inner_product_par<F: Field>(a: &[F], b: &[F]) -> F {
-    profile!("inner_product_parallel");
-    
-   debug_assert_eq!(a.len(), b.len());
-    a.par_iter()
-        .zip(b.par_iter())
-        .map(|(&ai, &bi)| {
-            profile!("hot loop");
-            ai * bi
-        })
-        .reduce(|| F::ZERO, |acc, x| acc + x)
 }
 
 #[inline(always)]
@@ -219,16 +193,6 @@ pub fn tensor_expand_in_place<F: Field>(challenges: &[F], eq: &mut [F]) {
 
 #[inline(always)]
 pub fn tensor_expand<F: Field>(challenges: &[F]) -> Vec<F> {
-    if cfg!(feature = "parallel") {
-        tensor_expand_par(challenges)
-    } else {
-        tensor_expand_seq(challenges)
-    }
-}
-
-
-#[inline(always)]
-fn tensor_expand_seq<F: Field>(challenges: &[F]) -> Vec<F> {
     profile!("tensor_expand");
     
     let mut eq_r = vec![F::ONE; 1 << challenges.len()];
@@ -244,42 +208,8 @@ fn tensor_expand_seq<F: Field>(challenges: &[F]) -> Vec<F> {
     eq_r
 }
 
-/// Multi-threaded tensor expansion
-/// Allocates a new vector of size 2^n_challenges 
-#[inline(always)]
-fn tensor_expand_par<F: Field + Send + Sync>(challenges: &[F]) -> Vec<F> {
-    profile!("tensor_expand_par");
-    
-    let mut eq_r = vec![F::ONE; 1 << challenges.len()];
-    
-    for i in 0..challenges.len() {
-        let chunk_size = 1 << i;
-        let (low_half, high_half) = eq_r.split_at_mut(chunk_size);
-        
-        low_half.par_iter_mut().zip(high_half.par_iter_mut()).for_each(|(low, high)| {
-            profile!("hot loop");
-
-            let temp = *low * challenges[i];
-            *high = temp;
-            *low -= temp;
-        });
-    }
-    
-    eq_r
-}
-
 #[inline(always)]
 pub fn fold_mle_low_to_high<F: Field>(mle: &mut Vec<F>, challenge: F) {
-    if cfg!(feature = "parallel") {
-        fold_mle_low_to_high_inplace_par(mle, challenge);
-    } else {
-        fold_mle_low_to_high_seq(mle, challenge)
-    }
-}
-
-// Folds a challenge into the low variables of an mle
-#[inline(always)]
-fn fold_mle_low_to_high_seq<F: Field>(mle: &mut Vec<F>, challenge: F) {
     profile!("fold_mle_low_to_high_seq");
     
     let n_half = mle.len() >> 1;
@@ -291,38 +221,8 @@ fn fold_mle_low_to_high_seq<F: Field>(mle: &mut Vec<F>, challenge: F) {
     }).collect()
 }
 
-/// Multi threaded in place mle folding, low to high
-/// Hot loop happens at coefficient granularity. 
-/// Low to high requires an n/2 length memory allocation to avoid dirty reads in the hot loop.
-#[inline(always)]
-fn fold_mle_low_to_high_inplace_par<F: Field>(mle: &mut Vec<F>, challenge: F) {
-    profile!("fold_mle_low_to_high_inplace_par");
-
-    let n_half = mle.len() >> 1;
-
-    let folded_coeffs: Vec<F> = (0..n_half).into_par_iter().map(|i| {
-        profile!("hot loop");
-
-        let low_i = mle[i << 1];
-        let high_i = mle[(i << 1) | 1];
-        low_i + challenge * (high_i - low_i)
-    }).collect(); // allocation
-    
-    *mle = folded_coeffs;
-}
-
 #[inline(always)]
 pub fn fold_mle_high_to_low<F: Field>(mle: &mut Vec<F>, challenge: F) {
-    if cfg!(feature = "parallel") {
-        fold_mle_high_to_low_par(mle, challenge);
-    } else {
-        fold_mle_high_to_low_seq(mle, challenge);
-    }
-}
-
-// Folds a challenge into the high variables of an mle
-#[inline(always)]
-fn fold_mle_high_to_low_seq<F: Field>(mle: &mut Vec<F>, challenge: F) {
     profile!("fold_mle_high_to_low");
     
     let n_half = mle.len() >> 1;
@@ -336,27 +236,6 @@ fn fold_mle_high_to_low_seq<F: Field>(mle: &mut Vec<F>, challenge: F) {
     mle.truncate(n_half);
 }
 
-/// Multi threaded in place mle folding, high to low
-/// Hot loop happens at coefficient granularity.
-/// High to low does not require additions memory allocations and can write directly 
-/// into the lower half of the vector, then deallocate the upper half when done.
-#[inline(always)]
-fn fold_mle_high_to_low_par<F: Field>(mle: &mut Vec<F>, challenge: F) {
-    profile!("fold_mle_high_to_low_par");
-    
-    let n_half = mle.len() >> 1;
-    let (low_half, high_half) = mle.split_at_mut(n_half);
-    
-    // write directly into the lower half
-    low_half.par_iter_mut().enumerate().for_each(|(i, low_val)| {
-        profile!("hot loop");
-        *low_val = *low_val + challenge * (high_half[i] - *low_val);
-    });
-    
-    // deallocate the upper half
-    mle.truncate(n_half);
-}
-
 #[inline(always)]
 pub fn fold_codeword_high_to_low<F: Field>(
     values: &mut Vec<F>,
@@ -364,21 +243,6 @@ pub fn fold_codeword_high_to_low<F: Field>(
     encoding_scheme: &RandomFoldableCode<F>,
     round: usize,
     preimage_log_n: usize, // log n of thepre image of the unfolded codeword
-) {
-    if cfg!(feature = "parallel") {
-        fold_codeword_high_to_low_par(values, challenge, encoding_scheme, round, preimage_log_n);
-    } else {
-        fold_codeword_high_to_low_seq(values, challenge, encoding_scheme, round, preimage_log_n);
-    }
-}
-
-#[inline(always)]
-fn fold_codeword_high_to_low_seq<F: Field>(
-    values: &mut Vec<F>,
-    challenge: F,
-    encoding_scheme: &RandomFoldableCode<F>,
-    round: usize,
-    preimage_log_n: usize,
 ) {
     profile!("FRI::fold_codeword_high_to_low_seq");
 
@@ -401,100 +265,10 @@ fn fold_codeword_high_to_low_seq<F: Field>(
     values.truncate(half);
 }
 
-/// Multi-threaded version of fold_codeword_high_to_low_seq
-#[inline(always)]
-fn fold_codeword_high_to_low_par<F: Field>(
-    values: &mut Vec<F>,
-    challenge: F,
-    encoding_scheme: &RandomFoldableCode<F>,
-    round: usize,
-    preimage_log_n: usize, // log n of the pre image of the unfolded codeword
-) {
-    profile!("FRI::fold_codeword_high_to_low_par");
-
-    let stage_idx = encoding_scheme.log_rate + (preimage_log_n - 1 - round);
-    let level = encoding_scheme.get_full_level(stage_idx);
-    let half = values.len() / 2;
-    
-    // Split the vector into two mutable halves
-    let (low_half, high_half) = values.split_at_mut(half);
-    
-    // Write directly into the lower half using parallel iteration
-    low_half.par_iter_mut().enumerate().for_each(|(i, low_val)| {
-        profile!("hot loop");
-        
-        let high_i = high_half[i];
-        *low_val = interpolate2(
-            &[(level[i], *low_val), (-level[i], high_i)],
-            challenge,
-        );
-    });
-    
-    // Deallocate the upper half
-    values.truncate(half);
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{field::baby_bear::BabyBearField, core::test_utils::random_mle, compiler::circuit::example_circuit_log_k_valid};
-    use rand::{rngs::StdRng, SeedableRng};
-
-    #[test]
-    fn test_inner_product_parallel_consistent() {
-        let mut rng = StdRng::seed_from_u64(0);
-
-        let a = random_mle::<BabyBearField>(&mut rng, 8);
-        let b = random_mle::<BabyBearField>(&mut rng, 8);
-        
-        let sequential_result = inner_product(&a, &b);
-        let parallel_result = inner_product_par(&a, &b);
-        
-        assert_eq!(sequential_result, parallel_result);
-    }
-
-    #[test]
-    fn test_fold_mle_low_to_high_inplace_par_consistent() {
-        let mut rng = StdRng::seed_from_u64(0);
-        
-        let mle = random_mle::<BabyBearField>(&mut rng, 8);
-        let challenge = BabyBearField::random(&mut rng);
-        
-        let mut original_mle = mle.clone();
-        fold_mle_low_to_high_seq(&mut original_mle, challenge);
-        
-        let mut parallel_mle = mle.clone();
-        fold_mle_low_to_high_inplace_par(&mut parallel_mle, challenge);
-        
-        assert_eq!(original_mle, parallel_mle);
-    }
-
-    #[test]
-    fn test_fold_mle_high_to_low_par_consistent() {
-        let mut rng = StdRng::seed_from_u64(0);
-        
-        let mle = random_mle::<BabyBearField>(&mut rng, 8);
-        let challenge = BabyBearField::random(&mut rng);
-        
-        let mut original_mle = mle.clone();
-        fold_mle_high_to_low(&mut original_mle, challenge);
-
-        let mut parallel_mle = mle.clone();
-        fold_mle_high_to_low_par(&mut parallel_mle, challenge);
-
-        assert_eq!(original_mle, parallel_mle);
-    }
-
-    #[test]
-    fn test_tensor_expand_par_consistent() {
-        let mut rng = StdRng::seed_from_u64(0);
-        let challenges: Vec<BabyBearField> = (0..8).map(|_| BabyBearField::random(&mut rng)).collect();
-        
-        let original_result = tensor_expand_seq(&challenges);
-        let parallel_result = tensor_expand_par(&challenges);
-        
-        assert_eq!(original_result, parallel_result);
-    }
+    use crate::{field::baby_bear::BabyBearField, compiler::circuit::example_circuit_log_k_valid};
 
     #[test]
     fn test_d_dimensional_one_hot_encoding() {

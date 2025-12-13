@@ -125,6 +125,11 @@ where
         Ok(())
     }
 
+    fn accept_commitment(&mut self, commitment: (Vec<u8>, Vec<K>, MT), transcript: &mut ProverTranscript<K>) -> Result<(), Error> {
+        self.basefold_prover.as_mut().unwrap().accept_commitment(commitment, transcript)?;
+        Ok(())
+    }
+
     fn set_mle(&mut self, packed_mle: Vec<K>) {
         self.packed_mle = Some(packed_mle);
     }

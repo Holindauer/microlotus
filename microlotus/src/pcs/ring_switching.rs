@@ -1,3 +1,7 @@
+#[allow(unused_imports)]
+#[cfg(feature = "parallel")]
+use rayon::prelude::*;
+
 use crate::{
     field::{extension_field::ExtensionField, field::Field},
     core::utils::{tensor_expand, tensor_expand_in_place},
@@ -15,17 +19,34 @@ where
     let batching_scalars_tensor = tensor_expand(batching_scalars);
 
     let hypercube_vertices = 1 << z_values.len();
-    let mut rs_eq_mle = vec![K::ZERO; hypercube_vertices];
 
-    for hypercube_vertex in 0..hypercube_vertices {
-        let basis_decomposition = K::basis_decompose(z_values_tensor[hypercube_vertex]);
-        for (index, small_field_elm) in basis_decomposition.enumerate() {
-            rs_eq_mle[hypercube_vertex] +=
-                batching_scalars_tensor[index] * K::lift(small_field_elm);
-        }
+    #[cfg(feature = "parallel")] {
+        (0..hypercube_vertices)
+            .into_par_iter()
+            .map(|hypercube_vertex| {
+                profile!("ring_switch_eq_indicator_hot_loop");
+                
+                let mut rs_eq_mle_vertex = K::ZERO;
+                let basis_decomposition = K::basis_decompose(z_values_tensor[hypercube_vertex]);
+                for (index, small_field_elm) in basis_decomposition.enumerate() {
+                    rs_eq_mle_vertex +=
+                        batching_scalars_tensor[index] * K::lift(small_field_elm);
+                }
+                rs_eq_mle_vertex
+            })
+            .collect()
     }
-
-    rs_eq_mle
+    #[cfg(not(feature = "parallel"))] {
+        let mut rs_eq_mle = vec![K::ZERO; hypercube_vertices];
+        for hypercube_vertex in 0..hypercube_vertices {
+            let basis_decomposition = K::basis_decompose(z_values_tensor[hypercube_vertex]);
+            for (index, small_field_elm) in basis_decomposition.enumerate() {
+                rs_eq_mle[hypercube_vertex] +=
+                    batching_scalars_tensor[index] * K::lift(small_field_elm);
+            }
+        }
+        rs_eq_mle
+    }
 }
 
 pub fn ring_switch_eq_eval_tensors<F, K>(z_tensor: &[K], batching_scalars_tensor: &[K], eq_eval_tensor: &[K]) -> K
@@ -75,6 +96,8 @@ where
     F: Field,
     K: Field + ExtensionField<F>,
 {
+    profile!("unpack_mle");
+    
     let expected_size = packed_mle.len() * (1 << K::LOG_DEGREE);
     let mut result = Vec::with_capacity(expected_size);
     for &elm in packed_mle {

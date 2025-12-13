@@ -51,22 +51,6 @@ fn bench_merkle_tree_ingest_data_seq(c: &mut Criterion) {
     }
 }
 
-fn bench_merkle_tree_ingest_data_par(c: &mut Criterion) {
-    let data_size = 32;
-    
-    for &size in &[100, 1000, 10000, 100000] {
-        let data = generate_random_data(size, data_size);
-        let refs: Vec<&[u8]> = data.iter().map(|v| v.as_slice()).collect();
-        
-        c.bench_function(&format!("merkle_tree_ingest_data_par_size{}", size), |b| {
-            b.iter(|| {
-                let mut tree = MerkleTreeKeccak::new();
-                tree.ingest_data_par(&refs);
-            })
-        });
-    }
-}
-
 fn bench_merkle_tree_build_tree_seq(c: &mut Criterion) {
     let data_size = 32;
     
@@ -79,23 +63,6 @@ fn bench_merkle_tree_build_tree_seq(c: &mut Criterion) {
                 let mut tree = MerkleTreeKeccak::new();
                 tree.ingest_data_seq(&refs);
                 tree.build_tree_seq();
-            })
-        });
-    }
-}
-
-fn bench_merkle_tree_build_tree_par(c: &mut Criterion) {
-    let data_size = 32;
-    
-    for &size in &[100, 1000, 10000, 100000] {
-        let data = generate_random_data(size, data_size);
-        let refs: Vec<&[u8]> = data.iter().map(|v| v.as_slice()).collect();
-        
-        c.bench_function(&format!("merkle_tree_build_tree_par_size{}", size), |b| {
-            b.iter(|| {
-                let mut tree = MerkleTreeKeccak::new();
-                tree.ingest_data_par(&refs);
-                tree.build_tree_par();
             })
         });
     }
@@ -230,9 +197,7 @@ fn merkle_tree_bench(c: &mut Criterion) {
     bench_merkle_tree_new(c);
     bench_merkle_tree_ingest_data(c);
     bench_merkle_tree_ingest_data_seq(c);
-    bench_merkle_tree_ingest_data_par(c);
     bench_merkle_tree_build_tree_seq(c);
-    bench_merkle_tree_build_tree_par(c);
     bench_merkle_tree_compute_root(c);
     bench_merkle_tree_inclusion_proof(c);
     bench_merkle_tree_inclusion_proof_by_index(c);

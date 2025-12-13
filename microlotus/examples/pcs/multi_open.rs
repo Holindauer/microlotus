@@ -73,13 +73,13 @@ fn run_multi_open_basefold_non_interactive(
 
     // commit to each polynomial separely w/ batched basefold
     let mut batched_pcs = BatchedBasefold::<K, MT>::new(
-        log_n, inv_log_rate, num_fri_queries, DEFAULT_ORACLE_SKIP);
+        log_n, inv_log_rate, num_fri_queries, DEFAULT_ORACLE_SKIP, encoding_scheme);
 
     let _guard = tracing_profile::init_tracing().unwrap();
 
     // commit to each polynomial using batched fri
     let _span = tracing::debug_span!("commit").entered();
-    batched_pcs.commit(&polynomials, &encoding_scheme, &mut transcript).unwrap();
+    batched_pcs.commit(&polynomials, &mut transcript).unwrap();
     drop(_span);
 
     // setup multi open prover
@@ -154,10 +154,10 @@ fn run_multi_open_fri_binius_non_interactive(
 
     // commit to each polynomial separely w/ batched fri binius
     let mut batched_pcs = BatchedFRIBinius::<F, K, MT>::new(
-        log_n, inv_log_rate, num_fri_queries, DEFAULT_ORACLE_SKIP);
+        log_n, inv_log_rate, num_fri_queries, DEFAULT_ORACLE_SKIP, encoding_scheme);
 
     // commit to each polynomial using batched fri
-    batched_pcs.commit(&packed_polynomials, &encoding_scheme, &mut transcript).unwrap();
+    batched_pcs.commit(&packed_polynomials, &mut transcript).unwrap();
 
     // setup multi open prover
     let hyperplonk_multi_open = HyperPlonkMultiOpenFRIBinius::<F, K, MT, BatchedFRIBinius<F, K, MT>>::new(

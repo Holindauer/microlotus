@@ -95,7 +95,7 @@ fn bench_interleaved_zerocheck_fri_log_n(c: &mut Criterion, log_n: usize, fold_d
 
     group.bench_function("verify", |b| {
         b.iter_batched(
-            || (verifier_transcript.clone(), encoding_scheme.clone()),  // not timed
+            || (verifier_transcript.clone(), encoding_scheme),  // not timed
             |(mut verifier_transcript, encoding_scheme)| {              // timed
 
                 verify_interleaved_zerocheck_fri_non_interactive_proof(

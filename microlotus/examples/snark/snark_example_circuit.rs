@@ -33,7 +33,7 @@ struct Args {
     log_n_gates: usize,
     #[arg(long, default_value = "fri_binius")]   // or "basefold"
     pcs: String,
-    #[arg(long, default_value = "batch_open")] // or "multi_open"
+    #[arg(long, default_value = "batch_open")]   // or "multi_open"
     pcs_batching_strategy: String,
 }
 

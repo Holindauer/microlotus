@@ -1,16 +1,20 @@
+#[allow(unused_imports)] // conditional comp doesnt recognize rayon when not enabled, causing false syntax errors
 use crate::{
-    field::field::Field,
-    core::{utils::Error, transcript::{ProverTranscript, VerifierTranscript}},
+    field::field::Field, core::{utils::Error, transcript::{ProverTranscript, VerifierTranscript}},
     iopp::{
-        fri::{commit_codeword, interp_from_challenge_points, determine_interp_indices, FRI, FRIProver}, 
+        fri::{commit_codeword, compute_merkle_commitment, interp_from_challenge_points, determine_interp_indices, FRI, FRIProver}, 
         merkle_tree::{MerkleTree, InclusionProof, KeccakDigest, MerkleTreeKeccak},
         random_foldable_code::RandomFoldableCode, 
     },
     profile,
 };
 
+#[cfg(feature = "parallel")]
+use rayon::prelude::*;
+
 pub trait BatchedFRIProver<F: Field, MT: MerkleTree> {
     fn commit(&mut self, polynomials: &Vec<Vec<F>>, transcript: &mut ProverTranscript<F>) -> Result<(), Error>;
+    fn accept_commitments(&mut self, polynomials: &Vec<Vec<F>>, commitments: Vec<(Vec<u8>, Vec<F>, MT)>, transcript: &mut ProverTranscript<F>) -> Result<(), Error>;
     fn fold(&mut self, challenge: F, transcript: &mut ProverTranscript<F>) -> Result<(), Error>;
     fn prove_queries(&mut self, num_queries: usize, transcript: &mut ProverTranscript<F>) -> Result<(), Error>;
     fn finalize(&self, transcript: &mut ProverTranscript<F>) -> Result<F, Error>;
@@ -56,7 +60,7 @@ impl<'a, F: Field, MT: MerkleTree> BatchedFRI<F, MT> {
         Self {
             log_n,
             inv_log_rate,
-            encoding_scheme: encoding_scheme.clone(),
+            encoding_scheme,
             fri,
             unaggregated_codewords: Vec::new(),
             unaggregated_merkle_trees: Vec::new(),
@@ -70,26 +74,93 @@ impl<'a, F: Field, MT: MerkleTree> BatchedFRI<F, MT> {
         let lambda_powers = (0..num_polynomials).fold(vec![lambda], |mut acc, i| { acc.push(acc[i] * lambda); acc });
         self.lambda_powers = Some(lambda_powers);
     }
+
+    #[allow(unused)] // cargo wont recognize this w/o conditional comp w/ --features parallel
+    #[inline(always)]
+    fn commit_aggregate_seq(&mut self, polynomials: &Vec<Vec<F>>, transcript: &mut ProverTranscript<F>) {
+        // commit to unaggregated polynomials
+        for polynomial in polynomials {
+            let codeword = self.encoding_scheme.encode(polynomial);
+            let mut merkle_tree = MT::new();
+            commit_codeword(&codeword, transcript, &mut merkle_tree).unwrap();
+
+            self.unaggregated_merkle_trees.push(merkle_tree);
+            self.unaggregated_codewords.push(codeword);
+        }
+    }
+
+    #[cfg(feature = "parallel")]
+    #[inline(always)]
+    pub fn encode_and_compute_merkle_root_par(polynomials: &Vec<Vec<F>>, encoding_scheme: &RandomFoldableCode<F>) -> Vec<(Vec<u8>, Vec<F>, MT)> {
+        polynomials.par_iter().map(|polynomial| {
+            let codeword = encoding_scheme.encode(polynomial);
+            let mut merkle_tree = MT::new();
+            let root_bytes: Vec<u8> =
+                compute_merkle_commitment(&codeword, &mut merkle_tree).unwrap();
+            (root_bytes, codeword, merkle_tree)
+        }).collect()
+    }
+
+    #[cfg(feature = "parallel")]
+    #[inline(always)]
+    fn commit_aggregate_par(&mut self, polynomials: &Vec<Vec<F>>, transcript: &mut ProverTranscript<F>) {
+        let commitments: Vec<(Vec<u8>, Vec<F>, MT)> = 
+            Self::encode_and_compute_merkle_root_par(polynomials, &self.encoding_scheme);
+    
+        // write to transcript and instance state once synced
+        for (root_bytes, codeword, merkle_tree) in commitments {
+            transcript.write_bytes(&root_bytes);
+            self.unaggregated_merkle_trees.push(merkle_tree);
+            self.unaggregated_codewords.push(codeword);
+        }
+    }
+
+    #[inline(always)]
+    fn commit_maybe_par(&mut self, polynomials: &Vec<Vec<F>>, transcript: &mut ProverTranscript<F>) -> Result<(), Error> {
+            profile!("BatchedFRI::commit");
+    
+            #[cfg(feature = "parallel")]
+            self.commit_aggregate_par(polynomials, transcript);
+            #[cfg(not(feature = "parallel"))]
+            self.commit_aggregate_seq(polynomials, transcript);
+    
+            // set batching scalars
+            self.set_lambda_powers(transcript, self.unaggregated_codewords.len());
+    
+            // aggregate polynomials with batching scalar powers into a single poly
+            let n = 1 << self.log_n;
+            let mut aggregate_polynomial = vec![F::ZERO; n];
+            let lambda_powers = self.lambda_powers.as_ref().unwrap();
+            for (i, polynomial) in polynomials.iter().enumerate() {
+                for j in 0..n {
+                    aggregate_polynomial[j] += lambda_powers[i] * polynomial[j];
+                }
+            }
+    
+            // commit to the aggregate polynomial
+            self.fri.commit(&aggregate_polynomial, transcript)?;
+        
+        Ok(())
+    }
 }
 
 impl<'a, F: Field, MT: MerkleTree> BatchedFRIProver<F, MT> for BatchedFRI<F, MT> 
 {
     fn commit(&mut self, polynomials: &Vec<Vec<F>>, transcript: &mut ProverTranscript<F>) -> Result<(), Error> {
-        profile!("BatchedFRI::commit");
+        self.commit_maybe_par(polynomials, transcript)?;
+        Ok(())
+    }
 
-        // commit to unaggregated polynomials
-        for polynomial in polynomials {
-            let codeword = self.encoding_scheme.encode(polynomial);
-            let mut merkle_tree = MT::new();
-            commit_codeword(&codeword, transcript, &mut merkle_tree)?;
-
+    fn accept_commitments(&mut self, polynomials: &Vec<Vec<F>>, commitments: Vec<(Vec<u8>, Vec<F>, MT)>, transcript: &mut ProverTranscript<F>) -> Result<(), Error> {
+        for (root_bytes, codeword, merkle_tree) in commitments {
+            transcript.write_bytes(&root_bytes);
             self.unaggregated_merkle_trees.push(merkle_tree);
             self.unaggregated_codewords.push(codeword);
         }
 
         // set batching scalars
         self.set_lambda_powers(transcript, self.unaggregated_codewords.len());
-
+    
         // aggregate polynomials with batching scalar powers into a single poly
         let n = 1 << self.log_n;
         let mut aggregate_polynomial = vec![F::ZERO; n];
