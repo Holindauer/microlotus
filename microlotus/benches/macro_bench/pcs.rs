@@ -18,7 +18,8 @@ type K = FermatTower<F>;
 type MT = MerkleTreeKeccak;
 
 const RFC_SEED: u64 = 0;
-const LOG_NS: [usize; 5] = [8, 12, 16, 20, 24];
+const LOG_NS: [usize; 11] = [8, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28];
+
 const INV_LOG_RATE: usize = 1;
 const NUM_FRI_QUERIES: usize = 10;
 const ORACLE_SKIPPING: usize = 1;

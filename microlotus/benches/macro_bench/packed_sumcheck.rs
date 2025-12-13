@@ -10,7 +10,7 @@ use microlotus::{
 type F = FermatPrimeField;
 type K = UnivariateExtension<F>;
 
-const LOG_NS: [usize; 5] = [8, 12, 16, 20, 24];
+const LOG_NS: [usize; 11] = [8, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28];
 
 fn bench_packed_sumcheck_log_n(c: &mut Criterion, unpacked_log_n: usize, fold_direction: FoldDirection) {
     let mut rng = StdRng::seed_from_u64(0);

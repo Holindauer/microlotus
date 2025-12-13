@@ -17,7 +17,7 @@ type MT = MerkleTreeKeccak;
 const RFC_SEED: u64 = 0;
 const NUM_FRI_QUERIES: usize = 10;
 const INV_LOG_RATE: usize = 1;
-const LOG_NS: [usize; 5] = [8, 12, 16, 20, 24];
+const LOG_NS: [usize; 11] = [8, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28];
 const ORACLE_SKIPPING: usize = 1;
 
 fn bench_zerocheck_basefold_log_n(c: &mut Criterion, log_n: usize, fold_direction: FoldDirection) {

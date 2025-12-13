@@ -27,7 +27,6 @@ RUSTFLAGS="-C target-cpu=native" \
 cargo criterion --bench snark --features parallel --message-format=json \
 > snark_multi_threaded_r7iz.8xlarge.jsonl 2> snark_multi_threaded_r7iz.8xlarge.txt
 
-
 # single threaded benchmarks
 
 RUSTFLAGS="-C target-cpu=native" \
