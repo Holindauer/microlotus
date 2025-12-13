@@ -248,5 +248,16 @@ fn bench_snark_basefold_all(c: &mut Criterion) {
     }
 }
 
-criterion_group!(benches, bench_snark_fri_binius_all, bench_snark_basefold_all);
+fn configure_criterion() -> Criterion {
+    Criterion::default()
+        .sample_size(10)
+        .with_flat_sampling(true)
+}
+
+criterion_group! {
+    name = benches;
+    config = configure_criterion();
+    targets = bench_snark_fri_binius_all, bench_snark_basefold_all
+}
+
 criterion_main!(benches);

@@ -116,5 +116,16 @@ fn bench_interleaved_zerocheck_fri_all(c: &mut Criterion) {
     }
 }
 
-criterion_group!(benches, bench_interleaved_zerocheck_fri_all);
+fn configure_criterion() -> Criterion {
+    Criterion::default()
+        .sample_size(10)
+        .with_flat_sampling(true)
+}
+
+criterion_group! {
+    name = benches;
+    config = configure_criterion();
+    targets = bench_interleaved_zerocheck_fri_all
+}
+
 criterion_main!(benches);

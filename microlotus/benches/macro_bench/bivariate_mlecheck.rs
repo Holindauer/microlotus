@@ -71,5 +71,16 @@ fn bench_bivariate_mlecheck_univariate_extension(c: &mut Criterion) {
     bench_bivariate_mlecheck_all::<UE>(c, "univariate_extension");
 }
 
-criterion_group!(benches, bench_bivariate_mlecheck_fermat_tower, bench_bivariate_mlecheck_univariate_extension);
+fn configure_criterion() -> Criterion {
+    Criterion::default()
+        .sample_size(10)
+        .with_flat_sampling(true)
+}
+
+criterion_group! {
+    name = benches;
+    config = configure_criterion();
+    targets = bench_bivariate_mlecheck_fermat_tower, bench_bivariate_mlecheck_univariate_extension
+}
+
 criterion_main!(benches);

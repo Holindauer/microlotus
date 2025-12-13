@@ -115,5 +115,16 @@ fn bench_packed_sumcheck_all(c: &mut Criterion) {
     }
 }
 
-criterion_group!(benches, bench_packed_sumcheck_all);
+fn configure_criterion() -> Criterion {
+    Criterion::default()
+        .sample_size(10)
+        .with_flat_sampling(true)
+}
+
+criterion_group! {
+    name = benches;
+    config = configure_criterion();
+    targets = bench_packed_sumcheck_all
+}
+
 criterion_main!(benches);

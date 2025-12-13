@@ -1,4 +1,5 @@
 use criterion::{criterion_group, criterion_main, Criterion, BatchSize, black_box};
+use std::time::Duration;
 
 use rand::{SeedableRng, rngs::StdRng};
 use microlotus::{
@@ -190,5 +191,17 @@ fn bench_basefold_all(c: &mut Criterion) {
     }
 }
 
-criterion_group!(benches, bench_fri_binius_all, bench_basefold_all);
+fn configure_criterion() -> Criterion {
+    Criterion::default()
+        .sample_size(10)
+        .with_flat_sampling(true)
+}
+
+criterion_group! {
+    name = benches;
+    config = configure_criterion();
+    targets = bench_fri_binius_all, bench_basefold_all
+}
+
+// criterion_group!(benches, bench_fri_binius_all, bench_basefold_all);
 criterion_main!(benches);
