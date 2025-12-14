@@ -1,5 +1,4 @@
-use criterion::{criterion_group, criterion_main, Criterion, BatchSize, black_box};
-use std::time::Duration;
+use criterion::{criterion_group, criterion_main, Criterion, BatchSize, black_box, SamplingMode};
 
 use rand::{SeedableRng, rngs::StdRng};
 use microlotus::{
@@ -55,6 +54,8 @@ fn bench_fri_binius_log_n(c: &mut Criterion, log_n: usize) {
             "fri_binius_fermat_tower_log_n_{}", 
             log_n
         ));
+    group.sample_size(10);
+    group.sampling_mode(SamplingMode::Flat);
 
     group.bench_function("commit", |b| {
         b.iter_batched(
@@ -116,6 +117,8 @@ fn bench_basefold_log_n(c: &mut Criterion, log_n: usize) {
     let mut pcs = Basefold::<K, MT>::new(log_n, INV_LOG_RATE, NUM_FRI_QUERIES, ORACLE_SKIPPING);
 
     let mut group = c.benchmark_group(format!("basefold_fermat_tower_log_n_{}", log_n));
+    group.sample_size(10);
+    group.sampling_mode(SamplingMode::Flat);
 
     group.bench_function("commit", |b| {
         b.iter_batched(
@@ -191,17 +194,5 @@ fn bench_basefold_all(c: &mut Criterion) {
     }
 }
 
-fn configure_criterion() -> Criterion {
-    Criterion::default()
-        .sample_size(10)
-        .with_flat_sampling(true)
-}
-
-criterion_group! {
-    name = benches;
-    config = configure_criterion();
-    targets = bench_fri_binius_all, bench_basefold_all
-}
-
-// criterion_group!(benches, bench_fri_binius_all, bench_basefold_all);
+criterion_group!(benches, bench_fri_binius_all, bench_basefold_all);
 criterion_main!(benches);

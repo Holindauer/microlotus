@@ -1,4 +1,4 @@
-use criterion::{criterion_group, criterion_main, Criterion, BatchSize, black_box};
+use criterion::{criterion_group, criterion_main, Criterion, BatchSize, black_box, SamplingMode};
 use rand::{SeedableRng, rngs::StdRng};
 use microlotus::{
     field::{fermat::FermatPrimeField, field::Field, fermat_tower::FermatTower},    
@@ -24,6 +24,8 @@ fn bench_interleaved_zerocheck_fri_log_n(c: &mut Criterion, log_n: usize, fold_d
 
     let mut group = c.benchmark_group(
         format!("interleaved_zerocheck_fri_{:?}_log_n_{}", fold_direction, log_n));
+    group.sample_size(10);
+    group.sampling_mode(SamplingMode::Flat);
 
     // a * b - c = 0
     let a = random_mle::<F>(&mut rng, log_n);
@@ -116,16 +118,5 @@ fn bench_interleaved_zerocheck_fri_all(c: &mut Criterion) {
     }
 }
 
-fn configure_criterion() -> Criterion {
-    Criterion::default()
-        .sample_size(10)
-        .with_flat_sampling(true)
-}
-
-criterion_group! {
-    name = benches;
-    config = configure_criterion();
-    targets = bench_interleaved_zerocheck_fri_all
-}
-
+criterion_group!(benches, bench_interleaved_zerocheck_fri_all);
 criterion_main!(benches);

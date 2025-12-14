@@ -1,4 +1,4 @@
-use criterion::{criterion_group, criterion_main, Criterion, BatchSize, black_box};
+use criterion::{criterion_group, criterion_main, Criterion, BatchSize, black_box, SamplingMode};
 use microlotus::{
     field::{fermat::FermatPrimeField, fermat_tower::FermatTower},
     iopp::{random_foldable_code::RandomFoldableCode, merkle_tree::MerkleTreeKeccak,},
@@ -44,6 +44,8 @@ fn bench_snark_fri_binius_n_gates(c: &mut Criterion, num_gates: usize, shout_d: 
 
     // setup bench for heavy workloads (low sample size)
     let mut group = c.benchmark_group(format!("snark_fri_binius_gates_log_gates_{}_shout_d_{}_{:?}", num_gates, shout_d, pcs_batching_strategy));
+    group.sample_size(10);
+    group.sampling_mode(SamplingMode::Flat);
 
     let params = SpeedySpartanParams::<K> {
         inv_log_rate: INV_LOG_RATE,
@@ -144,6 +146,8 @@ fn bench_snark_basefold_n_gates(c: &mut Criterion, num_gates: usize, shout_d: us
 
     // setup bench for heavy workloads (low sample size)
     let mut group = c.benchmark_group(format!("snark_basefold_gates_log_gates_{}_shout_d_{}_{:?}", num_gates, shout_d, pcs_batching_strategy));
+    group.sample_size(10);
+    group.sampling_mode(SamplingMode::Flat);
 
     let params = SpeedySpartanParams::<K> {
         inv_log_rate: INV_LOG_RATE,
@@ -248,16 +252,5 @@ fn bench_snark_basefold_all(c: &mut Criterion) {
     }
 }
 
-fn configure_criterion() -> Criterion {
-    Criterion::default()
-        .sample_size(10)
-        .with_flat_sampling(true)
-}
-
-criterion_group! {
-    name = benches;
-    config = configure_criterion();
-    targets = bench_snark_fri_binius_all, bench_snark_basefold_all
-}
-
+criterion_group!(benches, bench_snark_fri_binius_all, bench_snark_basefold_all);
 criterion_main!(benches);

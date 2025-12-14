@@ -1,4 +1,4 @@
-use criterion::{criterion_group, criterion_main, Criterion, BatchSize, black_box};
+use criterion::{criterion_group, criterion_main, Criterion, BatchSize, black_box, SamplingMode};
 use rand::{SeedableRng, rngs::StdRng};
 use microlotus::{
     field::{fermat::FermatPrimeField, fermat_tower::FermatTower, field::Field, univariate_extension::UnivariateExtension},    
@@ -27,6 +27,8 @@ fn bench_bivariate_mlecheck_log_n<F: Field>(c: &mut Criterion, log_n: usize, fol
         format!("bivariate_mlecheck_{}_{:?}_2^{}", 
         field_name, fold_direction, log_n)
     );
+    group.sample_size(10);
+    group.sampling_mode(SamplingMode::Flat);
 
     group.bench_function("prove", |b| {
         b.iter_batched(
@@ -71,16 +73,5 @@ fn bench_bivariate_mlecheck_univariate_extension(c: &mut Criterion) {
     bench_bivariate_mlecheck_all::<UE>(c, "univariate_extension");
 }
 
-fn configure_criterion() -> Criterion {
-    Criterion::default()
-        .sample_size(10)
-        .with_flat_sampling(true)
-}
-
-criterion_group! {
-    name = benches;
-    config = configure_criterion();
-    targets = bench_bivariate_mlecheck_fermat_tower, bench_bivariate_mlecheck_univariate_extension
-}
-
+criterion_group!(benches, bench_bivariate_mlecheck_fermat_tower, bench_bivariate_mlecheck_univariate_extension);
 criterion_main!(benches);
