@@ -1,0 +1,66 @@
+    Finished `release` profile [optimized] target(s) in 0.05s
+
+fri-binius
+
+{"bench":"fri_binius","log_n":8,"inv_log_rate":1,"num_fri_queries":10,"commit":"44.167µs","prove":"308.958µs","verify":"265.792µs"}
+{"bench":"fri_binius","log_n":9,"inv_log_rate":1,"num_fri_queries":10,"commit":"86.25µs","prove":"478.959µs","verify":"376.041µs"}
+{"bench":"fri_binius","log_n":10,"inv_log_rate":1,"num_fri_queries":10,"commit":"170.25µs","prove":"740.25µs","verify":"511.916µs"}
+{"bench":"fri_binius","log_n":11,"inv_log_rate":1,"num_fri_queries":10,"commit":"327.125µs","prove":"1.193792ms","verify":"680.709µs"}
+{"bench":"fri_binius","log_n":12,"inv_log_rate":1,"num_fri_queries":10,"commit":"669.75µs","prove":"2.168916ms","verify":"1.010208ms"}
+{"bench":"fri_binius","log_n":13,"inv_log_rate":1,"num_fri_queries":10,"commit":"1.412291ms","prove":"3.975459ms","verify":"1.580459ms"}
+{"bench":"fri_binius","log_n":14,"inv_log_rate":1,"num_fri_queries":10,"commit":"2.614084ms","prove":"6.974209ms","verify":"2.564708ms"}
+{"bench":"fri_binius","log_n":15,"inv_log_rate":1,"num_fri_queries":10,"commit":"5.107875ms","prove":"12.759792ms","verify":"4.238792ms"}
+{"bench":"fri_binius","log_n":16,"inv_log_rate":1,"num_fri_queries":10,"commit":"10.26425ms","prove":"24.626792ms","verify":"7.864083ms"}
+{"bench":"fri_binius","log_n":17,"inv_log_rate":1,"num_fri_queries":10,"commit":"21.540291ms","prove":"48.998958ms","verify":"15.22125ms"}
+{"bench":"fri_binius","log_n":18,"inv_log_rate":1,"num_fri_queries":10,"commit":"46.043208ms","prove":"98.469958ms","verify":"29.538875ms"}
+{"bench":"fri_binius","log_n":19,"inv_log_rate":1,"num_fri_queries":10,"commit":"95.691541ms","prove":"198.528333ms","verify":"59.08575ms"}
+{"bench":"fri_binius","log_n":20,"inv_log_rate":1,"num_fri_queries":10,"commit":"196.480459ms","prove":"396.454333ms","verify":"119.559042ms"}
+{"bench":"fri_binius","log_n":21,"inv_log_rate":1,"num_fri_queries":10,"commit":"412.247834ms","prove":"805.806666ms","verify":"240.660459ms"}
+{"bench":"fri_binius","log_n":22,"inv_log_rate":1,"num_fri_queries":10,"commit":"869.178833ms","prove":"1.587667042s","verify":"468.447833ms"}
+{"bench":"fri_binius","log_n":23,"inv_log_rate":1,"num_fri_queries":10,"commit":"1.822802291s","prove":"3.210925167s","verify":"952.885583ms"}
+{"bench":"fri_binius","log_n":24,"inv_log_rate":1,"num_fri_queries":10,"commit":"4.015789334s","prove":"6.462811375s","verify":"1.9332865s"}
+{"bench":"fri_binius","log_n":25,"inv_log_rate":1,"num_fri_queries":10,"commit":"8.353772292s","prove":"13.094014209s","verify":"3.885212375s"}
+{"bench":"fri_binius","log_n":26,"inv_log_rate":1,"num_fri_queries":10,"commit":"17.541048292s","prove":"26.3838295s","verify":"7.842055459s"}
+{"bench":"fri_binius","log_n":27,"inv_log_rate":1,"num_fri_queries":10,"commit":"37.287046334s","prove":"53.511503375s","verify":"15.816132417s"}
+{"bench":"fri_binius","log_n":28,"inv_log_rate":1,"num_fri_queries":10,"commit":"78.730673625s","prove":"107.764620666s","verify":"31.783130042s"}
+
+-rw-r--r--@ 1 hol  staff    36K Dec 15 12:43 fri_binius_logn_10.bin
+-rw-r--r--@ 1 hol  staff    45K Dec 15 12:43 fri_binius_logn_11.bin
+-rw-r--r--@ 1 hol  staff    55K Dec 15 12:43 fri_binius_logn_12.bin
+-rw-r--r--@ 1 hol  staff    66K Dec 15 12:43 fri_binius_logn_13.bin
+-rw-r--r--@ 1 hol  staff    78K Dec 15 12:43 fri_binius_logn_14.bin
+-rw-r--r--@ 1 hol  staff    92K Dec 15 12:43 fri_binius_logn_15.bin
+-rw-r--r--@ 1 hol  staff   106K Dec 15 12:43 fri_binius_logn_16.bin
+-rw-r--r--@ 1 hol  staff   121K Dec 15 12:43 fri_binius_logn_17.bin
+-rw-r--r--@ 1 hol  staff   136K Dec 15 12:43 fri_binius_logn_18.bin
+-rw-r--r--@ 1 hol  staff   153K Dec 15 12:43 fri_binius_logn_19.bin
+-rw-r--r--@ 1 hol  staff   171K Dec 15 12:43 fri_binius_logn_20.bin
+-rw-r--r--@ 1 hol  staff   190K Dec 15 12:43 fri_binius_logn_21.bin
+-rw-r--r--@ 1 hol  staff   210K Dec 15 12:43 fri_binius_logn_22.bin
+-rw-r--r--@ 1 hol  staff   231K Dec 15 12:43 fri_binius_logn_23.bin
+-rw-r--r--@ 1 hol  staff   253K Dec 15 12:44 fri_binius_logn_24.bin
+-rw-r--r--@ 1 hol  staff   275K Dec 15 12:44 fri_binius_logn_25.bin
+-rw-r--r--@ 1 hol  staff   299K Dec 15 12:45 fri_binius_logn_26.bin
+-rw-r--r--@ 1 hol  staff   324K Dec 15 12:47 fri_binius_logn_27.bin
+-rw-r--r--@ 1 hol  staff   349K Dec 15 12:52 fri_binius_logn_28.bin
+-rw-r--r--@ 1 hol  staff    20K Dec 15 12:43 fri_binius_logn_8.bin
+-rw-r--r--@ 1 hol  staff    28K Dec 15 12:43 fri_binius_logn_9.bin
+-rw-r--r--@ 1 hol  staff    20K Dec 15 12:43 warmup.bin
+
+basefold
+
+{"bench":"basefold","log_n":8,"inv_log_rate":1,"num_fri_queries":10,"commit":"683.292µs","prove":"1.172959ms","verify":"465.584µs"}
+{"bench":"basefold","log_n":9,"inv_log_rate":1,"num_fri_queries":10,"commit":"1.332375ms","prove":"1.974667ms","verify":"525.709µs"}
+{"bench":"basefold","log_n":10,"inv_log_rate":1,"num_fri_queries":10,"commit":"2.779833ms","prove":"3.675166ms","verify":"594.917µs"}
+{"bench":"basefold","log_n":11,"inv_log_rate":1,"num_fri_queries":10,"commit":"5.52825ms","prove":"6.862291ms","verify":"678µs"}
+{"bench":"basefold","log_n":12,"inv_log_rate":1,"num_fri_queries":10,"commit":"10.951334ms","prove":"12.792625ms","verify":"747.25µs"}
+{"bench":"basefold","log_n":13,"inv_log_rate":1,"num_fri_queries":10,"commit":"22.42525ms","prove":"25.111666ms","verify":"823.75µs"}
+{"bench":"basefold","log_n":14,"inv_log_rate":1,"num_fri_queries":10,"commit":"47.746791ms","prove":"49.426125ms","verify":"924.834µs"}
+{"bench":"basefold","log_n":15,"inv_log_rate":1,"num_fri_queries":10,"commit":"98.832916ms","prove":"99.408583ms","verify":"1.028125ms"}
+{"bench":"basefold","log_n":16,"inv_log_rate":1,"num_fri_queries":10,"commit":"207.300541ms","prove":"199.111708ms","verify":"1.127167ms"}
+{"bench":"basefold","log_n":17,"inv_log_rate":1,"num_fri_queries":10,"commit":"429.8425ms","prove":"399.057ms","verify":"1.242625ms"}
+{"bench":"basefold","log_n":18,"inv_log_rate":1,"num_fri_queries":10,"commit":"902.502875ms","prove":"802.327291ms","verify":"1.352ms"}
+{"bench":"basefold","log_n":19,"inv_log_rate":1,"num_fri_queries":10,"commit":"1.921179167s","prove":"1.59530075s","verify":"1.443667ms"}
+{"bench":"basefold","log_n":20,"inv_log_rate":1,"num_fri_queries":10,"commit":"4.116666792s","prove":"3.192653834s","verify":"1.576875ms"}
+{"bench":"basefold","log_n":21,"inv_log_rate":1,"num_fri_queries":10,"commit":"8.629132708s","prove":"6.402455167s","verify":"1.732708ms"}
+{"bench":"basefold","log_n":22,"inv_log_rate":1,"num_fri_queries":10,"commit":"18.138239083s","prove":"12.8473745s","verify":"1.880458ms"}
