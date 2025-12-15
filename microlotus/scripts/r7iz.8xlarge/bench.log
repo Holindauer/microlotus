@@ -65,3 +65,79 @@ basefold
 {"bench":"basefold","log_n":20,"inv_log_rate":1,"num_fri_queries":10,"commit":"9.239063115s","prove":"7.115911605s","verify":"5.384578ms"}
 {"bench":"basefold","log_n":21,"inv_log_rate":1,"num_fri_queries":10,"commit":"19.319306552s","prove":"14.248862237s","verify":"5.841043ms"}
 {"bench":"basefold","log_n":22,"inv_log_rate":1,"num_fri_queries":10,"commit":"40.581023194s","prove":"28.67444108s","verify":"6.389567ms"}
+{"bench":"basefold","log_n":23,"inv_log_rate":1,"num_fri_queries":10,"commit":"83.567192445s","prove":"56.995377282s","verify":"7.247912ms"}
+{"bench":"basefold","log_n":24,"inv_log_rate":1,"num_fri_queries":10,"commit":"177.088693885s","prove":"114.132804359s","verify":"7.929866ms"}
+{"bench":"basefold","log_n":25,"inv_log_rate":1,"num_fri_queries":10,"commit":"376.35293341s","prove":"227.663699235s","verify":"8.176215ms"}
+{"bench":"basefold","log_n":26,"inv_log_rate":1,"num_fri_queries":10,"commit":"787.913348212s","prove":"455.799777471s","verify":"9.157918ms"}
+{"bench":"basefold","log_n":27,"inv_log_rate":1,"num_fri_queries":10,"commit":"1639.72170046s","prove":"911.241363644s","verify":"10.057993ms"}
+{"bench":"basefold","log_n":28,"inv_log_rate":1,"num_fri_queries":10,"commit":"3359.663066904s","prove":"1823.253702642s","verify":"10.75658ms"}
+
+-rw-rw-r-- 1 ubuntu ubuntu  78K Dec 15 20:34 basefold_logn_10.bin
+-rw-rw-r-- 1 ubuntu ubuntu  91K Dec 15 20:34 basefold_logn_11.bin
+-rw-rw-r-- 1 ubuntu ubuntu 105K Dec 15 20:34 basefold_logn_12.bin
+-rw-rw-r-- 1 ubuntu ubuntu 120K Dec 15 20:34 basefold_logn_13.bin
+-rw-rw-r-- 1 ubuntu ubuntu 136K Dec 15 20:34 basefold_logn_14.bin
+-rw-rw-r-- 1 ubuntu ubuntu 153K Dec 15 20:34 basefold_logn_15.bin
+-rw-rw-r-- 1 ubuntu ubuntu 170K Dec 15 20:34 basefold_logn_16.bin
+-rw-rw-r-- 1 ubuntu ubuntu 189K Dec 15 20:35 basefold_logn_17.bin
+-rw-rw-r-- 1 ubuntu ubuntu 209K Dec 15 20:35 basefold_logn_18.bin
+-rw-rw-r-- 1 ubuntu ubuntu 230K Dec 15 20:35 basefold_logn_19.bin
+-rw-rw-r-- 1 ubuntu ubuntu 252K Dec 15 20:35 basefold_logn_20.bin
+-rw-rw-r-- 1 ubuntu ubuntu 274K Dec 15 20:36 basefold_logn_21.bin
+-rw-rw-r-- 1 ubuntu ubuntu 298K Dec 15 20:37 basefold_logn_22.bin
+-rw-rw-r-- 1 ubuntu ubuntu 323K Dec 15 20:39 basefold_logn_23.bin
+-rw-rw-r-- 1 ubuntu ubuntu 348K Dec 15 20:44 basefold_logn_24.bin
+-rw-rw-r-- 1 ubuntu ubuntu 375K Dec 15 20:55 basefold_logn_25.bin
+-rw-rw-r-- 1 ubuntu ubuntu 402K Dec 15 21:16 basefold_logn_26.bin
+-rw-rw-r-- 1 ubuntu ubuntu 431K Dec 15 21:59 basefold_logn_27.bin
+-rw-rw-r-- 1 ubuntu ubuntu 460K Dec 15 23:28 basefold_logn_28.bin
+-rw-rw-r-- 1 ubuntu ubuntu  55K Dec 15 20:34 basefold_logn_8.bin
+-rw-rw-r-- 1 ubuntu ubuntu  66K Dec 15 20:34 basefold_logn_9.bin
+-rw-rw-r-- 1 ubuntu ubuntu  55K Dec 15 20:34 warmup.bin
+
+packed sumcheck, univariate extension (only supported field)
+
+{"bench":"packed_sumcheck","unpacked_log_n":8,"fold_direction":"high_to_low","compute_sum_claim":"3.739µs","relate_packed_and_unpacked_claims":"42ns","prove":"20.482µs"}
+{"bench":"packed_sumcheck","unpacked_log_n":9,"fold_direction":"high_to_low","compute_sum_claim":"5.744µs","relate_packed_and_unpacked_claims":"39ns","prove":"35.866µs"}
+{"bench":"packed_sumcheck","unpacked_log_n":10,"fold_direction":"high_to_low","compute_sum_claim":"12.473µs","relate_packed_and_unpacked_claims":"41ns","prove":"69.231µs"}
+{"bench":"packed_sumcheck","unpacked_log_n":11,"fold_direction":"high_to_low","compute_sum_claim":"22.273µs","relate_packed_and_unpacked_claims":"41ns","prove":"132.137µs"}
+{"bench":"packed_sumcheck","unpacked_log_n":12,"fold_direction":"high_to_low","compute_sum_claim":"41.244µs","relate_packed_and_unpacked_claims":"38ns","prove":"252.341µs"}
+{"bench":"packed_sumcheck","unpacked_log_n":13,"fold_direction":"high_to_low","compute_sum_claim":"87.025µs","relate_packed_and_unpacked_claims":"41ns","prove":"502.66µs"}
+{"bench":"packed_sumcheck","unpacked_log_n":14,"fold_direction":"high_to_low","compute_sum_claim":"163.782µs","relate_packed_and_unpacked_claims":"39ns","prove":"992.82µs"}
+{"bench":"packed_sumcheck","unpacked_log_n":15,"fold_direction":"high_to_low","compute_sum_claim":"348.075µs","relate_packed_and_unpacked_claims":"41ns","prove":"2.112995ms"}
+{"bench":"packed_sumcheck","unpacked_log_n":16,"fold_direction":"high_to_low","compute_sum_claim":"717.883µs","relate_packed_and_unpacked_claims":"51ns","prove":"3.919443ms"}
+{"bench":"packed_sumcheck","unpacked_log_n":17,"fold_direction":"high_to_low","compute_sum_claim":"1.347815ms","relate_packed_and_unpacked_claims":"51ns","prove":"7.858932ms"}
+{"bench":"packed_sumcheck","unpacked_log_n":18,"fold_direction":"high_to_low","compute_sum_claim":"2.795967ms","relate_packed_and_unpacked_claims":"51ns","prove":"15.62558ms"}
+{"bench":"packed_sumcheck","unpacked_log_n":19,"fold_direction":"high_to_low","compute_sum_claim":"5.691061ms","relate_packed_and_unpacked_claims":"40ns","prove":"30.536412ms"}
+{"bench":"packed_sumcheck","unpacked_log_n":20,"fold_direction":"high_to_low","compute_sum_claim":"11.203455ms","relate_packed_and_unpacked_claims":"40ns","prove":"61.046988ms"}
+{"bench":"packed_sumcheck","unpacked_log_n":21,"fold_direction":"high_to_low","compute_sum_claim":"22.051954ms","relate_packed_and_unpacked_claims":"48ns","prove":"125.439652ms"}
+{"bench":"packed_sumcheck","unpacked_log_n":22,"fold_direction":"high_to_low","compute_sum_claim":"44.806465ms","relate_packed_and_unpacked_claims":"40ns","prove":"248.085158ms"}
+{"bench":"packed_sumcheck","unpacked_log_n":23,"fold_direction":"high_to_low","compute_sum_claim":"88.149647ms","relate_packed_and_unpacked_claims":"49ns","prove":"500.947338ms"}
+{"bench":"packed_sumcheck","unpacked_log_n":24,"fold_direction":"high_to_low","compute_sum_claim":"180.911262ms","relate_packed_and_unpacked_claims":"49ns","prove":"990.887049ms"}
+{"bench":"packed_sumcheck","unpacked_log_n":25,"fold_direction":"high_to_low","compute_sum_claim":"354.659407ms","relate_packed_and_unpacked_claims":"39ns","prove":"2.007420949s"}
+{"bench":"packed_sumcheck","unpacked_log_n":26,"fold_direction":"high_to_low","compute_sum_claim":"709.632956ms","relate_packed_and_unpacked_claims":"40ns","prove":"4.010509015s"}
+{"bench":"packed_sumcheck","unpacked_log_n":27,"fold_direction":"high_to_low","compute_sum_claim":"1.434720718s","relate_packed_and_unpacked_claims":"124ns","prove":"7.898478364s"}
+{"bench":"packed_sumcheck","unpacked_log_n":28,"fold_direction":"high_to_low","compute_sum_claim":"2.905770405s","relate_packed_and_unpacked_claims":"50ns","prove":"15.641967747s"}
+
+bivariate mlecheck
+
+{"bench":"bivariate_mlecheck","log_n":8,"fold_direction":"high_to_low","field":"fermat_tower","compute_sum_claim":"58.652µs","prove":"420.663µs"}
+{"bench":"bivariate_mlecheck","log_n":9,"fold_direction":"high_to_low","field":"fermat_tower","compute_sum_claim":"117.844µs","prove":"839.251µs"}
+{"bench":"bivariate_mlecheck","log_n":10,"fold_direction":"high_to_low","field":"fermat_tower","compute_sum_claim":"231.345µs","prove":"1.663461ms"}
+{"bench":"bivariate_mlecheck","log_n":11,"fold_direction":"high_to_low","field":"fermat_tower","compute_sum_claim":"461.53µs","prove":"3.30423ms"}
+{"bench":"bivariate_mlecheck","log_n":12,"fold_direction":"high_to_low","field":"fermat_tower","compute_sum_claim":"938.554µs","prove":"6.545036ms"}
+{"bench":"bivariate_mlecheck","log_n":13,"fold_direction":"high_to_low","field":"fermat_tower","compute_sum_claim":"1.871822ms","prove":"13.043085ms"}
+{"bench":"bivariate_mlecheck","log_n":14,"fold_direction":"high_to_low","field":"fermat_tower","compute_sum_claim":"3.71578ms","prove":"26.027792ms"}
+{"bench":"bivariate_mlecheck","log_n":15,"fold_direction":"high_to_low","field":"fermat_tower","compute_sum_claim":"7.446939ms","prove":"52.032054ms"}
+{"bench":"bivariate_mlecheck","log_n":16,"fold_direction":"high_to_low","field":"fermat_tower","compute_sum_claim":"14.924423ms","prove":"104.151821ms"}
+{"bench":"bivariate_mlecheck","log_n":17,"fold_direction":"high_to_low","field":"fermat_tower","compute_sum_claim":"29.795403ms","prove":"207.957771ms"}
+{"bench":"bivariate_mlecheck","log_n":18,"fold_direction":"high_to_low","field":"fermat_tower","compute_sum_claim":"59.421049ms","prove":"416.164574ms"}
+{"bench":"bivariate_mlecheck","log_n":19,"fold_direction":"high_to_low","field":"fermat_tower","compute_sum_claim":"119.044489ms","prove":"832.843499ms"}
+{"bench":"bivariate_mlecheck","log_n":20,"fold_direction":"high_to_low","field":"fermat_tower","compute_sum_claim":"238.284332ms","prove":"1.666353037s"}
+{"bench":"bivariate_mlecheck","log_n":21,"fold_direction":"high_to_low","field":"fermat_tower","compute_sum_claim":"475.788251ms","prove":"3.335322607s"}
+{"bench":"bivariate_mlecheck","log_n":22,"fold_direction":"high_to_low","field":"fermat_tower","compute_sum_claim":"950.319759ms","prove":"6.662164914s"}
+{"bench":"bivariate_mlecheck","log_n":23,"fold_direction":"high_to_low","field":"fermat_tower","compute_sum_claim":"1.901386869s","prove":"13.356443415s"}
+{"bench":"bivariate_mlecheck","log_n":24,"fold_direction":"high_to_low","field":"fermat_tower","compute_sum_claim":"3.804461412s","prove":"26.651804752s"}
+{"bench":"bivariate_mlecheck","log_n":25,"fold_direction":"high_to_low","field":"fermat_tower","compute_sum_claim":"7.603489825s","prove":"53.293676707s"}
+{"bench":"bivariate_mlecheck","log_n":26,"fold_direction":"high_to_low","field":"fermat_tower","compute_sum_claim":"15.216419503s","prove":"106.556857019s"}
+{"bench":"bivariate_mlecheck","log_n":27,"fold_direction":"high_to_low","field":"fermat_tower","compute_sum_claim":"30.399184574s","prove":"212.946562798s"}
