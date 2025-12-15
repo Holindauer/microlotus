@@ -188,11 +188,9 @@ fn main() {
     let _guard = tracing_profile::init_tracing().unwrap();
 
     // swifft msg, output, and parameters to prove
-    let setup_start = Instant::now();
     let (message, fixed_multipliers, expected_output) = setup_swifft();
     let mut swifft_gadget = SWIFFT::new(message, expected_output, fixed_multipliers, N, M, OMEGA_N, OMEGA_2N);
     let compiled_circuit: Circuit<F, K> = swifft_gadget.compile();
-    let setup_time = setup_start.elapsed();
 
     match args.pcs.as_str() {
         "fri_binius" => prove_and_verify_swifft_fri_binius(args, compiled_circuit),

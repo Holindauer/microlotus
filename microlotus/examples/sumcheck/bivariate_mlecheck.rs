@@ -59,8 +59,8 @@ fn run_bivariate_mlecheck<F: Field>(args: Args) {
 
     // print output as a jsonl
     println!(
-        r#"{{"bench":"bivariate_mlecheck","log_n":{},"fold_direction":"{}","field":"{}","setup":"{:?}","prove":"{:?}"}}"#, 
-        args.log_n, args.fold_direction, args.field, setup_time, prove_time,
+        r#"{{"bench":"bivariate_mlecheck","log_n":{},"fold_direction":"{}","field":"{}","compute_sum_claim":"{:?}","prove":"{:?}"}}"#, 
+        args.log_n, args.fold_direction, args.field, compute_sum_claim_time, prove_time,
     );
 }
 
