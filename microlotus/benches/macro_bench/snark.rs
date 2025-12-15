@@ -26,11 +26,10 @@ const RFC_SEED: u64 = 0;
 const INV_LOG_RATE: usize = 1;
 const NUM_FRI_QUERIES: usize = 10;
 const ORACLE_SKIPPING: usize = 1;
-const NUM_GATES_AND_SHOUT_DS: [(usize, usize); 15] = [
+const NUM_GATES_AND_SHOUT_DS: [(usize, usize); 12] = [
     (8, 1), (8, 2), (8, 4), 
     (12, 1), (12, 2), (12, 3), (12, 4), (12, 6), 
-    (16, 1), (16, 2), (16, 4), (16, 8),
-    (18, 2), (18, 3), (18, 6)
+    (16, 1), (16, 2), (16, 4), (16, 8)
     ];
 
 fn bench_snark_fri_binius_n_gates(c: &mut Criterion, num_gates: usize, shout_d: usize, pcs_batching_strategy: PCSBatchingStrategy) {

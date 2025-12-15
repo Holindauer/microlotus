@@ -6,6 +6,7 @@ use microlotus::{
 };
 use clap::Parser;
 use rand::{rngs::StdRng, SeedableRng};
+use std::time::Instant;
 
 #[derive(Parser, Debug)]
 #[command(author, version, about, long_about = None)]
@@ -21,7 +22,6 @@ type K = UnivariateExtension<F>;
 
 fn main() {
     let args = Args::parse();
-    println!("running packed sumcheck with {:?}", args);
 
     let mut rng = StdRng::seed_from_u64(0);
 
@@ -39,9 +39,11 @@ fn main() {
         _ => panic!("Invalid fold direction"),
     };
 
+    // init a tracing profile guard if rust flag parallel is enabled
+    #[cfg(feature = "profile")]
     let _guard = tracing_profile::init_tracing().unwrap();
 
-    let _span = tracing::debug_span!("compute sum claim").entered();
+    let compute_sum_claim_start = Instant::now();
     let unpacked_claim = inner_product(&unpacked_mle_a, &unpacked_mle_b);
 
     let mut prover = PackedSumcheck::new(
@@ -50,18 +52,19 @@ fn main() {
         unpacked_claim, 
         fold_direction
     );
-    drop(_span);
+    let compute_sum_claim_time = compute_sum_claim_start.elapsed();
+    
 
-    let _span = tracing::debug_span!("relate packed and unpacked claims").entered();
+    let relate_packed_and_unpacked_claims_start = Instant::now();
     let packed_claim = prover.packed_claim();
     let packed_claim_constant_coeff = packed_claim.first_basis_element();
     let unpacked_claim = prover.unpacked_claim();
     assert_eq!(packed_claim_constant_coeff, unpacked_claim);
-    drop(_span);
+    let relate_packed_and_unpacked_claims_time = relate_packed_and_unpacked_claims_start.elapsed();
 
     let challenges = (0..packed_log_n).map(|_| K::random(&mut rng)).collect::<Vec<_>>();
 
-    let _span = tracing::debug_span!("prove").entered();
+    let prove_start = Instant::now();
 
     let mut claim =  prover.packed_claim();
     for round in 0..packed_log_n {
@@ -76,5 +79,11 @@ fn main() {
     let final_claim = final_msg[0] * final_msg[1];
     assert_eq!(final_claim, claim, "final product check failed");
 
-    drop(_span);
+    let prove_time = prove_start.elapsed();
+
+    // print output as a jsonl
+    println!(
+        r#"{{"bench":"packed_sumcheck","unpacked_log_n":{},"fold_direction":"{}","compute_sum_claim":"{:?}","relate_packed_and_unpacked_claims":"{:?}","prove":"{:?}"}}"#, 
+        args.unpacked_log_n, args.fold_direction, compute_sum_claim_time, relate_packed_and_unpacked_claims_time, prove_time,
+    );
 }

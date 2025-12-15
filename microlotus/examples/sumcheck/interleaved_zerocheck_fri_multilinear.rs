@@ -1,4 +1,5 @@
 use clap::Parser;
+use std::time::Instant;
 use microlotus::{
     field::{field::Field, fermat::FermatPrimeField, fermat_tower::FermatTower},
     sumcheck::{interleaved_zerocheck_fri_multilinear::{BatchedInterleavedZerocheckProver, verify_interleaved_zerocheck_fri_non_interactive_batched_proof}, sumcheck::FoldDirection},
@@ -30,10 +31,6 @@ const RFC_SEED: u64 = 0;
 
 fn main() {
     let args = Args::parse();
-    println!(
-        "batched interleaved zerocheck fri: MLE size: 2^{}, Inverse log rate: {}, num fri queries: {}", 
-        args.n_vars, args.inv_log_rate, args.num_fri_queries
-    );
 
     let mut rng = StdRng::seed_from_u64(0u64);
 
@@ -67,10 +64,10 @@ fn main() {
 
     let encoding_scheme = RandomFoldableCode::new(args.inv_log_rate, RFC_SEED);
 
-    // initialize tracing
+    #[cfg(feature = "profile")]
 	let _guard = tracing_profile::init_tracing().unwrap();
 
-    let _span = tracing::debug_span!("commit").entered();
+    let commit_start = Instant::now();
     let mut prover: BatchedInterleavedZerocheckProver<F, K, MT> = BatchedInterleavedZerocheckProver::new(
         a_lifted, 
         b_lifted, 
@@ -82,11 +79,11 @@ fn main() {
         &encoding_scheme, 
         &mut transcript
     );
-    drop(_span);
+    let commit_time = commit_start.elapsed();
 
-    let _span = tracing::debug_span!("prove").entered();
+    let prove_start = Instant::now();
     prover.prove(&mut transcript).unwrap();
-    drop(_span);
+    let prove_time = prove_start.elapsed();
 
     let mut verifier_transcript = transcript.to_verifier();
 
@@ -94,7 +91,7 @@ fn main() {
     verifier_transcript.save_proof(&args.proof_file).unwrap();
 
     // verify
-    let _span = tracing::debug_span!("verify").entered();
+    let verify_start = Instant::now();
     verify_interleaved_zerocheck_fri_non_interactive_batched_proof(
         &mut verifier_transcript,
         encoding_scheme,
@@ -102,5 +99,11 @@ fn main() {
         DEFAULT_ORACLE_SKIP,
         args.n_vars
     );
-    drop(_span);
+    let verify_time = verify_start.elapsed();
+
+    // print output as a jsonl
+    println!(
+        r#"{{"bench":"interleaved_zerocheck_fri_multilinear","n_vars":{},"inv_log_rate":{},"num_fri_queries":{},"commit":"{:?}","prove":"{:?}","verify":"{:?}"}}"#, 
+        args.n_vars, args.inv_log_rate, args.num_fri_queries, commit_time, prove_time, verify_time,
+    );
 }

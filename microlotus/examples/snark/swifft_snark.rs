@@ -1,4 +1,5 @@
 use clap::Parser;
+use std::time::Instant;
 use microlotus::{
     field::{fermat::FermatPrimeField, fermat_tower::FermatTower, field::Field},
     iopp::{random_foldable_code::RandomFoldableCode, merkle_tree::MerkleTreeKeccak, fri::DEFAULT_ORACLE_SKIP},
@@ -83,27 +84,27 @@ fn prove_and_verify_swifft_fri_binius(args: Args, compiled_circuit: Circuit<F, K
     let witness_lifted = lift_unpacked_mle_coeffs(&compiled_circuit.z);
     let witness_packed = pack_mle(&compiled_circuit.z);
 
-    let _span = tracing::debug_span!("preprocess").entered();
+    let preprocess_start = Instant::now();
     let mut preprocessed_circuit: PreprocessedCircuit<F, K, MT, FRIBinius<F, K, MT>, BatchedFRIBinius<F, K, MT>> = 
         preprocess_circuit_fri_binius::<F, K, MT, FRIBinius<F, K, MT>>(compiled_circuit, params.clone()).unwrap();
-    drop(_span);
+    let preprocess_time = preprocess_start.elapsed();
 
     // Commit to witness
-    let _span = tracing::debug_span!("commit").entered();
+    let commit_start = Instant::now();
     let prover = 
         SpeedySpartanFRIBinius::<F, K, MT, FRIBinius<F, K, MT>, BatchedFRIBinius<F, K, MT>>::commit(
             witness_packed, &mut preprocessed_circuit.transcript, &params);
-    drop(_span);
+    let commit_time = commit_start.elapsed();
 
     // Prove
-    let _span = tracing::debug_span!("proof gen").entered();
+    let prove_start = Instant::now();
     let mut verifier_transcript = 
         SpeedySpartanFRIBinius::<F, K, MT, FRIBinius<F, K, MT>, BatchedFRIBinius<F, K, MT>>::prove(
             preprocessed_circuit.clone(),
             &witness_lifted,
             prover.fri_binius_witness,
         ).unwrap();
-    drop(_span);
+    let prove_time = prove_start.elapsed();
 
     // save proof to file
     verifier_transcript.save_proof(
@@ -111,10 +112,16 @@ fn prove_and_verify_swifft_fri_binius(args: Args, compiled_circuit: Circuit<F, K
     ).unwrap();
 
     // Verify
-    let _span = tracing::debug_span!("verify").entered();
+    let verify_start = Instant::now();
     SpeedySpartanFRIBinius::<F, K, MT, FRIBinius<F, K, MT>, BatchedFRIBinius<F, K, MT>>::verify(
         preprocessed_circuit, &mut verifier_transcript,  &params).unwrap();
-    drop(_span);
+    let verify_time = verify_start.elapsed();
+
+    // print output as a jsonl
+    println!(
+        r#"{{"bench":"swifft_fri_binius","shout_d":{},"inv_log_rate":{},"num_fri_queries":{},"pcs_batching_strategy":"{}","preprocess":"{:?}","commit":"{:?}","prove":"{:?}","verify":"{:?}"}}"#, 
+        args.shout_d, args.inv_log_rate, args.num_fri_queries, args.pcs_batching_strategy, preprocess_time, commit_time, prove_time, verify_time,
+    );
 }
 
 /// proves using basefold pcs in snark backend
@@ -137,22 +144,23 @@ fn prove_and_verify_swifft_basefold(args: Args, compiled_circuit: Circuit<F, K>)
     let lifted_witness: Vec<K> = lift_unpacked_mle_coeffs(&compiled_circuit.z);
 
     // Preprocess/commit to circuit
+    let preprocess_start = Instant::now();
     let mut preprocessed_circuit: PreprocessedCircuit<F, K, MT, Basefold<K, MT>, BatchedBasefold<K, MT>> = 
         preprocess_circuit_basefold::<F, K, MT, Basefold<K, MT>>(compiled_circuit, params.clone()).unwrap();
-
+    let preprocess_time = preprocess_start.elapsed();
 
     // Commit to witness
-    let _span = tracing::debug_span!("commit").entered();
+    let commit_start = Instant::now();
     let prover = SpeedySpartanBasefold::<F, K, MT, Basefold<K, MT>, BatchedBasefold<K, MT>>::commit(
         lifted_witness.clone(), &mut preprocessed_circuit.transcript, &params);
-    drop(_span);
+    let commit_time = commit_start.elapsed();
 
     // Prove
-    let _span = tracing::debug_span!("prove").entered();
+    let prove_start = Instant::now();
     let mut verifier_transcript = 
         SpeedySpartanBasefold::<F, K, MT, Basefold<K, MT>, BatchedBasefold<K, MT>>::prove(
             preprocessed_circuit.clone(), &lifted_witness, prover.basefold_witness).unwrap();
-    drop(_span);
+    let prove_time = prove_start.elapsed();
 
     // save proof to file
     verifier_transcript.save_proof(
@@ -160,27 +168,31 @@ fn prove_and_verify_swifft_basefold(args: Args, compiled_circuit: Circuit<F, K>)
     ).unwrap();
 
     // Verify
-    let _span = tracing::debug_span!("verify").entered();
+    let verify_start = Instant::now();
     SpeedySpartanBasefold::<F, K, MT, Basefold<K, MT>, BatchedBasefold<K, MT>>::verify(
         preprocessed_circuit, &mut verifier_transcript, &params).unwrap();
-    drop(_span);
+    let verify_time = verify_start.elapsed();
+
+    // print output as a jsonl
+    println!(
+        r#"{{"bench":"swifft_basefold","shout_d":{},"inv_log_rate":{},"num_fri_queries":{},"pcs_batching_strategy":"{}","preprocess":"{:?}","commit":"{:?}","prove":"{:?}","verify":"{:?}"}}"#, 
+        args.shout_d, args.inv_log_rate, args.num_fri_queries, args.pcs_batching_strategy, preprocess_time, commit_time, prove_time, verify_time,
+    );
 }
 
 fn main() {
     let args = Args::parse();
 
+    // init a tracing profile guard if rust flag parallel is enabled
+    #[cfg(feature = "profile")]
     let _guard = tracing_profile::init_tracing().unwrap();
 
     // swifft msg, output, and parameters to prove
-    let _span = tracing::debug_span!("setup and compute swifft digest").entered();
+    let setup_start = Instant::now();
     let (message, fixed_multipliers, expected_output) = setup_swifft();
-    drop(_span);
-
-    // compile circuit to prove. Arithmetization is over Z_257
-    let _span = tracing::debug_span!("compile circuit").entered();
     let mut swifft_gadget = SWIFFT::new(message, expected_output, fixed_multipliers, N, M, OMEGA_N, OMEGA_2N);
     let compiled_circuit: Circuit<F, K> = swifft_gadget.compile();
-    drop(_span);
+    let setup_time = setup_start.elapsed();
 
     match args.pcs.as_str() {
         "fri_binius" => prove_and_verify_swifft_fri_binius(args, compiled_circuit),

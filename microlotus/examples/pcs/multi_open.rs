@@ -1,5 +1,6 @@
 use clap::Parser;
 use rand::{SeedableRng, rngs::StdRng};
+use std::time::Instant;
 use microlotus::{
     field::{extension_field::ExtensionField, fermat::FermatPrimeField, fermat_tower::FermatTower, field::Field},    
     pcs::{
@@ -75,34 +76,35 @@ fn run_multi_open_basefold_non_interactive(
     let mut batched_pcs = BatchedBasefold::<K, MT>::new(
         log_n, inv_log_rate, num_fri_queries, DEFAULT_ORACLE_SKIP, encoding_scheme);
 
+    // init a tracing profile guard if rust flag parallel is enabled
+    #[cfg(feature = "profile")]
     let _guard = tracing_profile::init_tracing().unwrap();
 
     // commit to each polynomial using batched fri
-    let _span = tracing::debug_span!("commit").entered();
+    let commit_start = Instant::now();
     batched_pcs.commit(&polynomials, &mut transcript).unwrap();
-    drop(_span);
+    let commit_time = commit_start.elapsed();
 
     // setup multi open prover
-    let _span = tracing::debug_span!("setup multi open prover").entered();
+    let setup_start = Instant::now();
     let hyperplonk_multi_open = HyperPlonkMultiOpenBasefold::<F, K, MT, BatchedBasefold<K, MT>>::new(
         &polynomials, &eval_points, &eval_claims, fold_direction, &mut transcript,
     );
-    drop(_span);
+    let setup_time = setup_start.elapsed();
 
     // prove multi open sumcheck
-    let _span = tracing::debug_span!("prove multi open sumcheck").entered();
+    let prove_sumcheck_start = Instant::now();
     let (_, multi_open_challenges) = hyperplonk_multi_open.prove_sumcheck(&mut transcript).unwrap();
-    drop(_span);
+    let prove_sumcheck_time = prove_sumcheck_start.elapsed();
 
     // prove sumcheck eval reduction
-    let _span = tracing::debug_span!("prove sumcheck eval reduction").entered();
+    let prove_reduction_start = Instant::now();
     HyperPlonkMultiOpenBasefold::prove_sumcheck_reduction_openings(
         multi_open_challenges, polynomials, batched_pcs, &mut transcript,
     ).unwrap();
-    drop(_span);
+    let prove_reduction_time = prove_reduction_start.elapsed();
 
-
-    let _span = tracing::debug_span!("verify").entered();
+    let verify_start = Instant::now();
     let mut verifier_transcript = transcript.to_verifier();
 
     // read batched basefold aggregated commitments
@@ -123,7 +125,14 @@ fn run_multi_open_basefold_non_interactive(
         &encoding_scheme, 
         &mut verifier_transcript,
     ).unwrap();
-    drop(_span);
+    let verify_time = verify_start.elapsed();
+
+    // print output as a jsonl
+    let log_n_mles = n_mles.ilog2() as usize;
+    println!(
+        r#"{{"bench":"multi_open_basefold","log_n":{},"log_n_mles":{},"inv_log_rate":{},"num_fri_queries":{},"commit":"{:?}","setup":"{:?}","prove_sumcheck":"{:?}","prove_reduction":"{:?}","verify":"{:?}"}}"#, 
+        log_n, log_n_mles, inv_log_rate, num_fri_queries, commit_time, setup_time, prove_sumcheck_time, prove_reduction_time, verify_time,
+    );
 }
 
 fn run_multi_open_fri_binius_non_interactive(
@@ -157,24 +166,33 @@ fn run_multi_open_fri_binius_non_interactive(
         log_n, inv_log_rate, num_fri_queries, DEFAULT_ORACLE_SKIP, encoding_scheme);
 
     // commit to each polynomial using batched fri
+    let commit_start = Instant::now();
     batched_pcs.commit(&packed_polynomials, &mut transcript).unwrap();
+    let commit_time = commit_start.elapsed();
 
     // setup multi open prover
+    let setup_start = Instant::now();
     let hyperplonk_multi_open = HyperPlonkMultiOpenFRIBinius::<F, K, MT, BatchedFRIBinius<F, K, MT>>::new(
         &lifted_polynomials, &lifted_eval_points, &lifted_eval_claims, fold_direction, &mut transcript,
     );
+    let setup_time = setup_start.elapsed();
 
     // prove multi open sumcheck
+    let prove_sumcheck_start = Instant::now();
     let (_, multi_open_challenges) = hyperplonk_multi_open.prove_sumcheck(&mut transcript).unwrap();
+    let prove_sumcheck_time = prove_sumcheck_start.elapsed();
 
     // prove sumcheck eval reduction
+    let prove_reduction_start = Instant::now();
     HyperPlonkMultiOpenFRIBinius::prove_sumcheck_reduction_openings(
         multi_open_challenges,
         packed_polynomials,
         batched_pcs,
         &mut transcript,
     ).unwrap();
+    let prove_reduction_time = prove_reduction_start.elapsed();
 
+    let verify_start = Instant::now();
     let mut verifier_transcript = transcript.to_verifier();
 
     // read batched fri binius aggregated commitments
@@ -195,6 +213,14 @@ fn run_multi_open_fri_binius_non_interactive(
         &encoding_scheme, 
         &mut verifier_transcript,
     ).unwrap();
+    let verify_time = verify_start.elapsed();
+
+    // print output as a jsonl
+    let log_n_mles = n_mles.ilog2() as usize;
+    println!(
+        r#"{{"bench":"multi_open_fri_binius","log_n":{},"log_n_mles":{},"inv_log_rate":{},"num_fri_queries":{},"commit":"{:?}","setup":"{:?}","prove_sumcheck":"{:?}","prove_reduction":"{:?}","verify":"{:?}"}}"#, 
+        log_n, log_n_mles, inv_log_rate, num_fri_queries, commit_time, setup_time, prove_sumcheck_time, prove_reduction_time, verify_time,
+    );
 }
 
 fn main() {
