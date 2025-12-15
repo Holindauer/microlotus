@@ -1,6 +1,6 @@
 #!/bin/bash
 
-iLOWER_LOG_N=8
+LOWER_LOG_N=8
 UPPER_LOG_N=28
 
 # compile single threaded examples w/ native architecture optimizations
