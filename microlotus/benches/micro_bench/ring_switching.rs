@@ -120,12 +120,12 @@ fn bench_rs_eq_eval_succinct_vs_mle_eval(c: &mut Criterion) {
 }
 
 fn ring_switching_bench(c: &mut Criterion) {
-    // bench_pack_mle(c);
-    // bench_unpack_mle(c);
-    // bench_lift_unpacked_mle_coeffs(c);
-    // bench_unlift_mle_coeffs(c);
-    // bench_lift_subfield_matrix_elements(c);
-    // bench_build_ring_switch_eq_indicator(c);
+    bench_pack_mle(c);
+    bench_unpack_mle(c);
+    bench_lift_unpacked_mle_coeffs(c);
+    bench_unlift_mle_coeffs(c);
+    bench_lift_subfield_matrix_elements(c);
+    bench_build_ring_switch_eq_indicator(c);
     bench_rs_eq_eval_succinct_vs_mle_eval(c);
 }
 
