@@ -1,7 +1,7 @@
 use criterion::{criterion_group, criterion_main, Criterion};
 use microlotus::{
     field::{fermat::FermatPrimeField, fermat_tower::FermatTower, field::Field, extension_field::ExtensionField},
-    pcs::ring_switching::*,
+    pcs::ring_switching::*, core::utils::{tensor_expand_in_place, tensor_expand, inner_product},
 };
 use rand::{SeedableRng, rngs::StdRng};
 
@@ -75,62 +75,58 @@ fn bench_lift_subfield_matrix_elements(c: &mut Criterion) {
     }
 }
 
-fn bench_ring_switch_eq_indicator(c: &mut Criterion) {
+fn bench_build_ring_switch_eq_indicator(c: &mut Criterion) {
     let mut rng = StdRng::seed_from_u64(0);
 
     for &z_size in &[4, 6, 8, 10] {
         let z_values: Vec<K> = (0..z_size).map(|_| K::random(&mut rng)).collect();
         let batching_scalars: Vec<K> = (0..(1 << K::LOG_DEGREE)).map(|_| K::random(&mut rng)).collect();
         
-        c.bench_function(&format!("ring_switch_eq_indicator_z_size{}", z_size), |bench| {
+        c.bench_function(&format!("build_ring_switch_eq_indicator_z_size{}", z_size), |bench| {
             bench.iter(|| ring_switch_eq_indicator::<F, K>(&z_values, &batching_scalars))
         });
     }
 }
 
-fn bench_ring_switch_eq_eval_methods(c: &mut Criterion) {
+fn bench_rs_eq_eval_succinct_vs_mle_eval(c: &mut Criterion) {
     let mut rng = StdRng::seed_from_u64(0);
 
-    for &z_size in &[4, 6, 8, 10, 12] {
-        let eval_point_upper: Vec<K> = (0..z_size).map(|_| K::random(&mut rng)).collect();
-        let batching_scalars: Vec<K> = (0..K::LOG_DEGREE).map(|_| K::random(&mut rng)).collect();
-        let challenges: Vec<K> = (0..z_size).map(|_| K::random(&mut rng)).collect();
-        
-        c.bench_function(&format!("ring_switch_eq_eval_manual_fold_z_size{}", z_size), |bench| {
+    let kappa = K::LOG_DEGREE;
+    
+    for &ell_prime in &[4, 6, 8, 10, 12, 14, 16] {
+
+        let z_vals: Vec<K> = (0..ell_prime).map(|_| K::random(&mut rng)).collect();
+        let eval_point: Vec<K> = (0..ell_prime).map(|_| K::random(&mut rng)).collect();
+        let batching_scalars: Vec<K> = (0..kappa).map(|_| K::random(&mut rng)).collect();
+
+        // Benchmark tensor expansion version
+        c.bench_function(&format!("ring_switch_eq_eval_tensor_ell_prime_{}", ell_prime), |bench| {
             bench.iter(|| {
-                let rs_eq_mle = ring_switch_eq_indicator::<F, K>(&eval_point_upper, &batching_scalars);
-                let mut folded = rs_eq_mle;
-                for r in &challenges {
-                    let half = folded.len() / 2;
-                    folded = (0..half)
-                        .map(|i| folded[i] + (folded[i + half] - folded[i]) * *r)
-                        .collect::<Vec<K>>();
-                }
-                assert_eq!(folded.len(), 1);
-                folded[0]
+                let rs_eq_mle = ring_switch_eq_indicator::<F, K>(&z_vals, &batching_scalars);
+                let eq_eval_point = tensor_expand(&eval_point);
+                inner_product(&rs_eq_mle, &eq_eval_point)
             })
         });
         
-        let mut challenges_rev = challenges.clone();
-        challenges_rev.reverse();
-        c.bench_function(&format!("ring_switch_eq_eval_succinct_z_size{}", z_size), |bench| {
+        // Benchmark succinct tensor algebra version
+        c.bench_function(&format!("rs_eq_eval_succinct_ell_prime_{}", ell_prime), |bench| {
             bench.iter(|| {
-                let mut challenges_rev = challenges.clone();
-                challenges_rev.reverse();
-                ring_switch_eq_eval::<F, K>(&eval_point_upper, &batching_scalars, &challenges_rev)
+                let mut eq_batching_scalars = vec![K::ZERO; 1 << K::LOG_DEGREE];
+                tensor_expand_in_place(&batching_scalars, &mut eq_batching_scalars);
+                ring_switch_eq_eval::<F, K>(&z_vals, &eq_batching_scalars, &eval_point)
             })
         });
     }
 }
 
 fn ring_switching_bench(c: &mut Criterion) {
-    bench_pack_mle(c);
-    bench_unpack_mle(c);
-    bench_lift_unpacked_mle_coeffs(c);
-    bench_unlift_mle_coeffs(c);
-    bench_lift_subfield_matrix_elements(c);
-    bench_ring_switch_eq_indicator(c);
-    bench_ring_switch_eq_eval_methods(c);
+    // bench_pack_mle(c);
+    // bench_unpack_mle(c);
+    // bench_lift_unpacked_mle_coeffs(c);
+    // bench_unlift_mle_coeffs(c);
+    // bench_lift_subfield_matrix_elements(c);
+    // bench_build_ring_switch_eq_indicator(c);
+    bench_rs_eq_eval_succinct_vs_mle_eval(c);
 }
 
 criterion_group!(benches, ring_switching_bench);

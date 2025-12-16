@@ -1,6 +1,6 @@
 use crate::{
     field::{extension_field::ExtensionField, field::Field}, core::{transcript::{ProverTranscript, VerifierTranscript}, 
-    utils::{inner_product, tensor_expand, Error}}, profile,
+    utils::{inner_product, tensor_expand, tensor_expand_in_place, Error}}, profile,
     iopp::{random_foldable_code::RandomFoldableCode, merkle_tree::{MerkleTree, KeccakDigest}},
     pcs::{tensor_algebra::TensorAlgebra, ring_switching::{ring_switch_eq_indicator, ring_switch_eq_eval, unpack_mle}, 
         pcs::PCSProver, basefold::{verify_basefold_non_interactive_proof, check_fri_sumcheck_consistency, Basefold}
@@ -276,7 +276,10 @@ where
 
     let mut challenges_rev = challenges.to_vec();
     challenges_rev.reverse();
-    let eq_at_r = ring_switch_eq_eval(&eval_point_upper, &batching_scalars, &challenges_rev);
+
+    let mut eq_batching_scalars = vec![K::ZERO; 1 << K::LOG_DEGREE];
+    tensor_expand_in_place(&batching_scalars, &mut eq_batching_scalars);
+    let eq_at_r = ring_switch_eq_eval(&eval_point_upper, &eq_batching_scalars, &challenges_rev);
 
     // verify fri sumcheck consistency
     check_fri_sumcheck_consistency(fri_final_oracle, sumcheck_final_claim, eq_at_r);

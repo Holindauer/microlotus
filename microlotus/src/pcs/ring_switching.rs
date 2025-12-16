@@ -4,7 +4,7 @@ use rayon::prelude::*;
 
 use crate::{
     field::{extension_field::ExtensionField, field::Field},
-    core::utils::{tensor_expand, tensor_expand_in_place},
+    core::utils::tensor_expand, pcs::tensor_algebra::TensorAlgebra,
     profile,
 };
 
@@ -49,46 +49,34 @@ where
     }
 }
 
-pub fn ring_switch_eq_eval_tensors<F, K>(z_tensor: &[K], batching_scalars_tensor: &[K], eq_eval_tensor: &[K]) -> K
+/// evaluates the ring switched eq ind at a point in log time over tensor algebra arithmetic
+/// each additional coord adds a constant time update to a single tensor algebra element
+/// See remark 3.4 of https://eprint.iacr.org/2024/504.pdf
+pub fn ring_switch_eq_eval<F, K>(z_vals: &[K], eq_batching_scalars: &[K], eval_point: &[K]) -> K
 where
     F: Field,
-    K: Field + ExtensionField<F>,
+    K: ExtensionField<F> + Copy,
 {
-    profile!("ring_switch_eq_eval_tensors");
+    profile!("rs_eq_eval");
+    
+    debug_assert_eq!(z_vals.len(), eval_point.len());
+    debug_assert_eq!(eq_batching_scalars.len(), 1 << K::LOG_DEGREE);
 
-    debug_assert_eq!(z_tensor.len(), eq_eval_tensor.len());
+    // tensor algebra element accumulator (all ones in the vertical subring)
+    let mut acc_tensor_alg = TensorAlgebra::<F>::from_vertical::<K>(K::ONE, 1 << K::LOG_DEGREE);
+    let two_subfield = F::ONE + F::ONE;
 
-    let mut acc = K::ZERO;
+    for (&v_i, &h_i) in z_vals.iter().zip(eval_point.iter()) {
 
-    for (&z_val, &eq_eval_w) in z_tensor.iter().zip(eq_eval_tensor.iter()) {
-        let mut rs_eq_mle_vertex = K::ZERO;
-        for (lambda_u, small_field_elm) in batching_scalars_tensor.iter().zip(K::basis_decompose(z_val)) {
-            rs_eq_mle_vertex += *lambda_u * K::lift(small_field_elm);
-        }
+        let h  = acc_tensor_alg.scale_vertical::<K>(&h_i);
+        let v  = acc_tensor_alg.scale_horizontal::<K>(&v_i);
+        let hv = h.scale_horizontal::<K>(&v_i);
 
-        acc += rs_eq_mle_vertex * eq_eval_w;
+        acc_tensor_alg = acc_tensor_alg.sub(&v).sub(&h).add(&hv.scale_scalar(two_subfield));
     }
 
-    acc
+    acc_tensor_alg.fold_vertical::<K>(eq_batching_scalars)
 }
-
-/// evaluates the ring switched eq ind at a point 
-pub fn ring_switch_eq_eval<F, K>(z: &[K],batching_scalars: &[K],eval_point: &[K]) -> K
-where
-    F: Field,
-    K: Field + ExtensionField<F>,
-{
-    let mut z_tensor = vec![K::ONE; 1 << z.len()];
-    let mut bs_tensor = vec![K::ONE; 1 << batching_scalars.len()];
-    let mut eval_tensor = vec![K::ONE; 1 << eval_point.len()];
-
-    tensor_expand_in_place(z, &mut z_tensor);
-    tensor_expand_in_place(batching_scalars, &mut bs_tensor);
-    tensor_expand_in_place(eval_point, &mut eval_tensor);
-
-    ring_switch_eq_eval_tensors::<F, K>(&z_tensor, &bs_tensor, &eval_tensor)
-}
-
 
 /// decomposes a packed multilinear extension into the concatenation of its subfield basis decompositions
 pub fn unpack_mle<F, K>(packed_mle: &[K]) -> Vec<F>
@@ -172,9 +160,7 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{
-        field::{fermat::FermatPrimeField, fermat_tower::FermatTower}, core::utils::inner_product, 
-    };
+    use crate::{field::{fermat::FermatPrimeField, fermat_tower::FermatTower}, core::utils::inner_product, core::utils::tensor_expand_in_place};
     use rand::{SeedableRng, rngs::StdRng};
 
     type F = FermatPrimeField;
@@ -202,7 +188,9 @@ mod tests {
         let rs_eq_mle_off_cube = inner_product(&rs_eq_mle, &eq_eval_point_off_cube);
 
         // compute rs eq using succint eval
-        let rs_eval = ring_switch_eq_eval(&r, &batching_scalars, &eval_point_off_cube);
+        let mut eq_batching_scalars = vec![K::ZERO; 1 << K::LOG_DEGREE];
+        tensor_expand_in_place(&batching_scalars, &mut eq_batching_scalars);
+        let rs_eval = ring_switch_eq_eval(&r, &eq_batching_scalars, &eval_point_off_cube);
 
         assert_eq!(rs_eq_mle_off_cube, rs_eval);
     }
