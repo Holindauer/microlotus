@@ -1,4 +1,4 @@
-use criterion::{criterion_group, criterion_main, Criterion, BatchSize, black_box};
+use criterion::{criterion_group, criterion_main, Criterion, BatchSize, black_box, SamplingMode};
 use rand::{SeedableRng, rngs::StdRng};
 use microlotus::{
     field::{fermat::FermatPrimeField, fermat_tower::FermatTower, field::Field, univariate_extension::UnivariateExtension},    
@@ -9,7 +9,7 @@ use microlotus::{
 type FT = FermatTower<FermatPrimeField>;
 type UE = UnivariateExtension<FT>;
 
-const LOG_NS: [usize; 5] = [8, 12, 16, 20, 24];
+const LOG_NS: [usize; 8] = [8, 10, 12, 14, 16, 18, 20, 22];
 
 fn bench_bivariate_mlecheck_log_n<F: Field>(c: &mut Criterion, log_n: usize, fold_direction: FoldDirection, field_name: &str) {
     let mut rng = StdRng::seed_from_u64(0);
@@ -27,6 +27,8 @@ fn bench_bivariate_mlecheck_log_n<F: Field>(c: &mut Criterion, log_n: usize, fol
         format!("bivariate_mlecheck_{}_{:?}_2^{}", 
         field_name, fold_direction, log_n)
     );
+    group.sample_size(10);
+    group.sampling_mode(SamplingMode::Flat);
 
     group.bench_function("prove", |b| {
         b.iter_batched(

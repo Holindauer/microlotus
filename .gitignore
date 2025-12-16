@@ -4,4 +4,3 @@
 .last_perfetto_trace_path
 Cargo.lock
 target/
-*.jsonl

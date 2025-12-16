@@ -1,5 +1,6 @@
 use clap::Parser;
 use rand::{SeedableRng, rngs::StdRng};
+use std::time::Instant;
 use microlotus::{
     field::{extension_field::ExtensionField, fermat::FermatPrimeField, fermat_tower::FermatTower, field::Field},    
     pcs::{fri_binius::{FRIBinius, verify_fri_binius_non_interactive}, ring_switching::{unpack_mle, lift_unpacked_mle_coeffs}, pcs::PCSProver},
@@ -27,10 +28,6 @@ type MT = MerkleTreeKeccak;
 const RFC_SEED: u64 = 0;
 fn main() {
     let args = Args::parse();
-    println!(
-        "ring switched pcs: MLE size: 2^{}, Inverse log rate: {}, num fri queries: {}", 
-        args.log_n, args.inv_log_rate, args.num_fri_queries
-    );
     
     let seed = 0u64;
     let mut rng = StdRng::seed_from_u64(seed);
@@ -59,6 +56,8 @@ fn main() {
     let encoding_scheme: RandomFoldableCode<K> =
         RandomFoldableCode::new(args.inv_log_rate, RFC_SEED);
 
+    // init a tracing profile guard if rust flag parallel is enabled
+    #[cfg(feature = "profile")]
 	let _guard = tracing_profile::init_tracing().unwrap();
 
     let mut pcs = FRIBinius::<F, K, MT>::new( // TODO: should this be outside of the commit span?
@@ -71,14 +70,14 @@ fn main() {
     let mut transcript: ProverTranscript<K> = ProverTranscript::new(seed);
 
     // Commit
-    let _span = tracing::debug_span!("commit").entered();
+    let commit_start = Instant::now();
     pcs.commit(&packed_mle, &encoding_scheme, &mut transcript).unwrap();
-    drop(_span);
+    let commit_time = commit_start.elapsed();
 
     // prove
-    let _span = tracing::debug_span!("prove").entered();
+    let prove_start = Instant::now();
     pcs.prove(&mut transcript).unwrap();
-    drop(_span);
+    let prove_time = prove_start.elapsed();
 
     let mut verifier_transcript = transcript.to_verifier();
 
@@ -86,7 +85,8 @@ fn main() {
     verifier_transcript.save_proof(&args.proof_file).unwrap();
 
     // verify
-    let _span = tracing::debug_span!("verify").entered();
+    let verify_start = Instant::now();
+    
     let packed_mle_commit = 
         FRIBinius::<F, K, MT>::read_commitment(&mut verifier_transcript).unwrap();
     
@@ -98,5 +98,11 @@ fn main() {
         args.num_fri_queries,
     ).unwrap();
 
-    drop(_span);
+    let verify_time = verify_start.elapsed();
+
+    // print output as a jsonl
+    println!(
+        r#"{{"bench":"fri_binius","log_n":{},"inv_log_rate":{},"num_fri_queries":{},"commit":"{:?}","prove":"{:?}","verify":"{:?}"}}"#, 
+        args.log_n, args.inv_log_rate, args.num_fri_queries, commit_time, prove_time, verify_time,
+    );
 }

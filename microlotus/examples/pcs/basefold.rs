@@ -1,5 +1,6 @@
 use clap::Parser;
 use rand::{SeedableRng, rngs::StdRng};
+use std::time::Instant;
 use microlotus::{
     field::{fermat::FermatPrimeField, fermat_tower::FermatTower, field::Field}, 
     pcs::{basefold::{Basefold, verify_basefold_non_interactive_proof, check_fri_sumcheck_consistency}, pcs::PCSProver},
@@ -28,10 +29,6 @@ const RFC_SEED: u64 = 0;
 
 fn main() {
     let args = Args::parse();
-    println!(
-        "basefold: MLE size: 2^{}, Inverse log rate: {}, num fri queries: {}", 
-        args.log_n, args.inv_log_rate, args.num_fri_queries
-    );
 
     let mut rng = StdRng::seed_from_u64(0u64);
 
@@ -50,6 +47,8 @@ fn main() {
     let encoding_scheme: RandomFoldableCode<L> =
         RandomFoldableCode::new(args.inv_log_rate, RFC_SEED);
 
+    // init a tracing profile guard if rust flag parallel is enabled
+    #[cfg(feature = "profile")]
 	let _guard = tracing_profile::init_tracing().unwrap();
 
     let mut transcript: ProverTranscript<L> = ProverTranscript::new(0u64);
@@ -58,16 +57,16 @@ fn main() {
         args.log_n, args.inv_log_rate, args.num_fri_queries, DEFAULT_ORACLE_SKIP);
 
     // commit
-    let _span = tracing::debug_span!("commit").entered();
+    let commit_start = Instant::now();
     basefold_prover.commit(&mle, &encoding_scheme, &mut transcript).unwrap();
-    drop(_span);
+    let commit_time = commit_start.elapsed();
 
     basefold_prover.setup_sumcheck(eval_claim, mle, eval_point_tensor);
     
     // prove
-    let _span = tracing::debug_span!("prove").entered();
+    let prove_start = Instant::now();
     basefold_prover.prove(&mut transcript).unwrap();
-    drop(_span);
+    let prove_time = prove_start.elapsed();
 
     let mut verifier_transcript = transcript.to_verifier();
     
@@ -75,7 +74,7 @@ fn main() {
     verifier_transcript.save_proof(&args.proof_file).unwrap();
 
     // verify basefold
-    let _span = tracing::debug_span!("verify").entered();
+    let verify_start = Instant::now();
 
     let commitment = Basefold::<L, MerkleTreeKeccak>::read_commitment(&mut verifier_transcript).unwrap();
     let (fri_final_oracle, sumcheck_final_claim, basefold_challenges) = 
@@ -97,5 +96,11 @@ fn main() {
     let eq_at_r = eq_r_eval(&eval_point, &rev_basefold_challenges);
     check_fri_sumcheck_consistency(fri_final_oracle, sumcheck_final_claim, eq_at_r);
     
-    drop(_span);
+   let verify_time = verify_start.elapsed();
+
+   // print output as a jsonl
+    println!(
+        r#"{{"bench":"basefold","log_n":{},"inv_log_rate":{},"num_fri_queries":{},"commit":"{:?}","prove":"{:?}","verify":"{:?}"}}"#, 
+        args.log_n, args.inv_log_rate, args.num_fri_queries, commit_time, prove_time, verify_time,
+    );
 }

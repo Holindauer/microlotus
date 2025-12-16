@@ -1,4 +1,4 @@
-use criterion::{criterion_group, criterion_main, Criterion, BatchSize, black_box};
+use criterion::{criterion_group, criterion_main, Criterion, BatchSize, black_box, SamplingMode};
 use rand::{SeedableRng, rngs::StdRng};
 use microlotus::{
     field::{fermat::FermatPrimeField, field::Field, extension_field::ExtensionField, univariate_extension::UnivariateExtension},    
@@ -10,7 +10,7 @@ use microlotus::{
 type F = FermatPrimeField;
 type K = UnivariateExtension<F>;
 
-const LOG_NS: [usize; 5] = [8, 12, 16, 20, 24];
+const LOG_NS: [usize; 8] = [8, 10, 12, 14, 16, 18, 20, 22];
 
 fn bench_packed_sumcheck_log_n(c: &mut Criterion, unpacked_log_n: usize, fold_direction: FoldDirection) {
     let mut rng = StdRng::seed_from_u64(0);
@@ -25,6 +25,8 @@ fn bench_packed_sumcheck_log_n(c: &mut Criterion, unpacked_log_n: usize, fold_di
 
     let mut group = c.benchmark_group(
         format!("packed_sumcheck_{:?}_2^{}", fold_direction, unpacked_log_n));
+    group.sample_size(10);
+    group.sampling_mode(SamplingMode::Flat);
 
     group.bench_function("compute_sum_claim", |b| {
         b.iter_batched(

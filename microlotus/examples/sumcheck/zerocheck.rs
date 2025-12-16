@@ -1,6 +1,7 @@
 
 use clap::Parser;
 use rand::{rngs::StdRng, SeedableRng};
+use std::time::Instant;
 use microlotus::{
     field::{field::Field, fermat::FermatPrimeField, fermat_tower::FermatTower},
     sumcheck::{zerocheck::{ZerocheckProver, verify_zerocheck_non_interactive_proof}, sumcheck::FoldDirection},
@@ -30,7 +31,6 @@ const RFC_SEED: u64 = 0;
 fn main() {
     let mut rng = StdRng::seed_from_u64(0u64);
     let args = Args::parse();
-    println!("zerocheck w/ {:?}", args);
 
     // a * b - c = 0
     let a = random_mle::<F>(&mut rng, args.n_vars);
@@ -60,7 +60,8 @@ fn main() {
     let mut transcript = ProverTranscript::<K>::new(0u64);
     let encoding_scheme = RandomFoldableCode::new(args.inv_log_rate, RFC_SEED);
 
-    // initialize tracing
+    // init a tracing profile guard if rust flag parallel is enabled
+    #[cfg(feature = "profile")]
     let _guard = tracing_profile::init_tracing().unwrap();
 
     // Create zerocheck prover
@@ -77,14 +78,14 @@ fn main() {
     let mut basefold_b_prover = Basefold::<K, MT>::new(args.n_vars, args.inv_log_rate, args.num_fri_queries, DEFAULT_ORACLE_SKIP);
     let mut basefold_c_prover = Basefold::<K, MT>::new(args.n_vars, args.inv_log_rate, args.num_fri_queries, DEFAULT_ORACLE_SKIP);
 
-    let _span = tracing::debug_span!("commit").entered();
+    let commit_start = Instant::now();
     basefold_a_prover.commit(&a_lifted, &encoding_scheme, &mut transcript).unwrap();    
     basefold_b_prover.commit(&b_lifted, &encoding_scheme, &mut transcript).unwrap();    
     basefold_c_prover.commit(&c_lifted, &encoding_scheme, &mut transcript).unwrap();
-    drop(_span);
+    let commit_time = commit_start.elapsed();
     
     // Prove non-interactive zerocheck
-    let _span = tracing::debug_span!("prove").entered();
+    let prove_start = Instant::now();
 
     // prove the zerocheck protocol, reducing to eval claims a(r), b(r), c(r)
     let (final_msg, mut fold_challenges) = 
@@ -103,7 +104,7 @@ fn main() {
     basefold_b_prover.prove(&mut transcript).unwrap();
     basefold_c_prover.prove(&mut transcript).unwrap();
 
-    drop(_span);
+    let prove_time = prove_start.elapsed();
 
     let mut verifier_transcript = transcript.to_verifier();
 
@@ -113,7 +114,7 @@ fn main() {
     ).unwrap();
 
     // verify zerocheck
-    let _span = tracing::debug_span!("verify").entered();
+    let verify_start = Instant::now();
 
     // read commitments to a,b,c
     let a_commit = Basefold::<K, MT>::read_commitment(&mut verifier_transcript).unwrap();
@@ -182,5 +183,11 @@ fn main() {
         eq_r_eval(&verified_zerocheck_fold_challenges, &basefold_challenges_c)
     );
 
-    drop(_span);
+    let verify_time = verify_start.elapsed();
+
+    // print output as a jsonl
+    println!(
+        r#"{{"bench":"zerocheck","n_vars":{},"inv_log_rate":{},"num_fri_queries":{},"commit":"{:?}","prove":"{:?}","verify":"{:?}"}}"#, 
+        args.n_vars, args.inv_log_rate, args.num_fri_queries, commit_time, prove_time, verify_time,
+    );
 }
