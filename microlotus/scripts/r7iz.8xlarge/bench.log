@@ -234,3 +234,6 @@ zerocheck w/ basefold
 {"bench":"zerocheck","n_vars":22,"inv_log_rate":1,"num_fri_queries":10,"commit":"120.125604147s","prove":"101.178657939s","verify":"19.131268ms"}
 {"bench":"zerocheck","n_vars":23,"inv_log_rate":1,"num_fri_queries":10,"commit":"250.63816042s","prove":"202.272484508s","verify":"20.845098ms"}
 {"bench":"zerocheck","n_vars":24,"inv_log_rate":1,"num_fri_queries":10,"commit":"525.139335304s","prove":"404.128165234s","verify":"22.414796ms"}
+{"bench":"zerocheck","n_vars":25,"inv_log_rate":1,"num_fri_queries":10,"commit":"1113.960904038s","prove":"814.37536932s","verify":"24.732032ms"}
+{"bench":"zerocheck","n_vars":26,"inv_log_rate":1,"num_fri_queries":10,"commit":"2306.809253983s","prove":"1614.393201662s","verify":"26.157262ms"}
+{"bench":"zerocheck","n_vars":27,"inv_log_rate":1,"num_fri_queries":10,"commit":"4784.477172478s","prove":"3240.63626185s","verify":"27.900674ms"}
