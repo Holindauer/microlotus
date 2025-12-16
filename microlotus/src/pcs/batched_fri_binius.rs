@@ -4,7 +4,7 @@ use rayon::prelude::*;
 
 use crate::{
     field::{extension_field::ExtensionField, field::Field},
-    core::{transcript::{ProverTranscript, VerifierTranscript}, utils::{inner_product, tensor_expand, Error}},
+    core::{transcript::{ProverTranscript, VerifierTranscript}, utils::{inner_product, tensor_expand, tensor_expand_in_place, Error}},
     iopp::{random_foldable_code::RandomFoldableCode, merkle_tree::{MerkleTree, KeccakDigest}},
     pcs::{
         tensor_algebra::TensorAlgebra, 
@@ -274,7 +274,10 @@ where
     // using the batching scalars and the evaluation point upper part
     let mut basefold_challenges_rev = basefold_challenges.to_vec();
     basefold_challenges_rev.reverse();
-    let eq_at_r = ring_switch_eq_eval(&eval_point_upper, &batching_scalars, &basefold_challenges_rev);
+
+    let mut eq_batching_scalars = vec![K::ZERO; 1 << K::LOG_DEGREE];
+    tensor_expand_in_place(&batching_scalars, &mut eq_batching_scalars);
+    let eq_at_r = ring_switch_eq_eval(&eval_point_upper, &eq_batching_scalars, &basefold_challenges_rev);
 
     // verify fri sumcheck consistency
     check_fri_sumcheck_consistency(fri_final_oracle, sumcheck_final_claim, eq_at_r);
@@ -346,16 +349,13 @@ mod tests {
         // verify
         let mut verifier_transcript = prover_transcript.to_verifier();
 
-        let (
-            unaggregated_poly_commitments,
-            initial_aggregate_commitment,
-            lambda_powers
-        ) = BatchedFRIBinius::<F, K, MT>::read_aggregate_commitment(NUM_MLES, &mut verifier_transcript).unwrap();
+        let (unaggregated_poly_commitments, aggregate_commitment, lambda_powers) = 
+            BatchedFRIBinius::<F, K, MT>::read_aggregate_commitment(NUM_MLES, &mut verifier_transcript).unwrap();
 
 
         let (verified_eval_claim, verified_eval_point) = 
         verify_batched_fri_binius_non_interactive::<F, K, MT>(
-            &unaggregated_poly_commitments, initial_aggregate_commitment, lambda_powers,
+            &unaggregated_poly_commitments, aggregate_commitment, lambda_powers,
             &mut verifier_transcript, &encoding_scheme, INV_LOG_RATE, DEFAULT_ORACLE_SKIP, NUM_FRI_QUERIES).unwrap();
 
         for (i, eval_claim) in verified_eval_claim.iter().enumerate() {
