@@ -69,7 +69,6 @@ basefold
 {"bench":"basefold","log_n":25,"inv_log_rate":1,"num_fri_queries":10,"commit":"165.005106s","prove":"104.607984917s","verify":"2.153833ms"}
 {"bench":"basefold","log_n":26,"inv_log_rate":1,"num_fri_queries":10,"commit":"347.112238958s","prove":"212.532922958s","verify":"2.460083ms"}
 {"bench":"basefold","log_n":27,"inv_log_rate":1,"num_fri_queries":10,"commit":"742.095257083s","prove":"479.11260625s","verify":"2.650625ms"}
-./bench_one_shot.sh: line 34: 24285 Killed: 9               ./../../target/release/examples/basefold --log-n $i --proof-file basefold_logn_$i.bin
 
 -rw-r--r--@ 1 hol  staff    77K Dec 15 12:52 basefold_logn_10.bin
 -rw-r--r--@ 1 hol  staff    90K Dec 15 12:52 basefold_logn_11.bin
@@ -234,8 +233,6 @@ zerocheck w/ basefold
 {"bench":"zerocheck","n_vars":24,"inv_log_rate":1,"num_fri_queries":10,"commit":"236.27882475s","prove":"181.522313417s","verify":"6.416709ms"}
 {"bench":"zerocheck","n_vars":25,"inv_log_rate":1,"num_fri_queries":10,"commit":"496.113812s","prove":"366.299651041s","verify":"6.946666ms"}
 {"bench":"zerocheck","n_vars":26,"inv_log_rate":1,"num_fri_queries":10,"commit":"1056.542387583s","prove":"775.610658958s","verify":"7.265833ms"}
-./bench_one_shot.sh: line 120: 43355 Killed: 9               ./../../target/release/examples/zerocheck --n-vars $i
-./bench_one_shot.sh: line 120: 44459 Terminated: 15          ./../../target/release/examples/zerocheck --n-vars $i
 
 interleaved zerocheck fri
 
@@ -258,58 +255,6 @@ interleaved zerocheck fri
 {"bench":"interleaved_zerocheck_fri","n_vars":24,"inv_log_rate":1,"num_fri_queries":10,"commit":"244.498971375s","prove":"142.7167525s","verify":"6.240667ms"}
 {"bench":"interleaved_zerocheck_fri","n_vars":25,"inv_log_rate":1,"num_fri_queries":10,"commit":"502.090236541s","prove":"293.748043667s","verify":"6.696083ms"}
 {"bench":"interleaved_zerocheck_fri","n_vars":26,"inv_log_rate":1,"num_fri_queries":10,"commit":"1069.2254925s","prove":"661.932265958s","verify":"7.192958ms"}
-./bench_one_shot.sh: line 129: 58627 Killed: 9               ./../../target/release/examples/interleaved_zerocheck_fri --n-vars $i
-./bench_one_shot.sh: line 129: 67144 Terminated: 15          ./../../target/release/examples/interleaved_zerocheck_fri --n-vars $i
-
--rw-r--r--@ 1 hol  staff   1.2M Dec 15 17:11 interleaved_zerocheck_fri_26_log_n.bin
-
-interleaved zerocheck fri
-
-{"bench":"interleaved_zerocheck_fri","n_vars":8,"inv_log_rate":1,"num_fri_queries":10,"commit":"1.842708ms","prove":"2.933125ms","verify":"1.26525ms"}
-{"bench":"interleaved_zerocheck_fri","n_vars":9,"inv_log_rate":1,"num_fri_queries":10,"commit":"3.770417ms","prove":"5.280209ms","verify":"1.55225ms"}
-{"bench":"interleaved_zerocheck_fri","n_vars":10,"inv_log_rate":1,"num_fri_queries":10,"commit":"7.963709ms","prove":"9.851542ms","verify":"1.800083ms"}
-{"bench":"interleaved_zerocheck_fri","n_vars":11,"inv_log_rate":1,"num_fri_queries":10,"commit":"16.933833ms","prove":"19.387875ms","verify":"2.015625ms"}
-{"bench":"interleaved_zerocheck_fri","n_vars":12,"inv_log_rate":1,"num_fri_queries":10,"commit":"34.966666ms","prove":"36.782375ms","verify":"2.251917ms"}
-{"bench":"interleaved_zerocheck_fri","n_vars":13,"inv_log_rate":1,"num_fri_queries":10,"commit":"72.337583ms","prove":"72.3945ms","verify":"2.536792ms"}
-{"bench":"interleaved_zerocheck_fri","n_vars":14,"inv_log_rate":1,"num_fri_queries":10,"commit":"160.433583ms","prove":"144.253458ms","verify":"2.755417ms"}
-{"bench":"interleaved_zerocheck_fri","n_vars":15,"inv_log_rate":1,"num_fri_queries":10,"commit":"316.870583ms","prove":"288.227583ms","verify":"3.118292ms"}
-{"bench":"interleaved_zerocheck_fri","n_vars":16,"inv_log_rate":1,"num_fri_queries":10,"commit":"652.701417ms","prove":"574.1315ms","verify":"3.370625ms"}
-{"bench":"interleaved_zerocheck_fri","n_vars":17,"inv_log_rate":1,"num_fri_queries":10,"commit":"1.340092625s","prove":"1.127169416s","verify":"3.740959ms"}
-{"bench":"interleaved_zerocheck_fri","n_vars":18,"inv_log_rate":1,"num_fri_queries":10,"commit":"2.764064917s","prove":"2.259060083s","verify":"3.983917ms"}
-{"bench":"interleaved_zerocheck_fri","n_vars":19,"inv_log_rate":1,"num_fri_queries":10,"commit":"5.928236709s","prove":"4.507280625s","verify":"4.39525ms"}
-./bench_one_shot.sh: line 146: 68561 Terminated: 15          ./../../target/release/examples/interleaved_zerocheck_fri --n-vars $i
-./bench_one_shot.sh: line 146: 68601 Terminated: 15          ./../../target/release/examples/interleaved_zerocheck_fri --n-vars $i
-{"bench":"interleaved_zerocheck_fri","n_vars":22,"inv_log_rate":1,"num_fri_queries":10,"commit":"55.502767125s","prove":"36.040561583s","verify":"5.623625ms"}
-{"bench":"interleaved_zerocheck_fri","n_vars":23,"inv_log_rate":1,"num_fri_queries":10,"commit":"114.9607005s","prove":"72.086782042s","verify":"5.978209ms"}
-{"bench":"interleaved_zerocheck_fri","n_vars":24,"inv_log_rate":1,"num_fri_queries":10,"commit":"240.65353775s","prove":"145.088299709s","verify":"6.504125ms"}
-{"bench":"interleaved_zerocheck_fri","n_vars":25,"inv_log_rate":1,"num_fri_queries":10,"commit":"504.11549125s","prove":"293.480625417s","verify":"6.778ms"}
-{"bench":"interleaved_zerocheck_fri","n_vars":26,"inv_log_rate":1,"num_fri_queries":10,"commit":"1069.863005292s","prove":"634.348747875s","verify":"7.204792ms"}
-./bench_one_shot.sh: line 146: 71079 Killed: 9               ./../../target/release/examples/interleaved_zerocheck_fri --n-vars $i
-./bench_one_shot.sh: line 146: 73198 Killed: 9               ./../../target/release/examples/interleaved_zerocheck_fri --n-vars $i
-
-zerocheck w/ basefold
-
-{"bench":"zerocheck","n_vars":8,"inv_log_rate":1,"num_fri_queries":10,"commit":"8.545709ms","prove":"13.584292ms","verify":"4.454792ms"}
-{"bench":"zerocheck","n_vars":9,"inv_log_rate":1,"num_fri_queries":10,"commit":"4.436708ms","prove":"6.687584ms","verify":"2.048208ms"}
-{"bench":"zerocheck","n_vars":10,"inv_log_rate":1,"num_fri_queries":10,"commit":"8.273709ms","prove":"12.718583ms","verify":"1.807292ms"}
-{"bench":"zerocheck","n_vars":11,"inv_log_rate":1,"num_fri_queries":10,"commit":"16.761833ms","prove":"22.93875ms","verify":"2.112667ms"}
-{"bench":"zerocheck","n_vars":12,"inv_log_rate":1,"num_fri_queries":10,"commit":"33.993042ms","prove":"45.155167ms","verify":"2.344833ms"}
-{"bench":"zerocheck","n_vars":13,"inv_log_rate":1,"num_fri_queries":10,"commit":"66.077625ms","prove":"83.176833ms","verify":"2.673167ms"}
-{"bench":"zerocheck","n_vars":14,"inv_log_rate":1,"num_fri_queries":10,"commit":"133.718583ms","prove":"162.873333ms","verify":"2.6545ms"}
-{"bench":"zerocheck","n_vars":15,"inv_log_rate":1,"num_fri_queries":10,"commit":"285.49725ms","prove":"338.1415ms","verify":"2.964667ms"}
-{"bench":"zerocheck","n_vars":16,"inv_log_rate":1,"num_fri_queries":10,"commit":"583.43425ms","prove":"672.563792ms","verify":"3.158167ms"}
-{"bench":"zerocheck","n_vars":17,"inv_log_rate":1,"num_fri_queries":10,"commit":"1.199550125s","prove":"1.321527375s","verify":"3.450792ms"}
-{"bench":"zerocheck","n_vars":18,"inv_log_rate":1,"num_fri_queries":10,"commit":"2.566026875s","prove":"2.729630209s","verify":"3.779375ms"}
-{"bench":"zerocheck","n_vars":19,"inv_log_rate":1,"num_fri_queries":10,"commit":"5.770788375s","prove":"5.339417208s","verify":"4.283166ms"}
-{"bench":"zerocheck","n_vars":20,"inv_log_rate":1,"num_fri_queries":10,"commit":"11.863176584s","prove":"10.763879959s","verify":"4.680083ms"}
-{"bench":"zerocheck","n_vars":21,"inv_log_rate":1,"num_fri_queries":10,"commit":"24.865904584s","prove":"21.8601345s","verify":"5.106125ms"}
-{"bench":"zerocheck","n_vars":22,"inv_log_rate":1,"num_fri_queries":10,"commit":"53.550916542s","prove":"44.944424125s","verify":"5.603709ms"}
-{"bench":"zerocheck","n_vars":23,"inv_log_rate":1,"num_fri_queries":10,"commit":"114.299326s","prove":"89.9008995s","verify":"5.968ms"}
-{"bench":"zerocheck","n_vars":24,"inv_log_rate":1,"num_fri_queries":10,"commit":"240.052424333s","prove":"183.184616584s","verify":"6.606334ms"}
-{"bench":"zerocheck","n_vars":25,"inv_log_rate":1,"num_fri_queries":10,"commit":"496.883580583s","prove":"367.766935s","verify":"6.833166ms"}
-./bench_one_shot.sh: line 155: 77058 Terminated: 15          ./../../target/release/examples/zerocheck --n-vars $i
-./bench_one_shot.sh: line 155: 77450 Terminated: 15          ./../../target/release/examples/zerocheck --n-vars $i
-./bench_one_shot.sh: line 155: 77619 Terminated: 15          ./../../target/release/examples/zerocheck --n-vars $i
 
 -rw-r--r--@ 1 hol  staff   229K Dec 15 18:18 interleaved_zerocheck_fri_10_log_n.bin
 -rw-r--r--@ 1 hol  staff   268K Dec 15 18:18 interleaved_zerocheck_fri_11_log_n.bin
@@ -367,7 +312,6 @@ snark
 {"bench":"snark_fri_binius","shout_d":2,"log_n_gates":14,"inv_log_rate":1,"num_fri_queries":10,"pcs_batching_strategy":"batch_open","preprocess":"3.63258525s","commit":"2.56325ms","prove":"5.943888625s","verify":"512.908375ms"}
 {"bench":"snark_fri_binius","shout_d":7,"log_n_gates":14,"inv_log_rate":1,"num_fri_queries":10,"pcs_batching_strategy":"batch_open","preprocess":"355.600125ms","commit":"2.440416ms","prove":"1.90106025s","verify":"68.708667ms"}
 
-./bench_one_shot.sh: line 203: 78885 Killed: 9               ./../../target/release/examples/snark_example_circuit --log-n-gates 16 --pcs fri_binius --pcs-batching-strategy batch_open --shout-d 1
 {"bench":"snark_fri_binius","shout_d":2,"log_n_gates":16,"inv_log_rate":1,"num_fri_queries":10,"pcs_batching_strategy":"batch_open","preprocess":"32.913523083s","commit":"10.734333ms","prove":"43.489622083s","verify":"3.936158875s"}
 {"bench":"snark_fri_binius","shout_d":4,"log_n_gates":16,"inv_log_rate":1,"num_fri_queries":10,"pcs_batching_strategy":"batch_open","preprocess":"3.703269333s","commit":"11.553291ms","prove":"8.885785667s","verify":"527.077083ms"}
 {"bench":"snark_fri_binius","shout_d":8,"log_n_gates":16,"inv_log_rate":1,"num_fri_queries":10,"pcs_batching_strategy":"batch_open","preprocess":"1.932330416s","commit":"11.078708ms","prove":"8.790167042s","verify":"279.042542ms"}
@@ -390,6 +334,7 @@ snark
 -rw-r--r--@ 1 hol  staff   690K Dec 15 22:09 snark_shout_d_6_log_n_gates_12_batch_strategy_batch_open_fri_binius_proof.bin
 -rw-r--r--@ 1 hol  staff   1.0M Dec 15 22:21 snark_shout_d_7_log_n_gates_14_batch_strategy_batch_open_fri_binius_proof.bin
 -rw-r--r--@ 1 hol  staff   1.4M Dec 16 00:38 snark_shout_d_8_log_n_gates_16_batch_strategy_batch_open_fri_binius_proof.bin
+
 {"bench":"snark_fri_binius","shout_d":1,"log_n_gates":8,"inv_log_rate":1,"num_fri_queries":10,"pcs_batching_strategy":"multi_open","preprocess":"56.871625ms","commit":"38µs","prove":"363.601833ms","verify":"88.19775ms"}
 {"bench":"snark_fri_binius","shout_d":2,"log_n_gates":8,"inv_log_rate":1,"num_fri_queries":10,"pcs_batching_strategy":"multi_open","preprocess":"5.437667ms","commit":"31.208µs","prove":"51.462416ms","verify":"11.478625ms"}
 {"bench":"snark_fri_binius","shout_d":4,"log_n_gates":8,"inv_log_rate":1,"num_fri_queries":10,"pcs_batching_strategy":"multi_open","preprocess":"2.516625ms","commit":"38.708µs","prove":"32.116167ms","verify":"6.17425ms"}
@@ -404,24 +349,11 @@ snark
 {"bench":"snark_fri_binius","shout_d":4,"log_n_gates":12,"inv_log_rate":1,"num_fri_queries":10,"pcs_batching_strategy":"multi_open","preprocess":"96.637291ms","commit":"585.792µs","prove":"880.556708ms","verify":"165.042583ms"}
 {"bench":"snark_fri_binius","shout_d":6,"log_n_gates":12,"inv_log_rate":1,"num_fri_queries":10,"pcs_batching_strategy":"multi_open","preprocess":"91.352792ms","commit":"586.333µs","prove":"920.59475ms","verify":"163.197167ms"}
 
-./bench_one_shot.sh: line 237: 86497 Killed: 9               ./../../target/release/examples/snark_example_circuit --log-n-gates 14 --pcs fri_binius --pcs-batching-strategy multi_open --shout-d 1
 {"bench":"snark_fri_binius","shout_d":2,"log_n_gates":14,"inv_log_rate":1,"num_fri_queries":10,"pcs_batching_strategy":"multi_open","preprocess":"3.786006375s","commit":"2.364333ms","prove":"21.095172792s","verify":"4.989714416s"}
 {"bench":"snark_fri_binius","shout_d":7,"log_n_gates":14,"inv_log_rate":1,"num_fri_queries":10,"pcs_batching_strategy":"multi_open","preprocess":"386.414625ms","commit":"2.459875ms","prove":"3.667334125s","verify":"616.35425ms"}
 
-./bench_one_shot.sh: line 243: 14838 Terminated: 15          ./../../target/release/examples/snark_example_circuit --log-n-gates 16 --pcs fri_binius --pcs-batching-strategy multi_open --shout-d 1
 {"bench":"snark_fri_binius","shout_d":2,"log_n_gates":16,"inv_log_rate":1,"num_fri_queries":10,"pcs_batching_strategy":"multi_open","preprocess":"38.920868875s","commit":"11.264417ms","prove":"188.77126625s","verify":"44.513027375s"}
 
-thread 'main' (5112812) panicked at /Users/hol/repos/yale/microlotus/microlotus/src/pcs/basefold.rs:148:5:
-assertion `left == right` failed: basefold fri/sumcheck inconsistent
-  left: FermatTower { coeffs: [FermatPrimeField(83), FermatPrimeField(227), FermatPrimeField(243), FermatPrimeField(47), FermatPrimeField(232), FermatPrimeField(114), FermatPrimeField(113), FermatPrimeField(93), FermatPrimeField(172), FermatPrimeField(37), FermatPrimeField(241), FermatPrimeField(134), FermatPrimeField(233), FermatPrimeField(65), FermatPrimeField(135), FermatPrimeField(91)] }
- right: FermatTower { coeffs: [FermatPrimeField(162), FermatPrimeField(195), FermatPrimeField(200), FermatPrimeField(76), FermatPrimeField(11), FermatPrimeField(152), FermatPrimeField(227), FermatPrimeField(43), FermatPrimeField(204), FermatPrimeField(103), FermatPrimeField(128), FermatPrimeField(240), FermatPrimeField(220), FermatPrimeField(191), FermatPrimeField(214), FermatPrimeField(226)] }
-note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
-
-thread 'main' (5117234) panicked at /Users/hol/repos/yale/microlotus/microlotus/src/pcs/basefold.rs:148:5:
-assertion `left == right` failed: basefold fri/sumcheck inconsistent
-  left: FermatTower { coeffs: [FermatPrimeField(83), FermatPrimeField(227), FermatPrimeField(243), FermatPrimeField(47), FermatPrimeField(232), FermatPrimeField(114), FermatPrimeField(113), FermatPrimeField(93), FermatPrimeField(172), FermatPrimeField(37), FermatPrimeField(241), FermatPrimeField(134), FermatPrimeField(233), FermatPrimeField(65), FermatPrimeField(135), FermatPrimeField(91)] }
- right: FermatTower { coeffs: [FermatPrimeField(162), FermatPrimeField(195), FermatPrimeField(200), FermatPrimeField(76), FermatPrimeField(11), FermatPrimeField(152), FermatPrimeField(227), FermatPrimeField(43), FermatPrimeField(204), FermatPrimeField(103), FermatPrimeField(128), FermatPrimeField(240), FermatPrimeField(220), FermatPrimeField(191), FermatPrimeField(214), FermatPrimeField(226)] }
-note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
 -rw-r--r--@ 1 hol  staff   266K Dec 16 00:38 snark_shout_d_1_log_n_gates_10_batch_strategy_multi_open_fri_binius_proof.bin
 -rw-r--r--@ 1 hol  staff   379K Dec 16 00:40 snark_shout_d_1_log_n_gates_12_batch_strategy_multi_open_fri_binius_proof.bin
 -rw-r--r--@ 1 hol  staff   173K Dec 16 00:38 snark_shout_d_1_log_n_gates_8_batch_strategy_multi_open_fri_binius_proof.bin
@@ -438,6 +370,7 @@ note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
 -rw-r--r--@ 1 hol  staff   427K Dec 16 00:40 snark_shout_d_6_log_n_gates_12_batch_strategy_multi_open_fri_binius_proof.bin
 -rw-r--r--@ 1 hol  staff   520K Dec 16 08:38 snark_shout_d_7_log_n_gates_14_batch_strategy_multi_open_fri_binius_proof.bin
 -rw-r--r--@ 1 hol  staff   622K Dec 16 09:50 snark_shout_d_8_log_n_gates_16_batch_strategy_multi_open_fri_binius_proof.bin
+
 {"bench":"snark_basefold","shout_d":1,"log_n_gates":8,"inv_log_rate":1,"num_fri_queries":10,"pcs_batching_strategy":"batch_open","preprocess":"875.01ms","commit":"584.333µs","prove":"283.116791ms","verify":"3.382375ms"}
 {"bench":"snark_basefold","shout_d":2,"log_n_gates":8,"inv_log_rate":1,"num_fri_queries":10,"pcs_batching_strategy":"batch_open","preprocess":"94.730791ms","commit":"616.458µs","prove":"44.865583ms","verify":"2.540833ms"}
 {"bench":"snark_basefold","shout_d":4,"log_n_gates":8,"inv_log_rate":1,"num_fri_queries":10,"pcs_batching_strategy":"batch_open","preprocess":"43.218041ms","commit":"584.042µs","prove":"29.866458ms","verify":"3.607458ms"}
@@ -452,4 +385,62 @@ note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
 {"bench":"snark_basefold","shout_d":4,"log_n_gates":12,"inv_log_rate":1,"num_fri_queries":10,"pcs_batching_strategy":"batch_open","preprocess":"1.652339542s","commit":"11.11675ms","prove":"757.724209ms","verify":"9.500084ms"}
 {"bench":"snark_basefold","shout_d":6,"log_n_gates":12,"inv_log_rate":1,"num_fri_queries":10,"pcs_batching_strategy":"batch_open","preprocess":"1.202063667s","commit":"11.244083ms","prove":"689.201833ms","verify":"9.962875ms"}
 
-./bench_one_shot.sh: line 277: 19567 Terminated: 15          ./../../target/release/examples/snark_example_circuit --log-n-gates 14 --pcs basefold --pcs-batching-strategy batch_open --shout-d 1
+{"bench":"snark_basefold","shout_d":2,"log_n_gates":14,"inv_log_rate":1,"num_fri_queries":10,"pcs_batching_strategy":"batch_open","preprocess":"71.318945041s","commit":"49.264ms","prove":"18.091946125s","verify":"39.348791ms"}
+{"bench":"snark_basefold","shout_d":7,"log_n_gates":14,"inv_log_rate":1,"num_fri_queries":10,"pcs_batching_strategy":"batch_open","preprocess":"6.079909459s","commit":"47.176459ms","prove":"3.246542375s","verify":"27.459417ms"}
+
+{"bench":"snark_basefold","shout_d":2,"log_n_gates":16,"inv_log_rate":1,"num_fri_queries":10,"pcs_batching_strategy":"batch_open","preprocess":"670.871269167s","commit":"208.558625ms","prove":"228.512828625s","verify":"729.950666ms"}
+{"bench":"snark_basefold","shout_d":4,"log_n_gates":16,"inv_log_rate":1,"num_fri_queries":10,"pcs_batching_strategy":"batch_open","preprocess":"70.234423292s","commit":"210.784125ms","prove":"22.073259209s","verify":"69.462083ms"}
+{"bench":"snark_basefold","shout_d":8,"log_n_gates":16,"inv_log_rate":1,"num_fri_queries":10,"pcs_batching_strategy":"batch_open","preprocess":"30.774193209s","commit":"209.902375ms","prove":"15.462040625s","verify":"65.174959ms"}
+
+-rw-r--r--@ 1 hol  staff   378K Dec 16 09:50 snark_shout_d_1_log_n_gates_10_batch_strategy_batch_open_basefold_proof.bin
+-rw-r--r--@ 1 hol  staff   510K Dec 16 09:57 snark_shout_d_1_log_n_gates_12_batch_strategy_batch_open_basefold_proof.bin
+-rw-r--r--@ 1 hol  staff   265K Dec 16 09:50 snark_shout_d_1_log_n_gates_8_batch_strategy_batch_open_basefold_proof.bin
+-rw-r--r--@ 1 hol  staff   456K Dec 16 09:50 snark_shout_d_2_log_n_gates_10_batch_strategy_batch_open_basefold_proof.bin
+-rw-r--r--@ 1 hol  staff   609K Dec 16 09:57 snark_shout_d_2_log_n_gates_12_batch_strategy_batch_open_basefold_proof.bin
+-rw-r--r--@ 1 hol  staff   783K Dec 16 10:09 snark_shout_d_2_log_n_gates_14_batch_strategy_batch_open_basefold_proof.bin
+-rw-r--r--@ 1 hol  staff   978K Dec 16 10:25 snark_shout_d_2_log_n_gates_16_batch_strategy_batch_open_basefold_proof.bin
+-rw-r--r--@ 1 hol  staff   325K Dec 16 09:50 snark_shout_d_2_log_n_gates_8_batch_strategy_batch_open_basefold_proof.bin
+-rw-r--r--@ 1 hol  staff   731K Dec 16 09:57 snark_shout_d_3_log_n_gates_12_batch_strategy_batch_open_basefold_proof.bin
+-rw-r--r--@ 1 hol  staff   858K Dec 16 09:57 snark_shout_d_4_log_n_gates_12_batch_strategy_batch_open_basefold_proof.bin
+-rw-r--r--@ 1 hol  staff   1.3M Dec 16 10:27 snark_shout_d_4_log_n_gates_16_batch_strategy_batch_open_basefold_proof.bin
+-rw-r--r--@ 1 hol  staff   468K Dec 16 09:50 snark_shout_d_4_log_n_gates_8_batch_strategy_batch_open_basefold_proof.bin
+-rw-r--r--@ 1 hol  staff   749K Dec 16 09:50 snark_shout_d_5_log_n_gates_10_batch_strategy_batch_open_basefold_proof.bin
+-rw-r--r--@ 1 hol  staff   1.1M Dec 16 09:57 snark_shout_d_6_log_n_gates_12_batch_strategy_batch_open_basefold_proof.bin
+-rw-r--r--@ 1 hol  staff   1.6M Dec 16 10:09 snark_shout_d_7_log_n_gates_14_batch_strategy_batch_open_basefold_proof.bin
+-rw-r--r--@ 1 hol  staff   2.1M Dec 16 10:29 snark_shout_d_8_log_n_gates_16_batch_strategy_batch_open_basefold_proof.bin
+
+{"bench":"snark_basefold","shout_d":1,"log_n_gates":8,"inv_log_rate":1,"num_fri_queries":10,"pcs_batching_strategy":"multi_open","preprocess":"1.098783083s","commit":"618.5µs","prove":"574.377416ms","verify":"85.933708ms"}
+{"bench":"snark_basefold","shout_d":2,"log_n_gates":8,"inv_log_rate":1,"num_fri_queries":10,"pcs_batching_strategy":"multi_open","preprocess":"105.647458ms","commit":"606.667µs","prove":"65.247584ms","verify":"11.942083ms"}
+{"bench":"snark_basefold","shout_d":4,"log_n_gates":8,"inv_log_rate":1,"num_fri_queries":10,"pcs_batching_strategy":"multi_open","preprocess":"46.68475ms","commit":"609µs","prove":"37.652458ms","verify":"6.976084ms"}
+
+{"bench":"snark_basefold","shout_d":1,"log_n_gates":10,"inv_log_rate":1,"num_fri_queries":10,"pcs_batching_strategy":"multi_open","preprocess":"21.595275584s","commit":"2.643125ms","prove":"8.902347708s","verify":"1.321421375s"}
+{"bench":"snark_basefold","shout_d":2,"log_n_gates":10,"inv_log_rate":1,"num_fri_queries":10,"pcs_batching_strategy":"multi_open","preprocess":"942.709916ms","commit":"2.629958ms","prove":"486.960875ms","verify":"84.573625ms"}
+{"bench":"snark_basefold","shout_d":5,"log_n_gates":10,"inv_log_rate":1,"num_fri_queries":10,"pcs_batching_strategy":"multi_open","preprocess":"200.315ms","commit":"2.590041ms","prove":"161.690834ms","verify":"22.874708ms"}
+
+{"bench":"snark_basefold","shout_d":2,"log_n_gates":12,"inv_log_rate":1,"num_fri_queries":10,"pcs_batching_strategy":"multi_open","preprocess":"8.581853875s","commit":"11.310958ms","prove":"3.665219708s","verify":"653.425917ms"}
+{"bench":"snark_basefold","shout_d":3,"log_n_gates":12,"inv_log_rate":1,"num_fri_queries":10,"pcs_batching_strategy":"multi_open","preprocess":"3.693820125s","commit":"11.1795ms","prove":"1.694791625s","verify":"327.434875ms"}
+{"bench":"snark_basefold","shout_d":4,"log_n_gates":12,"inv_log_rate":1,"num_fri_queries":10,"pcs_batching_strategy":"multi_open","preprocess":"1.767313959s","commit":"11.047959ms","prove":"1.0160475s","verify":"164.45475ms"}
+{"bench":"snark_basefold","shout_d":6,"log_n_gates":12,"inv_log_rate":1,"num_fri_queries":10,"pcs_batching_strategy":"multi_open","preprocess":"1.66196725s","commit":"10.962167ms","prove":"1.009472333s","verify":"164.790542ms"}
+
+{"bench":"snark_basefold","shout_d":2,"log_n_gates":14,"inv_log_rate":1,"num_fri_queries":10,"pcs_batching_strategy":"multi_open","preprocess":"80.556366041s","commit":"49.315292ms","prove":"29.508381625s","verify":"5.324822834s"}
+{"bench":"snark_basefold","shout_d":7,"log_n_gates":14,"inv_log_rate":1,"num_fri_queries":10,"pcs_batching_strategy":"multi_open","preprocess":"7.331990834s","commit":"48.784ms","prove":"4.340254416s","verify":"675.557958ms"}
+
+{"bench":"snark_basefold","shout_d":2,"log_n_gates":16,"inv_log_rate":1,"num_fri_queries":10,"pcs_batching_strategy":"multi_open","preprocess":"767.174722583s","commit":"218.378958ms","prove":"309.671009709s","verify":"44.836647667s"}
+{"bench":"snark_basefold","shout_d":4,"log_n_gates":16,"inv_log_rate":1,"num_fri_queries":10,"pcs_batching_strategy":"multi_open","preprocess":"75.65690625s","commit":"221.91725ms","prove":"30.151725958s","verify":"5.480927083s"}
+{"bench":"snark_basefold","shout_d":8,"log_n_gates":16,"inv_log_rate":1,"num_fri_queries":10,"pcs_batching_strategy":"multi_open","preprocess":"33.61330475s","commit":"220.724875ms","prove":"18.993577083s","verify":"2.771372416s"}
+
+-rw-r--r--@ 1 hol  staff   396K Dec 16 10:29 snark_shout_d_1_log_n_gates_10_batch_strategy_multi_open_basefold_proof.bin
+-rw-r--r--@ 1 hol  staff   280K Dec 16 10:29 snark_shout_d_1_log_n_gates_8_batch_strategy_multi_open_basefold_proof.bin
+-rw-r--r--@ 1 hol  staff   330K Dec 16 10:29 snark_shout_d_2_log_n_gates_10_batch_strategy_multi_open_basefold_proof.bin
+-rw-r--r--@ 1 hol  staff   430K Dec 16 10:38 snark_shout_d_2_log_n_gates_12_batch_strategy_multi_open_basefold_proof.bin
+-rw-r--r--@ 1 hol  staff   544K Dec 16 10:40 snark_shout_d_2_log_n_gates_14_batch_strategy_multi_open_basefold_proof.bin
+-rw-r--r--@ 1 hol  staff   669K Dec 16 11:00 snark_shout_d_2_log_n_gates_16_batch_strategy_multi_open_basefold_proof.bin
+-rw-r--r--@ 1 hol  staff   242K Dec 16 10:29 snark_shout_d_2_log_n_gates_8_batch_strategy_multi_open_basefold_proof.bin
+-rw-r--r--@ 1 hol  staff   479K Dec 16 10:38 snark_shout_d_3_log_n_gates_12_batch_strategy_multi_open_basefold_proof.bin
+-rw-r--r--@ 1 hol  staff   451K Dec 16 10:38 snark_shout_d_4_log_n_gates_12_batch_strategy_multi_open_basefold_proof.bin
+-rw-r--r--@ 1 hol  staff   670K Dec 16 11:03 snark_shout_d_4_log_n_gates_16_batch_strategy_multi_open_basefold_proof.bin
+-rw-r--r--@ 1 hol  staff   271K Dec 16 10:29 snark_shout_d_4_log_n_gates_8_batch_strategy_multi_open_basefold_proof.bin
+-rw-r--r--@ 1 hol  staff   344K Dec 16 10:29 snark_shout_d_5_log_n_gates_10_batch_strategy_multi_open_basefold_proof.bin
+-rw-r--r--@ 1 hol  staff   599K Dec 16 10:38 snark_shout_d_6_log_n_gates_12_batch_strategy_multi_open_basefold_proof.bin
+-rw-r--r--@ 1 hol  staff   707K Dec 16 10:41 snark_shout_d_7_log_n_gates_14_batch_strategy_multi_open_basefold_proof.bin
+-rw-r--r--@ 1 hol  staff   824K Dec 16 11:04 snark_shout_d_8_log_n_gates_16_batch_strategy_multi_open_basefold_proof.bin
