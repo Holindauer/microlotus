@@ -233,3 +233,22 @@ zerocheck w/ basefold
 {"bench":"zerocheck","n_vars":23,"inv_log_rate":1,"num_fri_queries":10,"commit":"114.087396125s","prove":"90.322680583s","verify":"5.959417ms"}
 {"bench":"zerocheck","n_vars":24,"inv_log_rate":1,"num_fri_queries":10,"commit":"236.27882475s","prove":"181.522313417s","verify":"6.416709ms"}
 {"bench":"zerocheck","n_vars":25,"inv_log_rate":1,"num_fri_queries":10,"commit":"496.113812s","prove":"366.299651041s","verify":"6.946666ms"}
+{"bench":"zerocheck","n_vars":26,"inv_log_rate":1,"num_fri_queries":10,"commit":"1056.542387583s","prove":"775.610658958s","verify":"7.265833ms"}
+./bench_one_shot.sh: line 120: 43355 Killed: 9               ./../../target/release/examples/zerocheck --n-vars $i
+./bench_one_shot.sh: line 120: 44459 Terminated: 15          ./../../target/release/examples/zerocheck --n-vars $i
+
+interleaved zerocheck fri
+
+{"bench":"interleaved_zerocheck_fri","n_vars":8,"inv_log_rate":1,"num_fri_queries":10,"commit":"10.454958ms","prove":"9.762ms","verify":"3.417334ms"}
+{"bench":"interleaved_zerocheck_fri","n_vars":9,"inv_log_rate":1,"num_fri_queries":10,"commit":"8.506958ms","prove":"9.720917ms","verify":"2.536208ms"}
+{"bench":"interleaved_zerocheck_fri","n_vars":10,"inv_log_rate":1,"num_fri_queries":10,"commit":"11.432375ms","prove":"12.064958ms","verify":"1.973417ms"}
+{"bench":"interleaved_zerocheck_fri","n_vars":11,"inv_log_rate":1,"num_fri_queries":10,"commit":"16.764042ms","prove":"18.712333ms","verify":"1.859875ms"}
+{"bench":"interleaved_zerocheck_fri","n_vars":12,"inv_log_rate":1,"num_fri_queries":10,"commit":"34.030917ms","prove":"36.104583ms","verify":"2.251083ms"}
+{"bench":"interleaved_zerocheck_fri","n_vars":13,"inv_log_rate":1,"num_fri_queries":10,"commit":"70.373625ms","prove":"70.4235ms","verify":"2.432667ms"}
+{"bench":"interleaved_zerocheck_fri","n_vars":14,"inv_log_rate":1,"num_fri_queries":10,"commit":"147.225167ms","prove":"142.215708ms","verify":"2.750875ms"}
+{"bench":"interleaved_zerocheck_fri","n_vars":15,"inv_log_rate":1,"num_fri_queries":10,"commit":"306.275834ms","prove":"281.442875ms","verify":"3.094625ms"}
+{"bench":"interleaved_zerocheck_fri","n_vars":16,"inv_log_rate":1,"num_fri_queries":10,"commit":"640.195708ms","prove":"562.063208ms","verify":"3.422083ms"}
+{"bench":"interleaved_zerocheck_fri","n_vars":17,"inv_log_rate":1,"num_fri_queries":10,"commit":"1.316523708s","prove":"1.122572208s","verify":"3.726ms"}
+{"bench":"interleaved_zerocheck_fri","n_vars":18,"inv_log_rate":1,"num_fri_queries":10,"commit":"2.791777833s","prove":"2.238036791s","verify":"4.078125ms"}
+{"bench":"interleaved_zerocheck_fri","n_vars":19,"inv_log_rate":1,"num_fri_queries":10,"commit":"5.971539375s","prove":"4.527705458s","verify":"4.499833ms"}
+{"bench":"interleaved_zerocheck_fri","n_vars":20,"inv_log_rate":1,"num_fri_queries":10,"commit":"12.59294s","prove":"8.971399333s","verify":"4.887834ms"}
