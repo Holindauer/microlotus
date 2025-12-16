@@ -252,3 +252,49 @@ interleaved zerocheck fri
 {"bench":"interleaved_zerocheck_fri","n_vars":18,"inv_log_rate":1,"num_fri_queries":10,"commit":"2.791777833s","prove":"2.238036791s","verify":"4.078125ms"}
 {"bench":"interleaved_zerocheck_fri","n_vars":19,"inv_log_rate":1,"num_fri_queries":10,"commit":"5.971539375s","prove":"4.527705458s","verify":"4.499833ms"}
 {"bench":"interleaved_zerocheck_fri","n_vars":20,"inv_log_rate":1,"num_fri_queries":10,"commit":"12.59294s","prove":"8.971399333s","verify":"4.887834ms"}
+{"bench":"interleaved_zerocheck_fri","n_vars":21,"inv_log_rate":1,"num_fri_queries":10,"commit":"26.420811625s","prove":"17.958144292s","verify":"5.192334ms"}
+{"bench":"interleaved_zerocheck_fri","n_vars":22,"inv_log_rate":1,"num_fri_queries":10,"commit":"54.992779792s","prove":"35.975274208s","verify":"5.64225ms"}
+{"bench":"interleaved_zerocheck_fri","n_vars":23,"inv_log_rate":1,"num_fri_queries":10,"commit":"116.33960525s","prove":"73.006675125s","verify":"6.147167ms"}
+{"bench":"interleaved_zerocheck_fri","n_vars":24,"inv_log_rate":1,"num_fri_queries":10,"commit":"244.498971375s","prove":"142.7167525s","verify":"6.240667ms"}
+{"bench":"interleaved_zerocheck_fri","n_vars":25,"inv_log_rate":1,"num_fri_queries":10,"commit":"502.090236541s","prove":"293.748043667s","verify":"6.696083ms"}
+
+
+
+
+-rw-r--r--@ 1 hol  staff   229K Dec 15 16:16 interleaved_zerocheck_fri_10_log_n.bin
+-rw-r--r--@ 1 hol  staff   268K Dec 15 16:16 interleaved_zerocheck_fri_11_log_n.bin
+-rw-r--r--@ 1 hol  staff   310K Dec 15 16:16 interleaved_zerocheck_fri_12_log_n.bin
+-rw-r--r--@ 1 hol  staff   354K Dec 15 16:16 interleaved_zerocheck_fri_13_log_n.bin
+-rw-r--r--@ 1 hol  staff   402K Dec 15 16:16 interleaved_zerocheck_fri_14_log_n.bin
+-rw-r--r--@ 1 hol  staff   452K Dec 15 16:16 interleaved_zerocheck_fri_15_log_n.bin
+-rw-r--r--@ 1 hol  staff   506K Dec 15 16:16 interleaved_zerocheck_fri_16_log_n.bin
+-rw-r--r--@ 1 hol  staff   562K Dec 15 16:16 interleaved_zerocheck_fri_17_log_n.bin
+-rw-r--r--@ 1 hol  staff   621K Dec 15 16:16 interleaved_zerocheck_fri_18_log_n.bin
+-rw-r--r--@ 1 hol  staff   683K Dec 15 16:16 interleaved_zerocheck_fri_19_log_n.bin
+-rw-r--r--@ 1 hol  staff   748K Dec 15 16:17 interleaved_zerocheck_fri_20_log_n.bin
+-rw-r--r--@ 1 hol  staff   816K Dec 15 16:17 interleaved_zerocheck_fri_21_log_n.bin
+-rw-r--r--@ 1 hol  staff   887K Dec 15 16:19 interleaved_zerocheck_fri_22_log_n.bin
+-rw-r--r--@ 1 hol  staff   960K Dec 15 16:22 interleaved_zerocheck_fri_23_log_n.bin
+-rw-r--r--@ 1 hol  staff   1.0M Dec 15 16:29 interleaved_zerocheck_fri_24_log_n.bin
+-rw-r--r--@ 1 hol  staff   1.1M Dec 15 16:42 interleaved_zerocheck_fri_25_log_n.bin
+-rw-r--r--@ 1 hol  staff   160K Dec 15 16:16 interleaved_zerocheck_fri_8_log_n.bin
+-rw-r--r--@ 1 hol  staff   193K Dec 15 16:16 interleaved_zerocheck_fri_9_log_n.bin
+-rw-r--r--@ 1 hol  staff   234K Dec 15 14:29 zerocheck_10_log_n.bin
+-rw-r--r--@ 1 hol  staff   273K Dec 15 14:29 zerocheck_11_log_n.bin
+-rw-r--r--@ 1 hol  staff   315K Dec 15 14:29 zerocheck_12_log_n.bin
+-rw-r--r--@ 1 hol  staff   360K Dec 15 14:29 zerocheck_13_log_n.bin
+-rw-r--r--@ 1 hol  staff   408K Dec 15 14:29 zerocheck_14_log_n.bin
+-rw-r--r--@ 1 hol  staff   459K Dec 15 14:29 zerocheck_15_log_n.bin
+-rw-r--r--@ 1 hol  staff   512K Dec 15 14:29 zerocheck_16_log_n.bin
+-rw-r--r--@ 1 hol  staff   569K Dec 15 14:30 zerocheck_17_log_n.bin
+-rw-r--r--@ 1 hol  staff   628K Dec 15 14:30 zerocheck_18_log_n.bin
+-rw-r--r--@ 1 hol  staff   691K Dec 15 14:30 zerocheck_19_log_n.bin
+-rw-r--r--@ 1 hol  staff   756K Dec 15 14:30 zerocheck_20_log_n.bin
+-rw-r--r--@ 1 hol  staff   824K Dec 15 14:31 zerocheck_21_log_n.bin
+-rw-r--r--@ 1 hol  staff   895K Dec 15 14:33 zerocheck_22_log_n.bin
+-rw-r--r--@ 1 hol  staff   969K Dec 15 14:36 zerocheck_23_log_n.bin
+-rw-r--r--@ 1 hol  staff   1.0M Dec 15 14:43 zerocheck_24_log_n.bin
+-rw-r--r--@ 1 hol  staff   1.1M Dec 15 14:58 zerocheck_25_log_n.bin
+-rw-r--r--@ 1 hol  staff   1.2M Dec 15 15:29 zerocheck_26_log_n.bin
+-rw-r--r--@ 1 hol  staff   164K Dec 15 14:29 zerocheck_8_log_n.bin
+-rw-r--r--@ 1 hol  staff   197K Dec 15 14:29 zerocheck_9_log_n.bin
