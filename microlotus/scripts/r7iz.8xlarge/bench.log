@@ -3,50 +3,50 @@ nohup: ignoring input
 
 fri-binius
 
-{"bench":"fri_binius","log_n":8,"inv_log_rate":1,"num_fri_queries":10,"commit":"70.061µs","prove":"408.559µs","verify":"513.386µs"}
-{"bench":"fri_binius","log_n":9,"inv_log_rate":1,"num_fri_queries":10,"commit":"145.471µs","prove":"650.991µs","verify":"748.972µs"}
-{"bench":"fri_binius","log_n":10,"inv_log_rate":1,"num_fri_queries":10,"commit":"299.749µs","prove":"1.161805ms","verify":"1.085625ms"}
-{"bench":"fri_binius","log_n":11,"inv_log_rate":1,"num_fri_queries":10,"commit":"637.008µs","prove":"2.144585ms","verify":"1.53265ms"}
-{"bench":"fri_binius","log_n":12,"inv_log_rate":1,"num_fri_queries":10,"commit":"1.395457ms","prove":"4.05169ms","verify":"2.296582ms"}
-{"bench":"fri_binius","log_n":13,"inv_log_rate":1,"num_fri_queries":10,"commit":"2.769931ms","prove":"7.880139ms","verify":"3.646946ms"}
-{"bench":"fri_binius","log_n":14,"inv_log_rate":1,"num_fri_queries":10,"commit":"5.741331ms","prove":"15.374182ms","verify":"6.097583ms"}
-{"bench":"fri_binius","log_n":15,"inv_log_rate":1,"num_fri_queries":10,"commit":"12.010445ms","prove":"30.351505ms","verify":"10.802723ms"}
-{"bench":"fri_binius","log_n":16,"inv_log_rate":1,"num_fri_queries":10,"commit":"25.072871ms","prove":"60.427338ms","verify":"19.938002ms"}
-{"bench":"fri_binius","log_n":17,"inv_log_rate":1,"num_fri_queries":10,"commit":"52.065191ms","prove":"121.713269ms","verify":"37.949247ms"}
-{"bench":"fri_binius","log_n":18,"inv_log_rate":1,"num_fri_queries":10,"commit":"107.359197ms","prove":"240.449323ms","verify":"73.578988ms"}
-{"bench":"fri_binius","log_n":19,"inv_log_rate":1,"num_fri_queries":10,"commit":"224.274212ms","prove":"483.915181ms","verify":"144.665506ms"}
-{"bench":"fri_binius","log_n":20,"inv_log_rate":1,"num_fri_queries":10,"commit":"469.740521ms","prove":"960.140684ms","verify":"286.67948ms"}
-{"bench":"fri_binius","log_n":21,"inv_log_rate":1,"num_fri_queries":10,"commit":"969.919648ms","prove":"1.920465599s","verify":"570.624376ms"}
-{"bench":"fri_binius","log_n":22,"inv_log_rate":1,"num_fri_queries":10,"commit":"2.017457799s","prove":"3.838935287s","verify":"1.135962351s"}
-{"bench":"fri_binius","log_n":23,"inv_log_rate":1,"num_fri_queries":10,"commit":"4.357342612s","prove":"7.686942915s","verify":"2.27133302s"}
-{"bench":"fri_binius","log_n":24,"inv_log_rate":1,"num_fri_queries":10,"commit":"9.307834019s","prove":"15.396643584s","verify":"4.535124408s"}
-{"bench":"fri_binius","log_n":25,"inv_log_rate":1,"num_fri_queries":10,"commit":"20.284588823s","prove":"30.800913633s","verify":"9.062295136s"}
-{"bench":"fri_binius","log_n":26,"inv_log_rate":1,"num_fri_queries":10,"commit":"42.070703735s","prove":"61.643895069s","verify":"18.138082702s"}
-{"bench":"fri_binius","log_n":27,"inv_log_rate":1,"num_fri_queries":10,"commit":"87.606168448s","prove":"123.253320625s","verify":"36.291609227s"}
-{"bench":"fri_binius","log_n":28,"inv_log_rate":1,"num_fri_queries":10,"commit":"181.89124878s","prove":"249.102892611s","verify":"72.638964547s"}
+{"bench":"fri_binius","log_n":8,"inv_log_rate":1,"num_fri_queries":10,"commit":"70.895µs","prove":"403.991µs","verify":"588.822µs"}
+{"bench":"fri_binius","log_n":9,"inv_log_rate":1,"num_fri_queries":10,"commit":"145.64µs","prove":"662.629µs","verify":"778.286µs"}
+{"bench":"fri_binius","log_n":10,"inv_log_rate":1,"num_fri_queries":10,"commit":"304.399µs","prove":"1.166301ms","verify":"988.803µs"}
+{"bench":"fri_binius","log_n":11,"inv_log_rate":1,"num_fri_queries":10,"commit":"637.952µs","prove":"2.145078ms","verify":"1.236485ms"}
+{"bench":"fri_binius","log_n":12,"inv_log_rate":1,"num_fri_queries":10,"commit":"1.322068ms","prove":"4.070157ms","verify":"1.461895ms"}
+{"bench":"fri_binius","log_n":13,"inv_log_rate":1,"num_fri_queries":10,"commit":"2.779339ms","prove":"7.834482ms","verify":"1.741645ms"}
+{"bench":"fri_binius","log_n":14,"inv_log_rate":1,"num_fri_queries":10,"commit":"5.748539ms","prove":"15.401085ms","verify":"2.044715ms"}
+{"bench":"fri_binius","log_n":15,"inv_log_rate":1,"num_fri_queries":10,"commit":"12.037299ms","prove":"30.386888ms","verify":"2.342679ms"}
+{"bench":"fri_binius","log_n":16,"inv_log_rate":1,"num_fri_queries":10,"commit":"24.937463ms","prove":"60.441851ms","verify":"2.680096ms"}
+{"bench":"fri_binius","log_n":17,"inv_log_rate":1,"num_fri_queries":10,"commit":"52.142357ms","prove":"120.298791ms","verify":"3.042034ms"}
+{"bench":"fri_binius","log_n":18,"inv_log_rate":1,"num_fri_queries":10,"commit":"107.643903ms","prove":"242.192088ms","verify":"3.398118ms"}
+{"bench":"fri_binius","log_n":19,"inv_log_rate":1,"num_fri_queries":10,"commit":"223.792265ms","prove":"480.674573ms","verify":"3.77718ms"}
+{"bench":"fri_binius","log_n":20,"inv_log_rate":1,"num_fri_queries":10,"commit":"466.720871ms","prove":"962.13347ms","verify":"4.19519ms"}
+{"bench":"fri_binius","log_n":21,"inv_log_rate":1,"num_fri_queries":10,"commit":"973.952502ms","prove":"1.918807105s","verify":"4.627085ms"}
+{"bench":"fri_binius","log_n":22,"inv_log_rate":1,"num_fri_queries":10,"commit":"2.017346297s","prove":"3.842563345s","verify":"5.098494ms"}
+{"bench":"fri_binius","log_n":23,"inv_log_rate":1,"num_fri_queries":10,"commit":"4.226215154s","prove":"7.686261913s","verify":"5.554178ms"}
+{"bench":"fri_binius","log_n":24,"inv_log_rate":1,"num_fri_queries":10,"commit":"9.242806058s","prove":"15.410359366s","verify":"6.054887ms"}
+{"bench":"fri_binius","log_n":25,"inv_log_rate":1,"num_fri_queries":10,"commit":"20.095066672s","prove":"30.844751993s","verify":"6.569896ms"}
+{"bench":"fri_binius","log_n":26,"inv_log_rate":1,"num_fri_queries":10,"commit":"41.727383737s","prove":"61.687883324s","verify":"7.309116ms"}
+{"bench":"fri_binius","log_n":27,"inv_log_rate":1,"num_fri_queries":10,"commit":"87.529284183s","prove":"123.274172608s","verify":"8.061835ms"}
+{"bench":"fri_binius","log_n":28,"inv_log_rate":1,"num_fri_queries":10,"commit":"183.127627366s","prove":"246.411678893s","verify":"8.70785ms"}
 
--rw-rw-r-- 1 ubuntu ubuntu  36K Dec 15 20:14 fri_binius_logn_10.bin
--rw-rw-r-- 1 ubuntu ubuntu  46K Dec 15 20:14 fri_binius_logn_11.bin
--rw-rw-r-- 1 ubuntu ubuntu  56K Dec 15 20:14 fri_binius_logn_12.bin
--rw-rw-r-- 1 ubuntu ubuntu  67K Dec 15 20:14 fri_binius_logn_13.bin
--rw-rw-r-- 1 ubuntu ubuntu  79K Dec 15 20:14 fri_binius_logn_14.bin
--rw-rw-r-- 1 ubuntu ubuntu  92K Dec 15 20:14 fri_binius_logn_15.bin
--rw-rw-r-- 1 ubuntu ubuntu 106K Dec 15 20:14 fri_binius_logn_16.bin
--rw-rw-r-- 1 ubuntu ubuntu 121K Dec 15 20:14 fri_binius_logn_17.bin
--rw-rw-r-- 1 ubuntu ubuntu 137K Dec 15 20:14 fri_binius_logn_18.bin
--rw-rw-r-- 1 ubuntu ubuntu 154K Dec 15 20:14 fri_binius_logn_19.bin
--rw-rw-r-- 1 ubuntu ubuntu 172K Dec 15 20:14 fri_binius_logn_20.bin
--rw-rw-r-- 1 ubuntu ubuntu 191K Dec 15 20:14 fri_binius_logn_21.bin
--rw-rw-r-- 1 ubuntu ubuntu 210K Dec 15 20:14 fri_binius_logn_22.bin
--rw-rw-r-- 1 ubuntu ubuntu 231K Dec 15 20:14 fri_binius_logn_23.bin
--rw-rw-r-- 1 ubuntu ubuntu 253K Dec 15 20:15 fri_binius_logn_24.bin
--rw-rw-r-- 1 ubuntu ubuntu 276K Dec 15 20:16 fri_binius_logn_25.bin
--rw-rw-r-- 1 ubuntu ubuntu 299K Dec 15 20:18 fri_binius_logn_26.bin
--rw-rw-r-- 1 ubuntu ubuntu 324K Dec 15 20:23 fri_binius_logn_27.bin
--rw-rw-r-- 1 ubuntu ubuntu 350K Dec 15 20:33 fri_binius_logn_28.bin
--rw-rw-r-- 1 ubuntu ubuntu  21K Dec 15 20:14 fri_binius_logn_8.bin
--rw-rw-r-- 1 ubuntu ubuntu  28K Dec 15 20:14 fri_binius_logn_9.bin
--rw-rw-r-- 1 ubuntu ubuntu  21K Dec 15 20:14 warmup.bin
+-rw-rw-r-- 1 ubuntu ubuntu  36K Dec 17 01:05 fri_binius_logn_10.bin
+-rw-rw-r-- 1 ubuntu ubuntu  46K Dec 17 01:05 fri_binius_logn_11.bin
+-rw-rw-r-- 1 ubuntu ubuntu  56K Dec 17 01:05 fri_binius_logn_12.bin
+-rw-rw-r-- 1 ubuntu ubuntu  67K Dec 17 01:05 fri_binius_logn_13.bin
+-rw-rw-r-- 1 ubuntu ubuntu  79K Dec 17 01:05 fri_binius_logn_14.bin
+-rw-rw-r-- 1 ubuntu ubuntu  92K Dec 17 01:05 fri_binius_logn_15.bin
+-rw-rw-r-- 1 ubuntu ubuntu 106K Dec 17 01:05 fri_binius_logn_16.bin
+-rw-rw-r-- 1 ubuntu ubuntu 121K Dec 17 01:05 fri_binius_logn_17.bin
+-rw-rw-r-- 1 ubuntu ubuntu 137K Dec 17 01:05 fri_binius_logn_18.bin
+-rw-rw-r-- 1 ubuntu ubuntu 154K Dec 17 01:05 fri_binius_logn_19.bin
+-rw-rw-r-- 1 ubuntu ubuntu 172K Dec 17 01:06 fri_binius_logn_20.bin
+-rw-rw-r-- 1 ubuntu ubuntu 191K Dec 17 01:06 fri_binius_logn_21.bin
+-rw-rw-r-- 1 ubuntu ubuntu 210K Dec 17 01:06 fri_binius_logn_22.bin
+-rw-rw-r-- 1 ubuntu ubuntu 231K Dec 17 01:06 fri_binius_logn_23.bin
+-rw-rw-r-- 1 ubuntu ubuntu 253K Dec 17 01:07 fri_binius_logn_24.bin
+-rw-rw-r-- 1 ubuntu ubuntu 276K Dec 17 01:08 fri_binius_logn_25.bin
+-rw-rw-r-- 1 ubuntu ubuntu 299K Dec 17 01:10 fri_binius_logn_26.bin
+-rw-rw-r-- 1 ubuntu ubuntu 324K Dec 17 01:14 fri_binius_logn_27.bin
+-rw-rw-r-- 1 ubuntu ubuntu 350K Dec 17 01:24 fri_binius_logn_28.bin
+-rw-rw-r-- 1 ubuntu ubuntu  21K Dec 17 01:05 fri_binius_logn_8.bin
+-rw-rw-r-- 1 ubuntu ubuntu  28K Dec 17 01:05 fri_binius_logn_9.bin
+-rw-rw-r-- 1 ubuntu ubuntu  21K Dec 17 01:05 warmup.bin
 
 basefold
 
@@ -304,78 +304,82 @@ interleaved zerocheck fri
 
 snark
 
-{"bench":"snark_fri_binius","shout_d":1,"log_n_gates":8,"inv_log_rate":1,"num_fri_queries":10,"pcs_batching_strategy":"batch_open","preprocess":"105.716472ms","commit":"71.188µs","prove":"208.542182ms","verify":"21.641162ms"}
-{"bench":"snark_fri_binius","shout_d":2,"log_n_gates":8,"inv_log_rate":1,"num_fri_queries":10,"pcs_batching_strategy":"batch_open","preprocess":"11.329743ms","commit":"69.333µs","prove":"42.183199ms","verify":"6.340945ms"}
-{"bench":"snark_fri_binius","shout_d":4,"log_n_gates":8,"inv_log_rate":1,"num_fri_queries":10,"pcs_batching_strategy":"batch_open","preprocess":"5.297353ms","commit":"68.552µs","prove":"36.83434ms","verify":"6.561182ms"}
+{"bench":"snark_fri_binius","shout_d":1,"log_n_gates":8,"inv_log_rate":1,"num_fri_queries":10,"pcs_batching_strategy":"batch_open","preprocess":"105.0717ms","commit":"70.808µs","prove":"208.195595ms","verify":"4.354653ms"}
+{"bench":"snark_fri_binius","shout_d":2,"log_n_gates":8,"inv_log_rate":1,"num_fri_queries":10,"pcs_batching_strategy":"batch_open","preprocess":"11.36309ms","commit":"69.674µs","prove":"42.143582ms","verify":"4.740175ms"}
+{"bench":"snark_fri_binius","shout_d":4,"log_n_gates":8,"inv_log_rate":1,"num_fri_queries":10,"pcs_batching_strategy":"batch_open","preprocess":"5.252693ms","commit":"67.773µs","prove":"36.773787ms","verify":"6.333846ms"}
 
-{"bench":"snark_fri_binius","shout_d":1,"log_n_gates":10,"inv_log_rate":1,"num_fri_queries":10,"pcs_batching_strategy":"batch_open","preprocess":"1.970004367s","commit":"305.893µs","prove":"3.196531271s","verify":"294.933043ms"}
-{"bench":"snark_fri_binius","shout_d":2,"log_n_gates":10,"inv_log_rate":1,"num_fri_queries":10,"pcs_batching_strategy":"batch_open","preprocess":"101.932104ms","commit":"313.907µs","prove":"269.679333ms","verify":"24.962857ms"}
-{"bench":"snark_fri_binius","shout_d":5,"log_n_gates":10,"inv_log_rate":1,"num_fri_queries":10,"pcs_batching_strategy":"batch_open","preprocess":"28.777198ms","commit":"300.73µs","prove":"181.282728ms","verify":"16.064971ms"}
+{"bench":"snark_fri_binius","shout_d":1,"log_n_gates":10,"inv_log_rate":1,"num_fri_queries":10,"pcs_batching_strategy":"batch_open","preprocess":"1.965886081s","commit":"306.608µs","prove":"3.206827822s","verify":"13.708438ms"}
+{"bench":"snark_fri_binius","shout_d":2,"log_n_gates":10,"inv_log_rate":1,"num_fri_queries":10,"pcs_batching_strategy":"batch_open","preprocess":"103.23604ms","commit":"299.051µs","prove":"269.882181ms","verify":"7.855027ms"}
+{"bench":"snark_fri_binius","shout_d":5,"log_n_gates":10,"inv_log_rate":1,"num_fri_queries":10,"pcs_batching_strategy":"batch_open","preprocess":"28.89723ms","commit":"301.528µs","prove":"181.473119ms","verify":"11.442888ms"}
 
-{"bench":"snark_fri_binius","shout_d":1,"log_n_gates":12,"inv_log_rate":1,"num_fri_queries":10,"pcs_batching_strategy":"batch_open","preprocess":"38.604467934s","commit":"1.313031ms","prove":"50.609029091s","verify":"4.628058538s"}
-{"bench":"snark_fri_binius","shout_d":2,"log_n_gates":12,"inv_log_rate":1,"num_fri_queries":10,"pcs_batching_strategy":"batch_open","preprocess":"920.180038ms","commit":"1.305925ms","prove":"1.859430209s","verify":"155.640015ms"}
-{"bench":"snark_fri_binius","shout_d":3,"log_n_gates":12,"inv_log_rate":1,"num_fri_queries":10,"pcs_batching_strategy":"batch_open","preprocess":"318.413947ms","commit":"1.324164ms","prove":"964.071162ms","verify":"67.134531ms"}
-{"bench":"snark_fri_binius","shout_d":4,"log_n_gates":12,"inv_log_rate":1,"num_fri_queries":10,"pcs_batching_strategy":"batch_open","preprocess":"207.802681ms","commit":"1.307682ms","prove":"832.36764ms","verify":"50.86118ms"}
-{"bench":"snark_fri_binius","shout_d":6,"log_n_gates":12,"inv_log_rate":1,"num_fri_queries":10,"pcs_batching_strategy":"batch_open","preprocess":"149.947077ms","commit":"1.317208ms","prove":"883.524416ms","verify":"44.87392ms"}
+{"bench":"snark_fri_binius","shout_d":1,"log_n_gates":12,"inv_log_rate":1,"num_fri_queries":10,"pcs_batching_strategy":"batch_open","preprocess":"37.884029376s","commit":"1.315098ms","prove":"50.600907997s","verify":"89.403962ms"}
+{"bench":"snark_fri_binius","shout_d":2,"log_n_gates":12,"inv_log_rate":1,"num_fri_queries":10,"pcs_batching_strategy":"batch_open","preprocess":"909.254535ms","commit":"1.322153ms","prove":"1.864727032s","verify":"14.739395ms"}
+{"bench":"snark_fri_binius","shout_d":3,"log_n_gates":12,"inv_log_rate":1,"num_fri_queries":10,"pcs_batching_strategy":"batch_open","preprocess":"319.517616ms","commit":"1.304422ms","prove":"964.487699ms","verify":"14.54077ms"}
+{"bench":"snark_fri_binius","shout_d":4,"log_n_gates":12,"inv_log_rate":1,"num_fri_queries":10,"pcs_batching_strategy":"batch_open","preprocess":"205.150344ms","commit":"1.309539ms","prove":"835.780295ms","verify":"16.024758ms"}
+{"bench":"snark_fri_binius","shout_d":6,"log_n_gates":12,"inv_log_rate":1,"num_fri_queries":10,"pcs_batching_strategy":"batch_open","preprocess":"149.701451ms","commit":"1.30631ms","prove":"883.971889ms","verify":"19.521111ms"}
 
-{"bench":"snark_fri_binius","shout_d":1,"log_n_gates":14,"inv_log_rate":1,"num_fri_queries":10,"pcs_batching_strategy":"batch_open","preprocess":"735.703444311s","commit":"5.676107ms","prove":"804.386742703s","verify":"73.453845249s"}
-{"bench":"snark_fri_binius","shout_d":2,"log_n_gates":14,"inv_log_rate":1,"num_fri_queries":10,"pcs_batching_strategy":"batch_open","preprocess":"8.106592536s","commit":"5.698537ms","prove":"13.530042477s","verify":"1.176103915s"}
-{"bench":"snark_fri_binius","shout_d":7,"log_n_gates":14,"inv_log_rate":1,"num_fri_queries":10,"pcs_batching_strategy":"batch_open","preprocess":"759.425398ms","commit":"5.696894ms","prove":"4.228309907s","verify":"160.179003ms"}
+{"bench":"snark_fri_binius","shout_d":2,"log_n_gates":14,"inv_log_rate":1,"num_fri_queries":10,"pcs_batching_strategy":"batch_open","preprocess":"8.1178785s","commit":"5.667133ms","prove":"13.556219429s","verify":"37.206192ms"}
+{"bench":"snark_fri_binius","shout_d":7,"log_n_gates":14,"inv_log_rate":1,"num_fri_queries":10,"pcs_batching_strategy":"batch_open","preprocess":"756.541279ms","commit":"5.733659ms","prove":"4.228969417s","verify":"34.637433ms"}
 
-{"bench":"snark_fri_binius","shout_d":2,"log_n_gates":16,"inv_log_rate":1,"num_fri_queries":10,"pcs_batching_strategy":"batch_open","preprocess":"77.68894891s","commit":"24.923841ms","prove":"102.636046384s","verify":"9.204809582s"}
-{"bench":"snark_fri_binius","shout_d":4,"log_n_gates":16,"inv_log_rate":1,"num_fri_queries":10,"pcs_batching_strategy":"batch_open","preprocess":"8.508906803s","commit":"24.560757ms","prove":"20.531001057s","verify":"1.21015017s"}
-{"bench":"snark_fri_binius","shout_d":8,"log_n_gates":16,"inv_log_rate":1,"num_fri_queries":10,"pcs_batching_strategy":"batch_open","preprocess":"4.293932104s","commit":"24.508809ms","prove":"19.906665089s","verify":"648.840073ms"}
+{"bench":"snark_fri_binius","shout_d":2,"log_n_gates":16,"inv_log_rate":1,"num_fri_queries":10,"pcs_batching_strategy":"batch_open","preprocess":"76.626785691s","commit":"24.501568ms","prove":"102.835491614s","verify":"120.805239ms"}
+{"bench":"snark_fri_binius","shout_d":4,"log_n_gates":16,"inv_log_rate":1,"num_fri_queries":10,"pcs_batching_strategy":"batch_open","preprocess":"8.466171743s","commit":"24.517515ms","prove":"20.549677787s","verify":"62.162055ms"}
+{"bench":"snark_fri_binius","shout_d":8,"log_n_gates":16,"inv_log_rate":1,"num_fri_queries":10,"pcs_batching_strategy":"batch_open","preprocess":"4.222823664s","commit":"24.578178ms","prove":"19.891967746s","verify":"69.697872ms"}
 
--rw-rw-r-- 1 ubuntu ubuntu 251K Dec 16 19:18 snark_shout_d_1_log_n_gates_10_batch_strategy_batch_open_fri_binius_proof.bin
--rw-rw-r-- 1 ubuntu ubuntu 360K Dec 16 19:20 snark_shout_d_1_log_n_gates_12_batch_strategy_batch_open_fri_binius_proof.bin
--rw-rw-r-- 1 ubuntu ubuntu 489K Dec 16 19:45 snark_shout_d_1_log_n_gates_14_batch_strategy_batch_open_fri_binius_proof.bin
--rw-rw-r-- 1 ubuntu ubuntu 161K Dec 16 19:18 snark_shout_d_1_log_n_gates_8_batch_strategy_batch_open_fri_binius_proof.bin
--rw-rw-r-- 1 ubuntu ubuntu 281K Dec 16 19:18 snark_shout_d_2_log_n_gates_10_batch_strategy_batch_open_fri_binius_proof.bin
--rw-rw-r-- 1 ubuntu ubuntu 403K Dec 16 19:20 snark_shout_d_2_log_n_gates_12_batch_strategy_batch_open_fri_binius_proof.bin
--rw-rw-r-- 1 ubuntu ubuntu 546K Dec 16 19:47 snark_shout_d_2_log_n_gates_14_batch_strategy_batch_open_fri_binius_proof.bin
--rw-rw-r-- 1 ubuntu ubuntu 711K Dec 16 21:36 snark_shout_d_2_log_n_gates_16_batch_strategy_batch_open_fri_binius_proof.bin
--rw-rw-r-- 1 ubuntu ubuntu 180K Dec 16 19:18 snark_shout_d_2_log_n_gates_8_batch_strategy_batch_open_fri_binius_proof.bin
--rw-rw-r-- 1 ubuntu ubuntu 469K Dec 16 19:20 snark_shout_d_3_log_n_gates_12_batch_strategy_batch_open_fri_binius_proof.bin
--rw-rw-r-- 1 ubuntu ubuntu 266K Dec 16 19:18 snark_shout_d_3_log_n_gates_9_batch_strategy_batch_open_fri_binius_proof.bin
--rw-rw-r-- 1 ubuntu ubuntu 541K Dec 16 19:20 snark_shout_d_4_log_n_gates_12_batch_strategy_batch_open_fri_binius_proof.bin
--rw-rw-r-- 1 ubuntu ubuntu 951K Dec 16 21:37 snark_shout_d_4_log_n_gates_16_batch_strategy_batch_open_fri_binius_proof.bin
--rw-rw-r-- 1 ubuntu ubuntu 242K Dec 16 19:18 snark_shout_d_4_log_n_gates_8_batch_strategy_batch_open_fri_binius_proof.bin
--rw-rw-r-- 1 ubuntu ubuntu 430K Dec 16 19:18 snark_shout_d_5_log_n_gates_10_batch_strategy_batch_open_fri_binius_proof.bin
--rw-rw-r-- 1 ubuntu ubuntu 690K Dec 16 19:20 snark_shout_d_6_log_n_gates_12_batch_strategy_batch_open_fri_binius_proof.bin
--rw-rw-r-- 1 ubuntu ubuntu 1.1M Dec 16 19:47 snark_shout_d_7_log_n_gates_14_batch_strategy_batch_open_fri_binius_proof.bin
--rw-rw-r-- 1 ubuntu ubuntu 1.5M Dec 16 21:38 snark_shout_d_8_log_n_gates_16_batch_strategy_batch_open_fri_binius_proof.bin
+-rw-rw-r-- 1 ubuntu ubuntu 251K Dec 17 01:24 snark_shout_d_1_log_n_gates_10_batch_strategy_batch_open_fri_binius_proof.bin
+-rw-rw-r-- 1 ubuntu ubuntu 360K Dec 17 01:25 snark_shout_d_1_log_n_gates_12_batch_strategy_batch_open_fri_binius_proof.bin
+-rw-rw-r-- 1 ubuntu ubuntu 161K Dec 17 01:24 snark_shout_d_1_log_n_gates_8_batch_strategy_batch_open_fri_binius_proof.bin
+-rw-rw-r-- 1 ubuntu ubuntu 281K Dec 17 01:24 snark_shout_d_2_log_n_gates_10_batch_strategy_batch_open_fri_binius_proof.bin
+-rw-rw-r-- 1 ubuntu ubuntu 403K Dec 17 01:25 snark_shout_d_2_log_n_gates_12_batch_strategy_batch_open_fri_binius_proof.bin
+-rw-rw-r-- 1 ubuntu ubuntu 546K Dec 17 01:26 snark_shout_d_2_log_n_gates_14_batch_strategy_batch_open_fri_binius_proof.bin
+-rw-rw-r-- 1 ubuntu ubuntu 711K Dec 17 01:29 snark_shout_d_2_log_n_gates_16_batch_strategy_batch_open_fri_binius_proof.bin
+-rw-rw-r-- 1 ubuntu ubuntu 180K Dec 17 01:24 snark_shout_d_2_log_n_gates_8_batch_strategy_batch_open_fri_binius_proof.bin
+-rw-rw-r-- 1 ubuntu ubuntu 469K Dec 17 01:25 snark_shout_d_3_log_n_gates_12_batch_strategy_batch_open_fri_binius_proof.bin
+-rw-rw-r-- 1 ubuntu ubuntu 266K Dec 17 01:24 snark_shout_d_3_log_n_gates_9_batch_strategy_batch_open_fri_binius_proof.bin
+-rw-rw-r-- 1 ubuntu ubuntu 541K Dec 17 01:25 snark_shout_d_4_log_n_gates_12_batch_strategy_batch_open_fri_binius_proof.bin
+-rw-rw-r-- 1 ubuntu ubuntu 951K Dec 17 01:30 snark_shout_d_4_log_n_gates_16_batch_strategy_batch_open_fri_binius_proof.bin
+-rw-rw-r-- 1 ubuntu ubuntu 242K Dec 17 01:24 snark_shout_d_4_log_n_gates_8_batch_strategy_batch_open_fri_binius_proof.bin
+-rw-rw-r-- 1 ubuntu ubuntu 430K Dec 17 01:24 snark_shout_d_5_log_n_gates_10_batch_strategy_batch_open_fri_binius_proof.bin
+-rw-rw-r-- 1 ubuntu ubuntu 690K Dec 17 01:25 snark_shout_d_6_log_n_gates_12_batch_strategy_batch_open_fri_binius_proof.bin
+-rw-rw-r-- 1 ubuntu ubuntu 1.1M Dec 17 01:26 snark_shout_d_7_log_n_gates_14_batch_strategy_batch_open_fri_binius_proof.bin
+-rw-rw-r-- 1 ubuntu ubuntu 1.5M Dec 17 01:31 snark_shout_d_8_log_n_gates_16_batch_strategy_batch_open_fri_binius_proof.bin
 
-{"bench":"snark_fri_binius","shout_d":1,"log_n_gates":8,"inv_log_rate":1,"num_fri_queries":10,"pcs_batching_strategy":"multi_open","preprocess":"130.960456ms","commit":"72.273µs","prove":"848.504505ms","verify":"205.391179ms"}
-{"bench":"snark_fri_binius","shout_d":2,"log_n_gates":8,"inv_log_rate":1,"num_fri_queries":10,"pcs_batching_strategy":"multi_open","preprocess":"12.703857ms","commit":"69.42µs","prove":"118.299241ms","verify":"27.045457ms"}
-{"bench":"snark_fri_binius","shout_d":4,"log_n_gates":8,"inv_log_rate":1,"num_fri_queries":10,"pcs_batching_strategy":"multi_open","preprocess":"5.616876ms","commit":"68.279µs","prove":"73.544726ms","verify":"15.308099ms"}
+{"bench":"snark_fri_binius","shout_d":1,"log_n_gates":8,"inv_log_rate":1,"num_fri_queries":10,"pcs_batching_strategy":"multi_open","preprocess":"130.669339ms","commit":"71.286µs","prove":"848.834468ms","verify":"187.487539ms"}
+{"bench":"snark_fri_binius","shout_d":2,"log_n_gates":8,"inv_log_rate":1,"num_fri_queries":10,"pcs_batching_strategy":"multi_open","preprocess":"12.706477ms","commit":"69.401µs","prove":"118.340962ms","verify":"26.271444ms"}
+{"bench":"snark_fri_binius","shout_d":4,"log_n_gates":8,"inv_log_rate":1,"num_fri_queries":10,"pcs_batching_strategy":"multi_open","preprocess":"5.566205ms","commit":"70.111µs","prove":"73.474704ms","verify":"15.309478ms"}
 
-{"bench":"snark_fri_binius","shout_d":1,"log_n_gates":10,"inv_log_rate":1,"num_fri_queries":10,"pcs_batching_strategy":"multi_open","preprocess":"2.425958118s","commit":"324.062µs","prove":"13.446759299s","verify":"3.326921333s"}
-{"bench":"snark_fri_binius","shout_d":2,"log_n_gates":10,"inv_log_rate":1,"num_fri_queries":10,"pcs_batching_strategy":"multi_open","preprocess":"113.81255ms","commit":"310.312µs","prove":"880.342402ms","verify":"198.126063ms"}
-{"bench":"snark_fri_binius","shout_d":5,"log_n_gates":10,"inv_log_rate":1,"num_fri_queries":10,"pcs_batching_strategy":"multi_open","preprocess":"24.815004ms","commit":"301.595µs","prove":"322.158443ms","verify":"52.389241ms"}
+{"bench":"snark_fri_binius","shout_d":1,"log_n_gates":10,"inv_log_rate":1,"num_fri_queries":10,"pcs_batching_strategy":"multi_open","preprocess":"2.421398211s","commit":"306.564µs","prove":"13.459169993s","verify":"3.037465694s"}
+{"bench":"snark_fri_binius","shout_d":2,"log_n_gates":10,"inv_log_rate":1,"num_fri_queries":10,"pcs_batching_strategy":"multi_open","preprocess":"113.894824ms","commit":"300.355µs","prove":"879.990235ms","verify":"188.578159ms"}
+{"bench":"snark_fri_binius","shout_d":5,"log_n_gates":10,"inv_log_rate":1,"num_fri_queries":10,"pcs_batching_strategy":"multi_open","preprocess":"24.81199ms","commit":"315.644µs","prove":"323.732049ms","verify":"51.41269ms"}
 
-{"bench":"snark_fri_binius","shout_d":1,"log_n_gates":12,"inv_log_rate":1,"num_fri_queries":10,"pcs_batching_strategy":"multi_open","preprocess":"47.486644406s","commit":"1.313001ms","prove":"214.070677457s","verify":"52.994597553s"}
-{"bench":"snark_fri_binius","shout_d":2,"log_n_gates":12,"inv_log_rate":1,"num_fri_queries":10,"pcs_batching_strategy":"multi_open","preprocess":"1.029462502s","commit":"1.306945ms","prove":"6.751544319s","verify":"1.565963442s"}
-{"bench":"snark_fri_binius","shout_d":3,"log_n_gates":12,"inv_log_rate":1,"num_fri_queries":10,"pcs_batching_strategy":"multi_open","preprocess":"446.600232ms","commit":"1.305246ms","prove":"3.430617862s","verify":"768.247416ms"}
-{"bench":"snark_fri_binius","shout_d":4,"log_n_gates":12,"inv_log_rate":1,"num_fri_queries":10,"pcs_batching_strategy":"multi_open","preprocess":"217.977939ms","commit":"1.307021ms","prove":"2.015429794s","verify":"382.869608ms"}
-{"bench":"snark_fri_binius","shout_d":6,"log_n_gates":12,"inv_log_rate":1,"num_fri_queries":10,"pcs_batching_strategy":"multi_open","preprocess":"203.497013ms","commit":"1.310058ms","prove":"2.091403955s","verify":"379.822417ms"}
+{"bench":"snark_fri_binius","shout_d":1,"log_n_gates":12,"inv_log_rate":1,"num_fri_queries":10,"pcs_batching_strategy":"multi_open","preprocess":"46.852822249s","commit":"1.311921ms","prove":"214.656056027s","verify":"48.385581654s"}
+{"bench":"snark_fri_binius","shout_d":2,"log_n_gates":12,"inv_log_rate":1,"num_fri_queries":10,"pcs_batching_strategy":"multi_open","preprocess":"1.013894493s","commit":"1.304106ms","prove":"6.752762328s","verify":"1.490375673s"}
+{"bench":"snark_fri_binius","shout_d":3,"log_n_gates":12,"inv_log_rate":1,"num_fri_queries":10,"pcs_batching_strategy":"multi_open","preprocess":"446.48306ms","commit":"1.301104ms","prove":"3.425353376s","verify":"748.911852ms"}
+{"bench":"snark_fri_binius","shout_d":4,"log_n_gates":12,"inv_log_rate":1,"num_fri_queries":10,"pcs_batching_strategy":"multi_open","preprocess":"217.476223ms","commit":"1.306625ms","prove":"2.002284151s","verify":"372.862922ms"}
+{"bench":"snark_fri_binius","shout_d":6,"log_n_gates":12,"inv_log_rate":1,"num_fri_queries":10,"pcs_batching_strategy":"multi_open","preprocess":"203.803678ms","commit":"1.315938ms","prove":"2.092503087s","verify":"374.724522ms"}
 
-{"bench":"snark_fri_binius","shout_d":2,"log_n_gates":14,"inv_log_rate":1,"num_fri_queries":10,"pcs_batching_strategy":"multi_open","preprocess":"9.143457239s","commit":"5.693207ms","prove":"52.307344262s","verify":"12.495592666s"}
-{"bench":"snark_fri_binius","shout_d":7,"log_n_gates":14,"inv_log_rate":1,"num_fri_queries":10,"pcs_batching_strategy":"multi_open","preprocess":"887.738452ms","commit":"5.66954ms","prove":"8.969418862s","verify":"1.499099449s"}
+{"bench":"snark_fri_binius","shout_d":2,"log_n_gates":14,"inv_log_rate":1,"num_fri_queries":10,"pcs_batching_strategy":"multi_open","preprocess":"9.094286157s","commit":"5.696973ms","prove":"52.397910435s","verify":"11.877778812s"}
+{"bench":"snark_fri_binius","shout_d":7,"log_n_gates":14,"inv_log_rate":1,"num_fri_queries":10,"pcs_batching_strategy":"multi_open","preprocess":"889.408027ms","commit":"5.66966ms","prove":"9.00194375s","verify":"1.47753209s"}
 
--rw-rw-r-- 1 ubuntu ubuntu 267K Dec 16 21:38 snark_shout_d_1_log_n_gates_10_batch_strategy_multi_open_fri_binius_proof.bin
--rw-rw-r-- 1 ubuntu ubuntu 379K Dec 16 21:43 snark_shout_d_1_log_n_gates_12_batch_strategy_multi_open_fri_binius_proof.bin
--rw-rw-r-- 1 ubuntu ubuntu 174K Dec 16 21:38 snark_shout_d_1_log_n_gates_8_batch_strategy_multi_open_fri_binius_proof.bin
--rw-rw-r-- 1 ubuntu ubuntu 212K Dec 16 21:38 snark_shout_d_2_log_n_gates_10_batch_strategy_multi_open_fri_binius_proof.bin
--rw-rw-r-- 1 ubuntu ubuntu 293K Dec 16 21:44 snark_shout_d_2_log_n_gates_12_batch_strategy_multi_open_fri_binius_proof.bin
--rw-rw-r-- 1 ubuntu ubuntu 387K Dec 16 22:15 snark_shout_d_2_log_n_gates_14_batch_strategy_multi_open_fri_binius_proof.bin
--rw-rw-r-- 1 ubuntu ubuntu 493K Dec 16 22:25 snark_shout_d_2_log_n_gates_16_batch_strategy_multi_open_fri_binius_proof.bin
--rw-rw-r-- 1 ubuntu ubuntu 143K Dec 16 21:38 snark_shout_d_2_log_n_gates_8_batch_strategy_multi_open_fri_binius_proof.bin
--rw-rw-r-- 1 ubuntu ubuntu 333K Dec 16 21:44 snark_shout_d_3_log_n_gates_12_batch_strategy_multi_open_fri_binius_proof.bin
--rw-rw-r-- 1 ubuntu ubuntu 309K Dec 16 21:44 snark_shout_d_4_log_n_gates_12_batch_strategy_multi_open_fri_binius_proof.bin
--rw-rw-r-- 1 ubuntu ubuntu 164K Dec 16 21:38 snark_shout_d_4_log_n_gates_8_batch_strategy_multi_open_fri_binius_proof.bin
--rw-rw-r-- 1 ubuntu ubuntu 221K Dec 16 21:38 snark_shout_d_5_log_n_gates_10_batch_strategy_multi_open_fri_binius_proof.bin
--rw-rw-r-- 1 ubuntu ubuntu 427K Dec 16 21:44 snark_shout_d_6_log_n_gates_12_batch_strategy_multi_open_fri_binius_proof.bin
--rw-rw-r-- 1 ubuntu ubuntu 521K Dec 16 22:15 snark_shout_d_7_log_n_gates_14_batch_strategy_multi_open_fri_binius_proof.bin
+{"bench":"snark_fri_binius","shout_d":2,"log_n_gates":16,"inv_log_rate":1,"num_fri_queries":10,"pcs_batching_strategy":"multi_open","preprocess":"85.723199997s","commit":"24.696307ms","prove":"411.167953714s","verify":"93.777250824s"}
+{"bench":"snark_fri_binius","shout_d":4,"log_n_gates":16,"inv_log_rate":1,"num_fri_queries":10,"pcs_batching_strategy":"multi_open","preprocess":"8.885147418s","commit":"24.593403ms","prove":"58.122221998s","verify":"11.767252343s"}
+{"bench":"snark_fri_binius","shout_d":8,"log_n_gates":16,"inv_log_rate":1,"num_fri_queries":10,"pcs_batching_strategy":"multi_open","preprocess":"4.320746603s","commit":"24.601629ms","prove":"38.55263676s","verify":"5.925697655s"}
+
+-rw-rw-r-- 1 ubuntu ubuntu 267K Dec 17 01:31 snark_shout_d_1_log_n_gates_10_batch_strategy_multi_open_fri_binius_proof.bin
+-rw-rw-r-- 1 ubuntu ubuntu 379K Dec 17 01:36 snark_shout_d_1_log_n_gates_12_batch_strategy_multi_open_fri_binius_proof.bin
+-rw-rw-r-- 1 ubuntu ubuntu 174K Dec 17 01:31 snark_shout_d_1_log_n_gates_8_batch_strategy_multi_open_fri_binius_proof.bin
+-rw-rw-r-- 1 ubuntu ubuntu 212K Dec 17 01:31 snark_shout_d_2_log_n_gates_10_batch_strategy_multi_open_fri_binius_proof.bin
+-rw-rw-r-- 1 ubuntu ubuntu 293K Dec 17 01:37 snark_shout_d_2_log_n_gates_12_batch_strategy_multi_open_fri_binius_proof.bin
+-rw-rw-r-- 1 ubuntu ubuntu 387K Dec 17 01:38 snark_shout_d_2_log_n_gates_14_batch_strategy_multi_open_fri_binius_proof.bin
+-rw-rw-r-- 1 ubuntu ubuntu 493K Dec 17 01:47 snark_shout_d_2_log_n_gates_16_batch_strategy_multi_open_fri_binius_proof.bin
+-rw-rw-r-- 1 ubuntu ubuntu 143K Dec 17 01:31 snark_shout_d_2_log_n_gates_8_batch_strategy_multi_open_fri_binius_proof.bin
+-rw-rw-r-- 1 ubuntu ubuntu 333K Dec 17 01:37 snark_shout_d_3_log_n_gates_12_batch_strategy_multi_open_fri_binius_proof.bin
+-rw-rw-r-- 1 ubuntu ubuntu 309K Dec 17 01:37 snark_shout_d_4_log_n_gates_12_batch_strategy_multi_open_fri_binius_proof.bin
+-rw-rw-r-- 1 ubuntu ubuntu 494K Dec 17 01:50 snark_shout_d_4_log_n_gates_16_batch_strategy_multi_open_fri_binius_proof.bin
+-rw-rw-r-- 1 ubuntu ubuntu 164K Dec 17 01:31 snark_shout_d_4_log_n_gates_8_batch_strategy_multi_open_fri_binius_proof.bin
+-rw-rw-r-- 1 ubuntu ubuntu 221K Dec 17 01:31 snark_shout_d_5_log_n_gates_10_batch_strategy_multi_open_fri_binius_proof.bin
+-rw-rw-r-- 1 ubuntu ubuntu 427K Dec 17 01:37 snark_shout_d_6_log_n_gates_12_batch_strategy_multi_open_fri_binius_proof.bin
+-rw-rw-r-- 1 ubuntu ubuntu 521K Dec 17 01:38 snark_shout_d_7_log_n_gates_14_batch_strategy_multi_open_fri_binius_proof.bin
+-rw-rw-r-- 1 ubuntu ubuntu 622K Dec 17 01:51 snark_shout_d_8_log_n_gates_16_batch_strategy_multi_open_fri_binius_proof.bin
 
 {"bench":"snark_basefold","shout_d":1,"log_n_gates":8,"inv_log_rate":1,"num_fri_queries":10,"pcs_batching_strategy":"batch_open","preprocess":"1.937076834s","commit":"1.303029ms","prove":"622.03117ms","verify":"7.208209ms"}
 {"bench":"snark_basefold","shout_d":2,"log_n_gates":8,"inv_log_rate":1,"num_fri_queries":10,"pcs_batching_strategy":"batch_open","preprocess":"206.912137ms","commit":"1.309476ms","prove":"95.762923ms","verify":"7.341325ms"}
