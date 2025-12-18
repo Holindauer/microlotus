@@ -1,11 +1,11 @@
-use crate::field::{fermat::FermatPrimeField, field::Field};
+use crate::field::{fermat::Fp257, field::Field};
 
-type F = FermatPrimeField;
+type F = Fp257;
 
 pub const N: usize = 64;
 pub const M: usize = 16;
-pub const OMEGA_2N: F = FermatPrimeField(42 as u16); // primitive 2nth root of unity in Z_257
-pub const OMEGA_N: F = FermatPrimeField(222 as u16); // primitive nth root of unity in Z_257
+pub const OMEGA_2N: F = Fp257(42 as u16); // primitive 2nth root of unity in Z_257
+pub const OMEGA_N: F = Fp257(222 as u16); // primitive nth root of unity in Z_257
 
 #[inline]
 pub fn bit_reverse(mut x: usize, bits: u32) -> usize {
@@ -63,7 +63,7 @@ pub fn intt(vector: &mut [F], omega: F) {
     ntt(vector, omega.invert());
 
     // scale
-    let n_inv = FermatPrimeField(vector.len() as u16).invert();
+    let n_inv = Fp257(vector.len() as u16).invert();
     for x in vector.iter_mut() { *x = *x * n_inv; }
 }
 

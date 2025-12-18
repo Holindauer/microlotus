@@ -131,7 +131,6 @@ mod tests {
     field_unit_tests!(
         mod baby_bear_field_unit,
         F = crate::field::BabyBearField,
-        raw = |x: &crate::field::BabyBearField| x.0,
         n_bytes = 8
     );
 }

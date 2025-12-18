@@ -221,110 +221,127 @@ where
 mod tests {
     use super::*;
     use crate::{
-        field::{fermat::FermatPrimeField, fermat_tower::FermatTower},   
+        field::{fermat::{Fp257, Fp65537}, tower::{Tower16, Tower8}},   
         snark::{preprocessor::{preprocess_circuit_basefold, PreprocessedCircuit}, speedy_spartan::PCSBatchingStrategy},
-        compiler::circuit::{Circuit, example_circuit_log_k_valid, example_circuit_log_k_invalid},
+        compiler::circuit::{example_circuit_log_k_valid, example_circuit_log_k_invalid},
         iopp::{merkle_tree::MerkleTreeKeccak, fri::DEFAULT_ORACLE_SKIP, random_foldable_code::RandomFoldableCode},
         pcs::{ring_switching::lift_unpacked_mle_coeffs, batched_basefold::BatchedBasefold},
     };
 
-    type F = FermatPrimeField;
-    type K = FermatTower<F>;
     type MT = MerkleTreeKeccak;
 
     const INV_LOG_RATE: usize = 1;
     const NUM_FRI_QUERIES: usize = 10;
     const RFC_SEED: u64 = 0;
+    const LOG_N_GATES: usize = 4;
+    const VALID: bool = true;
+    const INVALID: bool = false;
+    const MULTI_OPEN: PCSBatchingStrategy = PCSBatchingStrategy::MultiOpen;
+    const BATCH_OPEN: PCSBatchingStrategy = PCSBatchingStrategy::BatchedOpen;
 
-    fn run_snark_proof_and_verify(circuit: Circuit<F, K>, d: usize, pcs_batching_strategy: PCSBatchingStrategy) {
-        let encoding_scheme = RandomFoldableCode::new(INV_LOG_RATE, RFC_SEED);
+    fn run_snark<F: Field, K: Field + ExtensionField<F>>(log_n_gates: usize, valid: bool, d: usize, pcs_batching_strategy: PCSBatchingStrategy) {
 
-        let lifted_witness = lift_unpacked_mle_coeffs(&circuit.z);
+        let circuit = match valid {
+            true => example_circuit_log_k_valid::<F, K>(log_n_gates),
+            false => example_circuit_log_k_invalid::<F, K>(log_n_gates),
+        };
 
         let params = SpeedySpartanParams::<K> {
             inv_log_rate: INV_LOG_RATE,
             num_fri_queries: NUM_FRI_QUERIES,
             target_oracle_skip_arity: DEFAULT_ORACLE_SKIP,
             pcs_batching_strategy: pcs_batching_strategy,
-            encoding_scheme: encoding_scheme,
+            encoding_scheme: RandomFoldableCode::new(INV_LOG_RATE, RFC_SEED),
             d: d,
         };
+
+        let lifted_witness = lift_unpacked_mle_coeffs(&circuit.z);
 
         let mut preprocessed_circuit: PreprocessedCircuit<F, K, MT, Basefold<K, MT>, BatchedBasefold<K, MT>> = 
             preprocess_circuit_basefold::<F, K, MT, Basefold<K, MT>>(circuit, params.clone()).unwrap();
 
-        let prover = 
-            SpeedySpartanBasefold::<F, K, MT, Basefold<K, MT>, BatchedBasefold<K, MT>>::commit(
-                lifted_witness.clone(),&mut preprocessed_circuit.transcript, &params,
-            );
+        let prover = SpeedySpartanBasefold::<F, K, MT, Basefold<K, MT>, BatchedBasefold<K, MT>>::commit(
+            lifted_witness.clone(),&mut preprocessed_circuit.transcript, &params);
 
-        let mut verifier_transcript = 
-            SpeedySpartanBasefold::<F, K, MT, Basefold<K, MT>, BatchedBasefold<K, MT>>::prove(
-                preprocessed_circuit.clone(), &lifted_witness, prover.basefold_witness,
-            ).unwrap();
+        let mut verifier_transcript = SpeedySpartanBasefold::<F, K, MT, Basefold<K, MT>, BatchedBasefold<K, MT>>::prove(
+            preprocessed_circuit.clone(), &lifted_witness, prover.basefold_witness).unwrap();
 
         SpeedySpartanBasefold::<F, K, MT, Basefold<K, MT>, BatchedBasefold<K, MT>>::verify(
-            preprocessed_circuit, &mut verifier_transcript, &params,
-        ).unwrap();
+            preprocessed_circuit, &mut verifier_transcript, &params).unwrap();
     }
 
-    #[test]
-    fn test_speedy_spartan_d1_basefold_multi_open_valid_proof() {
-        run_snark_proof_and_verify(example_circuit_log_k_valid::<F, K>(4), 1, PCSBatchingStrategy::MultiOpen);
-    }
+    /// tower16, fp257, multi open, valid circuit, d=1,2,4
+    #[test] fn test_speedy_spartan_d1_basefold_multi_open_tower16_fp257_valid() { run_snark::<Fp257, Tower16<Fp257>>(LOG_N_GATES, VALID, 1, MULTI_OPEN); }
+    #[test] fn test_speedy_spartan_d2_basefold_multi_open_tower16_fp257_valid() { run_snark::<Fp257, Tower16<Fp257>>(LOG_N_GATES, VALID, 2, MULTI_OPEN); }
+    #[test] fn test_speedy_spartan_d4_basefold_multi_open_tower16_fp257_valid() { run_snark::<Fp257, Tower16<Fp257>>(LOG_N_GATES, VALID, 4, MULTI_OPEN); }
 
-    #[test]
-    fn test_speedy_spartan_d2_basefold_multi_open_valid_proof() {
-        run_snark_proof_and_verify(example_circuit_log_k_valid::<F, K>(4), 2, PCSBatchingStrategy::MultiOpen);
-    }
+    /// tower16, fp65537, multi open, valid circuit, d=1,2,4
+    #[test] fn test_speedy_spartan_d1_basefold_multi_open_tower16_fp65537_valid() { run_snark::<Fp65537, Tower16<Fp65537>>(LOG_N_GATES, VALID, 1, MULTI_OPEN); }
+    #[test] fn test_speedy_spartan_d2_basefold_multi_open_tower16_fp65537_valid() { run_snark::<Fp65537, Tower16<Fp65537>>(LOG_N_GATES, VALID, 2, MULTI_OPEN); }
+    #[test] fn test_speedy_spartan_d4_basefold_multi_open_tower16_fp65537_valid() { run_snark::<Fp65537, Tower16<Fp65537>>(LOG_N_GATES, VALID, 4, MULTI_OPEN); }
 
-    #[test]
-    fn test_speedy_spartan_d4_basefold_multi_open_valid_proof() {
-        run_snark_proof_and_verify(example_circuit_log_k_valid::<F, K>(4), 4, PCSBatchingStrategy::MultiOpen);
-    }
+    /// tower8, fp257, multi open, valid circuit, d=1,2,4
+    #[test] fn test_speedy_spartan_d1_basefold_multi_open_tower8_fp257_valid() { run_snark::<Fp257, Tower8<Fp257>>(LOG_N_GATES, VALID, 1, MULTI_OPEN); }
+    #[test] fn test_speedy_spartan_d2_basefold_multi_open_tower8_fp257_valid() { run_snark::<Fp257, Tower8<Fp257>>(LOG_N_GATES, VALID, 2, MULTI_OPEN); }
+    #[test] fn test_speedy_spartan_d4_basefold_multi_open_tower8_fp257_valid() { run_snark::<Fp257, Tower8<Fp257>>(LOG_N_GATES, VALID, 4, MULTI_OPEN); }
 
-    #[test] #[should_panic]
-    fn test_speedy_spartan_d1_basefold_multi_open_invalid_proof() {
-        run_snark_proof_and_verify(example_circuit_log_k_invalid::<F, K>(4), 1, PCSBatchingStrategy::MultiOpen);
-    }
+    /// tower8, fp65537, multi open, valid circuit, d=1,2,4
+    #[test] fn test_speedy_spartan_d1_basefold_multi_open_tower8_fp65537_valid() { run_snark::<Fp65537, Tower8<Fp65537>>(LOG_N_GATES, VALID, 1, MULTI_OPEN); }
+    #[test] fn test_speedy_spartan_d2_basefold_multi_open_tower8_fp65537_valid() { run_snark::<Fp65537, Tower8<Fp65537>>(LOG_N_GATES, VALID, 2, MULTI_OPEN); }
+    #[test] fn test_speedy_spartan_d4_basefold_multi_open_tower8_fp65537_valid() { run_snark::<Fp65537, Tower8<Fp65537>>(LOG_N_GATES, VALID, 4, MULTI_OPEN); }
+    
+    /// tower16, fp257, multi open, invalid circuit, d=1,2,4
+    #[test] #[should_panic] fn test_speedy_spartan_d1_basefold_multi_open_tower16_fp257_invalid() { run_snark::<Fp257, Tower16<Fp257>>(LOG_N_GATES, INVALID, 1, MULTI_OPEN); }
+    #[test] #[should_panic] fn test_speedy_spartan_d2_basefold_multi_open_tower16_fp257_invalid() { run_snark::<Fp257, Tower16<Fp257>>(LOG_N_GATES, INVALID, 2, MULTI_OPEN); }
+    #[test] #[should_panic] fn test_speedy_spartan_d4_basefold_multi_open_tower16_fp257_invalid() { run_snark::<Fp257, Tower16<Fp257>>(LOG_N_GATES, INVALID, 4, MULTI_OPEN); }
 
-    #[test] #[should_panic]
-    fn test_speedy_spartan_d2_basefold_multi_open_invalid_proof() {
-        run_snark_proof_and_verify(example_circuit_log_k_invalid::<F, K>(4), 2, PCSBatchingStrategy::MultiOpen);
-    }
+    /// tower8, fp257, multi open, invalid circuit, d=1,2,4
+    #[test] #[should_panic] fn test_speedy_spartan_d1_basefold_multi_open_tower8_fp257_invalid() { run_snark::<Fp257, Tower8<Fp257>>(LOG_N_GATES, INVALID, 1, MULTI_OPEN); }
+    #[test] #[should_panic] fn test_speedy_spartan_d2_basefold_multi_open_tower8_fp257_invalid() { run_snark::<Fp257, Tower8<Fp257>>(LOG_N_GATES, INVALID, 2, MULTI_OPEN); }
+    #[test] #[should_panic] fn test_speedy_spartan_d4_basefold_multi_open_tower8_fp257_invalid() { run_snark::<Fp257, Tower8<Fp257>>(LOG_N_GATES, INVALID, 4, MULTI_OPEN); }
 
-    #[test] #[should_panic]
-    fn test_speedy_spartan_d4_basefold_multi_open_invalid_proof() {
-        run_snark_proof_and_verify(example_circuit_log_k_invalid::<F, K>(4), 4, PCSBatchingStrategy::MultiOpen);
-    }
+    /// tower8, fp65537, multi open, invalid circuit, d=1,2,4
+    #[test] #[should_panic] fn test_speedy_spartan_d1_basefold_multi_open_tower8_fp65537_invalid() { run_snark::<Fp65537, Tower8<Fp65537>>(LOG_N_GATES, INVALID, 1, MULTI_OPEN); }
+    #[test] #[should_panic] fn test_speedy_spartan_d2_basefold_multi_open_tower8_fp65537_invalid() { run_snark::<Fp65537, Tower8<Fp65537>>(LOG_N_GATES, INVALID, 2, MULTI_OPEN); }
+    #[test] #[should_panic] fn test_speedy_spartan_d4_basefold_multi_open_tower8_fp65537_invalid() { run_snark::<Fp65537, Tower8<Fp65537>>(LOG_N_GATES, INVALID, 4, MULTI_OPEN); }
 
-    #[test]
-    fn test_speedy_spartan_d1_basefold_batch_open_valid_proof() {
-        run_snark_proof_and_verify(example_circuit_log_k_valid::<F, K>(4), 1, PCSBatchingStrategy::BatchedOpen);
-    }
+    /// tower16, fp257, batch open, valid circuit, d=1,2,4
+    #[test] fn test_speedy_spartan_d1_basefold_batch_open_tower16_fp257_valid() { run_snark::<Fp257, Tower16<Fp257>>(LOG_N_GATES, VALID, 1, BATCH_OPEN); }
+    #[test] fn test_speedy_spartan_d2_basefold_batch_open_tower16_fp257_valid() { run_snark::<Fp257, Tower16<Fp257>>(LOG_N_GATES, VALID, 2, BATCH_OPEN); }
+    #[test] fn test_speedy_spartan_d4_basefold_batch_open_tower16_fp257_valid() { run_snark::<Fp257, Tower16<Fp257>>(LOG_N_GATES, VALID, 4, BATCH_OPEN); }
 
-    #[test]
-    fn test_speedy_spartan_d2_basefold_batch_open_valid_proof() {
-        run_snark_proof_and_verify(example_circuit_log_k_valid::<F, K>(4), 2, PCSBatchingStrategy::BatchedOpen);
-    }
+    /// tower16, fp65537, batch open, valid circuit, d=1,2,4
+    #[test] fn test_speedy_spartan_d1_basefold_batch_open_tower16_fp65537_valid() { run_snark::<Fp65537, Tower16<Fp65537>>(LOG_N_GATES, VALID, 1, BATCH_OPEN); }
+    #[test] fn test_speedy_spartan_d2_basefold_batch_open_tower16_fp65537_valid() { run_snark::<Fp65537, Tower16<Fp65537>>(LOG_N_GATES, VALID, 2, BATCH_OPEN); }
+    #[test] fn test_speedy_spartan_d4_basefold_batch_open_tower16_fp65537_valid() { run_snark::<Fp65537, Tower16<Fp65537>>(LOG_N_GATES, VALID, 4, BATCH_OPEN); }
 
-    #[test]
-    fn test_speedy_spartan_d4_basefold_batch_open_valid_proof() {
-        run_snark_proof_and_verify(example_circuit_log_k_valid::<F, K>(4), 4, PCSBatchingStrategy::BatchedOpen);
-    }
+    /// tower8, fp257, batch open, valid circuit, d=1,2,4
+    #[test] fn test_speedy_spartan_d1_basefold_batch_open_tower8_fp257_valid() { run_snark::<Fp257, Tower8<Fp257>>(LOG_N_GATES, VALID, 1, BATCH_OPEN); }
+    #[test] fn test_speedy_spartan_d2_basefold_batch_open_tower8_fp257_valid() { run_snark::<Fp257, Tower8<Fp257>>(LOG_N_GATES, VALID, 2, BATCH_OPEN); }
+    #[test] fn test_speedy_spartan_d4_basefold_batch_open_tower8_fp257_valid() { run_snark::<Fp257, Tower8<Fp257>>(LOG_N_GATES, VALID, 4, BATCH_OPEN); }
 
-    #[test] #[should_panic]
-    fn test_speedy_spartan_d1_basefold_batch_open_invalid_proof() {
-        run_snark_proof_and_verify(example_circuit_log_k_invalid::<F, K>(4), 1, PCSBatchingStrategy::BatchedOpen);
-    }
+    /// tower8, fp257, batch open, valid circuit, d=1,2,4
+    #[test] fn test_speedy_spartan_d1_basefold_batch_open_tower8_fp65537_valid() { run_snark::<Fp65537, Tower8<Fp65537>>(LOG_N_GATES, VALID, 1, BATCH_OPEN); }
+    #[test] fn test_speedy_spartan_d2_basefold_batch_open_tower8_fp65537_valid() { run_snark::<Fp65537, Tower8<Fp65537>>(LOG_N_GATES, VALID, 2, BATCH_OPEN); }
+    #[test] fn test_speedy_spartan_d4_basefold_batch_open_tower8_fp65537_valid() { run_snark::<Fp65537, Tower8<Fp65537>>(LOG_N_GATES, VALID, 4, BATCH_OPEN); }
 
-    #[test] #[should_panic]
-    fn test_speedy_spartan_d2_basefold_batch_open_invalid_proof() {
-        run_snark_proof_and_verify(example_circuit_log_k_invalid::<F, K>(4), 2, PCSBatchingStrategy::BatchedOpen);
-    }
+    /// tower16, fp257, batch open, invalid circuit, d=1,2,4
+    #[test] #[should_panic] fn test_speedy_spartan_d1_basefold_batch_open_tower16_fp257_invalid() { run_snark::<Fp257, Tower16<Fp257>>(LOG_N_GATES, INVALID, 1, BATCH_OPEN); }
+    #[test] #[should_panic] fn test_speedy_spartan_d2_basefold_batch_open_tower16_fp257_invalid() { run_snark::<Fp257, Tower16<Fp257>>(LOG_N_GATES, INVALID, 2, BATCH_OPEN); }
+    #[test] #[should_panic] fn test_speedy_spartan_d4_basefold_batch_open_tower16_fp257_invalid() { run_snark::<Fp257, Tower16<Fp257>>(LOG_N_GATES, INVALID, 4, BATCH_OPEN); }
 
-    #[test] #[should_panic]
-    fn test_speedy_spartan_d4_basefold_batch_open_invalid_proof() {
-        run_snark_proof_and_verify(example_circuit_log_k_invalid::<F, K>(4), 4, PCSBatchingStrategy::BatchedOpen);
-    }
+    /// tower16, fp65537, batch open, invalid circuit, d=1,2,4
+    #[test] #[should_panic] fn test_speedy_spartan_d1_basefold_batch_open_tower16_fp65537_invalid() { run_snark::<Fp65537, Tower16<Fp65537>>(LOG_N_GATES, INVALID, 1, BATCH_OPEN); }
+    #[test] #[should_panic] fn test_speedy_spartan_d2_basefold_batch_open_tower16_fp65537_invalid() { run_snark::<Fp65537, Tower16<Fp65537>>(LOG_N_GATES, INVALID, 2, BATCH_OPEN); }
+    #[test] #[should_panic] fn test_speedy_spartan_d4_basefold_batch_open_tower16_fp65537_invalid() { run_snark::<Fp65537, Tower16<Fp65537>>(LOG_N_GATES, INVALID, 4, BATCH_OPEN); }
+
+    /// tower8, fp257, batch open, invalid circuit, d=1,2,4
+    #[test] #[should_panic] fn test_speedy_spartan_d1_basefold_batch_open_tower8_fp257_invalid() { run_snark::<Fp257, Tower8<Fp257>>(LOG_N_GATES, INVALID, 1, BATCH_OPEN); }
+    #[test] #[should_panic] fn test_speedy_spartan_d2_basefold_batch_open_tower8_fp257_invalid() { run_snark::<Fp257, Tower8<Fp257>>(LOG_N_GATES, INVALID, 2, BATCH_OPEN); }
+    #[test] #[should_panic] fn test_speedy_spartan_d4_basefold_batch_open_tower8_fp257_invalid() { run_snark::<Fp257, Tower8<Fp257>>(LOG_N_GATES, INVALID, 4, BATCH_OPEN); }
+
+    /// tower8, fp65537, batch open, invalid circuit, d=1,2,4
+    #[test] #[should_panic] fn test_speedy_spartan_d1_basefold_batch_open_tower8_fp65537_invalid() { run_snark::<Fp65537, Tower8<Fp65537>>(LOG_N_GATES, INVALID, 1, BATCH_OPEN); }
+    #[test] #[should_panic] fn test_speedy_spartan_d2_basefold_batch_open_tower8_fp65537_invalid() { run_snark::<Fp65537, Tower8<Fp65537>>(LOG_N_GATES, INVALID, 2, BATCH_OPEN); }
+    #[test] #[should_panic] fn test_speedy_spartan_d4_basefold_batch_open_tower8_fp65537_invalid() { run_snark::<Fp65537, Tower8<Fp65537>>(LOG_N_GATES, INVALID, 4, BATCH_OPEN); }
 }

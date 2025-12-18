@@ -275,7 +275,7 @@ mod tests {
     const RFC_SEED: u64 = 0;
     const NUM_MLES: usize = 3;
 
-    fn run_basefold_prove_and_verify(valid_proof: bool) {
+    fn batched_basefold_prove_verify(valid_proof: bool) {
         let mut rng = StdRng::seed_from_u64(0u64);
 
         let mles: Vec<Vec<F>> = (0..NUM_MLES).map(|_| random_mle(&mut rng, LOG_N)).collect();
@@ -330,13 +330,13 @@ mod tests {
     }
 
     #[test]
-    fn test_basefold_non_interactive_valid_proof() {
-        run_basefold_prove_and_verify(true);
+    fn test_batched_basefold_valid_proof() {
+        batched_basefold_prove_verify(true);
     }
 
     #[test]
     #[should_panic]
-    fn test_basefold_non_interactive_invalid_proof() {
-        run_basefold_prove_and_verify(false);
+    fn test_batched_basefold_invalid_proof() {
+        batched_basefold_prove_verify(false);
     }
 }

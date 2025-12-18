@@ -1,5 +1,5 @@
 use microlotus::{
-    field::{fermat::FermatPrimeField, field::Field, extension_field::ExtensionField, univariate_extension::UnivariateExtension},
+    field::{fermat::Fp257, field::Field, extension_field::ExtensionField, univariate_extension::UnivariateExtension},
     pcs::ring_switching::unpack_mle,
     sumcheck::{packed_sumcheck::PackedSumcheck, sumcheck::{SumcheckProver, FoldDirection, check_round_msg_consistency_quadratic}},
     core::{utils::inner_product, test_utils::random_mle},
@@ -17,7 +17,7 @@ struct Args {
     fold_direction: String,
 }
 
-type F = FermatPrimeField;
+type F = Fp257;
 type K = UnivariateExtension<F>;
 
 fn main() {

@@ -1,12 +1,12 @@
 use crate::{
     compiler::{dag::{CircuitDAG, Wire}, circuit::Circuit},
-    field::{fermat::FermatPrimeField, fermat_tower::FermatTower},
+    field::{fermat::Fp257, tower::Tower16},
     circuits::swifft::reference::bit_reverse,
 };
 
 // Field is hardcoded due to the SWIFFT spec
-type F = FermatPrimeField;
-type K = FermatTower<F>;
+type F = Fp257;
+type K = Tower16<F>;
 
 /// Gadget for verifying a purported SWIFFT compression function output was computed
 /// using the correct SWIFFT spec. The gadget verifies that the input matrix is a
@@ -182,7 +182,7 @@ mod tests {
     use crate::{field::field::Field, circuits::swifft::reference::{M, N, OMEGA_2N, OMEGA_N, swifft}, compiler::circuit::circuit_satisfiability_check};
     use rand::{rngs::StdRng, SeedableRng};
 
-    type F = FermatPrimeField;
+    type F = Fp257;
 
     // these values will depend on the instantiation
     fn fixed_multipliers(rng: &mut StdRng) -> Vec<F> {

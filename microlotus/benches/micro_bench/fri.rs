@@ -3,7 +3,7 @@ use criterion::{
 };
 use microlotus::{
     core::transcript::ProverTranscript,
-    field::{fermat::FermatPrimeField, fermat_tower::FermatTower, field::Field},
+    field::{fermat::Fp257, tower::Tower16, field::Field},
     iopp::{
         fri::{verify_fri_non_interactive, FRI, FRIProver, DEFAULT_ORACLE_SKIP, oracle_skip_by_target_increment},
         batched_fri::{BatchedFRI, BatchedFRIProver, verify_batched_fri_non_interactive},
@@ -14,7 +14,7 @@ use microlotus::{
 use rand::{rngs::StdRng, SeedableRng};
 use std::time::Duration;
 
-type F = FermatTower<FermatPrimeField>;
+type F = Tower16<Fp257>;
 type MT = MerkleTreeKeccak;
 
 const RFC_SEED: u64 = 0;

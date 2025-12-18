@@ -1,11 +1,11 @@
 use criterion::{criterion_group, criterion_main, Criterion};
 use microlotus::{
     core::transcript::ProverTranscript,
-    field::{fermat::FermatPrimeField, fermat_tower::FermatTower, field::Field},
+    field::{fermat::Fp257, tower::Tower16, field::Field},
 };
 use rand::{SeedableRng, rngs::StdRng};
 
-type F = FermatTower<FermatPrimeField>;
+type F = Tower16<Fp257>;
 
 fn bench_prover_transcript_new(c: &mut Criterion) {
     c.bench_function("prover_transcript_new", |b| {
