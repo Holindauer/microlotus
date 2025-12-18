@@ -342,7 +342,7 @@ mod tests {
         );
 
         // prove 
-        let mut prover_transcript = ProverTranscript::<F>::new(0u64);
+        let mut prover_transcript = ProverTranscript::<F>::new();
         let (
             r_address, 
             r_cycle, 

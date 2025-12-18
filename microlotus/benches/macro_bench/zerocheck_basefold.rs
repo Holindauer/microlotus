@@ -53,7 +53,7 @@ fn bench_zerocheck_basefold_log_n(c: &mut Criterion, log_n: usize, fold_directio
 
     assert_eq!(sum_zerocheck_composition, K::ZERO);
 
-    let mut transcript = ProverTranscript::<K>::new(0u64);
+    let mut transcript = ProverTranscript::<K>::new();
     let encoding_scheme = RandomFoldableCode::new(INV_LOG_RATE, RFC_SEED);
 
     let zerocheck_prover = ZerocheckProver::new(

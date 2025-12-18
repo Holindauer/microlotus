@@ -562,7 +562,7 @@ mod tests {
         if !valid_proof { eval_claims[0] = eval_claims[0] + K::ONE; }
 
         // setup
-        let mut transcript = ProverTranscript::<K>::new(0u64);
+        let mut transcript = ProverTranscript::<K>::new();
         let fold_direction = FoldDirection::HighToLow;
         let encoding_scheme = RandomFoldableCode::new(INV_LOG_RATE, RFC_SEED);
 
@@ -628,7 +628,7 @@ mod tests {
         let lifted_eval_claims: Vec<K> = (0..NUM_POLYNOMIALS).map(|i| K::lift(eval_claims[i])).collect();
 
         // setup
-        let mut transcript = ProverTranscript::<K>::new(0u64);
+        let mut transcript = ProverTranscript::<K>::new();
         let fold_direction = FoldDirection::HighToLow;
         let encoding_scheme = RandomFoldableCode::new(INV_LOG_RATE, RFC_SEED);
 

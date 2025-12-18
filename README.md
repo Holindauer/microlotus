@@ -61,8 +61,7 @@ Gadgets
 - [x] SWIFFT Compression Function
 
 Non Interactive Transcript
-- [x] Deterministic Transcript (insecure)
-- [ ] Fiat Shamir
+- [x] Fiat Shamir (merlin)
 
 # Build
 

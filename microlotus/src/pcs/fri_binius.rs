@@ -338,7 +338,7 @@ mod tests {
             SMALL_FIELD_LOG_N, INV_LOG_RATE, NUM_FRI_QUERIES, target_oracle_skip_arity);
 
         // commit 
-        let mut prover_transcript = ProverTranscript::new(0u64);
+        let mut prover_transcript = ProverTranscript::new();
         pcs.commit(&packed_mle, &encoding_scheme, &mut prover_transcript).unwrap();
 
         pcs.set_eval_claim(eval_claim);

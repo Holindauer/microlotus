@@ -478,7 +478,7 @@ mod tests {
 
         let fold_challenges = (0..N_VARS).map(|_| K::random(&mut rng)).collect::<Vec<K>>();
 
-        let mut transcript = ProverTranscript::<K>::new(0);
+        let mut transcript = ProverTranscript::<K>::new();
         let prover = BatchedInterleavedZerocheckProver::new(
             a_lifted, b_lifted, c_lifted, fold_direction, NUM_FRI_QUERIES, target_oracle_skip_arity, INV_LOG_RATE, &encoding_scheme, &mut transcript);
 

@@ -59,7 +59,7 @@ fn main() {
 
     assert_eq!(sum_zerocheck_composition, K::ZERO);
 
-    let mut transcript = ProverTranscript::<K>::new(seed);
+    let mut transcript = ProverTranscript::<K>::new();
 
     let encoding_scheme = RandomFoldableCode::new(args.inv_log_rate, RFC_SEED);
 

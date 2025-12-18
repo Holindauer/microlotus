@@ -66,7 +66,7 @@ where
     MT: MerkleTree,
     PCS: PCSProver<K, MT>,
 {
-    let mut transcript = ProverTranscript::<K>::new(0u64);
+    let mut transcript = ProverTranscript::<K>::new();
 
     let q_m = circuit.q_m; 
     let (m, n) = (circuit.A.len(), circuit.A[0].len());  // num constraints, num witness elms + io
@@ -191,7 +191,7 @@ where
     MT: MerkleTree,
     PCS: PCSProver<K, MT>,
 {
-    let mut transcript = ProverTranscript::<K>::new(0u64);
+    let mut transcript = ProverTranscript::<K>::new();
 
     // get polynomials/matrices from arithmetized circuit
     let q_m = circuit.q_m; 

@@ -67,7 +67,7 @@ fn main() {
     pcs.set_eval_point(eval_point);
     pcs.set_mle(packed_mle.clone());
 
-    let mut transcript: ProverTranscript<K> = ProverTranscript::new(seed);
+    let mut transcript: ProverTranscript<K> = ProverTranscript::new();
 
     // Commit
     let commit_start = Instant::now();

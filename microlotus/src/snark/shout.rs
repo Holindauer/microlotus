@@ -421,7 +421,7 @@ mod tests {
         let eq_r_cycle = tensor_expand(&r_cycle);
         let vM = inner_product(&eq_r_cycle, &rv); 
 
-        let mut prover_transcript = ProverTranscript::<F>::new(0u64);
+        let mut prover_transcript = ProverTranscript::<F>::new();
         let prover = ShoutReadCheck::new(val.clone(), addr_M_d.clone(), indices, vM, r_cycle.clone(), log_k, log_t, d);
 
         let (claim, r_address, r_cycle_prime) = prover.prove(&mut prover_transcript).unwrap();
