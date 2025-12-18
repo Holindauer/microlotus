@@ -68,7 +68,7 @@ fn run_multi_open_basefold_non_interactive(
     let (polynomials, eval_points, _, eval_claims) = setup_inputs(n_mles, log_n, seed);
 
     // setup
-    let mut transcript = ProverTranscript::<K>::new(seed);
+    let mut transcript = ProverTranscript::<K>::new();
     let fold_direction = FoldDirection::HighToLow;
     let encoding_scheme = RandomFoldableCode::new(inv_log_rate, seed);
 
@@ -157,7 +157,7 @@ fn run_multi_open_fri_binius_non_interactive(
     let lifted_eval_claims: Vec<K> = (0..n_mles).map(|i| K::lift(eval_claims[i])).collect();
 
     // setup
-    let mut transcript = ProverTranscript::<K>::new(seed);
+    let mut transcript = ProverTranscript::<K>::new();
     let fold_direction = FoldDirection::HighToLow;
     let encoding_scheme = RandomFoldableCode::new(inv_log_rate, seed);
 

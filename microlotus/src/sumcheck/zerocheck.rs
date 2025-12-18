@@ -393,7 +393,7 @@ mod tests {
     fn test_zerocheck_high_to_low_non_interactive_valid() {
         let (prover, _challenges) = setup_zerocheck_valid(FoldDirection::HighToLow);
 
-        let mut transcript = ProverTranscript::<K>::new(0u64);
+        let mut transcript = ProverTranscript::<K>::new();
         let (final_msg, fold_challenges) = 
             prover.prove(&mut transcript).unwrap();
         

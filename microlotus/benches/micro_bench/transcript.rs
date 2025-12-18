@@ -9,14 +9,14 @@ type F = FermatTower<FermatPrimeField>;
 
 fn bench_prover_transcript_new(c: &mut Criterion) {
     c.bench_function("prover_transcript_new", |b| {
-        b.iter(|| ProverTranscript::<F>::new(0))
+        b.iter(|| ProverTranscript::<F>::new())
     });
 }
 
 fn bench_prover_transcript_write_bytes(c: &mut Criterion) {
     let data = b"test data for benchmarking";
     c.bench_function("prover_transcript_write_bytes", |b| {
-        let mut prover = ProverTranscript::<F>::new(0);
+        let mut prover = ProverTranscript::<F>::new();
         b.iter(|| { prover.write_bytes(data); })
     });
 }
@@ -25,7 +25,7 @@ fn bench_prover_transcript_write_field_elm(c: &mut Criterion) {
     let mut rng = StdRng::seed_from_u64(0);
     let element = F::random(&mut rng);
     c.bench_function("prover_transcript_write_field_elm", |b| {
-        let mut prover = ProverTranscript::<F>::new(42);
+        let mut prover = ProverTranscript::<F>::new();
         b.iter(|| prover.write_field_elm(element) )
     });
 }
@@ -35,7 +35,7 @@ fn bench_prover_transcript_write_field_vec(c: &mut Criterion) {
     for &size in &[10, 100, 1000, 10000] {
         let vec: Vec<F> = (0..size).map(|_| F::random(&mut rng)).collect();
         c.bench_function(&format!("prover_transcript_write_field_vec_size{}", size), |b| {
-            let mut prover = ProverTranscript::<F>::new(0);
+            let mut prover = ProverTranscript::<F>::new();
             b.iter(|| prover.write_field_vec(&vec) )
         });
     }
@@ -44,7 +44,7 @@ fn bench_prover_transcript_write_field_vec(c: &mut Criterion) {
 fn bench_prover_transcript_sample_field_vector(c: &mut Criterion) {
     for &size in &[1, 10, 100, 1000] {
         c.bench_function(&format!("prover_transcript_sample_field_vector_size{}", size), |b| {
-            let mut prover = ProverTranscript::<F>::new(0);
+            let mut prover = ProverTranscript::<F>::new();
             b.iter(|| prover.sample_field_vector(size) )
         });
     }
@@ -52,21 +52,21 @@ fn bench_prover_transcript_sample_field_vector(c: &mut Criterion) {
 
 fn bench_prover_transcript_sample_field_elm(c: &mut Criterion) {
     c.bench_function("prover_transcript_sample_field_elm", |b| {
-        let mut prover = ProverTranscript::<F>::new(0);
+        let mut prover = ProverTranscript::<F>::new();
         b.iter(|| prover.sample_field_elm() )
     });
 }
 
 fn bench_prover_transcript_sample_usize(c: &mut Criterion) {
     c.bench_function("prover_transcript_sample_usize", |b| {
-        let mut prover = ProverTranscript::<F>::new(0);
+        let mut prover = ProverTranscript::<F>::new();
         b.iter(|| prover.sample_usize() )
     });
 }
 
 fn bench_prover_transcript_to_verifier(c: &mut Criterion) {
     c.bench_function("prover_transcript_to_verifier", |b| {
-        let mut prover = ProverTranscript::<F>::new(0);
+        let mut prover = ProverTranscript::<F>::new();
         prover.write_bytes(b"test");
         prover.sample_field_vector(10);
         prover.write_bytes(b"more data");
@@ -75,7 +75,7 @@ fn bench_prover_transcript_to_verifier(c: &mut Criterion) {
 }
 
 fn bench_verifier_transcript_read_bytes(c: &mut Criterion) {
-    let mut prover = ProverTranscript::<F>::new(0);
+    let mut prover = ProverTranscript::<F>::new();
     prover.write_bytes(b"test data");
     let prover_clone = prover.clone();
     
@@ -91,7 +91,7 @@ fn bench_verifier_transcript_read_field_elm(c: &mut Criterion) {
     let mut rng = StdRng::seed_from_u64(0);
     let element = F::random(&mut rng);
     
-    let mut prover = ProverTranscript::<F>::new(0);
+    let mut prover = ProverTranscript::<F>::new();
     prover.write_field_elm(element);
     let prover_clone = prover.clone();
     
@@ -109,7 +109,7 @@ fn bench_verifier_transcript_read_field_vec(c: &mut Criterion) {
     for &size in &[10, 100, 1000, 10000] {
         let vec: Vec<F> = (0..size).map(|_| F::random(&mut rng)).collect();
         
-        let mut prover = ProverTranscript::<F>::new(0);
+        let mut prover = ProverTranscript::<F>::new();
         prover.write_field_vec(&vec);
         let prover_clone = prover.clone();
         
@@ -124,7 +124,7 @@ fn bench_verifier_transcript_read_field_vec(c: &mut Criterion) {
 
 fn bench_verifier_transcript_sample_field_vector(c: &mut Criterion) {
     for &size in &[1, 10, 100, 1000] {
-        let mut prover = ProverTranscript::<F>::new(0);
+        let mut prover = ProverTranscript::<F>::new();
         prover.sample_field_vector(size);
         let prover_clone = prover.clone();
         
@@ -138,7 +138,7 @@ fn bench_verifier_transcript_sample_field_vector(c: &mut Criterion) {
 }
 
 fn bench_verifier_transcript_sample_field_elm(c: &mut Criterion) {
-    let mut prover = ProverTranscript::<F>::new(0);
+    let mut prover = ProverTranscript::<F>::new();
     prover.sample_field_elm();
     let prover_clone = prover.clone();
     
@@ -151,7 +151,7 @@ fn bench_verifier_transcript_sample_field_elm(c: &mut Criterion) {
 }
 
 fn bench_verifier_transcript_sample_usize(c: &mut Criterion) {
-    let mut prover = ProverTranscript::<F>::new(0);
+    let mut prover = ProverTranscript::<F>::new();
     prover.sample_usize();
     let prover_clone = prover.clone();
     
