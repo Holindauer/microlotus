@@ -43,7 +43,7 @@ impl<SF: Field> FermatTower<SF> {
 impl<SF: Field> Field for FermatTower<SF> {
     const ZERO: Self = Self::lift_subfield(SF::ZERO);
     const ONE: Self = Self::lift_subfield(SF::ONE);
-    const N_BYTES: usize = SF::N_BYTES * EXTENSION_DEGREE;
+    const N_BYTES: usize = 18; // this is specific to GF(257^16), 9 bit base * 16 
 
     fn is_zero(&self) -> bool {
         *self == Self::ZERO
@@ -66,24 +66,37 @@ impl<SF: Field> Field for FermatTower<SF> {
     }
 
     fn from_bytes(bytes: &[u8]) -> Self {
-        assert_eq!(bytes.len(), Self::N_BYTES);
+        debug_assert_eq!(bytes.len(), Self::N_BYTES);
 
-        let mut coeffs = [SF::ZERO; EXTENSION_DEGREE];
-        let bytes_per_coeff = SF::N_BYTES;
-        for i in 0..EXTENSION_DEGREE {
-            let start = i * bytes_per_coeff;
-            let end = start + bytes_per_coeff;
-            coeffs[i] = SF::from_bytes(&bytes[start..end]);
+        let mut lo = [0u8; 16];
+        lo.copy_from_slice(&bytes[..16]);
+
+        let hi = u16::from_le_bytes([bytes[16], bytes[17]]);
+
+        let mut coeffs = [SF::ZERO; 16];
+        for i in 0..16 {
+            let hi_bit = ((hi >> i) & 1) as u16;            
+            coeffs[i] = SF::from_bytes(&[lo[i], hi_bit as u8]);
         }
+
         Self { coeffs }
     }
 
     fn to_bytes(&self) -> Vec<u8> {
-        let mut all_bytes = Vec::with_capacity(Self::N_BYTES);
-        for coeff in &self.coeffs {
-            all_bytes.extend_from_slice(&coeff.to_bytes());
+        let mut lo = [0u8; 16];
+        let mut hi: u16 = 0;
+
+        for (i, &coeff) in self.coeffs.iter().enumerate() {
+            let bytes = coeff.to_bytes();
+            lo[i] = bytes[0];
+            hi |= (((bytes[1] & 1) as u16) << i) as u16;
         }
-        all_bytes
+
+        let hi_bytes = hi.to_le_bytes();
+        let mut out = Vec::with_capacity(18);
+        out.extend_from_slice(&lo);
+        out.extend_from_slice(&hi_bytes);
+        out
     }
 }
 
@@ -412,6 +425,6 @@ mod tests {
         mod fermat_tower_unit,
         F = crate::field::FermatTower<FermatPrimeField>,
         raw = |x: &crate::field::FermatTower<FermatPrimeField>| x.coeffs[0].as_u16() as u64,
-        n_bytes = 32
+        n_bytes = 18
     );
 }
