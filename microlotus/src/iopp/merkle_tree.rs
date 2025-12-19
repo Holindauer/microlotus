@@ -297,17 +297,24 @@ mod tests {
     /// leaf. From that point, assuming it has the indices and digests necessary, the verifier will 
     /// be able to infer which of the written nodes to use for a particular data/leaf opening
     pub struct MultiInclusionProof {
-        digests: IndexMap<usize, KeccakDigest>,
+        pub digests: IndexMap<usize, KeccakDigest>,
+        pub height: usize,
+        pub final_level_len: usize,
+        pub level_sizes: Vec<usize>,
     }
 
     impl MultiInclusionProof {
         fn new() -> Self {
-            Self { digests: IndexMap::new(), }
+            Self { digests: IndexMap::new(), height: 0, final_level_len: 0, level_sizes: Vec::new() }
         }
 
         /// Assumes tree has already been built. Does not write the digest of the given 
         /// index, assumes verifier will compute that hash directly from the leaf data
         fn append_proof_by_index(&mut self, tree: &MerkleTreeKeccak, idx: usize) {
+
+            if self.level_sizes.is_empty() {
+                self.level_sizes = tree.levels.iter().map(|lvl| lvl.len()).collect();
+            }
 
             // index for particular tree layer, and global tree node index
             let mut layer_idx = idx;
@@ -338,10 +345,49 @@ mod tests {
 
                 level_offset += tree.levels[level].len();
             }
+
+            self.height = tree.levels.len() - 1;
+            self.final_level_len = tree.levels[self.height].len();
         }
 
-        fn verify_proof(proof: &Self, root: &KeccakDigest) -> bool {
-            todo!()
+        fn verify_proof(proof: &Self, root: &KeccakDigest, data_set: &Vec<Vec<u8>>, indices: &Vec<usize>) {
+
+            for (idx, data) in indices.iter().zip(data_set) {
+
+                let mut curr_hash = MerkleTreeKeccak::hash_single(data);
+                let mut layer_idx = *idx;
+
+                // Start from level 0 (leaves) and go up to root - 1
+                for level in 0..proof.height {
+                    // Compute level_base as sum of all previous level sizes
+                    let level_base: usize = proof.level_sizes[..level].iter().sum();
+                    let level_len = proof.level_sizes[level];
+
+                    let is_left = (layer_idx & 1) == 0;
+
+                    if is_left {
+                        let sib_local = layer_idx + 1;
+                        let sib_global = level_base + sib_local;
+
+                        if sib_local < level_len { // check if at end of layer (incomplete base layer)
+                            let &sib_digest = proof.digests.get(&sib_global).unwrap();
+                            curr_hash = MerkleTreeKeccak::hash_pair(&curr_hash, &sib_digest);
+                        }
+                    }
+                    else {
+                        let sib_local = layer_idx - 1;
+                        let sib_global = level_base + sib_local;
+
+                        let &sib_digest = proof.digests.get(&sib_global).unwrap();
+                        curr_hash = MerkleTreeKeccak::hash_pair(&sib_digest, &curr_hash);
+                    }
+
+                    layer_idx >>= 1;
+                }
+
+                // verify root is correct
+                assert!(curr_hash == *root);
+            }
         }
     }
     
@@ -349,9 +395,9 @@ mod tests {
     #[test]
     fn valid_complete_tree_multi() {
 
-        let size_data = 1 << 13;
-        let data = generate_random_data(size_data); 
-        let refs: Vec<&[u8]> = data.iter().map(|v| v.as_slice()).collect();
+        let size_data = 1 << 8;
+        let all_data = generate_random_data(size_data); 
+        let refs: Vec<&[u8]> = all_data.iter().map(|v| v.as_slice()).collect();
 
         let mut t = MerkleTreeKeccak::new();
 
@@ -360,9 +406,16 @@ mod tests {
 
         let mut multi_proof = MultiInclusionProof::new();
         
-        for (idx, item) in data.iter().enumerate() {
-            // println!("\nidx: {:?}", idx);
+        let mut indices = Vec::new();
+        let mut data_set = Vec::new();
+        
+        for (idx, item) in all_data.iter().enumerate() {
             multi_proof.append_proof_by_index(&t, idx);
+            
+            // verify
+            indices.push(idx);
+            data_set.push(item.clone());
+            MultiInclusionProof::verify_proof(&multi_proof, &root, &data_set, &indices);
         }
 
         println!("multi_proof: {:?}",  multi_proof.digests.len());
@@ -371,7 +424,7 @@ mod tests {
         let mut size_individual = 0;
         
         // All data should be verifiable
-        for item in &data {
+        for item in &all_data {
             let proof = t.inclusion_proof(item);
 
             size_individual += proof.path.len();
