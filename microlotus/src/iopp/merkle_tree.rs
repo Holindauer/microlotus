@@ -18,7 +18,7 @@ pub trait MerkleTree: Clone + Send + Sync {
 pub enum Side { Left, Right }
 
 /// keccak 256 bit digest
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct KeccakDigest(pub [u8; 32]);
 
 /// Merkle tree with Keccak 256 hashes
@@ -261,6 +261,126 @@ impl MerkleTreeKeccak {
 mod tests {
     use super::*;
     use rand::Rng;
+
+
+    use indexmap::IndexMap;
+
+    /// Compressed merkle inclusion proofs for append only memories w/ single pass pruning
+    /// 
+    /// Binary tree nodes are indexed by 0 starting from the leaves. If the tree i incomplete, 
+    /// the leaf layer will not be of power of 2 length, but the above layers will. 
+    ///   
+    ///          14
+    ///        12 13
+    ///      8 9 10 11     
+    ///   0 1 2 3 4 5 6 7   
+    /// 
+    /// The root will have been written at some point prior as a commitment of some sort, the 
+    /// verifier will already have read it prior to verifying the proof, so we dont need to 
+    /// store it again in the inclusion proof.
+    /// 
+    /// We'll start by creating an initial auth path normally for the first leaf opening. We'll 
+    /// assume the data for the first has also been written prior, and that the first write is for 
+    /// the bytes of the digest only.
+    /// 
+    /// path 1: (digest, idx) (digest, idx) ... up till root but not including
+    /// 
+    /// Then, because we dont want to re-write digests we have already written to the transcript 
+    /// again, for additional openings, we just need to write the leaf along w/ the nodes that 
+    /// are not already within the previous paths. The transcript will record how many bytes are 
+    /// written at a particular write, so we can infer the digest of a particular data point based
+    /// on the expected transcript write order.
+    /// 
+    /// additional paths: (digest, idx), ...
+    /// 
+    /// The verify method will accept the bytes hashed and the index associated w/ its corresponding
+    /// leaf. From that point, assuming it has the indices and digests necessary, the verifier will 
+    /// be able to infer which of the written nodes to use for a particular data/leaf opening
+    pub struct MultiInclusionProof {
+        digests: IndexMap<usize, KeccakDigest>,
+    }
+
+    impl MultiInclusionProof {
+        fn new() -> Self {
+            Self { digests: IndexMap::new(), }
+        }
+
+        /// Assumes tree has already been built. Does not write the digest of the given 
+        /// index, assumes verifier will compute that hash directly from the leaf data
+        fn append_proof_by_index(&mut self, tree: &MerkleTreeKeccak, idx: usize) {
+
+            // index for particular tree layer, and global tree node index
+            let mut layer_idx = idx;
+            let mut level_offset = 0;
+    
+            // iterate levels excluding root, starting at bottom
+            for level in 0..tree.levels.len() - 1 {
+                
+                let cur = &tree.levels[level];
+                let is_left = (layer_idx & 1) == 0;
+
+                if is_left {
+                    let sib_local = layer_idx + 1;
+                    let sib_global = level_offset + sib_local;
+
+                    if sib_local < cur.len() { // check if at end of layer (incomplete base layer)
+                        self.digests.insert(sib_global, cur[sib_local]);
+                    }
+                } else {
+                    let sib_local = layer_idx - 1;
+                    let sib_global = level_offset + sib_local;
+
+                    self.digests.insert(sib_global, cur[sib_local]);
+                } 
+
+                // local index of hashed pair in next layer up
+                layer_idx >>= 1;
+
+                level_offset += tree.levels[level].len();
+            }
+        }
+
+        fn verify_proof(proof: &Self, root: &KeccakDigest) -> bool {
+            todo!()
+        }
+    }
+    
+
+    #[test]
+    fn valid_complete_tree_multi() {
+
+        let size_data = 1 << 13;
+        let data = generate_random_data(size_data); 
+        let refs: Vec<&[u8]> = data.iter().map(|v| v.as_slice()).collect();
+
+        let mut t = MerkleTreeKeccak::new();
+
+        t.ingest_data(&refs);
+        let root = t.compute_root();
+
+        let mut multi_proof = MultiInclusionProof::new();
+        
+        for (idx, item) in data.iter().enumerate() {
+            // println!("\nidx: {:?}", idx);
+            multi_proof.append_proof_by_index(&t, idx);
+        }
+
+        println!("multi_proof: {:?}",  multi_proof.digests.len());
+
+
+        let mut size_individual = 0;
+        
+        // All data should be verifiable
+        for item in &data {
+            let proof = t.inclusion_proof(item);
+
+            size_individual += proof.path.len();
+
+            assert!(MerkleTreeKeccak::verify_inclusion_proof(item, &proof, &root));
+        }
+
+        println!("size individual {}", size_individual);
+    }
 
     fn generate_random_data(count: usize) -> Vec<Vec<u8>> {
         profile!("generate_random_data");
