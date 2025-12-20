@@ -360,7 +360,7 @@ mod tests {
                 // Start from level 0 (leaves) and go up to root - 1
                 for level in 0..proof.height {
                     // Compute level_base as sum of all previous level sizes
-                    let level_base: usize = proof.level_sizes[..level].iter().sum();
+                    let level_base: usize = proof.level_sizes[..level].iter().sum(); // ! dont do this every loop
                     let level_len = proof.level_sizes[level];
 
                     let is_left = (layer_idx & 1) == 0;
@@ -393,9 +393,9 @@ mod tests {
     
 
     #[test]
-    fn valid_complete_tree_multi() {
+    fn test_valid_complete_tree_multi() {
 
-        let size_data = 1 << 8;
+        let size_data = 1 << 10;
         let all_data = generate_random_data(size_data); 
         let refs: Vec<&[u8]> = all_data.iter().map(|v| v.as_slice()).collect();
 
