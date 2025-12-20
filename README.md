@@ -30,6 +30,7 @@ IOP:
 IOPP:
 - [x] FRI
   - [x] Oracle Skipping
+  - [x] Batching
 
 PCS:
 - [x] Basefold
@@ -37,7 +38,7 @@ PCS:
 - [ ] Packed Basefold
 - [x] Batched Openings
     - [x] Distinct MLEs, Same Point
-    - [x] Distinct MLEs, Distinct Points
+    - [x] Distinct MLEs, Distinct Points (HyperPlonk Algorithm 4)
 
 SNARK
 - [x] Speedy Spartan
@@ -55,14 +56,13 @@ Merkle Tree:
 
 Compiler
 - [x] Circuit DAG Compiler API
-    - [x] Subfield Arithmetization
+    - [x] Small Field Arithmetization
 
 Gadgets
 - [x] SWIFFT Compression Function
 
 Non Interactive Transcript
-- [x] Deterministic Transcript (insecure)
-- [ ] Fiat Shamir
+- [x] Fiat Shamir (merlin)
 
 # Build
 
@@ -78,41 +78,50 @@ Non Interactive Transcript
 
 ### Tests
 
-    cargo test                       # single threaded
-    cargo test --features parallel   # multi threaded
+    cargo test --release                       # single threaded
+    cargo test --release --features parallel   # multi threaded
 
 ### Examples
 
 Single threaded release build
 
-    RUSTFLAGS="-C target-cpu=native" cargo run --example pcs --release  
+    RUSTFLAGS="-C target-cpu=native" cargo run --example swifft_snark --release  
 
 Multi threaded release build
         
-    RUSTFLAGS="-C target-cpu=native" cargo run --example pcs --release --features parallel
+    RUSTFLAGS="-C target-cpu=native" cargo run --example swifft_snark --release --features parallel
 
-Release build with perfetto call stack instrumentation
+Release build with perfetto call stack instrumentation. This will generate a .perfetto-trace file that can be dragged and dropped into 
+
+Note that large call stacks may not display in perfetto API. 
 
     # profile single threaded
-    RUSTFLAGS="-C target-cpu=native" cargo run --example pcs --release --features profile  
+    RUSTFLAGS="-C target-cpu=native" cargo run --example snark_example_circuit --release --features profile  
 
     # profile multi threaded
-    RUSTFLAGS="-C target-cpu=native" cargo run --example pcs --release --featues "profile,parallel" 
+    RUSTFLAGS="-C target-cpu=native" cargo run --example snark_example_circuit --release --features "profile,parallel" 
+
+The proof will be saved as a .bin file.
+
+Also note that snark proofs can be passed in rust flags (-- --features) to specify the pcs batching style, number of fri queries, inverse log rate for ecoding, oracle skip setting, etc.
 
 # Benchmarks 
 
-To run automated criterion benchmarks, run [microlotus/scripts/bench.sh](microlotus/scripts/bench.sh). This will save results for criterion groups as *.jsonl* files.
+To run automated criterion benchmarks, run [microlotus/scripts/bench_criterion.sh](microlotus/scripts/bench_criterion.sh).
 
     cd microlotus/scripts
-    ./bench.sh
+    ./bench_criterion.sh
 
-To create a human readable printout, run [microlotus/scripts/bench.py](microlotus/scripts/bench.py) once *.jsonl* files have been created. This will parse those files into pandas dataframes.
+To run automated one shot macro benchmark, run the *bench_one_shot.sh* script in [microlotus/scripts/m4_max/bench_one_shot.sh](microlotus/scripts/m4_max/bench_one_shot.sh)
 
-    cd microlotus/scripts
-    ./bench.sh
+    cd microlotus/scripts/m4_max
+    ./bench_one_shot.sh
 
-[BENCHMARK.md](BENCHMARK.md) contains prior collected benchmarks as one shot program executions. However this has been repalced by automated benches and will soon be deprecated.
+Prior benchmarks on various architectures can be found:
 
+- [microlotus/scripts/m4_max/bench.log](microlotus/scripts/m4_max/bench.log)
+- [microlotus/scripts/r7iz.8xlarge/bench.log](microlotus/scripts/r7iz.8xlarge/bench.log)
+ 
 # Software Architecture
 
 Refer to the [ARCHITECTURE.md](ARCHITECTURE.md) for specifics.
