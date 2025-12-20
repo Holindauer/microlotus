@@ -93,7 +93,7 @@ Multi threaded release build
 
 Release build with perfetto call stack instrumentation. This will generate a .perfetto-trace file that can be dragged and dropped into [https://ui.perfetto.dev/](https://ui.perfetto.dev/)
 
-Note that large call stacks may not display in perfetto API. 
+Note that large call stacks may not display in perfetto UI. 
 
     # profile single threaded
     RUSTFLAGS="-C target-cpu=native" cargo run --example snark_example_circuit --release --features profile  
