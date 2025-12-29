@@ -1,4 +1,5 @@
 use sha3::{Digest, Keccak256};
+use indexmap::IndexMap;
 use crate::profile;
 
 pub trait MerkleTree: Clone + Send + Sync {
@@ -256,153 +257,152 @@ impl MerkleTreeKeccak {
     }
 }
 
+/// Compressed merkle inclusion proofs for append only memories w/ single pass pruning
+/// 
+/// Binary tree nodes are indexed by 0 starting from the leaves. If the tree is incomplete, 
+/// the leaf layer will not be of power of 2 length, but the above layers will. 
+///   
+/// ```text
+///          14
+///        12 13
+///      8 9 10 11     
+///   0 1 2 3 4 5 6 7
+/// ```   
+/// 
+/// The root will have been written at some point prior as a commitment of some sort, the 
+/// verifier will already have read it prior to verifying the proof, so we dont need to 
+/// store it again in the inclusion proof.
+/// 
+/// We'll start by creating an initial auth path normally for the first leaf opening. We'll 
+/// assume the data for the first has also been written prior, and that the first write is for 
+/// the bytes of the digest only.
+/// 
+/// path 1: (digest, idx) (digest, idx) ... up till root but not including
+/// 
+/// Then, because we dont want to re-write digests we have already written to the transcript 
+/// again, for additional openings, we just need to write the leaf along w/ the nodes that 
+/// are not already within the previous paths. The transcript will record how many bytes are 
+/// written at a particular write, so we can infer the digest of a particular data point based
+/// on the expected transcript write order.
+/// 
+/// additional paths: (digest, idx), ...
+/// 
+/// The verify method will accept the bytes hashed and the index associated w/ its corresponding
+/// leaf. From that point, assuming it has the indices and digests necessary, the verifier will 
+/// be able to infer which of the written nodes to use for a particular data/leaf opening
+pub struct MultiInclusionProof {
+    pub digests: IndexMap<usize, KeccakDigest>,
+    pub height: usize,
+    pub final_level_len: usize,
+    pub level_sizes: Vec<usize>,
+    pub level_offsets: Vec<usize>,
+}
+
+impl MultiInclusionProof {
+    pub fn new() -> Self {
+        Self { 
+            digests: IndexMap::new(), 
+            height: 0, 
+            final_level_len: 0, 
+            level_sizes: Vec::new(), 
+            level_offsets: Vec::new() 
+        }
+    }
+
+    /// Assumes tree has already been built. Does not write the digest of the given 
+    /// index, assumes verifier will compute that hash directly from the leaf data
+    pub fn append_proof_by_index(&mut self, tree: &MerkleTreeKeccak, idx: usize) {
+
+        // on first call, the tree is built, compute level offsets
+        if self.level_sizes.is_empty() {
+            self.level_sizes = tree.levels.iter().map(|lvl| lvl.len()).collect();
+
+            self.level_offsets = Vec::with_capacity(self.level_sizes.len() + 1);
+            self.level_offsets.push(0); // level_offsets[0] = 0
+            let mut sum = 0;
+            for &size in &self.level_sizes {
+                sum += size;
+                self.level_offsets.push(sum);
+            }
+        }
+
+        // index for particular tree layer, and global tree node index
+        let mut layer_idx = idx;
+        let mut level_offset = 0;
+    
+        // iterate levels excluding root, starting at bottom
+        for level in 0..tree.levels.len() - 1 {
+                
+            let cur = &tree.levels[level];
+            let is_left = (layer_idx & 1) == 0;
+
+            if is_left {
+                let sib_local = layer_idx + 1;
+                let sib_global = level_offset + sib_local;
+
+                if sib_local < cur.len() { // check if at end of layer (incomplete base layer)
+                    self.digests.insert(sib_global, cur[sib_local]);
+                }
+            } else {
+                let sib_local = layer_idx - 1;
+                let sib_global = level_offset + sib_local;
+
+                self.digests.insert(sib_global, cur[sib_local]);
+            } 
+
+            // local index of hashed pair in next layer up
+            layer_idx >>= 1;
+
+            level_offset += tree.levels[level].len();
+        }
+
+        self.height = tree.levels.len() - 1;
+        self.final_level_len = tree.levels[self.height].len();
+    }
+
+    pub fn verify_proof(proof: &Self, root: &KeccakDigest, data_set: &Vec<Vec<u8>>, indices: &Vec<usize>) {
+        for (idx, data) in indices.iter().zip(data_set) {
+
+            let mut curr_hash = MerkleTreeKeccak::hash_single(data);
+            let mut layer_idx = *idx;
+
+            // Start from level 0 (leaves) and go up to root - 1
+            for level in 0..proof.height {
+                let level_base: usize = proof.level_offsets[level];
+                let level_len = proof.level_sizes[level];
+
+                let is_left = (layer_idx & 1) == 0;
+                    
+                if is_left {
+                    let sib_local = layer_idx + 1;
+                    let sib_global = level_base + sib_local;
+
+                    if sib_local < level_len { // check if at end of layer (incomplete base layer)
+                        let &sib_digest = proof.digests.get(&sib_global).unwrap();
+                        curr_hash = MerkleTreeKeccak::hash_pair(&curr_hash, &sib_digest);
+                    }
+                }
+                else {
+                    let sib_local = layer_idx - 1;
+                    let sib_global = level_base + sib_local;
+
+                    let &sib_digest = proof.digests.get(&sib_global).unwrap();
+                    curr_hash = MerkleTreeKeccak::hash_pair(&sib_digest, &curr_hash);
+                }
+
+                layer_idx >>= 1;
+            }
+
+            // verify root is correct
+            assert!(curr_hash == *root);
+        }
+    }
+}
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use rand::Rng;
-    use indexmap::IndexMap;
-
-    /// Compressed merkle inclusion proofs for append only memories w/ single pass pruning
-    /// 
-    /// Binary tree nodes are indexed by 0 starting from the leaves. If the tree is incomplete, 
-    /// the leaf layer will not be of power of 2 length, but the above layers will. 
-    ///   
-    ///          14
-    ///        12 13
-    ///      8 9 10 11     
-    ///   0 1 2 3 4 5 6 7   
-    /// 
-    /// The root will have been written at some point prior as a commitment of some sort, the 
-    /// verifier will already have read it prior to verifying the proof, so we dont need to 
-    /// store it again in the inclusion proof.
-    /// 
-    /// We'll start by creating an initial auth path normally for the first leaf opening. We'll 
-    /// assume the data for the first has also been written prior, and that the first write is for 
-    /// the bytes of the digest only.
-    /// 
-    /// path 1: (digest, idx) (digest, idx) ... up till root but not including
-    /// 
-    /// Then, because we dont want to re-write digests we have already written to the transcript 
-    /// again, for additional openings, we just need to write the leaf along w/ the nodes that 
-    /// are not already within the previous paths. The transcript will record how many bytes are 
-    /// written at a particular write, so we can infer the digest of a particular data point based
-    /// on the expected transcript write order.
-    /// 
-    /// additional paths: (digest, idx), ...
-    /// 
-    /// The verify method will accept the bytes hashed and the index associated w/ its corresponding
-    /// leaf. From that point, assuming it has the indices and digests necessary, the verifier will 
-    /// be able to infer which of the written nodes to use for a particular data/leaf opening
-    pub struct MultiInclusionProof {
-        pub digests: IndexMap<usize, KeccakDigest>,
-        pub height: usize,
-        pub final_level_len: usize,
-        pub level_sizes: Vec<usize>,
-        pub level_offsets: Vec<usize>,
-    }
-
-    impl MultiInclusionProof {
-        fn new() -> Self {
-            Self { 
-                digests: IndexMap::new(), 
-                height: 0, 
-                final_level_len: 0, 
-                level_sizes: Vec::new(), 
-                level_offsets: Vec::new() 
-            }
-        }
-
-        /// Assumes tree has already been built. Does not write the digest of the given 
-        /// index, assumes verifier will compute that hash directly from the leaf data
-        fn append_proof_by_index(&mut self, tree: &MerkleTreeKeccak, idx: usize) {
-
-            // on first call, the tree is built, compute level offsets
-            if self.level_sizes.is_empty() {
-                self.level_sizes = tree.levels.iter().map(|lvl| lvl.len()).collect();
-
-                self.level_offsets = Vec::with_capacity(self.level_sizes.len() + 1);
-                self.level_offsets.push(0); // level_offsets[0] = 0
-                let mut sum = 0;
-                for &size in &self.level_sizes {
-                    sum += size;
-                    self.level_offsets.push(sum);
-                }
-            }
-
-            // index for particular tree layer, and global tree node index
-            let mut layer_idx = idx;
-            let mut level_offset = 0;
-    
-            // iterate levels excluding root, starting at bottom
-            for level in 0..tree.levels.len() - 1 {
-                
-                let cur = &tree.levels[level];
-                let is_left = (layer_idx & 1) == 0;
-
-                if is_left {
-                    let sib_local = layer_idx + 1;
-                    let sib_global = level_offset + sib_local;
-
-                    if sib_local < cur.len() { // check if at end of layer (incomplete base layer)
-                        self.digests.insert(sib_global, cur[sib_local]);
-                    }
-                } else {
-                    let sib_local = layer_idx - 1;
-                    let sib_global = level_offset + sib_local;
-
-                    self.digests.insert(sib_global, cur[sib_local]);
-                } 
-
-                // local index of hashed pair in next layer up
-                layer_idx >>= 1;
-
-                level_offset += tree.levels[level].len();
-            }
-
-            self.height = tree.levels.len() - 1;
-            self.final_level_len = tree.levels[self.height].len();
-        }
-
-        fn verify_proof(proof: &Self, root: &KeccakDigest, data_set: &Vec<Vec<u8>>, indices: &Vec<usize>) {
-
-            for (idx, data) in indices.iter().zip(data_set) {
-
-                let mut curr_hash = MerkleTreeKeccak::hash_single(data);
-                let mut layer_idx = *idx;
-
-                // Start from level 0 (leaves) and go up to root - 1
-                for level in 0..proof.height {
-                    let level_base: usize = proof.level_offsets[level];
-                    let level_len = proof.level_sizes[level];
-
-                    let is_left = (layer_idx & 1) == 0;
-                    
-                    if is_left {
-                        let sib_local = layer_idx + 1;
-                        let sib_global = level_base + sib_local;
-
-                        if sib_local < level_len { // check if at end of layer (incomplete base layer)
-                            let &sib_digest = proof.digests.get(&sib_global).unwrap();
-                            curr_hash = MerkleTreeKeccak::hash_pair(&curr_hash, &sib_digest);
-                        }
-                    }
-                    else {
-                        let sib_local = layer_idx - 1;
-                        let sib_global = level_base + sib_local;
-
-                        let &sib_digest = proof.digests.get(&sib_global).unwrap();
-                        curr_hash = MerkleTreeKeccak::hash_pair(&sib_digest, &curr_hash);
-                    }
-
-                    layer_idx >>= 1;
-                }
-
-                // verify root is correct
-                assert!(curr_hash == *root);
-            }
-        }
-    }
 
     fn generate_random_data(count: usize) -> Vec<Vec<u8>> {
         profile!("generate_random_data");
