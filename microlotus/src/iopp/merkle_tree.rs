@@ -267,7 +267,7 @@ mod tests {
 
     /// Compressed merkle inclusion proofs for append only memories w/ single pass pruning
     /// 
-    /// Binary tree nodes are indexed by 0 starting from the leaves. If the tree i incomplete, 
+    /// Binary tree nodes are indexed by 0 starting from the leaves. If the tree is incomplete, 
     /// the leaf layer will not be of power of 2 length, but the above layers will. 
     ///   
     ///          14
@@ -311,7 +311,6 @@ mod tests {
         /// Assumes tree has already been built. Does not write the digest of the given 
         /// index, assumes verifier will compute that hash directly from the leaf data
         fn append_proof_by_index(&mut self, tree: &MerkleTreeKeccak, idx: usize) {
-
             if self.level_sizes.is_empty() {
                 self.level_sizes = tree.levels.iter().map(|lvl| lvl.len()).collect();
             }
@@ -390,50 +389,6 @@ mod tests {
             }
         }
     }
-    
-
-    #[test]
-    fn test_valid_complete_tree_multi() {
-
-        let size_data = 1 << 10;
-        let all_data = generate_random_data(size_data); 
-        let refs: Vec<&[u8]> = all_data.iter().map(|v| v.as_slice()).collect();
-
-        let mut t = MerkleTreeKeccak::new();
-
-        t.ingest_data(&refs);
-        let root = t.compute_root();
-
-        let mut multi_proof = MultiInclusionProof::new();
-        
-        let mut indices = Vec::new();
-        let mut data_set = Vec::new();
-        
-        for (idx, item) in all_data.iter().enumerate() {
-            multi_proof.append_proof_by_index(&t, idx);
-            
-            // verify
-            indices.push(idx);
-            data_set.push(item.clone());
-            MultiInclusionProof::verify_proof(&multi_proof, &root, &data_set, &indices);
-        }
-
-        println!("multi_proof: {:?}",  multi_proof.digests.len());
-
-
-        let mut size_individual = 0;
-        
-        // All data should be verifiable
-        for item in &all_data {
-            let proof = t.inclusion_proof(item);
-
-            size_individual += proof.path.len();
-
-            assert!(MerkleTreeKeccak::verify_inclusion_proof(item, &proof, &root));
-        }
-
-        println!("size individual {}", size_individual);
-    }
 
     fn generate_random_data(count: usize) -> Vec<Vec<u8>> {
         profile!("generate_random_data");
@@ -446,7 +401,129 @@ mod tests {
     }
 
     #[test]
-    fn valid_complete_tree() {
+    fn test_valid_complete_tree_multi() {
+        let size_data = 1 << 6;
+        let all_data = generate_random_data(size_data); 
+        let refs: Vec<&[u8]> = all_data.iter().map(|v| v.as_slice()).collect();
+
+        // build tree
+        let mut t = MerkleTreeKeccak::new();
+        t.ingest_data(&refs);
+        let root = t.compute_root();
+
+        // init multi proof
+        let mut multi_proof = MultiInclusionProof::new();
+    
+        // save indicies for verification
+        let mut indices = Vec::new();
+        let mut data_set = Vec::new();
+        
+        for (idx, item) in all_data.iter().enumerate() {
+            multi_proof.append_proof_by_index(&t, idx);
+            
+            // verify all leaves up to this point
+            indices.push(idx);
+            data_set.push(item.clone());
+            MultiInclusionProof::verify_proof(&multi_proof, &root, &data_set, &indices);
+        }
+    }
+
+    #[test]
+    fn test_valid_incomplete_tree_multi() {
+        let all_data = generate_random_data(7); // Not power of 2 
+        let refs: Vec<&[u8]> = all_data.iter().map(|v| v.as_slice()).collect();
+
+        // build tree
+        let mut t = MerkleTreeKeccak::new();
+        t.ingest_data(&refs);
+        let root = t.compute_root();
+        
+        // init multi proof
+        let mut multi_proof = MultiInclusionProof::new();
+
+        // save indicies for verification
+        let mut indices = Vec::new();
+        let mut data_set = Vec::new();
+
+
+        for (idx, item) in all_data.iter().enumerate() {
+            multi_proof.append_proof_by_index(&t, idx);
+            
+            // verify all leaves up to this point
+            indices.push(idx);
+            data_set.push(item.clone());
+            MultiInclusionProof::verify_proof(&multi_proof, &root, &data_set, &indices);
+        }
+    }
+
+    #[test]
+    #[should_panic]
+    fn test_invalid_complete_tree_multi() {
+        let size_data = 1 << 6;
+        let all_data = generate_random_data(size_data); 
+        let refs: Vec<&[u8]> = all_data.iter().map(|v| v.as_slice()).collect();
+
+        // build tree
+        let mut t = MerkleTreeKeccak::new();
+        t.ingest_data(&refs);
+        let root = t.compute_root();
+
+        // init multi proof
+        let mut multi_proof = MultiInclusionProof::new();
+    
+        // save indicies for verification
+        let mut indices = Vec::new();
+        let mut data_set = Vec::new();
+        
+        for (idx, item) in all_data.iter().enumerate() {
+            multi_proof.append_proof_by_index(&t, idx);
+            
+            // verify all leaves up to this point
+            indices.push(idx);
+            data_set.push(item.clone());
+        }
+
+        // dubiously modify one of the data points
+        data_set[0][0] += 1;
+
+        MultiInclusionProof::verify_proof(&multi_proof, &root, &data_set, &indices);
+    }
+
+    #[test]
+    #[should_panic]
+    fn test_invalid_incomplete_tree_multi() {
+        let size_data = 7;
+        let all_data = generate_random_data(size_data); 
+        let refs: Vec<&[u8]> = all_data.iter().map(|v| v.as_slice()).collect();
+
+        // build tree
+        let mut t = MerkleTreeKeccak::new();
+        t.ingest_data(&refs);
+        let root = t.compute_root();
+
+        // init multi proof
+        let mut multi_proof = MultiInclusionProof::new();
+    
+        // save indicies for verification
+        let mut indices = Vec::new();
+        let mut data_set = Vec::new();
+        
+        for (idx, item) in all_data.iter().enumerate() {
+            multi_proof.append_proof_by_index(&t, idx);
+            
+            // verify all leaves up to this point
+            indices.push(idx);
+            data_set.push(item.clone());
+        }
+
+        // dubiously modify one of the data points
+        data_set[0][0] += 1;
+
+        MultiInclusionProof::verify_proof(&multi_proof, &root, &data_set, &indices);
+    }
+
+    #[test]
+    fn test_valid_complete_tree_single() {
 
         let data = generate_random_data(8); // Power of 2
         let refs: Vec<&[u8]> = data.iter().map(|v| v.as_slice()).collect();
@@ -464,7 +541,7 @@ mod tests {
     }
 
     #[test]
-    fn valid_incomplete_tree() {
+    fn test_valid_incomplete_tree_single() {
         let data = generate_random_data(7); // Not power of 2 
         let refs: Vec<&[u8]> = data.iter().map(|v| v.as_slice()).collect();
 
@@ -482,7 +559,7 @@ mod tests {
 
     #[test]
     #[should_panic]
-    fn invalid_complete_tree() {
+    fn test_invalid_complete_tree_single() {
         let data = generate_random_data(8); // Power of 2 for complete tree
         let refs: Vec<&[u8]> = data.iter().map(|v| v.as_slice()).collect();
 
@@ -503,7 +580,7 @@ mod tests {
 
     #[test]
     #[should_panic]
-    fn invalid_incomplete_tree() {
+    fn test_invalid_incomplete_tree_single() {
         let data = generate_random_data(7); // not power of 2
         let refs: Vec<&[u8]> = data.iter().map(|v| v.as_slice()).collect();
 
@@ -523,7 +600,7 @@ mod tests {
     }
 
     #[test]
-    fn test_inclusion_proof_round_trip() {
+    fn test_inclusion_proof_round_trip_single() {
         let data = generate_random_data(8);
         let refs: Vec<&[u8]> = data.iter().map(|v| v.as_slice()).collect();
 
@@ -546,7 +623,7 @@ mod tests {
     }
 
     #[test]
-    fn test_inclusion_proof_by_index() {
+    fn test_inclusion_proof_by_index_single() {
         let data = generate_random_data(8);
         let refs: Vec<&[u8]> = data.iter().map(|v| v.as_slice()).collect();
 
@@ -573,7 +650,7 @@ mod tests {
     }
 
     #[test]
-    fn test_inclusion_proof_by_index_incomplete_tree() {
+    fn test_inclusion_proof_by_index_incomplete_tree_single() {
         let data = generate_random_data(7);
         let refs: Vec<&[u8]> = data.iter().map(|v| v.as_slice()).collect();
 
@@ -595,7 +672,7 @@ mod tests {
     }
 
     #[test]
-    fn test_inclusion_proof_by_index_edge_cases() {
+    fn test_inclusion_proof_by_index_edge_cases_single() {
         for size in [1, 2, 3, 4, 5, 15, 16, 17] {
             let data = generate_random_data(size);
             let refs: Vec<&[u8]> = data.iter().map(|v| v.as_slice()).collect();
