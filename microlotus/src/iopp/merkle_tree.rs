@@ -1,6 +1,6 @@
 use sha3::{Digest, Keccak256};
 use indexmap::IndexMap;
-use crate::profile;
+use crate::{core::transcript::{ProverTranscript, VerifierTranscript}, field::Field, profile};
 
 pub trait MerkleTree: Clone + Send + Sync {
     type Digest;
@@ -18,9 +18,11 @@ pub trait MerkleTree: Clone + Send + Sync {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Side { Left, Right }
 
+const N_KECCAK_BYTES: usize = 32;
+
 /// keccak 256 bit digest
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub struct KeccakDigest(pub [u8; 32]);
+pub struct KeccakDigest(pub [u8; N_KECCAK_BYTES]);
 
 /// Merkle tree with Keccak 256 hashes
 /// 
@@ -116,11 +118,11 @@ impl MerkleTree for MerkleTreeKeccak {
 
     // Ingest multiple data elements (byte arrays), extending the leaf vector
     fn ingest_data(&mut self, data: &[&[u8]]) {
-        self.ingest_data_seq(data);
+        self.ingest_data(data);
     }
 
     fn build_tree(&mut self) {
-        self.build_tree_seq();
+        self.build_tree();
     }
 
     /// Compute the merkle root from the stored leaves
@@ -205,7 +207,7 @@ impl MerkleTree for MerkleTreeKeccak {
 }
 
 impl MerkleTreeKeccak {
-    pub fn ingest_data_seq(&mut self, data: &[&[u8]]) {
+    pub fn ingest_data(&mut self, data: &[&[u8]]) {
         profile!("MerkleTreeKeccak::ingest_data_seq");
         
         let new_leaves: Vec<KeccakDigest> = data.iter().map(|d| Self::hash_single(d)).collect();
@@ -222,7 +224,7 @@ impl MerkleTreeKeccak {
         self.tree_built = false;
     }
 
-    pub fn build_tree_seq(&mut self) {
+    pub fn build_tree(&mut self) {
         profile!("MerkleTreeKeccak::build_tree_seq");
         
         if self.tree_built {
@@ -296,6 +298,8 @@ pub struct MultiInclusionProof {
     pub final_level_len: usize,
     pub level_sizes: Vec<usize>,
     pub level_offsets: Vec<usize>,
+    pub last_idx: Option<usize>,
+    pub last_digest_indices: Vec<usize>, // stores global index of last digests memoized
 }
 
 impl MultiInclusionProof {
@@ -305,7 +309,9 @@ impl MultiInclusionProof {
             height: 0, 
             final_level_len: 0, 
             level_sizes: Vec::new(), 
-            level_offsets: Vec::new() 
+            level_offsets: Vec::new(),
+            last_idx: None,
+            last_digest_indices: Vec::new(),
         }
     }
 
@@ -329,7 +335,11 @@ impl MultiInclusionProof {
         // index for particular tree layer, and global tree node index
         let mut layer_idx = idx;
         let mut level_offset = 0;
-    
+
+        // memoize new proof data
+        self.last_idx = Some(idx);
+        self.last_digest_indices.clear();
+
         // iterate levels excluding root, starting at bottom
         for level in 0..tree.levels.len() - 1 {
                 
@@ -341,13 +351,22 @@ impl MultiInclusionProof {
                 let sib_global = level_offset + sib_local;
 
                 if sib_local < cur.len() { // check if at end of layer (incomplete base layer)
-                    self.digests.insert(sib_global, cur[sib_local]);
+
+                    // insert/memoize only new digests
+                    if !self.digests.contains_key(&sib_global) {
+                        self.digests.insert(sib_global, cur[sib_local]);
+                        self.last_digest_indices.push(sib_global);
+                    }
                 }
             } else {
                 let sib_local = layer_idx - 1;
                 let sib_global = level_offset + sib_local;
 
-                self.digests.insert(sib_global, cur[sib_local]);
+                // insert/memoize only new digests
+                if !self.digests.contains_key(&sib_global) { 
+                    self.digests.insert(sib_global, cur[sib_local]);
+                    self.last_digest_indices.push(sib_global);
+                }
             } 
 
             // local index of hashed pair in next layer up
@@ -358,6 +377,45 @@ impl MultiInclusionProof {
 
         self.height = tree.levels.len() - 1;
         self.final_level_len = tree.levels[self.height].len();
+    }
+
+    /// writes the new proof data memoized during append_proof_by_index to the transcript
+    pub fn write_next<F: Field>(&self, transcript: &mut ProverTranscript<F>) {
+        if self.last_idx.is_some() {
+            let mut bytes_to_write = Vec::new();
+
+            // index bytes
+            bytes_to_write.extend_from_slice(&self.last_idx.unwrap().to_le_bytes().to_vec());
+
+            // digest bytes
+            for digest_idx in &self.last_digest_indices {
+                let digest = self.digests.get(digest_idx).unwrap();
+                bytes_to_write.extend_from_slice(&digest.0);
+            }
+
+            // write all bytes in one go to transcript
+            transcript.write_bytes(&bytes_to_write);
+        }
+    }
+
+    /// returns next idx of leaf and deduped digests
+    pub fn read_next<F: Field>(&mut self, transcript: &mut VerifierTranscript<F>) -> (usize, Vec<KeccakDigest>){
+
+        // read all bytes from transcript
+        let bytes = transcript.read_bytes();
+
+        let n_bytes_usize = std::mem::size_of::<usize>();
+
+        // parse leaf idx
+        let idx = usize::from_le_bytes(bytes[0..n_bytes_usize].try_into().unwrap());
+
+        // parse digests
+        let digests: Vec<KeccakDigest> = bytes[n_bytes_usize..]
+            .chunks(N_KECCAK_BYTES)
+            .map(|chunk| KeccakDigest(chunk.try_into().unwrap()))
+            .collect();
+
+        (idx, digests)
     }
 
     pub fn verify_proof(proof: &Self, root: &KeccakDigest, data_set: &Vec<Vec<u8>>, indices: &Vec<usize>) {
@@ -402,6 +460,7 @@ impl MultiInclusionProof {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate:: field::baby_bear::BabyBearField;
     use rand::Rng;
 
     fn generate_random_data(count: usize) -> Vec<Vec<u8>> {
@@ -458,7 +517,6 @@ mod tests {
         // save indicies for verification
         let mut indices = Vec::new();
         let mut data_set = Vec::new();
-
 
         for (idx, item) in all_data.iter().enumerate() {
             multi_proof.append_proof_by_index(&t, idx);
@@ -532,6 +590,38 @@ mod tests {
 
         // dubiously modify one of the data points
         data_set[0][0] += 1;
+
+        MultiInclusionProof::verify_proof(&multi_proof, &root, &data_set, &indices);
+    }
+
+    #[test]
+    fn test_inclusion_proof_transcript_round_trip_multi() {
+        let size_data = 1 << 6;
+        let all_data = generate_random_data(size_data); 
+        let refs: Vec<&[u8]> = all_data.iter().map(|v| v.as_slice()).collect();
+
+        // build tree
+        let mut t = MerkleTreeKeccak::new();
+        t.ingest_data(&refs);
+        let root = t.compute_root();
+
+        // init transcript
+        let mut transcript = ProverTranscript::<BabyBearField>::new();
+
+        // init multi proof
+        let mut multi_proof = MultiInclusionProof::new();
+    
+        // save indicies for verification
+        let mut indices = Vec::new();
+        let mut data_set = Vec::new();
+        
+        for (idx, item) in all_data.iter().enumerate() {
+            multi_proof.append_proof_by_index(&t, idx);
+
+            // verify all leaves up to this point
+            indices.push(idx);
+            data_set.push(item.clone());
+        }
 
         MultiInclusionProof::verify_proof(&multi_proof, &root, &data_set, &indices);
     }
@@ -614,7 +704,7 @@ mod tests {
     }
 
     #[test]
-    fn test_inclusion_proof_round_trip_single() {
+    fn test_inclusion_proof_transcript_round_trip_single() {
         let data = generate_random_data(8);
         let refs: Vec<&[u8]> = data.iter().map(|v| v.as_slice()).collect();
 
