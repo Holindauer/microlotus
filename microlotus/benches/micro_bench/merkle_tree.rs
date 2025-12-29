@@ -45,7 +45,7 @@ fn bench_merkle_tree_ingest_data_seq(c: &mut Criterion) {
         c.bench_function(&format!("merkle_tree_ingest_data_seq_size{}", size), |b| {
             b.iter(|| {
                 let mut tree = MerkleTreeKeccak::new();
-                tree.ingest_data_seq(&refs);
+                tree.ingest_data(&refs);
             })
         });
     }
@@ -61,8 +61,8 @@ fn bench_merkle_tree_build_tree_seq(c: &mut Criterion) {
         c.bench_function(&format!("merkle_tree_build_tree_seq_size{}", size), |b| {
             b.iter(|| {
                 let mut tree = MerkleTreeKeccak::new();
-                tree.ingest_data_seq(&refs);
-                tree.build_tree_seq();
+                tree.ingest_data(&refs);
+                tree.build_tree();
             })
         });
     }
