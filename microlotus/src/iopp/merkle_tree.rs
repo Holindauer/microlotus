@@ -261,8 +261,6 @@ impl MerkleTreeKeccak {
 mod tests {
     use super::*;
     use rand::Rng;
-
-
     use indexmap::IndexMap;
 
     /// Compressed merkle inclusion proofs for append only memories w/ single pass pruning
@@ -301,18 +299,35 @@ mod tests {
         pub height: usize,
         pub final_level_len: usize,
         pub level_sizes: Vec<usize>,
+        pub level_offsets: Vec<usize>,
     }
 
     impl MultiInclusionProof {
         fn new() -> Self {
-            Self { digests: IndexMap::new(), height: 0, final_level_len: 0, level_sizes: Vec::new() }
+            Self { 
+                digests: IndexMap::new(), 
+                height: 0, 
+                final_level_len: 0, 
+                level_sizes: Vec::new(), 
+                level_offsets: Vec::new() 
+            }
         }
 
         /// Assumes tree has already been built. Does not write the digest of the given 
         /// index, assumes verifier will compute that hash directly from the leaf data
         fn append_proof_by_index(&mut self, tree: &MerkleTreeKeccak, idx: usize) {
+
+            // on first call, the tree is built, compute level offsets
             if self.level_sizes.is_empty() {
                 self.level_sizes = tree.levels.iter().map(|lvl| lvl.len()).collect();
+
+                self.level_offsets = Vec::with_capacity(self.level_sizes.len() + 1);
+                self.level_offsets.push(0); // level_offsets[0] = 0
+                let mut sum = 0;
+                for &size in &self.level_sizes {
+                    sum += size;
+                    self.level_offsets.push(sum);
+                }
             }
 
             // index for particular tree layer, and global tree node index
@@ -358,12 +373,11 @@ mod tests {
 
                 // Start from level 0 (leaves) and go up to root - 1
                 for level in 0..proof.height {
-                    // Compute level_base as sum of all previous level sizes
-                    let level_base: usize = proof.level_sizes[..level].iter().sum(); // ! dont do this every loop
+                    let level_base: usize = proof.level_offsets[level];
                     let level_len = proof.level_sizes[level];
 
                     let is_left = (layer_idx & 1) == 0;
-
+                    
                     if is_left {
                         let sib_local = layer_idx + 1;
                         let sib_global = level_base + sib_local;
