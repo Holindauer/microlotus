@@ -6,7 +6,7 @@ use crate::{
     },
     iopp::{
         random_foldable_code::RandomFoldableCode, 
-        merkle_tree::{MerkleTree, InclusionProof, MultiInclusionProof, KeccakDigest, MerkleTreeKeccak}
+        merkle_tree::{MerkleTree, MultiInclusionProof, KeccakDigest, MerkleTreeKeccak}
     },
 };
 
@@ -199,14 +199,10 @@ impl<'a, F: Field, MT: MerkleTree> FRIProver<F, MT> for FRI<F, MT>
                 // write Merkle proofs (per index; replace with batched coset proof if available)
                 // merkle_trees[commit_round] is the commitment for the codeword at codeword_idx
                 for &k in &interp_indices {
-                    transcript.write_bytes(&self.merkle_trees[commit_round].inclusion_proof_by_index(k).to_bytes());
-
-
-                    // multi_inclusion_proofs[commit_round].append_proof_by_index(
-                    //     &mut self.merkle_trees[commit_round], 
-                    //     k, 
-                    //     transcript
-                    // );
+                    // ! 
+                    // transcript.write_bytes(&self.merkle_trees[commit_round].inclusion_proof_by_index(k).to_bytes());
+                    multi_inclusion_proofs[commit_round].append_proof_by_index(
+                        &mut self.merkle_trees[commit_round], k, transcript);
                 }
 
                 // fold those points
@@ -225,7 +221,11 @@ impl<'a, F: Field, MT: MerkleTree> FRIProver<F, MT> for FRI<F, MT>
                 // retrieve the actual value at the challenge idx which should match the interpolated value
                 let v_next = codeword_next[challenge_idx];
                 transcript.write_field_elm(v_next);
-                transcript.write_bytes(&self.merkle_trees[commit_round + 1].inclusion_proof_by_index(challenge_idx).to_bytes());
+                // !
+                // transcript.write_bytes(&self.merkle_trees[commit_round + 1].inclusion_proof_by_index(challenge_idx).to_bytes());
+                multi_inclusion_proofs[commit_round + 1].append_proof_by_index(
+                    &mut self.merkle_trees[commit_round + 1], challenge_idx, transcript);
+
                 debug_assert_eq!(interpolated_val, v_next);
 
                 // advance indices to next round
@@ -268,6 +268,14 @@ pub fn verify_fri_queries<F: Field>(
 
     let initial_codeword_len = 1 << (log_n + encoding_scheme.log_rate);
 
+    // init multi inclusion proofs for each round codeword
+    let mut multi_inclusion_proofs: Vec<MultiInclusionProof<MerkleTreeKeccak>> = 
+        (0..commitment_digests.len()).map(|_| MultiInclusionProof::<MerkleTreeKeccak>::new()).collect::<Vec<_>>();
+
+    // Collect data and indices for each commit round for verification
+    let mut leaf_data_by_round: Vec<Vec<Vec<u8>>> = vec![Vec::new(); commitment_digests.len()];
+    let mut leaf_idx_by_round: Vec<Vec<usize>> = vec![Vec::new(); commitment_digests.len()];
+
     for _ in 0..num_queries {
         
         // Sample challenge index from transcript
@@ -292,12 +300,12 @@ pub fn verify_fri_queries<F: Field>(
             // verify inclusion proofs for each index under commitment_digests[commit_round]
             // (commitment_digests[0] is initial, commitment_digests[i] is after commit round i-1)
             for j in 0..interp_indices.len() {
-                let proof = InclusionProof::from_bytes(&transcript.read_bytes());
-                assert!(MerkleTreeKeccak::verify_inclusion_proof(
-                    &interp_vals[j].to_bytes(),
-                    &proof,
-                    &commitment_digests[commit_round],
-                ));
+                // Read the multi-proof data from transcript
+                multi_inclusion_proofs[commit_round].read_next(interp_indices[j], transcript);
+                
+                // Collect data and indices for later verification
+                leaf_data_by_round[commit_round].push(interp_vals[j].to_bytes());
+                leaf_idx_by_round[commit_round].push(interp_indices[j]);
             }
 
             // fold those points
@@ -315,17 +323,30 @@ pub fn verify_fri_queries<F: Field>(
 
             // retrieve the actual value at the challenge idx which should match the interpolated value
             let v_next = transcript.read_field_elm();
-            let next_proof = InclusionProof::from_bytes(&transcript.read_bytes());
-            assert!(MerkleTreeKeccak::verify_inclusion_proof(
-                &v_next.to_bytes(),
-                &next_proof,
-                &commitment_digests[commit_round + 1],
-            ));
+            // Read the multi-proof data from transcript
+            multi_inclusion_proofs[commit_round + 1].read_next(challenge_idx, transcript);
+            
+            // Collect data and indices for later verification
+            leaf_data_by_round[commit_round + 1].push(v_next.to_bytes());
+            leaf_idx_by_round[commit_round + 1].push(challenge_idx);
+
             assert_eq!(interpolated_val, v_next);
 
             // advance indices to next round
             round_idx += arity_i;
             commit_round += 1;
+        }
+    }
+
+    // Verify all multi inclusion proofs for each commit round
+    for commit_round in 0..commitment_digests.len() {
+        if !leaf_data_by_round[commit_round].is_empty() {
+            MultiInclusionProof::<MerkleTreeKeccak>::verify_proof(
+                &multi_inclusion_proofs[commit_round],
+                &commitment_digests[commit_round],
+                &leaf_data_by_round[commit_round],
+                &leaf_idx_by_round[commit_round],
+            );
         }
     }
 }
