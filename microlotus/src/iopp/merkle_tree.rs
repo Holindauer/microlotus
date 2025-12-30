@@ -4,7 +4,7 @@ use std::mem::size_of;
 use crate::{core::transcript::{ProverTranscript, VerifierTranscript}, field::Field, profile};
 
 pub trait MerkleTree: Clone + Send + Sync {
-    type Digest;
+    type Digest: PartialEq + Clone;
 
     fn new() -> Self;
     fn ingest_data(&mut self, data: &[&[u8]]);
@@ -14,6 +14,12 @@ pub trait MerkleTree: Clone + Send + Sync {
     fn inclusion_proof_by_index(&mut self, idx: usize) -> InclusionProof;
     fn verify_inclusion_proof(data: &[u8], proof: &InclusionProof, root: &Self::Digest) -> bool;
     fn digest_to_bytes(&self, digest: &Self::Digest) -> Vec<u8>;
+    fn get_level_sizes(&mut self) -> Vec<usize>;
+    fn get_digest(&mut self, level: usize, local_idx: usize) -> Option<Self::Digest>;
+    fn get_num_levels(&mut self) -> usize;
+    fn digest_from_bytes(bytes: &[u8]) -> Self::Digest;
+    fn hash_single(data: &[u8]) -> Self::Digest;
+    fn hash_pair(left: &Self::Digest, right: &Self::Digest) -> Self::Digest;
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -205,6 +211,39 @@ impl MerkleTree for MerkleTreeKeccak {
         
         current == *root
     }
+    
+    #[inline(always)]
+    fn get_level_sizes(&mut self) -> Vec<usize> {
+        self.build_tree();
+        self.levels.iter().map(|lvl| lvl.len()).collect()
+    }
+    
+    #[inline(always)]
+    fn get_digest(&mut self, level: usize, local_idx: usize) -> Option<KeccakDigest> {
+        self.build_tree();
+        self.levels.get(level).and_then(|lvl| lvl.get(local_idx).copied())
+    }
+    
+    #[inline(always)]
+    fn get_num_levels(&mut self) -> usize {
+        self.build_tree();
+        self.levels.len()
+    }
+    
+    #[inline(always)]
+    fn digest_from_bytes(bytes: &[u8]) -> KeccakDigest {
+        KeccakDigest(bytes.try_into().unwrap())
+    }
+    
+    #[inline(always)]
+    fn hash_single(data: &[u8]) -> KeccakDigest {
+        Self::hash_single(data)
+    }
+    
+    #[inline(always)]
+    fn hash_pair(left: &KeccakDigest, right: &KeccakDigest) -> KeccakDigest {
+        Self::hash_pair(left, right)
+    }
 }
 
 impl MerkleTreeKeccak {
@@ -293,14 +332,14 @@ impl MerkleTreeKeccak {
 /// The verify method will accept the bytes hashed and the index associated w/ its corresponding
 /// leaf. From that point, assuming it has the indices and digests necessary, the verifier will 
 /// be able to infer which of the written nodes to use for a particular data/leaf opening
-pub struct MultiInclusionProof {
-    pub digests: IndexMap<usize, KeccakDigest>,
+pub struct MultiInclusionProof<MT: MerkleTree> {
+    pub digests: IndexMap<usize, MT::Digest>,
     pub height: usize,
     pub final_level_len: usize,
     pub level_sizes: Vec<usize>,
 }
 
-impl MultiInclusionProof {
+impl<MT: MerkleTree> MultiInclusionProof<MT> {
     pub fn new() -> Self {
         Self { 
             digests: IndexMap::new(), 
@@ -313,14 +352,15 @@ impl MultiInclusionProof {
     /// Assumes tree has already been built. Does not write the digest of the given 
     /// index, assumes verifier will compute that hash directly from the leaf data
     pub fn append_proof_by_index<F: Field>(
-        &mut self, tree: &MerkleTreeKeccak, 
+        &mut self, 
+        tree: &mut MT, 
         leaf_idx: usize, 
         transcript: &mut ProverTranscript<F>
     ) {
         // on first call, the tree is built, write level sizes
         if self.level_sizes.is_empty() {
             // set level sizes
-            self.level_sizes = tree.levels.iter().map(|lvl| lvl.len()).collect();
+            self.level_sizes = tree.get_level_sizes();
 
             // write level sizes to transcript
             let level_sizes_bytes = self.level_sizes.iter().map(|s| s.to_le_bytes()).flatten().collect::<Vec<_>>();
@@ -330,11 +370,11 @@ impl MultiInclusionProof {
         // index for particular tree layer, and global tree node index
         let mut layer_idx = leaf_idx;
         let mut level_offset = 0;
+        let num_levels = tree.get_num_levels();
 
         // iterate levels excluding root, starting at bottom
-        for level in 0..tree.levels.len() - 1 {
-            let cur = &tree.levels[level];
-            let level_len = cur.len();
+        for level in 0..num_levels - 1 {
+            let level_len = self.level_sizes[level];
             let is_left = (layer_idx & 1) == 0;
 
             if is_left {
@@ -342,20 +382,24 @@ impl MultiInclusionProof {
                 let sib_global = level_offset + sib_local;
 
                 if sib_local < level_len { // check if at end of layer (incomplete base layer)
-                    // insert/memoize only new digests
+                    // insert/write only new digests
                     if !self.digests.contains_key(&sib_global) {
-                        self.digests.insert(sib_global, cur[sib_local]);
-                        transcript.write_bytes(&cur[sib_local].0);
+                        if let Some(digest) = tree.get_digest(level, sib_local) {
+                            transcript.write_bytes(&tree.digest_to_bytes(&digest));
+                            self.digests.insert(sib_global, digest);
+                        }
                     }
                 }
             } else {
                 let sib_local = layer_idx - 1;
                 let sib_global = level_offset + sib_local;
 
-                // insert/memoize only new digests
-                if !self.digests.contains_key(&sib_global) { 
-                    self.digests.insert(sib_global, cur[sib_local]);
-                    transcript.write_bytes(&cur[sib_local].0);
+                // insert/write only new digests
+                if !self.digests.contains_key(&sib_global) {
+                    if let Some(digest) = tree.get_digest(level, sib_local) {
+                        transcript.write_bytes(&tree.digest_to_bytes(&digest));
+                        self.digests.insert(sib_global, digest);
+                    }
                 }
             } 
 
@@ -365,8 +409,8 @@ impl MultiInclusionProof {
             level_offset += level_len;
         }
 
-        self.height = tree.levels.len() - 1;
-        self.final_level_len = tree.levels[self.height].len();
+        self.height = num_levels - 1;
+        self.final_level_len = self.level_sizes[self.height];
     }
 
     /// Assumes tree has already been built. Does not write the digest of the given 
@@ -401,7 +445,7 @@ impl MultiInclusionProof {
                     let sib_global = level_offset + sib_local;
 
                     if !self.digests.contains_key(&sib_global) {
-                        let digest = KeccakDigest(transcript.read_bytes().try_into().unwrap());
+                        let digest = MT::digest_from_bytes(&transcript.read_bytes());
                         self.digests.insert(sib_global, digest);
                     }
                 }
@@ -410,7 +454,7 @@ impl MultiInclusionProof {
                 let sib_global = level_offset + sib_local;
 
                 if !self.digests.contains_key(&sib_global) {
-                    let digest = KeccakDigest(transcript.read_bytes().try_into().unwrap());
+                    let digest = MT::digest_from_bytes(&transcript.read_bytes());
                     self.digests.insert(sib_global, digest);
                 }
             }
@@ -420,10 +464,10 @@ impl MultiInclusionProof {
         }
     }
 
-    pub fn verify_proof(proof: &Self, root: &KeccakDigest, data_set: &Vec<Vec<u8>>, indices: &Vec<usize>) {
+    pub fn verify_proof(proof: &Self, root: &MT::Digest, data_set: &Vec<Vec<u8>>, indices: &Vec<usize>) {
         for (idx, data) in indices.iter().zip(data_set) {
 
-            let mut curr_hash = MerkleTreeKeccak::hash_single(data);
+            let mut curr_hash = MT::hash_single(data);
             let mut layer_idx = *idx;
             let mut level_offset = 0;
 
@@ -438,16 +482,16 @@ impl MultiInclusionProof {
                     let sib_global = level_offset + sib_local;
 
                     if sib_local < level_len { // check if at end of layer (incomplete base layer)
-                        let &sib_digest = proof.digests.get(&sib_global).unwrap();
-                        curr_hash = MerkleTreeKeccak::hash_pair(&curr_hash, &sib_digest);
+                        let sib_digest = proof.digests.get(&sib_global).unwrap();
+                        curr_hash = MT::hash_pair(&curr_hash, &sib_digest);
                     }
                 }
                 else {
                     let sib_local = layer_idx - 1;
                     let sib_global = level_offset + sib_local;
 
-                    let &sib_digest = proof.digests.get(&sib_global).unwrap();
-                    curr_hash = MerkleTreeKeccak::hash_pair(&sib_digest, &curr_hash);
+                    let sib_digest = proof.digests.get(&sib_global).unwrap().clone();
+                    curr_hash = MT::hash_pair(&sib_digest, &curr_hash);
                 }
 
                 layer_idx >>= 1;
@@ -490,12 +534,12 @@ mod tests {
 
         // setup inclusion proof for prover
         let mut transcript = ProverTranscript::<BabyBearField>::new();
-        let mut prover_multi_proof = MultiInclusionProof::new();
+        let mut prover_multi_proof = MultiInclusionProof::<MerkleTreeKeccak>::new();
         
         // append next proof and verify all leaves up to this point for each data point
         let (mut prover_indices, mut prover_data_set) = (Vec::new(), Vec::new());
         for (idx, item) in all_data.iter().enumerate() {
-            prover_multi_proof.append_proof_by_index(&tree, idx, &mut transcript);
+            prover_multi_proof.append_proof_by_index(&mut tree, idx, &mut transcript);
             
             // Verify all leaves up to this point in memory
             prover_indices.push(idx);
@@ -505,7 +549,7 @@ mod tests {
 
         // verifier reads proofs
         let mut verifier_transcript = transcript.to_verifier();
-        let mut verifier_multi_proof = MultiInclusionProof::new();
+        let mut verifier_multi_proof = MultiInclusionProof::<MerkleTreeKeccak>::new();
 
         // collect and verify all leaves
         let (mut indices, mut data_set) = (Vec::new(), Vec::new());
@@ -531,12 +575,12 @@ mod tests {
 
         // setup inclusion proof for prover
         let mut transcript = ProverTranscript::<BabyBearField>::new();
-        let mut prover_multi_proof = MultiInclusionProof::new();
+        let mut prover_multi_proof = MultiInclusionProof::<MerkleTreeKeccak>::new();
         
         // append next proof and verify all leaves up to this point for each data point
         let (mut prover_indices, mut prover_data_set) = (Vec::new(), Vec::new());
         for (idx, item) in all_data.iter().enumerate() {
-            prover_multi_proof.append_proof_by_index(&tree, idx, &mut transcript);
+            prover_multi_proof.append_proof_by_index(&mut tree, idx, &mut transcript);
             
             // Verify all leaves up to this point in memory
             prover_indices.push(idx);
@@ -546,7 +590,7 @@ mod tests {
 
         // verifier reads proofs
         let mut verifier_transcript = transcript.to_verifier();
-        let mut verifier_multi_proof = MultiInclusionProof::new();
+        let mut verifier_multi_proof = MultiInclusionProof::<MerkleTreeKeccak>::new();
 
         // collect and verify all leaves
         let (mut indices, mut data_set) = (Vec::new(), Vec::new());
@@ -573,12 +617,12 @@ mod tests {
 
         // setup inclusion proof for prover
         let mut transcript = ProverTranscript::<BabyBearField>::new();
-        let mut prover_multi_proof = MultiInclusionProof::new();
+        let mut prover_multi_proof = MultiInclusionProof::<MerkleTreeKeccak>::new();
         
         // append next proof and verify all leaves up to this point for each data point
         let (mut prover_indices, mut prover_data_set) = (Vec::new(), Vec::new());
         for (idx, item) in all_data.iter().enumerate() {
-            prover_multi_proof.append_proof_by_index(&tree, idx, &mut transcript);
+            prover_multi_proof.append_proof_by_index(&mut tree, idx, &mut transcript);
             
             // Verify all leaves up to this point in memory
             prover_indices.push(idx);
@@ -588,7 +632,7 @@ mod tests {
 
         // verifier reads proofs
         let mut verifier_transcript = transcript.to_verifier();
-        let mut verifier_multi_proof = MultiInclusionProof::new();
+        let mut verifier_multi_proof = MultiInclusionProof::<MerkleTreeKeccak>::new();
 
         // collect and verify all leaves
         let (mut indices, mut data_set) = (Vec::new(), Vec::new());
@@ -621,12 +665,12 @@ mod tests {
 
         // setup inclusion proof for prover
         let mut transcript = ProverTranscript::<BabyBearField>::new();
-        let mut prover_multi_proof = MultiInclusionProof::new();
+        let mut prover_multi_proof = MultiInclusionProof::<MerkleTreeKeccak>::new();
         
         // append next proof and verify all leaves up to this point for each data point
         let (mut prover_indices, mut prover_data_set) = (Vec::new(), Vec::new());
         for (idx, item) in all_data.iter().enumerate() {
-            prover_multi_proof.append_proof_by_index(&tree, idx, &mut transcript);
+            prover_multi_proof.append_proof_by_index(&mut tree, idx, &mut transcript);
             
             // Verify all leaves up to this point in memory
             prover_indices.push(idx);
@@ -636,7 +680,7 @@ mod tests {
 
         // verifier reads proofs
         let mut verifier_transcript = transcript.to_verifier();
-        let mut verifier_multi_proof = MultiInclusionProof::new();
+        let mut verifier_multi_proof = MultiInclusionProof::<MerkleTreeKeccak>::new();
 
         // collect and verify all leaves
         let (mut indices, mut data_set) = (Vec::new(), Vec::new());
