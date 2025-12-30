@@ -1,8 +1,13 @@
 use crate::{
-    field::field::Field,
-    core::{utils::{interpolate2, fold_codeword_high_to_low, serialize_field_elements, Error}, transcript::{ProverTranscript, VerifierTranscript}},
-    iopp::{random_foldable_code::RandomFoldableCode, merkle_tree::{MerkleTree, InclusionProof, KeccakDigest, MerkleTreeKeccak}},
-    profile,
+    field::field::Field, profile,
+    core::{
+        utils::{interpolate2, fold_codeword_high_to_low, serialize_field_elements, Error}, 
+        transcript::{ProverTranscript, VerifierTranscript}
+    },
+    iopp::{
+        random_foldable_code::RandomFoldableCode, 
+        merkle_tree::{MerkleTree, InclusionProof, MultiInclusionProof, KeccakDigest, MerkleTreeKeccak}
+    },
 };
 
 pub const DEFAULT_ORACLE_SKIP: usize = 1;
@@ -140,9 +145,9 @@ impl<'a, F: Field, MT: MerkleTree> FRIProver<F, MT> for FRI<F, MT>
 
         // commit to round codeword if this is a commit round
         if is_commit_round {
-        let mut merkle_tree = MT::new();
-        commit_codeword(&round_codeword, transcript, &mut merkle_tree)?;
-        self.merkle_trees.push(merkle_tree);
+            let mut merkle_tree = MT::new();
+            commit_codeword(&round_codeword, transcript, &mut merkle_tree)?;
+            self.merkle_trees.push(merkle_tree);
         }
 
         // save round codeword for query phase
@@ -153,6 +158,10 @@ impl<'a, F: Field, MT: MerkleTree> FRIProver<F, MT> for FRI<F, MT>
 
     fn prove_queries(&mut self, num_queries: usize, transcript: &mut ProverTranscript<F>) -> Result<(), Error> { 
         profile!("FRI::prove_queries");
+
+        // initialize multi inclusion proofs for each codeword
+        let mut multi_inclusion_proofs = 
+            (0..self.round_codewords.len()).map(|_| MultiInclusionProof::<MT>::new()).collect::<Vec<_>>();
 
         for _ in 0..num_queries {
             profile!("proving single fri query");
@@ -191,6 +200,13 @@ impl<'a, F: Field, MT: MerkleTree> FRIProver<F, MT> for FRI<F, MT>
                 // merkle_trees[commit_round] is the commitment for the codeword at codeword_idx
                 for &k in &interp_indices {
                     transcript.write_bytes(&self.merkle_trees[commit_round].inclusion_proof_by_index(k).to_bytes());
+
+
+                    // multi_inclusion_proofs[commit_round].append_proof_by_index(
+                    //     &mut self.merkle_trees[commit_round], 
+                    //     k, 
+                    //     transcript
+                    // );
                 }
 
                 // fold those points
