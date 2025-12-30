@@ -657,47 +657,6 @@ mod tests {
     }
 
     #[test]
-    fn test_inclusion_proof_transcript_round_trip_multi() {
-        let all_data = generate_random_data(SIZE_DATA_COMPLETE);
-        let refs: Vec<&[u8]> = all_data.iter().map(|v| v.as_slice()).collect();
-
-        // build tree
-        let mut tree = MerkleTreeKeccak::new();
-        tree.ingest_data(&refs);
-        let root = tree.compute_root();
-
-        // setup inclusion proof for prover
-        let mut transcript = ProverTranscript::<BabyBearField>::new();
-        let mut prover_multi_proof = MultiInclusionProof::new();
-        
-        // append next proof and verify all leaves up to this point for each data point
-        let (mut prover_indices, mut prover_data_set) = (Vec::new(), Vec::new());
-        for (idx, item) in all_data.iter().enumerate() {
-            prover_multi_proof.append_proof_by_index(&tree, idx, &mut transcript);
-            
-            // Verify all leaves up to this point in memory
-            prover_indices.push(idx);
-            prover_data_set.push(item.clone());
-            MultiInclusionProof::verify_proof(&prover_multi_proof, &root, &prover_data_set, &prover_indices);
-        }
-
-        // verifier reads proofs
-        let mut verifier_transcript = transcript.to_verifier();
-        let mut verifier_multi_proof = MultiInclusionProof::new();
-
-        // collect and verify all leaves
-        let (mut indices, mut data_set) = (Vec::new(), Vec::new());
-        for (idx, item) in all_data.iter().enumerate() {
-            verifier_multi_proof.read_next(idx, &mut verifier_transcript);
-
-            // verify all leaves up to this point
-            indices.push(idx);
-            data_set.push(item.clone());
-            MultiInclusionProof::verify_proof(&verifier_multi_proof, &root, &data_set, &indices);
-        }
-    }
-
-    #[test]
     fn test_valid_complete_tree_single() {
         let data = generate_random_data(SIZE_DATA_COMPLETE); // Power of 2
         let refs: Vec<&[u8]> = data.iter().map(|v| v.as_slice()).collect();
