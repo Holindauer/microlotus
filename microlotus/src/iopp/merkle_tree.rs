@@ -467,9 +467,10 @@ mod tests {
     use crate:: field::baby_bear::BabyBearField;
     use rand::Rng;
 
+    const SIZE_DATA_COMPLETE: usize = 1 << 6;
+    const SIZE_DATA_INCOMPLETE: usize = (1 << 6) - 7;
+
     fn generate_random_data(count: usize) -> Vec<Vec<u8>> {
-        profile!("generate_random_data");
-        
         let mut rng = rand::rng();
         (0..count).map(|_| {
             let len = rng.random_range(10..50);
@@ -479,192 +480,226 @@ mod tests {
 
     #[test]
     fn test_valid_complete_tree_multi() {
-        let size_data = 1 << 6;
-        let all_data = generate_random_data(size_data); 
+        let all_data = generate_random_data(SIZE_DATA_COMPLETE); 
         let refs: Vec<&[u8]> = all_data.iter().map(|v| v.as_slice()).collect();
 
         // build tree
-        let mut t = MerkleTreeKeccak::new();
-        t.ingest_data(&refs);
-        let root = t.compute_root();
+        let mut tree = MerkleTreeKeccak::new();
+        tree.ingest_data(&refs);
+        let root = tree.compute_root();
 
-        // init multi proof
-        let mut multi_proof = MultiInclusionProof::new();
-
-        // init transcript
+        // setup inclusion proof for prover
         let mut transcript = ProverTranscript::<BabyBearField>::new();
-    
-        // save indicies for verification
-        let mut indices = Vec::new();
-        let mut data_set = Vec::new();
+        let mut prover_multi_proof = MultiInclusionProof::new();
         
+        // append next proof and verify all leaves up to this point for each data point
+        let (mut prover_indices, mut prover_data_set) = (Vec::new(), Vec::new());
         for (idx, item) in all_data.iter().enumerate() {
-            multi_proof.append_proof_by_index(&t, idx, &mut transcript);
+            prover_multi_proof.append_proof_by_index(&tree, idx, &mut transcript);
             
+            // Verify all leaves up to this point in memory
+            prover_indices.push(idx);
+            prover_data_set.push(item.clone());
+            MultiInclusionProof::verify_proof(&prover_multi_proof, &root, &prover_data_set, &prover_indices);
+        }
+
+        // verifier reads proofs
+        let mut verifier_transcript = transcript.to_verifier();
+        let mut verifier_multi_proof = MultiInclusionProof::new();
+
+        // collect and verify all leaves
+        let (mut indices, mut data_set) = (Vec::new(), Vec::new());
+        for (idx, item) in all_data.iter().enumerate() {
+            verifier_multi_proof.read_next(idx, &mut verifier_transcript);
+
             // verify all leaves up to this point
             indices.push(idx);
             data_set.push(item.clone());
-            MultiInclusionProof::verify_proof(&multi_proof, &root, &data_set, &indices);
+            MultiInclusionProof::verify_proof(&verifier_multi_proof, &root, &data_set, &indices);
         }
     }
 
     #[test]
     fn test_valid_incomplete_tree_multi() {
-        let all_data = generate_random_data(7); // Not power of 2 
+        let all_data = generate_random_data(SIZE_DATA_INCOMPLETE);
         let refs: Vec<&[u8]> = all_data.iter().map(|v| v.as_slice()).collect();
 
         // build tree
-        let mut t = MerkleTreeKeccak::new();
-        t.ingest_data(&refs);
-        let root = t.compute_root();
-        
-        // init multi proof
-        let mut multi_proof = MultiInclusionProof::new();
+        let mut tree = MerkleTreeKeccak::new();
+        tree.ingest_data(&refs);
+        let root = tree.compute_root();
 
-        // init transcript
+        // setup inclusion proof for prover
         let mut transcript = ProverTranscript::<BabyBearField>::new();
-
-        // save indicies for verification
-        let mut indices = Vec::new();
-        let mut data_set = Vec::new();
-
+        let mut prover_multi_proof = MultiInclusionProof::new();
+        
+        // append next proof and verify all leaves up to this point for each data point
+        let (mut prover_indices, mut prover_data_set) = (Vec::new(), Vec::new());
         for (idx, item) in all_data.iter().enumerate() {
-            multi_proof.append_proof_by_index(&t, idx, &mut transcript);
+            prover_multi_proof.append_proof_by_index(&tree, idx, &mut transcript);
             
+            // Verify all leaves up to this point in memory
+            prover_indices.push(idx);
+            prover_data_set.push(item.clone());
+            MultiInclusionProof::verify_proof(&prover_multi_proof, &root, &prover_data_set, &prover_indices);
+        }
+
+        // verifier reads proofs
+        let mut verifier_transcript = transcript.to_verifier();
+        let mut verifier_multi_proof = MultiInclusionProof::new();
+
+        // collect and verify all leaves
+        let (mut indices, mut data_set) = (Vec::new(), Vec::new());
+        for (idx, item) in all_data.iter().enumerate() {
+            verifier_multi_proof.read_next(idx, &mut verifier_transcript);
+
             // verify all leaves up to this point
             indices.push(idx);
             data_set.push(item.clone());
-            MultiInclusionProof::verify_proof(&multi_proof, &root, &data_set, &indices);
+            MultiInclusionProof::verify_proof(&verifier_multi_proof, &root, &data_set, &indices);
         }
     }
 
     #[test]
     #[should_panic]
     fn test_invalid_complete_tree_multi() {
-        let size_data = 1 << 6;
-        let all_data = generate_random_data(size_data); 
+        let all_data = generate_random_data(SIZE_DATA_COMPLETE);
         let refs: Vec<&[u8]> = all_data.iter().map(|v| v.as_slice()).collect();
 
         // build tree
-        let mut t = MerkleTreeKeccak::new();
-        t.ingest_data(&refs);
-        let root = t.compute_root();
+        let mut tree = MerkleTreeKeccak::new();
+        tree.ingest_data(&refs);
+        let root = tree.compute_root();
 
-        // init multi proof
-        let mut multi_proof = MultiInclusionProof::new();
-
-        // init transcript
+        // setup inclusion proof for prover
         let mut transcript = ProverTranscript::<BabyBearField>::new();
-
-        // save indicies for verification
-        let mut indices = Vec::new();
-        let mut data_set = Vec::new();
+        let mut prover_multi_proof = MultiInclusionProof::new();
         
+        // append next proof and verify all leaves up to this point for each data point
+        let (mut prover_indices, mut prover_data_set) = (Vec::new(), Vec::new());
         for (idx, item) in all_data.iter().enumerate() {
-            multi_proof.append_proof_by_index(&t, idx, &mut transcript);
+            prover_multi_proof.append_proof_by_index(&tree, idx, &mut transcript);
             
+            // Verify all leaves up to this point in memory
+            prover_indices.push(idx);
+            prover_data_set.push(item.clone());
+            MultiInclusionProof::verify_proof(&prover_multi_proof, &root, &prover_data_set, &prover_indices);
+        }
+
+        // verifier reads proofs
+        let mut verifier_transcript = transcript.to_verifier();
+        let mut verifier_multi_proof = MultiInclusionProof::new();
+
+        // collect and verify all leaves
+        let (mut indices, mut data_set) = (Vec::new(), Vec::new());
+        for (idx, item) in all_data.iter().enumerate() {
+            verifier_multi_proof.read_next(idx, &mut verifier_transcript);
+
             // verify all leaves up to this point
             indices.push(idx);
             data_set.push(item.clone());
+            MultiInclusionProof::verify_proof(&verifier_multi_proof, &root, &data_set, &indices);
         }
 
         // dubiously modify one of the data points
         data_set[0][0] += 1;
 
-        MultiInclusionProof::verify_proof(&multi_proof, &root, &data_set, &indices);
+        // verify phase: should panic because data was modified
+        MultiInclusionProof::verify_proof(&verifier_multi_proof, &root, &data_set, &indices);
     }
 
     #[test]
     #[should_panic]
     fn test_invalid_incomplete_tree_multi() {
-        let size_data = 7;
-        let all_data = generate_random_data(size_data); 
+        let all_data = generate_random_data(SIZE_DATA_INCOMPLETE);
         let refs: Vec<&[u8]> = all_data.iter().map(|v| v.as_slice()).collect();
 
         // build tree
-        let mut t = MerkleTreeKeccak::new();
-        t.ingest_data(&refs);
-        let root = t.compute_root();
+        let mut tree = MerkleTreeKeccak::new();
+        tree.ingest_data(&refs);
+        let root = tree.compute_root();
 
-        // init multi proof
-        let mut multi_proof = MultiInclusionProof::new();
-
-        // init transcript
+        // setup inclusion proof for prover
         let mut transcript = ProverTranscript::<BabyBearField>::new();
-
-        // save indicies for verification
-        let mut indices = Vec::new();
-        let mut data_set = Vec::new();
+        let mut prover_multi_proof = MultiInclusionProof::new();
         
+        // append next proof and verify all leaves up to this point for each data point
+        let (mut prover_indices, mut prover_data_set) = (Vec::new(), Vec::new());
         for (idx, item) in all_data.iter().enumerate() {
-            multi_proof.append_proof_by_index(&t, idx, &mut transcript);
+            prover_multi_proof.append_proof_by_index(&tree, idx, &mut transcript);
             
+            // Verify all leaves up to this point in memory
+            prover_indices.push(idx);
+            prover_data_set.push(item.clone());
+            MultiInclusionProof::verify_proof(&prover_multi_proof, &root, &prover_data_set, &prover_indices);
+        }
+
+        // verifier reads proofs
+        let mut verifier_transcript = transcript.to_verifier();
+        let mut verifier_multi_proof = MultiInclusionProof::new();
+
+        // collect and verify all leaves
+        let (mut indices, mut data_set) = (Vec::new(), Vec::new());
+        for (idx, item) in all_data.iter().enumerate() {
+            verifier_multi_proof.read_next(idx, &mut verifier_transcript);
+
             // verify all leaves up to this point
             indices.push(idx);
             data_set.push(item.clone());
+            MultiInclusionProof::verify_proof(&verifier_multi_proof, &root, &data_set, &indices);
         }
 
         // dubiously modify one of the data points
         data_set[0][0] += 1;
 
-        MultiInclusionProof::verify_proof(&multi_proof, &root, &data_set, &indices);
+        // verify phase: should panic because data was modified
+        MultiInclusionProof::verify_proof(&verifier_multi_proof, &root, &data_set, &indices);
     }
 
     #[test]
     fn test_inclusion_proof_transcript_round_trip_multi() {
-        let size_data = 1 << 6;
-        let all_data = generate_random_data(size_data); 
+        let all_data = generate_random_data(SIZE_DATA_COMPLETE);
         let refs: Vec<&[u8]> = all_data.iter().map(|v| v.as_slice()).collect();
 
         // build tree
-        let mut t = MerkleTreeKeccak::new();
-        t.ingest_data(&refs);
-        let root = t.compute_root();
+        let mut tree = MerkleTreeKeccak::new();
+        tree.ingest_data(&refs);
+        let root = tree.compute_root();
 
-        // init transcript
+        // setup inclusion proof for prover
         let mut transcript = ProverTranscript::<BabyBearField>::new();
-
-        // init multi proof
-        let mut multi_proof = MultiInclusionProof::new();
-    
-        // save indicies for verification
-        let (mut indices, mut data_set) = (Vec::new(), Vec::new());
+        let mut prover_multi_proof = MultiInclusionProof::new();
         
+        // append next proof and verify all leaves up to this point for each data point
+        let (mut prover_indices, mut prover_data_set) = (Vec::new(), Vec::new());
         for (idx, item) in all_data.iter().enumerate() {
-            multi_proof.append_proof_by_index(&t, idx, &mut transcript);
+            prover_multi_proof.append_proof_by_index(&tree, idx, &mut transcript);
+            
+            // Verify all leaves up to this point in memory
+            prover_indices.push(idx);
+            prover_data_set.push(item.clone());
+            MultiInclusionProof::verify_proof(&prover_multi_proof, &root, &prover_data_set, &prover_indices);
+        }
+
+        // verifier reads proofs
+        let mut verifier_transcript = transcript.to_verifier();
+        let mut verifier_multi_proof = MultiInclusionProof::new();
+
+        // collect and verify all leaves
+        let (mut indices, mut data_set) = (Vec::new(), Vec::new());
+        for (idx, item) in all_data.iter().enumerate() {
+            verifier_multi_proof.read_next(idx, &mut verifier_transcript);
 
             // verify all leaves up to this point
             indices.push(idx);
             data_set.push(item.clone());
-        }
-
-        MultiInclusionProof::verify_proof(&multi_proof, &root, &data_set, &indices);
-
-
-
-        // setup verifier transcript and a new empty multi proof
-        let mut verifier_transcript = transcript.to_verifier();
-        let mut new_multi_proof = MultiInclusionProof::new();
-
-        let (mut new_indices, mut new_data_set) = (Vec::new(), Vec::new());
-        
-        for (idx, item) in all_data.iter().enumerate() {
-
-            // read next proof component from the transcript
-            new_multi_proof.read_next(idx, &mut verifier_transcript);
-
-            // verifier collects indices/data
-            new_indices.push(idx);
-            new_data_set.push(item.clone());
-
-            MultiInclusionProof::verify_proof(&new_multi_proof, &root, &new_data_set, &new_indices);
+            MultiInclusionProof::verify_proof(&verifier_multi_proof, &root, &data_set, &indices);
         }
     }
 
     #[test]
     fn test_valid_complete_tree_single() {
-
-        let data = generate_random_data(8); // Power of 2
+        let data = generate_random_data(SIZE_DATA_COMPLETE); // Power of 2
         let refs: Vec<&[u8]> = data.iter().map(|v| v.as_slice()).collect();
 
         let mut t = MerkleTreeKeccak::new();
@@ -681,17 +716,17 @@ mod tests {
 
     #[test]
     fn test_valid_incomplete_tree_single() {
-        let data = generate_random_data(7); // Not power of 2 
+        let data = generate_random_data(SIZE_DATA_INCOMPLETE); // Not power of 2 
         let refs: Vec<&[u8]> = data.iter().map(|v| v.as_slice()).collect();
 
-        let mut t = MerkleTreeKeccak::new();
-
-        t.ingest_data(&refs);
-        let root = t.compute_root();
+        // build tree
+        let mut tree = MerkleTreeKeccak::new();
+        tree.ingest_data(&refs);
+        let root = tree.compute_root();
         
         // All data should be verifiable
         for item in &data {
-            let proof = t.inclusion_proof(item);
+            let proof = tree.inclusion_proof(item);
             assert!(MerkleTreeKeccak::verify_inclusion_proof(item, &proof, &root));
         }
     }
@@ -699,19 +734,19 @@ mod tests {
     #[test]
     #[should_panic]
     fn test_invalid_complete_tree_single() {
-        let data = generate_random_data(8); // Power of 2 for complete tree
+        let data = generate_random_data(SIZE_DATA_COMPLETE); // Power of 2 for complete tree
         let refs: Vec<&[u8]> = data.iter().map(|v| v.as_slice()).collect();
 
-        let mut t = MerkleTreeKeccak::new();
-
-        t.ingest_data(&refs);
-        let root = t.compute_root();
+        // build tree
+        let mut tree = MerkleTreeKeccak::new();
+        tree.ingest_data(&refs);
+        let root = tree.compute_root();
         
         // generate fake data that wasn't in the tree
         let fake_data = generate_random_data(1)[0].clone();
 
         // Use proof from real data
-        let proof = t.inclusion_proof(&data[0]);
+        let proof = tree.inclusion_proof(&data[0]);
         
         // attempt to verify with fake data
         assert!(MerkleTreeKeccak::verify_inclusion_proof(&fake_data, &proof, &root));
@@ -720,19 +755,19 @@ mod tests {
     #[test]
     #[should_panic]
     fn test_invalid_incomplete_tree_single() {
-        let data = generate_random_data(7); // not power of 2
+        let data = generate_random_data(SIZE_DATA_INCOMPLETE); // not power of 2
         let refs: Vec<&[u8]> = data.iter().map(|v| v.as_slice()).collect();
 
-        let mut t = MerkleTreeKeccak::new();
-        
-        t.ingest_data(&refs);
-        let root = t.compute_root();
+        // build tree
+        let mut tree = MerkleTreeKeccak::new();
+        tree.ingest_data(&refs);
+        let root = tree.compute_root();
         
         // Generate fake data that wasn't in the tree
         let fake_data = generate_random_data(1)[0].clone();
 
         // Use proof from real data
-        let proof = t.inclusion_proof(&data[0]);
+        let proof = tree.inclusion_proof(&data[0]);
         
         // attempt to verify with fake data
         assert!(MerkleTreeKeccak::verify_inclusion_proof(&fake_data, &proof, &root));
@@ -740,7 +775,7 @@ mod tests {
 
     #[test]
     fn test_inclusion_proof_transcript_round_trip_single() {
-        let data = generate_random_data(8);
+        let data = generate_random_data(SIZE_DATA_COMPLETE);
         let refs: Vec<&[u8]> = data.iter().map(|v| v.as_slice()).collect();
 
         let mut t = MerkleTreeKeccak::new();
@@ -763,7 +798,7 @@ mod tests {
 
     #[test]
     fn test_inclusion_proof_by_index_single() {
-        let data = generate_random_data(8);
+        let data = generate_random_data(SIZE_DATA_COMPLETE);
         let refs: Vec<&[u8]> = data.iter().map(|v| v.as_slice()).collect();
 
         let mut tree = MerkleTreeKeccak::new();
@@ -790,7 +825,7 @@ mod tests {
 
     #[test]
     fn test_inclusion_proof_by_index_incomplete_tree_single() {
-        let data = generate_random_data(7);
+        let data = generate_random_data(SIZE_DATA_INCOMPLETE);
         let refs: Vec<&[u8]> = data.iter().map(|v| v.as_slice()).collect();
 
         let mut tree = MerkleTreeKeccak::new();
