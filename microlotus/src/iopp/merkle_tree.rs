@@ -298,7 +298,6 @@ pub struct MultiInclusionProof {
     pub height: usize,
     pub final_level_len: usize,
     pub level_sizes: Vec<usize>,
-    pub level_offsets: Vec<usize>,
 }
 
 impl MultiInclusionProof {
@@ -307,8 +306,7 @@ impl MultiInclusionProof {
             digests: IndexMap::new(), 
             height: 0, 
             final_level_len: 0, 
-            level_sizes: Vec::new(), 
-            level_offsets: Vec::new(),
+            level_sizes: Vec::new(),
         }
     }
 
@@ -319,26 +317,14 @@ impl MultiInclusionProof {
         leaf_idx: usize, 
         transcript: &mut ProverTranscript<F>
     ) {
-        // on first call, the tree is built, compute level offsets
+        // on first call, the tree is built, write level sizes
         if self.level_sizes.is_empty() {
-
             // set level sizes
             self.level_sizes = tree.levels.iter().map(|lvl| lvl.len()).collect();
 
-            // set level offsets
-            self.level_offsets = Vec::with_capacity(self.level_sizes.len() + 1);
-            self.level_offsets.push(0); // level_offsets[0] = 0
-            let mut sum = 0;
-            for &size in &self.level_sizes {
-                sum += size;
-                self.level_offsets.push(sum);
-            }
-
-            // ! these may be able to be removed later on...
+            // write level sizes to transcript
             let level_sizes_bytes = self.level_sizes.iter().map(|s| s.to_le_bytes()).flatten().collect::<Vec<_>>();
-            let level_offsets_bytes = self.level_offsets.iter().map(|o| o.to_le_bytes()).flatten().collect::<Vec<_>>();
             transcript.write_bytes(&level_sizes_bytes);
-            transcript.write_bytes(&level_offsets_bytes);
         }
 
         // index for particular tree layer, and global tree node index
@@ -347,16 +333,15 @@ impl MultiInclusionProof {
 
         // iterate levels excluding root, starting at bottom
         for level in 0..tree.levels.len() - 1 {
-                
             let cur = &tree.levels[level];
+            let level_len = cur.len();
             let is_left = (layer_idx & 1) == 0;
 
             if is_left {
                 let sib_local = layer_idx + 1;
                 let sib_global = level_offset + sib_local;
 
-                if sib_local < cur.len() { // check if at end of layer (incomplete base layer)
-
+                if sib_local < level_len { // check if at end of layer (incomplete base layer)
                     // insert/memoize only new digests
                     if !self.digests.contains_key(&sib_global) {
                         self.digests.insert(sib_global, cur[sib_local]);
@@ -376,8 +361,8 @@ impl MultiInclusionProof {
 
             // local index of hashed pair in next layer up
             layer_idx >>= 1;
-
-            level_offset += tree.levels[level].len();
+            // update level_offset for next level
+            level_offset += level_len;
         }
 
         self.height = tree.levels.len() - 1;
@@ -393,12 +378,6 @@ impl MultiInclusionProof {
     ) {
         if self.level_sizes.is_empty() {
             self.level_sizes = transcript
-                .read_bytes()
-                .chunks_exact(size_of::<usize>())
-                .map(|c| usize::from_le_bytes(c.try_into().unwrap()))
-                .collect();
-
-            self.level_offsets = transcript
                 .read_bytes()
                 .chunks_exact(size_of::<usize>())
                 .map(|c| usize::from_le_bytes(c.try_into().unwrap()))
@@ -446,17 +425,17 @@ impl MultiInclusionProof {
 
             let mut curr_hash = MerkleTreeKeccak::hash_single(data);
             let mut layer_idx = *idx;
+            let mut level_offset = 0;
 
             // Start from level 0 (leaves) and go up to root - 1
             for level in 0..proof.height {
-                let level_base: usize = proof.level_offsets[level];
                 let level_len = proof.level_sizes[level];
 
                 let is_left = (layer_idx & 1) == 0;
                     
                 if is_left {
                     let sib_local = layer_idx + 1;
-                    let sib_global = level_base + sib_local;
+                    let sib_global = level_offset + sib_local;
 
                     if sib_local < level_len { // check if at end of layer (incomplete base layer)
                         let &sib_digest = proof.digests.get(&sib_global).unwrap();
@@ -465,13 +444,15 @@ impl MultiInclusionProof {
                 }
                 else {
                     let sib_local = layer_idx - 1;
-                    let sib_global = level_base + sib_local;
+                    let sib_global = level_offset + sib_local;
 
                     let &sib_digest = proof.digests.get(&sib_global).unwrap();
                     curr_hash = MerkleTreeKeccak::hash_pair(&sib_digest, &curr_hash);
                 }
 
                 layer_idx >>= 1;
+                // update level_offset for next level
+                level_offset += level_len;
             }
 
             // verify root is correct
