@@ -179,7 +179,7 @@ impl SWIFFT {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{field::field::Field, circuits::swifft::reference::{M, N, OMEGA_2N, OMEGA_N, swifft}, compiler::circuit::circuit_satisfiability_check_fast};
+    use crate::{field::field::Field, circuits::swifft::reference::{M, N, OMEGA_2N, OMEGA_N, swifft}, compiler::circuit::circuit_satisfiability_check};
     use rand::{rngs::StdRng, SeedableRng};
 
     type F = FermatPrimeField;
@@ -192,7 +192,7 @@ mod tests {
     // builds swifft circuit on the given inputs, returns circuit satisfiability
     fn swifft_circuit_satisfiability_check(input: Vec<F>, output: Vec<F>, fixed_multipliers: Vec<F>) -> bool {
         let mut swifft = SWIFFT::new(input, output, fixed_multipliers, N, M, OMEGA_N, OMEGA_2N);
-        circuit_satisfiability_check_fast(&swifft.compile())
+        circuit_satisfiability_check(&swifft.compile())
     }
 
     #[test]

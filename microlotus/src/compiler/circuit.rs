@@ -154,7 +154,7 @@ impl<F: Field, K: ExtensionField<F> + Field> Circuit<F, K> {
 /// Checks circuit satisfiability by checking all constraints eval to zero. 
 /// Does not instantiate full dense one hot matrices.
 #[allow(non_snake_case)]
-pub fn circuit_satisfiability_check_fast<F: Field, K: ExtensionField<F> + Field>(c: &Circuit<F, K>) -> bool {
+pub fn circuit_satisfiability_check<F: Field, K: ExtensionField<F> + Field>(c: &Circuit<F, K>) -> bool {
     for i in 0..c.m {
         let out = 
             (F::ONE - c.q_m[i]) * (c.z[c.raw_addresses_A[i]] + c.z[c.raw_addresses_B[i]] - c.z[c.raw_addresses_C[i]]) +  // add constraint
@@ -214,9 +214,7 @@ pub fn example_circuit_log_k_4<F: Field, K: ExtensionField<F> + Field>() -> Circ
 }
 
 pub fn example_circuit_log_k<F: Field, K: ExtensionField<F> + Field>(log_k: usize) -> Circuit<F, K> {
-    println!("example_circuit_log_k");
-
-    let total_gates = 1usize << log_k; // 2^log_k
+    let total_gates = 1usize << log_k;   // 2^log_k
     let num_add_gates = total_gates - 2; // total_gates - 1 IO - 1 assert
     
     let g0 = F::ONE;
@@ -243,23 +241,19 @@ pub fn example_circuit_log_k<F: Field, K: ExtensionField<F> + Field>(log_k: usiz
 
     gates.push(Gate::<F>::assert_eq_wire_const(out_idx, out_idx - 1, final_val));
 
-    println!("gates assembled");
-
     Circuit::new(gates)
 }
 
 pub fn example_circuit_log_k_valid<F: Field, K: ExtensionField<F> + Field>(log_k: usize) -> Circuit<F, K> {
-    println!("Building circuit");
     let c = example_circuit_log_k::<F, K>(log_k);
-    println!("Circuit built");
-    assert!(circuit_satisfiability_check_fast(&c));
+    assert!(circuit_satisfiability_check(&c));
     c
 }
 
 pub fn example_circuit_log_k_invalid<F: Field, K: ExtensionField<F> + Field>(log_k: usize) -> Circuit<F, K> {
     let mut c = example_circuit_log_k::<F, K>(log_k);
     c.z[1] = F::ZERO; // corrupt an IO gate
-    assert!(!circuit_satisfiability_check_fast(&c));
+    assert!(!circuit_satisfiability_check(&c));
     c
 }
 
@@ -291,7 +285,7 @@ mod tests {
     
         let circuit = Circuit::<F, K>::new(gates);
 
-        // assert!(circuit.A.len().is_power_of_two());
+        assert!(circuit_satisfiability_check(&circuit));
     }
 
     #[test]
@@ -309,15 +303,4 @@ mod tests {
             // assert_eq!(c.A[0].len().ilog2() as usize, i, "log_k ne {}", i);
         }
     }
-
-    // #[test]
-    // fn test_all_rows_one_hot() {
-    //     let c = example_circuit_log_k_4::<F, K>();
-    //     for i in 0..c.A.len() {
-    //         let cnt = |row: &Vec<F>| row.iter().filter(|&&x| x == F::ONE).count();
-    //         assert_eq!(cnt(&c.A[i]), 1);
-    //         assert_eq!(cnt(&c.B[i]), 1);
-    //         assert_eq!(cnt(&c.C[i]), 1);
-    //     }
-    // }
 }
