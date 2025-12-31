@@ -3,7 +3,7 @@ use crate::{
     field::field::Field, core::{utils::Error, transcript::{ProverTranscript, VerifierTranscript}},
     iopp::{
         fri::{commit_codeword, compute_merkle_commitment, interp_from_challenge_points, determine_interp_indices, FRI, FRIProver}, 
-        merkle_tree::{MerkleTree, InclusionProof, KeccakDigest, MerkleTreeKeccak},
+        merkle_tree::{MerkleTree, MultiInclusionProof, KeccakDigest, MerkleTreeKeccak},
         random_foldable_code::RandomFoldableCode, 
     },
     profile,
@@ -185,6 +185,13 @@ impl<'a, F: Field, MT: MerkleTree> BatchedFRIProver<F, MT> for BatchedFRI<F, MT>
     fn prove_queries(&mut self, num_queries: usize, transcript: &mut ProverTranscript<F>) -> Result<(), Error> { 
         profile!("BatchedFRI::prove_queries");
 
+        // init multi inclusion proofs 
+        let mut aggregate_multi_proofs: Vec<MultiInclusionProof<MT>> = 
+            (0..self.fri.merkle_trees.len()).map(|_| MultiInclusionProof::<MT>::new()).collect::<Vec<_>>();
+        
+        let mut unaggregated_multi_proofs: Vec<MultiInclusionProof<MT>> = 
+            (0..self.unaggregated_merkle_trees.len()).map(|_| MultiInclusionProof::<MT>::new()).collect::<Vec<_>>();
+
         for _ in 0..num_queries {
             let (mut codeword_idx, mut round_idx, mut commit_round) = (0, 0, 0);
 
@@ -202,21 +209,21 @@ impl<'a, F: Field, MT: MerkleTree> BatchedFRIProver<F, MT> for BatchedFRI<F, MT>
                 let interp_indices = determine_interp_indices(challenge_idx, codeword_curr_len, arity_i);
                 let interp_vals: Vec<F> = interp_indices.iter().map(|&k| codeword_curr[k]).collect();
 
-                // send interpolant values and inclusion proofs under aggregate tree
+                // send interpolant values and multi inclusion proofs under aggregate tree
                 transcript.write_field_vec(&interp_vals);
                 for &k in &interp_indices {
-                    let proof = self.fri.merkle_trees[commit_round].inclusion_proof_by_index(k);
-                    transcript.write_bytes(&proof.to_bytes());
+                    aggregate_multi_proofs[commit_round].append_proof_by_index(
+                        &mut self.fri.merkle_trees[commit_round], k, transcript);
                 }
 
-                // Aggregation check ONLY at layer-0: open each g_k(k) and prove f0(k) == Σ λ0^j g_j(k)
+                // check aggregate codeword matches expected linear combo
                 if commit_round == 0 {
-                    // for each index k, send all g_j[k] + inclusion proofs under unaggregated_merkle_trees[j]
+                    // for each index k, send all g_j[k] + multi inclusion proofs under unaggregated_merkle_trees[j]
                     for &k in &interp_indices {
                         for (j, unaggregated_value) in self.unaggregated_codewords.iter().enumerate() {
                             transcript.write_field_elm(unaggregated_value[k]);
-                            let proof = self.unaggregated_merkle_trees[j].inclusion_proof_by_index(k);
-                            transcript.write_bytes(&proof.to_bytes());
+                            unaggregated_multi_proofs[j].append_proof_by_index(
+                                &mut self.unaggregated_merkle_trees[j], k, transcript);
                         }
                     }
                 }
@@ -234,11 +241,11 @@ impl<'a, F: Field, MT: MerkleTree> BatchedFRIProver<F, MT> for BatchedFRI<F, MT>
                     challenges_i,
                 );
 
-                // send actual next-layer value + inclusion proof under next aggregate commit
+                // send actual next-layer value + multi inclusion proof under next aggregate commit
                 let claimed_next_value = codeword_next[challenge_idx];
                 transcript.write_field_elm(claimed_next_value);
-                let next_inclusion_proof = self.fri.merkle_trees[commit_round + 1].inclusion_proof_by_index(challenge_idx);
-                transcript.write_bytes(&next_inclusion_proof.to_bytes());
+                aggregate_multi_proofs[commit_round + 1].append_proof_by_index(
+                    &mut self.fri.merkle_trees[commit_round + 1], challenge_idx, transcript);
                 debug_assert_eq!(interpolated_value, claimed_next_value);
 
                 codeword_idx += arity_i;
@@ -333,6 +340,20 @@ pub fn verify_batched_fri_queries<F: Field>(
     let initial_codeword_len = 1 << (log_n + encoding_scheme.log_rate);
     let initial_oracle_skip_arity = *oracle_skipping_arities.get(0).unwrap_or(&1);
 
+    // init multi inclusion proofs 
+    let mut aggregate_multi_proofs: Vec<MultiInclusionProof<MerkleTreeKeccak>> = 
+        (0..aggregate_commitments.len()).map(|_| MultiInclusionProof::<MerkleTreeKeccak>::new()).collect::<Vec<_>>();
+    
+    let mut unaggregated_multi_proofs: Vec<MultiInclusionProof<MerkleTreeKeccak>> = 
+        (0..num_polynomials).map(|_| MultiInclusionProof::<MerkleTreeKeccak>::new()).collect::<Vec<_>>();
+
+    // Collect data and indices 
+    let mut aggregate_leaf_data_by_round: Vec<Vec<Vec<u8>>> = vec![Vec::new(); aggregate_commitments.len()];
+    let mut aggregate_leaf_idx_by_round: Vec<Vec<usize>> = vec![Vec::new(); aggregate_commitments.len()];
+    
+    let mut unaggregated_leaf_data: Vec<Vec<Vec<u8>>> = vec![Vec::new(); num_polynomials];
+    let mut unaggregated_leaf_idx: Vec<Vec<usize>> = vec![Vec::new(); num_polynomials];
+
     for _ in 0..num_queries {
         let mut round_idx = 0usize;
         let mut commit_round = 0usize;
@@ -349,11 +370,13 @@ pub fn verify_batched_fri_queries<F: Field>(
             let interp_indices = determine_interp_indices(challenge_idx, codeword_curr_len, arity_i);
             let interp_vals = transcript.read_field_vec();
 
-            // verify aggregate proofs at layer commit_round
+            // read multi inclusion proofs for aggregate tree at layer commit_round
             for j in 0..interp_indices.len() {
-                let proof = InclusionProof::from_bytes(&transcript.read_bytes());
-                assert!(MerkleTreeKeccak::verify_inclusion_proof(
-                    &interp_vals[j].to_bytes(), &proof, &aggregate_commitments[commit_round]));
+                aggregate_multi_proofs[commit_round].read_next(interp_indices[j], transcript);
+                
+                // Collect data and indices for later verification
+                aggregate_leaf_data_by_round[commit_round].push(interp_vals[j].to_bytes());
+                aggregate_leaf_idx_by_round[commit_round].push(interp_indices[j]);
             }
 
             // At the initial commitment round, check that the committed aggregate 
@@ -362,13 +385,15 @@ pub fn verify_batched_fri_queries<F: Field>(
                 for pos in 0..interp_indices.len() {
                     let mut linear_combo = F::ZERO;
                     for j in 0..num_polynomials {
-
                         // claimed value
                         let unnagregated_value = transcript.read_field_elm();
 
-                        // verify inclusion
-                        let inclusion_proof = InclusionProof::from_bytes(&transcript.read_bytes());
-                        assert!(MerkleTreeKeccak::verify_inclusion_proof(&unnagregated_value.to_bytes(), &inclusion_proof, &unaggregated_poly_commitments[j]));
+                        // read next inclusion proof
+                        unaggregated_multi_proofs[j].read_next(interp_indices[pos], transcript);
+                        
+                        // Collect data and indices for later verification
+                        unaggregated_leaf_data[j].push(unnagregated_value.to_bytes());
+                        unaggregated_leaf_idx[j].push(interp_indices[pos]);
                         
                         // build linear combination
                         linear_combo += lambda_powers[j] * unnagregated_value;
@@ -391,9 +416,14 @@ pub fn verify_batched_fri_queries<F: Field>(
             );
 
             let claimed_next_value = transcript.read_field_elm();
-            let next_inclusion_proof = InclusionProof::from_bytes(&transcript.read_bytes());
-
-            assert!(MerkleTreeKeccak::verify_inclusion_proof(&claimed_next_value.to_bytes(), &next_inclusion_proof, &aggregate_commitments[commit_round + 1]));
+            
+            // read next inclusion proof for next value
+            aggregate_multi_proofs[commit_round + 1].read_next(challenge_idx, transcript);
+            
+            // Collect data and indices for later verification
+            aggregate_leaf_data_by_round[commit_round + 1].push(claimed_next_value.to_bytes());
+            aggregate_leaf_idx_by_round[commit_round + 1].push(challenge_idx);
+            
             assert_eq!(interpolated_value, claimed_next_value);
 
             round_idx += arity_i;
@@ -402,6 +432,29 @@ pub fn verify_batched_fri_queries<F: Field>(
         }
         
         assert_eq!(final_value.unwrap(), final_fri_oracle, "inconsistent final FRI oracle");
+    }
+
+    // Verify all multi inclusion proofs for aggregate and unaggregate codewords
+    for commit_round in 0..aggregate_commitments.len() {
+        if !aggregate_leaf_data_by_round[commit_round].is_empty() {
+            MultiInclusionProof::<MerkleTreeKeccak>::verify_proof(
+                &aggregate_multi_proofs[commit_round],
+                &aggregate_commitments[commit_round],
+                &aggregate_leaf_data_by_round[commit_round],
+                &aggregate_leaf_idx_by_round[commit_round],
+            );
+        }
+    }
+
+    for j in 0..num_polynomials {
+        if !unaggregated_leaf_data[j].is_empty() {
+            MultiInclusionProof::<MerkleTreeKeccak>::verify_proof(
+                &unaggregated_multi_proofs[j],
+                &unaggregated_poly_commitments[j],
+                &unaggregated_leaf_data[j],
+                &unaggregated_leaf_idx[j],
+            );
+        }
     }
 }
 
