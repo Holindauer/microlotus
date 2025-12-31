@@ -207,7 +207,6 @@ pub fn example_circuit_log_k_4<F: Field, K: ExtensionField<F> + Field>() -> Circ
 
     let circuit = Circuit::new(gates);
 
-    // assert!(circuit.A.len().is_power_of_two());
     assert!(circuit.gates.len().is_power_of_two());
 
     circuit
