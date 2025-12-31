@@ -24,7 +24,7 @@ use microlotus::{
 struct Args {
     #[arg(long, default_value_t = 1)]
     inv_log_rate: usize,
-    #[arg(long, default_value_t = 10)]
+    #[arg(long, default_value_t = 100)]
     num_fri_queries: usize,
     #[arg(long, default_value = "snark_proof.bin")]
     proof_file: String,
