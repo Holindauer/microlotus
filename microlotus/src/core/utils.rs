@@ -291,15 +291,10 @@ mod tests {
         type F = BabyBearField;
         let c = example_circuit_log_k_valid::<F, F>(4); // baby bear can be treated as a trivial extension field for certain test purposes
 
-        // let (m, n) = (c.A.len(), c.A[0].len());
-        let m = c.m;
-        let n = c.n;
+        let (m, n) = (c.m, c.n);
         let d = 4;
-
-        // let indices: Vec<usize> = (0..m).map(|j|
-        //     c.A[j].iter().position(|&x| x == F::ONE).unwrap()).collect();
+        
         let indices = c.raw_addresses_A;
-
         let slices = d_dim_one_hot_matrix::<F>(&indices, n, d);
 
         for j in 0..m {
