@@ -291,6 +291,7 @@ mod tests {
         let tilde_val = circuit.z;
 
         let (k, t) = (circuit.n, circuit.m);
+        let (log_k, log_t) = (k.ilog2() as usize, t.ilog2() as usize);
 
         let A_d = d_dim_one_hot_matrix::<F>(&circuit.raw_addresses_A, k, d);
         let B_d = d_dim_one_hot_matrix::<F>(&circuit.raw_addresses_B, k, d);
@@ -299,9 +300,6 @@ mod tests {
         let addr_A_d = (0..d).map(|i| flatten_matrix(&A_d[i])).collect::<Vec<Vec<F>>>();
         let addr_B_d = (0..d).map(|i| flatten_matrix(&B_d[i])).collect::<Vec<Vec<F>>>();
         let addr_C_d = (0..d).map(|i| flatten_matrix(&C_d[i])).collect::<Vec<Vec<F>>>();
-
-        // let (k, t) = (A[0].len(), A.len());
-        let (log_k, log_t) = (k.ilog2() as usize, t.ilog2() as usize);
 
         // verifier sends this eval point to the prover
         let eval_point = (0..log_t).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
