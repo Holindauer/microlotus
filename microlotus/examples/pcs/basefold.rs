@@ -15,7 +15,7 @@ struct Args {
     log_n: usize,
     #[arg(short, long, default_value_t = 1)]
     inv_log_rate: usize,
-    #[arg(short, long, default_value_t = 10)]
+    #[arg(short, long, default_value_t = 100)]
     num_fri_queries: usize,
     #[arg(short, long, default_value = "basefold_proof.bin")]
     proof_file: String,
