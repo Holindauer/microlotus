@@ -11,15 +11,15 @@ const CHALLENGE_VEC_LEN: &[u8] = b"VL";
 
 #[derive(Clone)]
 pub struct ProverTranscript<F: Field> {
-    tr: Transcript,     // merlin transcript (state hash)
-    proof: Vec<u8>,     // raw proof bytes
+    transcript: Transcript,   // merlin transcript (state hash)
+    proof: Vec<u8>,           // raw proof bytes
     _pd: PhantomData<F>,   
 }
 
 #[derive(Clone)]
 pub struct VerifierTranscript<F: Field> {
-    tr: Transcript,   // merlin transcript (state hash)
-    proof: Vec<u8>,   // raw proof bytes 
+    transcript: Transcript,  // merlin transcript (state hash)
+    proof: Vec<u8>,          // raw proof bytes 
     offset: usize,
     _pd: PhantomData<F>,
 }
@@ -28,7 +28,7 @@ impl<F: Field> ProverTranscript<F> {
     #[inline(always)]
     pub fn new() -> Self {
         Self {
-            tr: Transcript::new(b"proof"),
+            transcript: Transcript::new(b"proof"),
             proof: Vec::new(),
             _pd: PhantomData,
         }
@@ -37,10 +37,9 @@ impl<F: Field> ProverTranscript<F> {
     #[inline(always)]
     pub fn write_bytes(&mut self, bytes: &[u8]) {
         profile!("ProverTranscript::write");
-        // tracing::info!("writing bytes: {:?}\n", bytes.len());
         
         // update fiat shamir state
-        self.tr.append_message(DATA, bytes);
+        self.transcript.append_message(DATA, bytes);
 
         // append bytes to proof
         let len = bytes.len() as u32;
@@ -71,7 +70,7 @@ impl<F: Field> ProverTranscript<F> {
         profile!("ProverTranscript::sample_field_elm");
 
         let mut bytes = vec![0u8; F::N_BYTES];
-        self.tr.challenge_bytes(CHALLENGE_FIELD_ELM, &mut bytes);
+        self.transcript.challenge_bytes(CHALLENGE_FIELD_ELM, &mut bytes);
 
         debug_assert_eq!(bytes.len(), F::N_BYTES);
         F::from_bytes(&bytes)
@@ -82,12 +81,12 @@ impl<F: Field> ProverTranscript<F> {
         profile!("ProverTranscript::sample_field_vector");
 
         // write the number of elements sampled
-        self.tr.append_message(CHALLENGE_VEC_LEN, &n_elms.to_le_bytes());
+        self.transcript.append_message(CHALLENGE_VEC_LEN, &n_elms.to_le_bytes());
 
         // sample from transcript
         let bytes_len = n_elms * F::N_BYTES;
         let mut buf = vec![0u8; bytes_len];
-        self.tr.challenge_bytes(CHALLENGE_FIELD_VEC, &mut buf);
+        self.transcript.challenge_bytes(CHALLENGE_FIELD_VEC, &mut buf);
 
         // collect into vector of field elms
         let mut out = Vec::with_capacity(n_elms);
@@ -105,7 +104,7 @@ impl<F: Field> ProverTranscript<F> {
         let size = std::mem::size_of::<usize>(); // ! may vary across architectures
         let mut bytes = vec![0u8; size];   
 
-        self.tr.challenge_bytes(CHALLENGE_USIZE, &mut bytes);
+        self.transcript.challenge_bytes(CHALLENGE_USIZE, &mut bytes);
         usize::from_le_bytes(bytes.try_into().unwrap())
     }
 
@@ -114,7 +113,7 @@ impl<F: Field> ProverTranscript<F> {
         profile!("ProverTranscript::to_verifier");
         
         VerifierTranscript {
-            tr: Transcript::new(b"proof"),
+            transcript: Transcript::new(b"proof"),
             proof: self.proof,
             offset: 0,
             _pd: PhantomData,
@@ -145,7 +144,7 @@ impl<F: Field> VerifierTranscript<F> {
         self.offset += len;
         
         // Append to Merlin transcript (must match prover's transcript state)
-        self.tr.append_message(DATA, &data);
+        self.transcript.append_message(DATA, &data);
         
         data
     }
@@ -168,7 +167,7 @@ impl<F: Field> VerifierTranscript<F> {
         profile!("VerifierTranscript::sample_field_elm");
 
         let mut bytes = vec![0u8; F::N_BYTES];
-        self.tr.challenge_bytes(CHALLENGE_FIELD_ELM, &mut bytes);
+        self.transcript.challenge_bytes(CHALLENGE_FIELD_ELM, &mut bytes);
 
         debug_assert_eq!(bytes.len(), F::N_BYTES);
         F::from_bytes(&bytes)
@@ -179,12 +178,12 @@ impl<F: Field> VerifierTranscript<F> {
         profile!("VerifierTranscript::sample_field_vector");
 
         // write the number of elements sampled
-        self.tr.append_message(CHALLENGE_VEC_LEN, &n_elms.to_le_bytes());
+        self.transcript.append_message(CHALLENGE_VEC_LEN, &n_elms.to_le_bytes());
 
         // sample from transcript
         let bytes_len = n_elms * F::N_BYTES;
         let mut buf = vec![0u8; bytes_len];
-        self.tr.challenge_bytes(CHALLENGE_FIELD_VEC, &mut buf);
+        self.transcript.challenge_bytes(CHALLENGE_FIELD_VEC, &mut buf);
 
         // collect into field vec
         let mut out = Vec::with_capacity(n_elms);
@@ -202,7 +201,7 @@ impl<F: Field> VerifierTranscript<F> {
         let size = std::mem::size_of::<usize>(); // ! this may vary on different architectures
         let mut bytes = vec![0u8; size];
 
-        self.tr.challenge_bytes(CHALLENGE_USIZE, &mut bytes);
+        self.transcript.challenge_bytes(CHALLENGE_USIZE, &mut bytes);
 
         usize::from_le_bytes(bytes.try_into().unwrap())
     }
@@ -217,7 +216,7 @@ impl<F: Field> VerifierTranscript<F> {
         profile!("VerifierTranscript::load_proof");
         
         Ok(VerifierTranscript {
-            tr: Transcript::new(b"proof"),
+            transcript: Transcript::new(b"proof"),
             proof: fs::read(path)?,
             offset: 0,
             _pd: PhantomData,
