@@ -91,7 +91,7 @@ mod tests {
     use super::*;
     use crate::{
         field::{fermat::FermatPrimeField, fermat_tower::FermatTower}, 
-        compiler::circuit::circuit_satisfiability_check_fast
+        compiler::circuit::circuit_satisfiability_check
     };
 
     type F = FermatPrimeField;
@@ -107,7 +107,7 @@ mod tests {
         let two = c.input(F::from(2));
         c.assert_eq_wire_const(two, F::from(2));
  
-        assert!(circuit_satisfiability_check_fast(&c.build()));
+        assert!(circuit_satisfiability_check(&c.build()));
     }
 
     #[test]
@@ -120,7 +120,7 @@ mod tests {
         let two = c.input(F::from(2));
         c.assert_eq_wire_const(two, F::from(3));
  
-        assert!(!circuit_satisfiability_check_fast(&c.build()));
+        assert!(!circuit_satisfiability_check(&c.build()));
     }
 
     #[test]
@@ -133,6 +133,6 @@ mod tests {
         let two = c.input(F::from(2));
         c.assert_eq_wire_wire(two, two);
  
-        assert!(circuit_satisfiability_check_fast(&c.build()));
+        assert!(circuit_satisfiability_check(&c.build()));
     }
 }
