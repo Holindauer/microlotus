@@ -22,7 +22,7 @@ done
 # print proof files sizes and delete them (lower storage)
 echo
 ls -lh *.bin
-rm -f *.bin
+# rm -f *.bin
 
 # ! basefold w/ warmup runs...
 for i in {0..10}; do
@@ -40,7 +40,7 @@ done
 # print proof files sizes and delete them (lower storage)
 echo
 ls -lh *.bin
-rm -f *.bin
+# rm -f *.bin
 
 # ! packed sumcheck w/ warmup runs...
 for i in {0..10}; do
@@ -110,57 +110,57 @@ for i in $(seq $LOWER_LOG_N $UPPER_LOG_N); do
     --fold-direction low_to_high
 done
 
-# ! zerocheck w/ basefold, + warmup runs...
-for i in {0..10}; do
-    ./../../target/release/examples/zerocheck  --n-vars 8 > /dev/null 2>&1
-done
-echo
-echo "zerocheck w/ basefold" 
-echo 
-for i in $(seq $LOWER_LOG_N $UPPER_LOG_N); do
-    ./../../target/release/examples/zerocheck \
-    --n-vars $i 
-done
+# # ! zerocheck w/ basefold, + warmup runs...
+# for i in {0..10}; do
+#     ./../../target/release/examples/zerocheck  --n-vars 8 > /dev/null 2>&1
+# done
+# echo
+# echo "zerocheck w/ basefold" 
+# echo 
+# for i in $(seq $LOWER_LOG_N $UPPER_LOG_N); do
+#     ./../../target/release/examples/zerocheck \
+#     --n-vars $i 
+# done
 
-# print proof files sizes and delete them (lower storage)
-echo
-echo "interleaved zerocheck fri" 
-echo 
-for i in $(seq $LOWER_LOG_N $UPPER_LOG_N); do
-    ./../../target/release/examples/interleaved_zerocheck_fri \
-    --n-vars $i 
-done
+# # print proof files sizes and delete them (lower storage)
+# echo
+# echo "interleaved zerocheck fri" 
+# echo 
+# for i in $(seq $LOWER_LOG_N $UPPER_LOG_N); do
+#     ./../../target/release/examples/interleaved_zerocheck_fri \
+#     --n-vars $i 
+# done
 
-# print proof files sizes and delete them (lower storage)
-echo
-ls -lh *.bin
-rm -f *.bin
+# # print proof files sizes and delete them (lower storage)
+# echo
+# ls -lh *.bin
+# rm -f *.bin
 
-# ! interleaved zerocheck fri, + warmup runs...
-for i in {0..10}; do
-    ./../../target/release/examples/interleaved_zerocheck_fri  --n-vars 8 > /dev/null 2>&1
-done
-echo
-echo "interleaved zerocheck fri" 
-echo 
-for i in $(seq $LOWER_LOG_N $UPPER_LOG_N); do
-    ./../../target/release/examples/interleaved_zerocheck_fri \
-    --n-vars $i 
-done
+# # ! interleaved zerocheck fri, + warmup runs...
+# for i in {0..10}; do
+#     ./../../target/release/examples/interleaved_zerocheck_fri  --n-vars 8 > /dev/null 2>&1
+# done
+# echo
+# echo "interleaved zerocheck fri" 
+# echo 
+# for i in $(seq $LOWER_LOG_N $UPPER_LOG_N); do
+#     ./../../target/release/examples/interleaved_zerocheck_fri \
+#     --n-vars $i 
+# done
 
-# print proof files sizes and delete them (lower storage)
-echo
-echo "zerocheck w/ basefold" 
-echo 
-for i in $(seq $LOWER_LOG_N $UPPER_LOG_N); do
-    ./../../target/release/examples/zerocheck \
-    --n-vars $i 
-done
+# # print proof files sizes and delete them (lower storage)
+# echo
+# echo "zerocheck w/ basefold" 
+# echo 
+# for i in $(seq $LOWER_LOG_N $UPPER_LOG_N); do
+#     ./../../target/release/examples/zerocheck \
+#     --n-vars $i 
+# done
 
-# print proof files sizes and delete them (lower storage)
-echo
-ls -lh *.bin
-rm -f *.bin
+# # print proof files sizes and delete them (lower storage)
+# echo
+# ls -lh *.bin
+# rm -f *.bin
 
 # ! speedy spartan, fri binius, batch open, + warmup runs...
 for i in {0..10}; do
@@ -174,19 +174,19 @@ echo
 
 # speedy spartan, batch open, fri binius
 
-./../../target/release/examples/snark_example_circuit --log-n-gates 8 --pcs fri_binius --pcs-batching-strategy batch_open --shout-d 1
+# ./../../target/release/examples/snark_example_circuit --log-n-gates 8 --pcs fri_binius --pcs-batching-strategy batch_open --shout-d 1
 ./../../target/release/examples/snark_example_circuit --log-n-gates 8 --pcs fri_binius --pcs-batching-strategy batch_open --shout-d 2
 ./../../target/release/examples/snark_example_circuit --log-n-gates 8 --pcs fri_binius --pcs-batching-strategy batch_open --shout-d 4
 
 echo
 
-./../../target/release/examples/snark_example_circuit --log-n-gates 10 --pcs fri_binius --pcs-batching-strategy batch_open --shout-d 1
+# ./../../target/release/examples/snark_example_circuit --log-n-gates 10 --pcs fri_binius --pcs-batching-strategy batch_open --shout-d 1
 ./../../target/release/examples/snark_example_circuit --log-n-gates 10 --pcs fri_binius --pcs-batching-strategy batch_open --shout-d 2
 ./../../target/release/examples/snark_example_circuit --log-n-gates 10 --pcs fri_binius --pcs-batching-strategy batch_open --shout-d 5
 
 echo
 
-./../../target/release/examples/snark_example_circuit --log-n-gates 12 --pcs fri_binius --pcs-batching-strategy batch_open --shout-d 1
+# ./../../target/release/examples/snark_example_circuit --log-n-gates 12 --pcs fri_binius --pcs-batching-strategy batch_open --shout-d 1
 ./../../target/release/examples/snark_example_circuit --log-n-gates 12 --pcs fri_binius --pcs-batching-strategy batch_open --shout-d 2
 ./../../target/release/examples/snark_example_circuit --log-n-gates 12 --pcs fri_binius --pcs-batching-strategy batch_open --shout-d 3
 ./../../target/release/examples/snark_example_circuit --log-n-gates 12 --pcs fri_binius --pcs-batching-strategy batch_open --shout-d 4
@@ -194,14 +194,14 @@ echo
 
 echo
 
-./../../target/release/examples/snark_example_circuit --log-n-gates 14 --pcs fri_binius --pcs-batching-strategy batch_open --shout-d 1
+# ./../../target/release/examples/snark_example_circuit --log-n-gates 14 --pcs fri_binius --pcs-batching-strategy batch_open --shout-d 1
 ./../../target/release/examples/snark_example_circuit --log-n-gates 14 --pcs fri_binius --pcs-batching-strategy batch_open --shout-d 2
 ./../../target/release/examples/snark_example_circuit --log-n-gates 14 --pcs fri_binius --pcs-batching-strategy batch_open --shout-d 7
 
 echo
 
-./../../target/release/examples/snark_example_circuit --log-n-gates 16 --pcs fri_binius --pcs-batching-strategy batch_open --shout-d 1
-./../../target/release/examples/snark_example_circuit --log-n-gates 16 --pcs fri_binius --pcs-batching-strategy batch_open --shout-d 2
+# ./../../target/release/examples/snark_example_circuit --log-n-gates 16 --pcs fri_binius --pcs-batching-strategy batch_open --shout-d 1
+# ./../../target/release/examples/snark_example_circuit --log-n-gates 16 --pcs fri_binius --pcs-batching-strategy batch_open --shout-d 2
 ./../../target/release/examples/snark_example_circuit --log-n-gates 16 --pcs fri_binius --pcs-batching-strategy batch_open --shout-d 4
 ./../../target/release/examples/snark_example_circuit --log-n-gates 16 --pcs fri_binius --pcs-batching-strategy batch_open --shout-d 8
 
@@ -209,24 +209,24 @@ echo
 
 # print proof files sizes and delete them (lower storage)
 ls -lh *.bin
-rm -f *.bin
+# rm -f *.bin
 
 
 # speedy spartan, multi open, fri binius
 
-./../../target/release/examples/snark_example_circuit --log-n-gates 8 --pcs fri_binius --pcs-batching-strategy multi_open --shout-d 1
+# ./../../target/release/examples/snark_example_circuit --log-n-gates 8 --pcs fri_binius --pcs-batching-strategy multi_open --shout-d 1
 ./../../target/release/examples/snark_example_circuit --log-n-gates 8 --pcs fri_binius --pcs-batching-strategy multi_open --shout-d 2
 ./../../target/release/examples/snark_example_circuit --log-n-gates 8 --pcs fri_binius --pcs-batching-strategy multi_open --shout-d 4
 
 echo
 
-./../../target/release/examples/snark_example_circuit --log-n-gates 10 --pcs fri_binius --pcs-batching-strategy multi_open --shout-d 1
+# ./../../target/release/examples/snark_example_circuit --log-n-gates 10 --pcs fri_binius --pcs-batching-strategy multi_open --shout-d 1
 ./../../target/release/examples/snark_example_circuit --log-n-gates 10 --pcs fri_binius --pcs-batching-strategy multi_open --shout-d 2
 ./../../target/release/examples/snark_example_circuit --log-n-gates 10 --pcs fri_binius --pcs-batching-strategy multi_open --shout-d 5
 
 echo
 
-./../../target/release/examples/snark_example_circuit --log-n-gates 12 --pcs fri_binius --pcs-batching-strategy multi_open --shout-d 1
+# ./../../target/release/examples/snark_example_circuit --log-n-gates 12 --pcs fri_binius --pcs-batching-strategy multi_open --shout-d 1
 ./../../target/release/examples/snark_example_circuit --log-n-gates 12 --pcs fri_binius --pcs-batching-strategy multi_open --shout-d 2
 ./../../target/release/examples/snark_example_circuit --log-n-gates 12 --pcs fri_binius --pcs-batching-strategy multi_open --shout-d 3
 ./../../target/release/examples/snark_example_circuit --log-n-gates 12 --pcs fri_binius --pcs-batching-strategy multi_open --shout-d 4
@@ -234,39 +234,39 @@ echo
 
 echo
 
-./../../target/release/examples/snark_example_circuit --log-n-gates 14 --pcs fri_binius --pcs-batching-strategy multi_open --shout-d 1
+# ./../../target/release/examples/snark_example_circuit --log-n-gates 14 --pcs fri_binius --pcs-batching-strategy multi_open --shout-d 1
 ./../../target/release/examples/snark_example_circuit --log-n-gates 14 --pcs fri_binius --pcs-batching-strategy multi_open --shout-d 2
 ./../../target/release/examples/snark_example_circuit --log-n-gates 14 --pcs fri_binius --pcs-batching-strategy multi_open --shout-d 7
 
 echo
 
-./../../target/release/examples/snark_example_circuit --log-n-gates 16 --pcs fri_binius --pcs-batching-strategy multi_open --shout-d 1
-./../../target/release/examples/snark_example_circuit --log-n-gates 16 --pcs fri_binius --pcs-batching-strategy multi_open --shout-d 2
+# ./../../target/release/examples/snark_example_circuit --log-n-gates 16 --pcs fri_binius --pcs-batching-strategy multi_open --shout-d 1
+# ./../../target/release/examples/snark_example_circuit --log-n-gates 16 --pcs fri_binius --pcs-batching-strategy multi_open --shout-d 2
 ./../../target/release/examples/snark_example_circuit --log-n-gates 16 --pcs fri_binius --pcs-batching-strategy multi_open --shout-d 4
 ./../../target/release/examples/snark_example_circuit --log-n-gates 16 --pcs fri_binius --pcs-batching-strategy multi_open --shout-d 8
 
 # print proof files sizes and delete them (lower storage)
 ls -lh *.bin
-rm -f *.bin
+# rm -f *.bin
 
 
 
 
 # speedy spartan, batch open, bas``efold
 
-./../../target/release/examples/snark_example_circuit --log-n-gates 8 --pcs basefold --pcs-batching-strategy batch_open --shout-d 1
+# ./../../target/release/examples/snark_example_circuit --log-n-gates 8 --pcs basefold --pcs-batching-strategy batch_open --shout-d 1
 ./../../target/release/examples/snark_example_circuit --log-n-gates 8 --pcs basefold --pcs-batching-strategy batch_open --shout-d 2
 ./../../target/release/examples/snark_example_circuit --log-n-gates 8 --pcs basefold --pcs-batching-strategy batch_open --shout-d 4
 
 echo
 
-./../../target/release/examples/snark_example_circuit --log-n-gates 10 --pcs basefold --pcs-batching-strategy batch_open --shout-d 1
+# ./../../target/release/examples/snark_example_circuit --log-n-gates 10 --pcs basefold --pcs-batching-strategy batch_open --shout-d 1
 ./../../target/release/examples/snark_example_circuit --log-n-gates 10 --pcs basefold --pcs-batching-strategy batch_open --shout-d 2
 ./../../target/release/examples/snark_example_circuit --log-n-gates 10 --pcs basefold --pcs-batching-strategy batch_open --shout-d 5
 
 echo
 
-./../../target/release/examples/snark_example_circuit --log-n-gates 12 --pcs basefold --pcs-batching-strategy batch_open --shout-d 1
+# ./../../target/release/examples/snark_example_circuit --log-n-gates 12 --pcs basefold --pcs-batching-strategy batch_open --shout-d 1
 ./../../target/release/examples/snark_example_circuit --log-n-gates 12 --pcs basefold --pcs-batching-strategy batch_open --shout-d 2
 ./../../target/release/examples/snark_example_circuit --log-n-gates 12 --pcs basefold --pcs-batching-strategy batch_open --shout-d 3
 ./../../target/release/examples/snark_example_circuit --log-n-gates 12 --pcs basefold --pcs-batching-strategy batch_open --shout-d 4
@@ -274,14 +274,14 @@ echo
 
 echo
 
-./../../target/release/examples/snark_example_circuit --log-n-gates 14 --pcs basefold --pcs-batching-strategy batch_open --shout-d 1
+# ./../../target/release/examples/snark_example_circuit --log-n-gates 14 --pcs basefold --pcs-batching-strategy batch_open --shout-d 1
 ./../../target/release/examples/snark_example_circuit --log-n-gates 14 --pcs basefold --pcs-batching-strategy batch_open --shout-d 2
 ./../../target/release/examples/snark_example_circuit --log-n-gates 14 --pcs basefold --pcs-batching-strategy batch_open --shout-d 7
 
 echo
 
-./../../target/release/examples/snark_example_circuit --log-n-gates 16 --pcs basefold --pcs-batching-strategy batch_open --shout-d 1
-./../../target/release/examples/snark_example_circuit --log-n-gates 16 --pcs basefold --pcs-batching-strategy batch_open --shout-d 2
+# ./../../target/release/examples/snark_example_circuit --log-n-gates 16 --pcs basefold --pcs-batching-strategy batch_open --shout-d 1
+# ./../../target/release/examples/snark_example_circuit --log-n-gates 16 --pcs basefold --pcs-batching-strategy batch_open --shout-d 2
 ./../../target/release/examples/snark_example_circuit --log-n-gates 16 --pcs basefold --pcs-batching-strategy batch_open --shout-d 4
 ./../../target/release/examples/snark_example_circuit --log-n-gates 16 --pcs basefold --pcs-batching-strategy batch_open --shout-d 8
 
@@ -289,24 +289,24 @@ echo
 
 # print proof files sizes and delete them (lower storage)
 ls -lh *.bin
-rm -f *.bin
+# rm -f *.bin
 
 
 # speedy spartan, multi open, basefold
 
-./../../target/release/examples/snark_example_circuit --log-n-gates 8 --pcs basefold --pcs-batching-strategy multi_open --shout-d 1
+# ./../../target/release/examples/snark_example_circuit --log-n-gates 8 --pcs basefold --pcs-batching-strategy multi_open --shout-d 1
 ./../../target/release/examples/snark_example_circuit --log-n-gates 8 --pcs basefold --pcs-batching-strategy multi_open --shout-d 2
 ./../../target/release/examples/snark_example_circuit --log-n-gates 8 --pcs basefold --pcs-batching-strategy multi_open --shout-d 4
 
 echo
 
-./../../target/release/examples/snark_example_circuit --log-n-gates 10 --pcs basefold --pcs-batching-strategy multi_open --shout-d 1
+# ./../../target/release/examples/snark_example_circuit --log-n-gates 10 --pcs basefold --pcs-batching-strategy multi_open --shout-d 1
 ./../../target/release/examples/snark_example_circuit --log-n-gates 10 --pcs basefold --pcs-batching-strategy multi_open --shout-d 2
 ./../../target/release/examples/snark_example_circuit --log-n-gates 10 --pcs basefold --pcs-batching-strategy multi_open --shout-d 5
 
 echo
 
-./../../target/release/examples/snark_example_circuit --log-n-gates 12 --pcs basefold --pcs-batching-strategy multi_open --shout-d 1
+# ./../../target/release/examples/snark_example_circuit --log-n-gates 12 --pcs basefold --pcs-batching-strategy multi_open --shout-d 1
 ./../../target/release/examples/snark_example_circuit --log-n-gates 12 --pcs basefold --pcs-batching-strategy multi_open --shout-d 2
 ./../../target/release/examples/snark_example_circuit --log-n-gates 12 --pcs basefold --pcs-batching-strategy multi_open --shout-d 3
 ./../../target/release/examples/snark_example_circuit --log-n-gates 12 --pcs basefold --pcs-batching-strategy multi_open --shout-d 4
@@ -314,17 +314,17 @@ echo
 
 echo
 
-./../../target/release/examples/snark_example_circuit --log-n-gates 14 --pcs basefold --pcs-batching-strategy multi_open --shout-d 1
+# ./../../target/release/examples/snark_example_circuit --log-n-gates 14 --pcs basefold --pcs-batching-strategy multi_open --shout-d 1
 ./../../target/release/examples/snark_example_circuit --log-n-gates 14 --pcs basefold --pcs-batching-strategy multi_open --shout-d 2
 ./../../target/release/examples/snark_example_circuit --log-n-gates 14 --pcs basefold --pcs-batching-strategy multi_open --shout-d 7
 
 echo
 
-./../../target/release/examples/snark_example_circuit --log-n-gates 16 --pcs basefold --pcs-batching-strategy multi_open --shout-d 1
-./../../target/release/examples/snark_example_circuit --log-n-gates 16 --pcs basefold --pcs-batching-strategy multi_open --shout-d 2
+# ./../../target/release/examples/snark_example_circuit --log-n-gates 16 --pcs basefold --pcs-batching-strategy multi_open --shout-d 1
+# ./../../target/release/examples/snark_example_circuit --log-n-gates 16 --pcs basefold --pcs-batching-strategy multi_open --shout-d 2
 ./../../target/release/examples/snark_example_circuit --log-n-gates 16 --pcs basefold --pcs-batching-strategy multi_open --shout-d 4
 ./../../target/release/examples/snark_example_circuit --log-n-gates 16 --pcs basefold --pcs-batching-strategy multi_open --shout-d 8
 
 # print proof files sizes and delete them (lower storage)
 ls -lh *.bin
-rm -f *.bin
+# rm -f *.bin
