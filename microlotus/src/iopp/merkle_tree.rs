@@ -96,13 +96,13 @@ impl InclusionProof {
 
 impl MerkleTreeKeccak {
     fn hash_single(data: &[u8]) -> KeccakDigest {
-        profile!("MerkleTreeKeccak::hash_single");
+        // profile!("MerkleTreeKeccak::hash_single");
         
         KeccakDigest(Keccak256::digest(data).into())
     }
 
     fn hash_pair(left: &KeccakDigest, right: &KeccakDigest) -> KeccakDigest {
-        profile!("MerkleTreeKeccak::hash_pair");
+        // profile!("MerkleTreeKeccak::hash_pair");
         
         let mut h = Keccak256::new();
         h.update(left.0);

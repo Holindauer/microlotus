@@ -37,10 +37,11 @@ impl<F: Field> ProverTranscript<F> {
     #[inline(always)]
     pub fn write_bytes(&mut self, bytes: &[u8]) {
         profile!("ProverTranscript::write");
+        // tracing::info!("writing bytes: {:?}\n", bytes.len());
         
         // update fiat shamir state
         self.tr.append_message(DATA, bytes);
-        
+
         // append bytes to proof
         let len = bytes.len() as u32;
         self.proof.extend_from_slice(&len.to_le_bytes());
