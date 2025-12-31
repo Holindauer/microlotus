@@ -289,13 +289,8 @@ mod tests {
         // setup polynomials for shout read check
         let circuit = example_circuit_log_k_valid::<F, K>(4);
         let tilde_val = circuit.z;
-        // let A = circuit.A;
-        // let B = circuit.B;
-        // let C = circuit.C;
 
-        // let k = A[0].len();
-        let k = circuit.n;
-        let t = circuit.m;
+        let (k, t) = (circuit.n, circuit.m);
 
         let A_d = d_dim_one_hot_matrix::<F>(&circuit.raw_addresses_A, k, d);
         let B_d = d_dim_one_hot_matrix::<F>(&circuit.raw_addresses_B, k, d);
@@ -315,9 +310,6 @@ mod tests {
         let tilde_rv_A = (0..(1 << log_t)).map(|i| tilde_val[circuit.raw_addresses_A[i]]).collect::<Vec<F>>();
         let tilde_rv_B = (0..(1 << log_t)).map(|i| tilde_val[circuit.raw_addresses_B[i]]).collect::<Vec<F>>();
         let tilde_rv_C = (0..(1 << log_t)).map(|i| tilde_val[circuit.raw_addresses_C[i]]).collect::<Vec<F>>();
-        // let tilde_rv_A = (0..(1 << log_t)).map(|i| (0..(1 << log_k)).fold(F::ZERO, |acc, j| acc + A[i][j] * tilde_val[j])).collect::<Vec<F>>();
-        // let tilde_rv_B = (0..(1 << log_t)).map(|i| (0..(1 << log_k)).fold(F::ZERO, |acc, j| acc + B[i][j] * tilde_val[j])).collect::<Vec<F>>();
-        // let tilde_rv_C = (0..(1 << log_t)).map(|i| (0..(1 << log_k)).fold(F::ZERO, |acc, j| acc + C[i][j] * tilde_val[j])).collect::<Vec<F>>();
 
         // evaluate at the verifier provided point
         let eq_eval_point = tensor_expand(&eval_point);

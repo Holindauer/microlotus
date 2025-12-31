@@ -199,7 +199,6 @@ where
 
     // get polynomials/matrices from arithmetized circuit
     let q_m = circuit.q_m; 
-    // let (m, n) = (circuit.A.len(), circuit.A[0].len());  // num constraints, num witness elms + io
     let (m, n) = (circuit.m, circuit.n);  // num constraints, num witness elms + io
 
     assert!(n.is_power_of_two());

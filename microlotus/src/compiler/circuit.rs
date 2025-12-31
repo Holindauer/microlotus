@@ -291,16 +291,14 @@ mod tests {
     #[test]
     fn test_example_circuit_various_log_k_valid() {
         for i in 4..=8 {
-            let c = example_circuit_log_k_valid::<F, K>(i);
-            // assert_eq!(c.A[0].len().ilog2() as usize, i, "log_k ne {}", i);
+            let _ = example_circuit_log_k_valid::<F, K>(i);
         }
     }
 
     #[test]
     fn test_example_circuit_various_log_k_invalid() {
         for i in 4..=8 {
-            let c = example_circuit_log_k_invalid::<F, K>(i);
-            // assert_eq!(c.A[0].len().ilog2() as usize, i, "log_k ne {}", i);
+            let _ = example_circuit_log_k_invalid::<F, K>(i);
         }
     }
 }
