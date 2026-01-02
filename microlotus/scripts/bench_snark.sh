@@ -69,7 +69,7 @@ for ORACLE_SKIP in $(seq $LOWER_ORACLE_SKIP $UPPER_ORACLE_SKIP); do
             done
 
             # ! 2^18 gates
-            for SHOUT_D in 2 3 6; do
+            for SHOUT_D in 3 6; do
                 ./../target/release/examples/snark_example_circuit \
                 --oracle-skip-arity $ORACLE_SKIP --pcs $PCS --pcs-batching-strategy $BATCHING_STRATEGY --shout-d $SHOUT_D \
                 --proof-file snark_logn_8_oracle_skip_${ORACLE_SKIP}_pcs_${PCS}_batch_strat_${BATCHING_STRATEGY}_shout_${SHOUT_D}_2.bin \
@@ -77,7 +77,7 @@ for ORACLE_SKIP in $(seq $LOWER_ORACLE_SKIP $UPPER_ORACLE_SKIP); do
             done
 
             # ! 2^20 gates
-            for SHOUT_D in 2 4 5 10; do
+            for SHOUT_D in 4 5 10; do
                 ./../target/release/examples/snark_example_circuit \
                 --oracle-skip-arity $ORACLE_SKIP --pcs $PCS --pcs-batching-strategy $BATCHING_STRATEGY --shout-d $SHOUT_D \
                 --proof-file snark_logn_8_oracle_skip_${ORACLE_SKIP}_pcs_${PCS}_batch_strat_${BATCHING_STRATEGY}_shout_${SHOUT_D}_2.bin \
@@ -85,19 +85,11 @@ for ORACLE_SKIP in $(seq $LOWER_ORACLE_SKIP $UPPER_ORACLE_SKIP); do
             done
 
             # ! 2^22 gates
-            for SHOUT_D in 2 11; do
+            for SHOUT_D in 11; do
                 ./../target/release/examples/snark_example_circuit \
                 --oracle-skip-arity $ORACLE_SKIP --pcs $PCS --pcs-batching-strategy $BATCHING_STRATEGY --shout-d $SHOUT_D \
                 --proof-file snark_logn_8_oracle_skip_${ORACLE_SKIP}_pcs_${PCS}_batch_strat_${BATCHING_STRATEGY}_shout_${SHOUT_D}_2.bin \
                 --log-n-gates 22
-            done
-
-            # ! 2^24 gates
-            for SHOUT_D in 2 4 8 12; do
-                ./../target/release/examples/snark_example_circuit \
-                --oracle-skip-arity $ORACLE_SKIP --pcs $PCS --pcs-batching-strategy $BATCHING_STRATEGY --shout-d $SHOUT_D \
-                --proof-file snark_logn_8_oracle_skip_${ORACLE_SKIP}_pcs_${PCS}_batch_strat_${BATCHING_STRATEGY}_shout_${SHOUT_D}_2.bin \
-                --log-n-gates 24
             done
         done
     done 
