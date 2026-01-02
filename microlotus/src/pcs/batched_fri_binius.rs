@@ -290,7 +290,7 @@ mod tests {
     use super::*;
     use rand::{rngs::StdRng, SeedableRng};
     use crate::{
-        field::{extension_field::ExtensionField, fermat::FermatPrimeField, fermat_tower::FermatTower},
+        field::{extension_field::ExtensionField, fermat::FermatPrimeField, tower::Tower16},
         core::utils::{inner_product, tensor_expand},
         iopp::{merkle_tree::MerkleTreeKeccak, fri::DEFAULT_ORACLE_SKIP},
         pcs::ring_switching::lift_unpacked_mle_coeffs,
@@ -304,7 +304,7 @@ mod tests {
 
     // large and small field types
     type F = FermatPrimeField;
-    type K = FermatTower<F>;
+    type K = Tower16<F>;
     type MT = MerkleTreeKeccak;
 
     fn run_batched_rs_basefold_prove_and_verify(valid_proof: bool) {

@@ -94,7 +94,7 @@ impl Neg for FermatPrimeField {
     type Output = Self;
 
     fn neg(self) -> Self::Output {
-        Self(MODULUS.wrapping_sub(self.0))
+        Self(mod_257_u16(MODULUS.wrapping_sub(self.0)))
     }
 }
 

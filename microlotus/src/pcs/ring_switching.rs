@@ -160,11 +160,11 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{field::{fermat::FermatPrimeField, fermat_tower::FermatTower}, core::utils::inner_product, core::utils::tensor_expand_in_place};
+    use crate::{field::{fermat::FermatPrimeField, tower::Tower16}, core::utils::inner_product, core::utils::tensor_expand_in_place};
     use rand::{SeedableRng, rngs::StdRng};
 
     type F = FermatPrimeField;
-    type K = FermatTower<F>;
+    type K = Tower16<F>;
 
     #[test]
     fn test_rs_eq_eval_off_hypercube() {

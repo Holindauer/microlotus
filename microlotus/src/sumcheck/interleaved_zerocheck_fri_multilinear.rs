@@ -294,7 +294,7 @@ fn extract_a_b_c_from_r_encoded<K: Field>(
 mod tests {
     use super::*;
     use crate::{
-        field::{fermat::FermatPrimeField, fermat_tower::FermatTower},
+        field::{fermat::FermatPrimeField, tower::Tower16},
         core::{utils::{tensor_expand, fold_mle_high_to_low}, test_utils::random_mle},
         iopp::merkle_tree::MerkleTreeKeccak,
         pcs::ring_switching::lift_unpacked_mle_coeffs,
@@ -302,7 +302,7 @@ mod tests {
     use rand::{rngs::StdRng, SeedableRng};
 
     type F = FermatPrimeField;
-    type K = FermatTower<F>;
+    type K = Tower16<F>;
     type MT = MerkleTreeKeccak;
 
     const N_VARS: usize = 8;

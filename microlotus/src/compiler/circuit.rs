@@ -260,10 +260,10 @@ pub fn example_circuit_log_k_invalid<F: Field, K: ExtensionField<F> + Field>(log
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::field::{fermat::FermatPrimeField, fermat_tower::FermatTower};
+    use crate::field::{fermat::FermatPrimeField, tower::Tower16};
 
     type F = FermatPrimeField;
-    type K = FermatTower<FermatPrimeField>;
+    type K = Tower16<FermatPrimeField>;
 
     #[test] 
     fn test_assert_eq_wire_wire_gate() {

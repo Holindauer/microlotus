@@ -221,7 +221,7 @@ where
 mod tests {
     use super::*;
     use crate::{
-        field::{fermat::FermatPrimeField, fermat_tower::FermatTower},   
+        field::{fermat::FermatPrimeField, tower::Tower16},   
         snark::{preprocessor::{preprocess_circuit_basefold, PreprocessedCircuit}, speedy_spartan::PCSBatchingStrategy},
         compiler::circuit::{Circuit, example_circuit_log_k_valid, example_circuit_log_k_invalid},
         iopp::{merkle_tree::MerkleTreeKeccak, fri::DEFAULT_ORACLE_SKIP, random_foldable_code::RandomFoldableCode},
@@ -229,7 +229,7 @@ mod tests {
     };
 
     type F = FermatPrimeField;
-    type K = FermatTower<F>;
+    type K = Tower16<F>;
     type MT = MerkleTreeKeccak;
 
     const INV_LOG_RATE: usize = 1;

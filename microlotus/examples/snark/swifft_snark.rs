@@ -1,7 +1,7 @@
 use clap::Parser;
 use std::time::Instant;
 use microlotus::{
-    field::{fermat::FermatPrimeField, fermat_tower::FermatTower, field::Field},
+    field::{fermat::FermatPrimeField, tower::Tower16, field::Field},
     iopp::{random_foldable_code::RandomFoldableCode, merkle_tree::MerkleTreeKeccak},
     snark::{
         speedy_spartan::{SpeedySpartanProver, PCSBatchingStrategy, SpeedySpartanParams}, 
@@ -42,7 +42,7 @@ struct Args {
 }
 
 type F = FermatPrimeField;
-type K = FermatTower<F>;
+type K = Tower16<F>;
 type MT = MerkleTreeKeccak;
 
 const RFC_SEED: u64 = 0;

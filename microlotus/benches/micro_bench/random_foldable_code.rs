@@ -1,11 +1,11 @@
 use criterion::{criterion_group, criterion_main, Criterion};
 use microlotus::{
     iopp::random_foldable_code::RandomFoldableCode,
-    field::{fermat::FermatPrimeField, fermat_tower::FermatTower, field::Field},
+    field::{fermat::FermatPrimeField, tower::Tower16, field::Field},
 };
 use rand::{SeedableRng, rngs::StdRng};
 
-type K = FermatTower<FermatPrimeField>;
+type K = Tower16<FermatPrimeField>;
 
 const LOG_NS: [usize; 4] = [8, 12, 16, 20];
 const INV_LOG_RATE: usize = 1;

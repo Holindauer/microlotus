@@ -1,12 +1,12 @@
 use criterion::{criterion_group, criterion_main, Criterion};
 use microlotus::{
-    field::{fermat::FermatPrimeField, fermat_tower::FermatTower, field::Field, extension_field::ExtensionField},
+    field::{fermat::FermatPrimeField, tower::Tower16, field::Field, extension_field::ExtensionField},
     pcs::ring_switching::*, core::utils::{tensor_expand_in_place, tensor_expand, inner_product},
 };
 use rand::{SeedableRng, rngs::StdRng};
 
 type F = FermatPrimeField;
-type K = FermatTower<FermatPrimeField>;
+type K = Tower16<FermatPrimeField>;
 
 fn bench_pack_mle(c: &mut Criterion) {
     let mut rng = StdRng::seed_from_u64(0);

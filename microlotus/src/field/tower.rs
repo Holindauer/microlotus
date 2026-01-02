@@ -3,44 +3,46 @@ use rand::Rng;
 use std::ops::{Add, AddAssign, Mul, MulAssign, Neg, Sub, SubAssign};
 use core::convert::TryInto;
 
-const EXTENSION_DEGREE: usize = 16;
+const EXTENSION_DEGREE_16: usize = 16;
+const EXTENSION_DEGREE_8: usize = 8;
 
 // GF(257^16)
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub struct FermatTower<SF: Field> {
-    pub coeffs: [SF; EXTENSION_DEGREE],
+pub struct Tower16<SF: Field> {
+    pub coeffs: [SF; EXTENSION_DEGREE_16],
 }
 
-impl<SF: Field> FermatTower<SF> {
-    pub fn new(coeffs: [SF; EXTENSION_DEGREE]) -> Self {
+/// Degree 16 Tower Extension
+impl<SF: Field> Tower16<SF> {
+    pub fn new(coeffs: [SF; EXTENSION_DEGREE_16]) -> Self {
         Self { coeffs }
     }
 
     pub fn all_ones() -> Self {
-        Self { coeffs: [SF::ONE; EXTENSION_DEGREE] }
+        Self { coeffs: [SF::ONE; EXTENSION_DEGREE_16] }
     }
 
     const fn lift_subfield(f: SF) -> Self {
-        let mut coeffs = [SF::ZERO; EXTENSION_DEGREE];
+        let mut coeffs = [SF::ZERO; EXTENSION_DEGREE_16];
         coeffs[0] = f;
         Self { coeffs }
     }
 
     #[inline]
     fn mul_tower(&self, rhs: &Self) -> Self {
-        let mut out = [SF::ZERO; EXTENSION_DEGREE];
+        let mut out = [SF::ZERO; EXTENSION_DEGREE_16];
         multiply_16::<SF>(&mut out, &self.coeffs, &rhs.coeffs);
         Self { coeffs: out }
     }
 
     fn inv_tower(&self) -> Self {
-        let mut out = [SF::ZERO; EXTENSION_DEGREE];
+        let mut out = [SF::ZERO; EXTENSION_DEGREE_16];
         invert_16::<SF>(&mut out, &self.coeffs);
         Self { coeffs: out }
     }
 }
 
-impl<SF: Field> Field for FermatTower<SF> {
+impl<SF: Field> Field for Tower16<SF> {
     const ZERO: Self = Self::lift_subfield(SF::ZERO);
     const ONE: Self = Self::lift_subfield(SF::ONE);
     const N_BYTES: usize = 18; // this is specific to GF(257^16), 9 bit base * 16 
@@ -58,8 +60,8 @@ impl<SF: Field> Field for FermatTower<SF> {
     }
 
     fn random(rng: &mut impl Rng) -> Self {
-        let mut coeffs = [SF::ZERO; EXTENSION_DEGREE];
-        for i in 0..EXTENSION_DEGREE {
+        let mut coeffs = [SF::ZERO; EXTENSION_DEGREE_16];
+        for i in 0..EXTENSION_DEGREE_16 {
             coeffs[i] = SF::random(rng);
         }
         Self { coeffs }
@@ -100,7 +102,7 @@ impl<SF: Field> Field for FermatTower<SF> {
     }
 }
 
-impl<SF: Field> ExtensionField<SF> for FermatTower<SF> {
+impl<SF: Field> ExtensionField<SF> for Tower16<SF> {
     const LOG_DEGREE: usize = 4;
 
     fn lift(f: SF) -> Self { 
@@ -123,53 +125,235 @@ impl<SF: Field> ExtensionField<SF> for FermatTower<SF> {
     fn invert_univariate_extension_powers(_x: Self, _i: SF) -> Self { unimplemented!() }
 }
 
-impl<SF: Field> Neg for FermatTower<SF> {
+impl<SF: Field> Neg for Tower16<SF> {
     type Output = Self;
     fn neg(self) -> Self {
-        let mut coeffs = [SF::ZERO; EXTENSION_DEGREE];
-        for i in 0..EXTENSION_DEGREE { coeffs[i] = -self.coeffs[i]; }
+        let mut coeffs = [SF::ZERO; EXTENSION_DEGREE_16];
+        for i in 0..EXTENSION_DEGREE_16 { coeffs[i] = -self.coeffs[i]; }
         Self { coeffs }
     }
 }
 
-impl<SF: Field> Add for FermatTower<SF> {
+impl<SF: Field> Add for Tower16<SF> {
     type Output = Self;
     fn add(self, rhs: Self) -> Self {
-        let mut coeffs = [SF::ZERO; EXTENSION_DEGREE];
-        for i in 0..EXTENSION_DEGREE { coeffs[i] = self.coeffs[i] + rhs.coeffs[i]; }
+        let mut coeffs = [SF::ZERO; EXTENSION_DEGREE_16];
+        for i in 0..EXTENSION_DEGREE_16 { coeffs[i] = self.coeffs[i] + rhs.coeffs[i]; }
         Self { coeffs }
     }
 }
 
-impl<SF: Field> Sub for FermatTower<SF> {
+impl<SF: Field> Sub for Tower16<SF> {
     type Output = Self;
     fn sub(self, rhs: Self) -> Self {
-        let mut coeffs = [SF::ZERO; EXTENSION_DEGREE];
-        for i in 0..EXTENSION_DEGREE { coeffs[i] = self.coeffs[i] - rhs.coeffs[i]; }
+        let mut coeffs = [SF::ZERO; EXTENSION_DEGREE_16];
+        for i in 0..EXTENSION_DEGREE_16 { coeffs[i] = self.coeffs[i] - rhs.coeffs[i]; }
         Self { coeffs }
     }
 }
 
-impl<SF: Field> Mul for FermatTower<SF> {
+impl<SF: Field> Mul for Tower16<SF> {
     type Output = Self;
     fn mul(self, rhs: Self) -> Self {
         self.mul_tower(&rhs)
     }
 }
 
-impl<SF: Field> AddAssign for FermatTower<SF> {
+impl<SF: Field> AddAssign for Tower16<SF> {
     fn add_assign(&mut self, rhs: Self) {
-        for i in 0..EXTENSION_DEGREE { self.coeffs[i] += rhs.coeffs[i]; }
+        for i in 0..EXTENSION_DEGREE_16 { self.coeffs[i] += rhs.coeffs[i]; }
     }
 }
 
-impl<SF: Field> SubAssign for FermatTower<SF> {
+impl<SF: Field> SubAssign for Tower16<SF> {
     fn sub_assign(&mut self, rhs: Self) {
-        for i in 0..EXTENSION_DEGREE { self.coeffs[i] -= rhs.coeffs[i]; }
+        for i in 0..EXTENSION_DEGREE_16 { self.coeffs[i] -= rhs.coeffs[i]; }
     }
 }
 
-impl<SF: Field> MulAssign for FermatTower<SF> {
+impl<SF: Field> MulAssign for Tower16<SF> {
+    fn mul_assign(&mut self, rhs: Self) {
+        *self = *self * rhs;
+    }
+}
+
+
+
+
+
+
+
+
+
+impl<SF: Field> Field for Tower8<SF> {
+    const ZERO: Self = Self::lift_subfield(SF::ZERO);
+    const ONE: Self = Self::lift_subfield(SF::ONE);
+    const N_BYTES: usize = 9; // this is specific to GF(257^8), 8 bytes for low bits + 1 byte for high bits
+
+    fn is_zero(&self) -> bool {
+        *self == Self::ZERO
+    }
+
+    fn invert(&self) -> Self {
+        assert!(!self.is_zero(), "Cannot compute inverse of zero");
+        if self.coeffs[1..].iter().all(|&c| c.is_zero()) {
+            return Self::lift_subfield(self.coeffs[0].invert());
+        }
+        self.inv_tower()
+    }
+
+    fn random(rng: &mut impl Rng) -> Self {
+        let mut coeffs = [SF::ZERO; EXTENSION_DEGREE_8];
+        for i in 0..EXTENSION_DEGREE_8 {
+            coeffs[i] = SF::random(rng);
+        }
+        Self { coeffs }
+    }
+
+    fn from_bytes(bytes: &[u8]) -> Self {
+        debug_assert_eq!(bytes.len(), Self::N_BYTES);
+
+        let mut lo = [0u8; EXTENSION_DEGREE_8];
+        lo.copy_from_slice(&bytes[..EXTENSION_DEGREE_8]);
+
+        let hi = bytes[8];
+
+        let mut coeffs = [SF::ZERO; EXTENSION_DEGREE_8];
+        for i in 0..EXTENSION_DEGREE_8 {
+            let hi_bit = ((hi >> i) & 1) as u8;            
+            coeffs[i] = SF::from_bytes(&[lo[i], hi_bit]);
+        }
+
+        Self { coeffs }
+    }
+
+    fn to_bytes(&self) -> Vec<u8> {
+        let mut lo = [0u8; EXTENSION_DEGREE_8];
+        let mut hi: u8 = 0;
+
+        for (i, &coeff) in self.coeffs.iter().enumerate() {
+            let bytes = coeff.to_bytes();
+            lo[i] = bytes[0];
+            hi |= (((bytes[1] & 1) as u8) << i) as u8;
+        }
+
+        let hi_bytes = hi.to_le_bytes();
+        let mut out = Vec::with_capacity(9);
+        out.extend_from_slice(&lo);
+        out.extend_from_slice(&hi_bytes);
+        out
+    }
+}
+
+
+
+
+// GF(257^8)
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct Tower8<SF: Field> {
+    pub coeffs: [SF; EXTENSION_DEGREE_8],
+}
+
+impl<SF: Field> Tower8<SF> {
+    pub fn new(coeffs: [SF; EXTENSION_DEGREE_8]) -> Self {
+        Self { coeffs }
+    }
+
+    pub fn all_ones() -> Self {
+        Self { coeffs: [SF::ONE; EXTENSION_DEGREE_8] }
+    }
+
+    const fn lift_subfield(f: SF) -> Self {
+        let mut coeffs = [SF::ZERO; EXTENSION_DEGREE_8];
+        coeffs[0] = f;
+        Self { coeffs }
+    }
+
+    #[inline]
+    fn mul_tower(&self, rhs: &Self) -> Self {
+        let mut out = [SF::ZERO; EXTENSION_DEGREE_8];
+        multiply_8::<SF>(&mut out, &self.coeffs, &rhs.coeffs);
+        Self { coeffs: out }
+    }
+
+    fn inv_tower(&self) -> Self {
+        let mut out = [SF::ZERO; EXTENSION_DEGREE_8];
+        invert_8::<SF>(&mut out, &self.coeffs);
+        Self { coeffs: out }
+    }
+}
+
+
+impl<SF: Field> ExtensionField<SF> for Tower8<SF> {
+    const LOG_DEGREE: usize = 3;
+
+    fn lift(f: SF) -> Self { 
+        Self::lift_subfield(f) 
+    }
+
+    fn basis_decompose(f: Self) -> impl Iterator<Item = SF> {
+        f.coeffs.into_iter()
+    }
+
+    fn recombine_bases(bases: Vec<SF>) -> Self {
+        Self { coeffs: bases.try_into().unwrap() }
+    }
+
+    fn first_basis_element(&self) -> SF {
+        self.coeffs[0]  
+    }
+
+    // only for univariate extnesion fields
+    fn invert_univariate_extension_powers(_x: Self, _i: SF) -> Self { unimplemented!() }
+}
+
+impl<SF: Field> Neg for Tower8<SF> {
+    type Output = Self;
+    fn neg(self) -> Self {
+        let mut coeffs = [SF::ZERO; EXTENSION_DEGREE_8];
+        for i in 0..EXTENSION_DEGREE_8 { coeffs[i] = -self.coeffs[i]; }
+        Self { coeffs }
+    }
+}
+
+impl<SF: Field> Add for Tower8<SF> {
+    type Output = Self;
+    fn add(self, rhs: Self) -> Self {
+        let mut coeffs = [SF::ZERO; EXTENSION_DEGREE_8];
+        for i in 0..EXTENSION_DEGREE_8 { coeffs[i] = self.coeffs[i] + rhs.coeffs[i]; }
+        Self { coeffs }
+    }
+}
+
+impl<SF: Field> Sub for Tower8<SF> {
+    type Output = Self;
+    fn sub(self, rhs: Self) -> Self {
+        let mut coeffs = [SF::ZERO; EXTENSION_DEGREE_8];
+        for i in 0..EXTENSION_DEGREE_8 { coeffs[i] = self.coeffs[i] - rhs.coeffs[i]; }
+        Self { coeffs }
+    }
+}
+
+impl<SF: Field> Mul for Tower8<SF> {
+    type Output = Self;
+    fn mul(self, rhs: Self) -> Self {
+        self.mul_tower(&rhs)
+    }
+}
+
+impl<SF: Field> AddAssign for Tower8<SF> {
+    fn add_assign(&mut self, rhs: Self) {
+        for i in 0..EXTENSION_DEGREE_8 { self.coeffs[i] += rhs.coeffs[i]; }
+    }
+}
+
+impl<SF: Field> SubAssign for Tower8<SF> {
+    fn sub_assign(&mut self, rhs: Self) {
+        for i in 0..EXTENSION_DEGREE_8 { self.coeffs[i] -= rhs.coeffs[i]; }
+    }
+}
+
+impl<SF: Field> MulAssign for Tower8<SF> {
     fn mul_assign(&mut self, rhs: Self) {
         *self = *self * rhs;
     }
@@ -422,9 +606,16 @@ mod tests {
     use crate::{field_unit_tests, field::FermatPrimeField};
 
     field_unit_tests!(
-        mod fermat_tower_unit,
-        F = crate::field::FermatTower<FermatPrimeField>,
+        mod fermat_tower_16_unit,
+        F = crate::field::Tower16<FermatPrimeField>,
         raw = |x: &crate::field::FermatTower<FermatPrimeField>| x.coeffs[0].as_u16() as u64,
         n_bytes = 18
+    );
+
+    field_unit_tests!(
+        mod fermat_tower_8_unit,
+        F = crate::field::Tower8<FermatPrimeField>,
+        raw = |x: &crate::field::FermatTower<FermatPrimeField>| x.coeffs[0].as_u16() as u64,
+        n_bytes = 9
     );
 }

@@ -198,11 +198,11 @@ fn matmul_left<SF: Field>(l: &Vec<Vec<SF>>, r: &Vec<Vec<SF>>) -> TensorAlgebra<S
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::field::{fermat::FermatPrimeField, fermat_tower::FermatTower};
+    use crate::field::{fermat::FermatPrimeField, tower::Tower16};
     use rand::{rngs::StdRng, SeedableRng};
 
     type F = FermatPrimeField;
-    type K = FermatTower<F>;
+    type K = Tower16<F>;
 
     // test the homomorphism property between mul in the extension field and matmul in the tensor algebra
     #[test]

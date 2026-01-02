@@ -3,7 +3,7 @@ use clap::Parser;
 use rand::{rngs::StdRng, SeedableRng};
 use std::time::Instant;
 use microlotus::{
-    field::{field::Field, fermat::FermatPrimeField, fermat_tower::FermatTower},
+    field::{field::Field, fermat::FermatPrimeField, tower::Tower16},
     sumcheck::{zerocheck::{ZerocheckProver, verify_zerocheck_non_interactive_proof}, sumcheck::FoldDirection},
     iopp::{random_foldable_code::RandomFoldableCode, merkle_tree::MerkleTreeKeccak, fri::DEFAULT_ORACLE_SKIP},
     core::{transcript::ProverTranscript, utils::{eq_r_eval, tensor_expand}, test_utils::random_mle},
@@ -23,7 +23,7 @@ struct Args {
 
 type MT = MerkleTreeKeccak;
 type F = FermatPrimeField;
-type K = FermatTower<F>;
+type K = Tower16<F>;
 
 const FOLD_DIRECTION: FoldDirection = FoldDirection::HighToLow;
 const RFC_SEED: u64 = 0;

@@ -90,12 +90,12 @@ impl<F: Field, K: ExtensionField<F> + Field> CircuitDAG<F, K> {
 mod tests {
     use super::*;
     use crate::{
-        field::{fermat::FermatPrimeField, fermat_tower::FermatTower}, 
+        field::{fermat::FermatPrimeField, tower::Tower16}, 
         compiler::circuit::circuit_satisfiability_check
     };
 
     type F = FermatPrimeField;
-    type K = FermatTower<FermatPrimeField>;
+    type K = Tower16<FermatPrimeField>;
 
     #[test]
     fn test_circuit_dag_assert_eq_wire_const_valid() {

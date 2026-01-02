@@ -2,7 +2,7 @@ use criterion::{criterion_group, criterion_main, Criterion, BatchSize, black_box
 
 use rand::{SeedableRng, rngs::StdRng};
 use microlotus::{
-    field::{extension_field::ExtensionField, fermat::FermatPrimeField, fermat_tower::FermatTower, field::Field},    
+    field::{extension_field::ExtensionField, fermat::FermatPrimeField, tower::Tower16, field::Field},    
     pcs::{
         fri_binius::{FRIBinius, verify_fri_binius_non_interactive}, 
         ring_switching::{unpack_mle, lift_unpacked_mle_coeffs}, 
@@ -14,7 +14,7 @@ use microlotus::{
 };
 
 type F = FermatPrimeField;
-type K = FermatTower<F>;
+type K = Tower16<F>;
 type MT = MerkleTreeKeccak;
 
 const RFC_SEED: u64 = 0;
