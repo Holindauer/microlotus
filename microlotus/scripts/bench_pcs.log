@@ -172,3 +172,499 @@ basefold
 {"bench":"basefold","log_n":25,"inv_log_rate":1,"num_fri_queries":100,"oracle_skip_arity":4,"proof_bytes":2669912,"commit":"160.788292292s","prove":"62.521109792s","verify":"58.184042ms"}
 {"bench":"basefold","log_n":26,"inv_log_rate":1,"num_fri_queries":100,"oracle_skip_arity":4,"proof_bytes":2963066,"commit":"338.332185s","prove":"125.414664375s","verify":"62.014541ms"}
 {"bench":"basefold","log_n":27,"inv_log_rate":1,"num_fri_queries":100,"oracle_skip_arity":4,"proof_bytes":3266444,"commit":"717.519850708s","prove":"273.72926075s","verify":"66.698541ms"}
+./bench_pcs.sh: line 28: 69522 Terminated: 15          ./../target/release/examples/basefold --log-n $i --proof-file basefold_logn_${i}_oracle_skip_${ORACLE_SKIP_ARITY}.bin --oracle-skip-arity $ORACLE_SKIP_ARITY
+
+  adding: basefold_logn_10_oracle_skip_1.bin (deflated 28%)
+  adding: basefold_logn_10_oracle_skip_2.bin (deflated 25%)
+  adding: basefold_logn_10_oracle_skip_3.bin (deflated 25%)
+  adding: basefold_logn_10_oracle_skip_4.bin (deflated 25%)
+  adding: basefold_logn_11_oracle_skip_1.bin (deflated 23%)
+  adding: basefold_logn_11_oracle_skip_2.bin (deflated 21%)
+  adding: basefold_logn_11_oracle_skip_3.bin (deflated 19%)
+  adding: basefold_logn_11_oracle_skip_4.bin (deflated 20%)
+  adding: basefold_logn_12_oracle_skip_1.bin (deflated 20%)
+  adding: basefold_logn_12_oracle_skip_2.bin (deflated 17%)
+  adding: basefold_logn_12_oracle_skip_3.bin (deflated 17%)
+  adding: basefold_logn_12_oracle_skip_4.bin (deflated 18%)
+  adding: basefold_logn_13_oracle_skip_1.bin (deflated 17%)
+  adding: basefold_logn_13_oracle_skip_2.bin (deflated 16%)
+  adding: basefold_logn_13_oracle_skip_3.bin (deflated 15%)
+  adding: basefold_logn_13_oracle_skip_4.bin (deflated 14%)
+  adding: basefold_logn_14_oracle_skip_1.bin (deflated 16%)
+  adding: basefold_logn_14_oracle_skip_2.bin (deflated 14%)
+  adding: basefold_logn_14_oracle_skip_3.bin (deflated 12%)
+  adding: basefold_logn_14_oracle_skip_4.bin (deflated 11%)
+  adding: basefold_logn_15_oracle_skip_1.bin (deflated 15%)
+  adding: basefold_logn_15_oracle_skip_2.bin (deflated 12%)
+  adding: basefold_logn_15_oracle_skip_3.bin (deflated 11%)
+  adding: basefold_logn_15_oracle_skip_4.bin (deflated 9%)
+  adding: basefold_logn_16_oracle_skip_1.bin (deflated 13%)
+  adding: basefold_logn_16_oracle_skip_2.bin (deflated 11%)
+  adding: basefold_logn_16_oracle_skip_3.bin (deflated 10%)
+  adding: basefold_logn_16_oracle_skip_4.bin (deflated 10%)
+  adding: basefold_logn_17_oracle_skip_1.bin (deflated 13%)
+  adding: basefold_logn_17_oracle_skip_2.bin (deflated 11%)
+  adding: basefold_logn_17_oracle_skip_3.bin (deflated 9%)
+  adding: basefold_logn_17_oracle_skip_4.bin (deflated 9%)
+  adding: basefold_logn_18_oracle_skip_1.bin (deflated 12%)
+  adding: basefold_logn_18_oracle_skip_2.bin (deflated 10%)
+  adding: basefold_logn_18_oracle_skip_3.bin (deflated 9%)
+  adding: basefold_logn_18_oracle_skip_4.bin (deflated 7%)
+  adding: basefold_logn_19_oracle_skip_1.bin (deflated 11%)
+  adding: basefold_logn_19_oracle_skip_2.bin (deflated 10%)
+  adding: basefold_logn_19_oracle_skip_3.bin (deflated 8%)
+  adding: basefold_logn_19_oracle_skip_4.bin (deflated 8%)
+  adding: basefold_logn_20_oracle_skip_1.bin (deflated 11%)
+  adding: basefold_logn_20_oracle_skip_2.bin (deflated 9%)
+  adding: basefold_logn_20_oracle_skip_3.bin (deflated 8%)
+  adding: basefold_logn_20_oracle_skip_4.bin (deflated 8%)
+  adding: basefold_logn_21_oracle_skip_1.bin (deflated 10%)
+  adding: basefold_logn_21_oracle_skip_2.bin (deflated 9%)
+  adding: basefold_logn_21_oracle_skip_3.bin (deflated 8%)
+  adding: basefold_logn_21_oracle_skip_4.bin (deflated 7%)
+  adding: basefold_logn_22_oracle_skip_1.bin (deflated 10%)
+  adding: basefold_logn_22_oracle_skip_2.bin (deflated 8%)
+  adding: basefold_logn_22_oracle_skip_3.bin (deflated 8%)
+  adding: basefold_logn_22_oracle_skip_4.bin (deflated 7%)
+  adding: basefold_logn_23_oracle_skip_1.bin (deflated 10%)
+  adding: basefold_logn_23_oracle_skip_2.bin (deflated 8%)
+  adding: basefold_logn_23_oracle_skip_3.bin (deflated 7%)
+  adding: basefold_logn_23_oracle_skip_4.bin (deflated 7%)
+  adding: basefold_logn_24_oracle_skip_1.bin (deflated 10%)
+  adding: basefold_logn_24_oracle_skip_2.bin (deflated 8%)
+  adding: basefold_logn_24_oracle_skip_3.bin (deflated 7%)
+  adding: basefold_logn_24_oracle_skip_4.bin (deflated 7%)
+  adding: basefold_logn_25_oracle_skip_1.bin (deflated 9%)
+  adding: basefold_logn_25_oracle_skip_2.bin (deflated 8%)
+  adding: basefold_logn_25_oracle_skip_3.bin (deflated 7%)
+  adding: basefold_logn_25_oracle_skip_4.bin (deflated 7%)
+  adding: basefold_logn_26_oracle_skip_1.bin (deflated 9%)
+  adding: basefold_logn_26_oracle_skip_2.bin (deflated 8%)
+  adding: basefold_logn_26_oracle_skip_3.bin (deflated 7%)
+  adding: basefold_logn_26_oracle_skip_4.bin (deflated 6%)
+  adding: basefold_logn_27_oracle_skip_1.bin (deflated 9%)
+  adding: basefold_logn_27_oracle_skip_2.bin (deflated 8%)
+  adding: basefold_logn_27_oracle_skip_3.bin (deflated 7%)
+  adding: basefold_logn_27_oracle_skip_4.bin (deflated 6%)
+  adding: basefold_logn_8_oracle_skip_1.bin (deflated 39%)
+  adding: basefold_logn_8_oracle_skip_2.bin (deflated 39%)
+  adding: basefold_logn_8_oracle_skip_3.bin (deflated 42%)
+  adding: basefold_logn_8_oracle_skip_4.bin (deflated 52%)
+  adding: basefold_logn_9_oracle_skip_1.bin (deflated 33%)
+  adding: basefold_logn_9_oracle_skip_2.bin (deflated 33%)
+  adding: basefold_logn_9_oracle_skip_3.bin (deflated 34%)
+  adding: basefold_logn_9_oracle_skip_4.bin (deflated 37%)
+  adding: fri_binius_logn_10_oracle_skip_1.bin (deflated 60%)
+  adding: fri_binius_logn_10_oracle_skip_2.bin (deflated 64%)
+  adding: fri_binius_logn_10_oracle_skip_3.bin (deflated 69%)
+  adding: fri_binius_logn_10_oracle_skip_4.bin (deflated 75%)
+  adding: fri_binius_logn_11_oracle_skip_1.bin (deflated 49%)
+  adding: fri_binius_logn_11_oracle_skip_2.bin (deflated 51%)
+  adding: fri_binius_logn_11_oracle_skip_3.bin (deflated 57%)
+  adding: fri_binius_logn_11_oracle_skip_4.bin (deflated 63%)
+  adding: fri_binius_logn_12_oracle_skip_1.bin (deflated 38%)
+  adding: fri_binius_logn_12_oracle_skip_2.bin (deflated 40%)
+  adding: fri_binius_logn_12_oracle_skip_3.bin (deflated 43%)
+  adding: fri_binius_logn_12_oracle_skip_4.bin (deflated 51%)
+  adding: fri_binius_logn_13_oracle_skip_1.bin (deflated 31%)
+  adding: fri_binius_logn_13_oracle_skip_2.bin (deflated 32%)
+  adding: fri_binius_logn_13_oracle_skip_3.bin (deflated 33%)
+  adding: fri_binius_logn_13_oracle_skip_4.bin (deflated 38%)
+  adding: fri_binius_logn_14_oracle_skip_1.bin (deflated 27%)
+  adding: fri_binius_logn_14_oracle_skip_2.bin (deflated 25%)
+  adding: fri_binius_logn_14_oracle_skip_3.bin (deflated 25%)
+  adding: fri_binius_logn_14_oracle_skip_4.bin (deflated 27%)
+  adding: fri_binius_logn_15_oracle_skip_1.bin (deflated 22%)
+  adding: fri_binius_logn_15_oracle_skip_2.bin (deflated 21%)
+  adding: fri_binius_logn_15_oracle_skip_3.bin (deflated 19%)
+  adding: fri_binius_logn_15_oracle_skip_4.bin (deflated 19%)
+  adding: fri_binius_logn_16_oracle_skip_1.bin (deflated 19%)
+  adding: fri_binius_logn_16_oracle_skip_2.bin (deflated 17%)
+  adding: fri_binius_logn_16_oracle_skip_3.bin (deflated 16%)
+  adding: fri_binius_logn_16_oracle_skip_4.bin (deflated 17%)
+  adding: fri_binius_logn_17_oracle_skip_1.bin (deflated 18%)
+  adding: fri_binius_logn_17_oracle_skip_2.bin (deflated 15%)
+  adding: fri_binius_logn_17_oracle_skip_3.bin (deflated 14%)
+  adding: fri_binius_logn_17_oracle_skip_4.bin (deflated 14%)
+  adding: fri_binius_logn_18_oracle_skip_1.bin (deflated 16%)
+  adding: fri_binius_logn_18_oracle_skip_2.bin (deflated 14%)
+  adding: fri_binius_logn_18_oracle_skip_3.bin (deflated 12%)
+  adding: fri_binius_logn_18_oracle_skip_4.bin (deflated 11%)
+  adding: fri_binius_logn_19_oracle_skip_1.bin (deflated 14%)
+  adding: fri_binius_logn_19_oracle_skip_2.bin (deflated 12%)
+  adding: fri_binius_logn_19_oracle_skip_3.bin (deflated 11%)
+  adding: fri_binius_logn_19_oracle_skip_4.bin (deflated 10%)
+  adding: fri_binius_logn_20_oracle_skip_1.bin (deflated 14%)
+  adding: fri_binius_logn_20_oracle_skip_2.bin (deflated 11%)
+  adding: fri_binius_logn_20_oracle_skip_3.bin (deflated 10%)
+  adding: fri_binius_logn_20_oracle_skip_4.bin (deflated 10%)
+  adding: fri_binius_logn_21_oracle_skip_1.bin (deflated 13%)
+  adding: fri_binius_logn_21_oracle_skip_2.bin (deflated 11%)
+  adding: fri_binius_logn_21_oracle_skip_3.bin (deflated 9%)
+  adding: fri_binius_logn_21_oracle_skip_4.bin (deflated 9%)
+  adding: fri_binius_logn_22_oracle_skip_1.bin (deflated 12%)
+  adding: fri_binius_logn_22_oracle_skip_2.bin (deflated 10%)
+  adding: fri_binius_logn_22_oracle_skip_3.bin (deflated 9%)
+  adding: fri_binius_logn_22_oracle_skip_4.bin (deflated 8%)
+  adding: fri_binius_logn_23_oracle_skip_1.bin (deflated 11%)
+  adding: fri_binius_logn_23_oracle_skip_2.bin (deflated 10%)
+  adding: fri_binius_logn_23_oracle_skip_3.bin (deflated 9%)
+  adding: fri_binius_logn_23_oracle_skip_4.bin (deflated 7%)
+  adding: fri_binius_logn_24_oracle_skip_1.bin (deflated 11%)
+  adding: fri_binius_logn_24_oracle_skip_2.bin (deflated 9%)
+  adding: fri_binius_logn_24_oracle_skip_3.bin (deflated 8%)
+  adding: fri_binius_logn_24_oracle_skip_4.bin (deflated 8%)
+  adding: fri_binius_logn_25_oracle_skip_1.bin (deflated 11%)
+  adding: fri_binius_logn_25_oracle_skip_2.bin (deflated 9%)
+  adding: fri_binius_logn_25_oracle_skip_3.bin (deflated 8%)
+  adding: fri_binius_logn_25_oracle_skip_4.bin (deflated 7%)
+  adding: fri_binius_logn_26_oracle_skip_1.bin (deflated 10%)
+  adding: fri_binius_logn_26_oracle_skip_2.bin (deflated 8%)
+  adding: fri_binius_logn_26_oracle_skip_3.bin (deflated 8%)
+  adding: fri_binius_logn_26_oracle_skip_4.bin (deflated 7%)
+  adding: fri_binius_logn_27_oracle_skip_1.bin (deflated 10%)
+  adding: fri_binius_logn_27_oracle_skip_2.bin (deflated 8%)
+  adding: fri_binius_logn_27_oracle_skip_3.bin (deflated 7%)
+  adding: fri_binius_logn_27_oracle_skip_4.bin (deflated 7%)
+  adding: fri_binius_logn_28_oracle_skip_1.bin (deflated 10%)
+  adding: fri_binius_logn_28_oracle_skip_2.bin (deflated 8%)
+  adding: fri_binius_logn_28_oracle_skip_3.bin (deflated 7%)
+  adding: fri_binius_logn_28_oracle_skip_4.bin (deflated 7%)
+  adding: fri_binius_logn_8_oracle_skip_1.bin (deflated 79%)
+  adding: fri_binius_logn_8_oracle_skip_2.bin (deflated 80%)
+  adding: fri_binius_logn_8_oracle_skip_3.bin (deflated 84%)
+  adding: fri_binius_logn_8_oracle_skip_4.bin (deflated 89%)
+  adding: fri_binius_logn_9_oracle_skip_1.bin (deflated 70%)
+  adding: fri_binius_logn_9_oracle_skip_2.bin (deflated 74%)
+  adding: fri_binius_logn_9_oracle_skip_3.bin (deflated 77%)
+  adding: fri_binius_logn_9_oracle_skip_4.bin (deflated 84%)
+
+-rw-r--r--@ 1 hol  staff   164K Jan  1 16:47 basefold_logn_10_oracle_skip_1.bin
+-rw-r--r--@ 1 hol  staff   137K Jan  1 17:33 basefold_logn_10_oracle_skip_2.bin
+-rw-r--r--@ 1 hol  staff   154K Jan  1 18:08 basefold_logn_10_oracle_skip_3.bin
+-rw-r--r--@ 1 hol  staff   186K Jan  1 18:43 basefold_logn_10_oracle_skip_4.bin
+-rw-r--r--@ 1 hol  staff   210K Jan  1 16:47 basefold_logn_11_oracle_skip_1.bin
+-rw-r--r--@ 1 hol  staff   179K Jan  1 17:33 basefold_logn_11_oracle_skip_2.bin
+-rw-r--r--@ 1 hol  staff   200K Jan  1 18:08 basefold_logn_11_oracle_skip_3.bin
+-rw-r--r--@ 1 hol  staff   246K Jan  1 18:43 basefold_logn_11_oracle_skip_4.bin
+-rw-r--r--@ 1 hol  staff   265K Jan  1 16:47 basefold_logn_12_oracle_skip_1.bin
+-rw-r--r--@ 1 hol  staff   220K Jan  1 17:33 basefold_logn_12_oracle_skip_2.bin
+-rw-r--r--@ 1 hol  staff   256K Jan  1 18:08 basefold_logn_12_oracle_skip_3.bin
+-rw-r--r--@ 1 hol  staff   329K Jan  1 18:43 basefold_logn_12_oracle_skip_4.bin
+-rw-r--r--@ 1 hol  staff   325K Jan  1 16:47 basefold_logn_13_oracle_skip_1.bin
+-rw-r--r--@ 1 hol  staff   271K Jan  1 17:33 basefold_logn_13_oracle_skip_2.bin
+-rw-r--r--@ 1 hol  staff   315K Jan  1 18:08 basefold_logn_13_oracle_skip_3.bin
+-rw-r--r--@ 1 hol  staff   429K Jan  1 18:43 basefold_logn_13_oracle_skip_4.bin
+-rw-r--r--@ 1 hol  staff   388K Jan  1 16:47 basefold_logn_14_oracle_skip_1.bin
+-rw-r--r--@ 1 hol  staff   343K Jan  1 17:33 basefold_logn_14_oracle_skip_2.bin
+-rw-r--r--@ 1 hol  staff   391K Jan  1 18:08 basefold_logn_14_oracle_skip_3.bin
+-rw-r--r--@ 1 hol  staff   531K Jan  1 18:43 basefold_logn_14_oracle_skip_4.bin
+-rw-r--r--@ 1 hol  staff   453K Jan  1 16:47 basefold_logn_15_oracle_skip_1.bin
+-rw-r--r--@ 1 hol  staff   415K Jan  1 17:33 basefold_logn_15_oracle_skip_2.bin
+-rw-r--r--@ 1 hol  staff   489K Jan  1 18:08 basefold_logn_15_oracle_skip_3.bin
+-rw-r--r--@ 1 hol  staff   652K Jan  1 18:43 basefold_logn_15_oracle_skip_4.bin
+-rw-r--r--@ 1 hol  staff   544K Jan  1 16:47 basefold_logn_16_oracle_skip_1.bin
+-rw-r--r--@ 1 hol  staff   480K Jan  1 17:33 basefold_logn_16_oracle_skip_2.bin
+-rw-r--r--@ 1 hol  staff   575K Jan  1 18:08 basefold_logn_16_oracle_skip_3.bin
+-rw-r--r--@ 1 hol  staff   765K Jan  1 18:43 basefold_logn_16_oracle_skip_4.bin
+-rw-r--r--@ 1 hol  staff   634K Jan  1 16:47 basefold_logn_17_oracle_skip_1.bin
+-rw-r--r--@ 1 hol  staff   575K Jan  1 17:33 basefold_logn_17_oracle_skip_2.bin
+-rw-r--r--@ 1 hol  staff   679K Jan  1 18:08 basefold_logn_17_oracle_skip_3.bin
+-rw-r--r--@ 1 hol  staff   942K Jan  1 18:43 basefold_logn_17_oracle_skip_4.bin
+-rw-r--r--@ 1 hol  staff   721K Jan  1 16:47 basefold_logn_18_oracle_skip_1.bin
+-rw-r--r--@ 1 hol  staff   653K Jan  1 17:33 basefold_logn_18_oracle_skip_2.bin
+-rw-r--r--@ 1 hol  staff   793K Jan  1 18:08 basefold_logn_18_oracle_skip_3.bin
+-rw-r--r--@ 1 hol  staff   1.1M Jan  1 18:43 basefold_logn_18_oracle_skip_4.bin
+-rw-r--r--@ 1 hol  staff   819K Jan  1 16:47 basefold_logn_19_oracle_skip_1.bin
+-rw-r--r--@ 1 hol  staff   750K Jan  1 17:33 basefold_logn_19_oracle_skip_2.bin
+-rw-r--r--@ 1 hol  staff   918K Jan  1 18:08 basefold_logn_19_oracle_skip_3.bin
+-rw-r--r--@ 1 hol  staff   1.2M Jan  1 18:44 basefold_logn_19_oracle_skip_4.bin
+-rw-r--r--@ 1 hol  staff   928K Jan  1 16:48 basefold_logn_20_oracle_skip_1.bin
+-rw-r--r--@ 1 hol  staff   855K Jan  1 17:33 basefold_logn_20_oracle_skip_2.bin
+-rw-r--r--@ 1 hol  staff   1.0M Jan  1 18:08 basefold_logn_20_oracle_skip_3.bin
+-rw-r--r--@ 1 hol  staff   1.4M Jan  1 18:44 basefold_logn_20_oracle_skip_4.bin
+-rw-r--r--@ 1 hol  staff   1.0M Jan  1 16:48 basefold_logn_21_oracle_skip_1.bin
+-rw-r--r--@ 1 hol  staff   963K Jan  1 17:33 basefold_logn_21_oracle_skip_2.bin
+-rw-r--r--@ 1 hol  staff   1.2M Jan  1 18:08 basefold_logn_21_oracle_skip_3.bin
+-rw-r--r--@ 1 hol  staff   1.6M Jan  1 18:44 basefold_logn_21_oracle_skip_4.bin
+-rw-r--r--@ 1 hol  staff   1.1M Jan  1 16:48 basefold_logn_22_oracle_skip_1.bin
+-rw-r--r--@ 1 hol  staff   1.1M Jan  1 17:34 basefold_logn_22_oracle_skip_2.bin
+-rw-r--r--@ 1 hol  staff   1.3M Jan  1 18:09 basefold_logn_22_oracle_skip_3.bin
+-rw-r--r--@ 1 hol  staff   1.8M Jan  1 18:44 basefold_logn_22_oracle_skip_4.bin
+-rw-r--r--@ 1 hol  staff   1.3M Jan  1 16:49 basefold_logn_23_oracle_skip_1.bin
+-rw-r--r--@ 1 hol  staff   1.2M Jan  1 17:35 basefold_logn_23_oracle_skip_2.bin
+-rw-r--r--@ 1 hol  staff   1.5M Jan  1 18:10 basefold_logn_23_oracle_skip_3.bin
+-rw-r--r--@ 1 hol  staff   2.1M Jan  1 18:45 basefold_logn_23_oracle_skip_4.bin
+-rw-r--r--@ 1 hol  staff   1.4M Jan  1 16:52 basefold_logn_24_oracle_skip_1.bin
+-rw-r--r--@ 1 hol  staff   1.3M Jan  1 17:37 basefold_logn_24_oracle_skip_2.bin
+-rw-r--r--@ 1 hol  staff   1.6M Jan  1 18:12 basefold_logn_24_oracle_skip_3.bin
+-rw-r--r--@ 1 hol  staff   2.3M Jan  1 18:47 basefold_logn_24_oracle_skip_4.bin
+-rw-r--r--@ 1 hol  staff   1.5M Jan  1 16:56 basefold_logn_25_oracle_skip_1.bin
+-rw-r--r--@ 1 hol  staff   1.4M Jan  1 17:41 basefold_logn_25_oracle_skip_2.bin
+-rw-r--r--@ 1 hol  staff   1.8M Jan  1 18:16 basefold_logn_25_oracle_skip_3.bin
+-rw-r--r--@ 1 hol  staff   2.5M Jan  1 18:51 basefold_logn_25_oracle_skip_4.bin
+-rw-r--r--@ 1 hol  staff   1.7M Jan  1 17:06 basefold_logn_26_oracle_skip_1.bin
+-rw-r--r--@ 1 hol  staff   1.6M Jan  1 17:49 basefold_logn_26_oracle_skip_2.bin
+-rw-r--r--@ 1 hol  staff   2.0M Jan  1 18:24 basefold_logn_26_oracle_skip_3.bin
+-rw-r--r--@ 1 hol  staff   2.8M Jan  1 18:59 basefold_logn_26_oracle_skip_4.bin
+-rw-r--r--@ 1 hol  staff   1.8M Jan  1 17:26 basefold_logn_27_oracle_skip_1.bin
+-rw-r--r--@ 1 hol  staff   1.7M Jan  1 18:08 basefold_logn_27_oracle_skip_2.bin
+-rw-r--r--@ 1 hol  staff   2.2M Jan  1 18:41 basefold_logn_27_oracle_skip_3.bin
+-rw-r--r--@ 1 hol  staff   3.1M Jan  1 19:16 basefold_logn_27_oracle_skip_4.bin
+-rw-r--r--@ 1 hol  staff    98K Jan  1 16:47 basefold_logn_8_oracle_skip_1.bin
+-rw-r--r--@ 1 hol  staff    78K Jan  1 17:33 basefold_logn_8_oracle_skip_2.bin
+-rw-r--r--@ 1 hol  staff    81K Jan  1 18:08 basefold_logn_8_oracle_skip_3.bin
+-rw-r--r--@ 1 hol  staff    99K Jan  1 18:43 basefold_logn_8_oracle_skip_4.bin
+-rw-r--r--@ 1 hol  staff   126K Jan  1 16:47 basefold_logn_9_oracle_skip_1.bin
+-rw-r--r--@ 1 hol  staff   104K Jan  1 17:33 basefold_logn_9_oracle_skip_2.bin
+-rw-r--r--@ 1 hol  staff   111K Jan  1 18:08 basefold_logn_9_oracle_skip_3.bin
+-rw-r--r--@ 1 hol  staff   138K Jan  1 18:43 basefold_logn_9_oracle_skip_4.bin
+-rw-r--r--@ 1 hol  staff    54K Jan  1 16:17 fri_binius_logn_10_oracle_skip_1.bin
+-rw-r--r--@ 1 hol  staff    41K Jan  1 16:25 fri_binius_logn_10_oracle_skip_2.bin
+-rw-r--r--@ 1 hol  staff    44K Jan  1 16:33 fri_binius_logn_10_oracle_skip_3.bin
+-rw-r--r--@ 1 hol  staff    51K Jan  1 16:40 fri_binius_logn_10_oracle_skip_4.bin
+-rw-r--r--@ 1 hol  staff    73K Jan  1 16:17 fri_binius_logn_11_oracle_skip_1.bin
+-rw-r--r--@ 1 hol  staff    58K Jan  1 16:25 fri_binius_logn_11_oracle_skip_2.bin
+-rw-r--r--@ 1 hol  staff    60K Jan  1 16:33 fri_binius_logn_11_oracle_skip_3.bin
+-rw-r--r--@ 1 hol  staff    68K Jan  1 16:40 fri_binius_logn_11_oracle_skip_4.bin
+-rw-r--r--@ 1 hol  staff   100K Jan  1 16:17 fri_binius_logn_12_oracle_skip_1.bin
+-rw-r--r--@ 1 hol  staff    76K Jan  1 16:25 fri_binius_logn_12_oracle_skip_2.bin
+-rw-r--r--@ 1 hol  staff    81K Jan  1 16:33 fri_binius_logn_12_oracle_skip_3.bin
+-rw-r--r--@ 1 hol  staff   100K Jan  1 16:40 fri_binius_logn_12_oracle_skip_4.bin
+-rw-r--r--@ 1 hol  staff   131K Jan  1 16:17 fri_binius_logn_13_oracle_skip_1.bin
+-rw-r--r--@ 1 hol  staff   106K Jan  1 16:25 fri_binius_logn_13_oracle_skip_2.bin
+-rw-r--r--@ 1 hol  staff   112K Jan  1 16:33 fri_binius_logn_13_oracle_skip_3.bin
+-rw-r--r--@ 1 hol  staff   133K Jan  1 16:40 fri_binius_logn_13_oracle_skip_4.bin
+-rw-r--r--@ 1 hol  staff   166K Jan  1 16:17 fri_binius_logn_14_oracle_skip_1.bin
+-rw-r--r--@ 1 hol  staff   138K Jan  1 16:25 fri_binius_logn_14_oracle_skip_2.bin
+-rw-r--r--@ 1 hol  staff   155K Jan  1 16:33 fri_binius_logn_14_oracle_skip_3.bin
+-rw-r--r--@ 1 hol  staff   182K Jan  1 16:40 fri_binius_logn_14_oracle_skip_4.bin
+-rw-r--r--@ 1 hol  staff   215K Jan  1 16:17 fri_binius_logn_15_oracle_skip_1.bin
+-rw-r--r--@ 1 hol  staff   180K Jan  1 16:25 fri_binius_logn_15_oracle_skip_2.bin
+-rw-r--r--@ 1 hol  staff   204K Jan  1 16:33 fri_binius_logn_15_oracle_skip_3.bin
+-rw-r--r--@ 1 hol  staff   247K Jan  1 16:40 fri_binius_logn_15_oracle_skip_4.bin
+-rw-r--r--@ 1 hol  staff   264K Jan  1 16:17 fri_binius_logn_16_oracle_skip_1.bin
+-rw-r--r--@ 1 hol  staff   229K Jan  1 16:25 fri_binius_logn_16_oracle_skip_2.bin
+-rw-r--r--@ 1 hol  staff   263K Jan  1 16:33 fri_binius_logn_16_oracle_skip_3.bin
+-rw-r--r--@ 1 hol  staff   329K Jan  1 16:40 fri_binius_logn_16_oracle_skip_4.bin
+-rw-r--r--@ 1 hol  staff   324K Jan  1 16:17 fri_binius_logn_17_oracle_skip_1.bin
+-rw-r--r--@ 1 hol  staff   283K Jan  1 16:25 fri_binius_logn_17_oracle_skip_2.bin
+-rw-r--r--@ 1 hol  staff   325K Jan  1 16:33 fri_binius_logn_17_oracle_skip_3.bin
+-rw-r--r--@ 1 hol  staff   415K Jan  1 16:40 fri_binius_logn_17_oracle_skip_4.bin
+-rw-r--r--@ 1 hol  staff   392K Jan  1 16:17 fri_binius_logn_18_oracle_skip_1.bin
+-rw-r--r--@ 1 hol  staff   336K Jan  1 16:25 fri_binius_logn_18_oracle_skip_2.bin
+-rw-r--r--@ 1 hol  staff   401K Jan  1 16:33 fri_binius_logn_18_oracle_skip_3.bin
+-rw-r--r--@ 1 hol  staff   525K Jan  1 16:40 fri_binius_logn_18_oracle_skip_4.bin
+-rw-r--r--@ 1 hol  staff   464K Jan  1 16:17 fri_binius_logn_19_oracle_skip_1.bin
+-rw-r--r--@ 1 hol  staff   409K Jan  1 16:25 fri_binius_logn_19_oracle_skip_2.bin
+-rw-r--r--@ 1 hol  staff   487K Jan  1 16:33 fri_binius_logn_19_oracle_skip_3.bin
+-rw-r--r--@ 1 hol  staff   631K Jan  1 16:40 fri_binius_logn_19_oracle_skip_4.bin
+-rw-r--r--@ 1 hol  staff   537K Jan  1 16:17 fri_binius_logn_20_oracle_skip_1.bin
+-rw-r--r--@ 1 hol  staff   483K Jan  1 16:25 fri_binius_logn_20_oracle_skip_2.bin
+-rw-r--r--@ 1 hol  staff   572K Jan  1 16:33 fri_binius_logn_20_oracle_skip_3.bin
+-rw-r--r--@ 1 hol  staff   785K Jan  1 16:40 fri_binius_logn_20_oracle_skip_4.bin
+-rw-r--r--@ 1 hol  staff   626K Jan  1 16:17 fri_binius_logn_21_oracle_skip_1.bin
+-rw-r--r--@ 1 hol  staff   563K Jan  1 16:25 fri_binius_logn_21_oracle_skip_2.bin
+-rw-r--r--@ 1 hol  staff   683K Jan  1 16:33 fri_binius_logn_21_oracle_skip_3.bin
+-rw-r--r--@ 1 hol  staff   915K Jan  1 16:40 fri_binius_logn_21_oracle_skip_4.bin
+-rw-r--r--@ 1 hol  staff   722K Jan  1 16:17 fri_binius_logn_22_oracle_skip_1.bin
+-rw-r--r--@ 1 hol  staff   655K Jan  1 16:25 fri_binius_logn_22_oracle_skip_2.bin
+-rw-r--r--@ 1 hol  staff   791K Jan  1 16:33 fri_binius_logn_22_oracle_skip_3.bin
+-rw-r--r--@ 1 hol  staff   1.1M Jan  1 16:40 fri_binius_logn_22_oracle_skip_4.bin
+-rw-r--r--@ 1 hol  staff   820K Jan  1 16:18 fri_binius_logn_23_oracle_skip_1.bin
+-rw-r--r--@ 1 hol  staff   747K Jan  1 16:26 fri_binius_logn_23_oracle_skip_2.bin
+-rw-r--r--@ 1 hol  staff   912K Jan  1 16:33 fri_binius_logn_23_oracle_skip_3.bin
+-rw-r--r--@ 1 hol  staff   1.2M Jan  1 16:40 fri_binius_logn_23_oracle_skip_4.bin
+-rw-r--r--@ 1 hol  staff   938K Jan  1 16:18 fri_binius_logn_24_oracle_skip_1.bin
+-rw-r--r--@ 1 hol  staff   859K Jan  1 16:26 fri_binius_logn_24_oracle_skip_2.bin
+-rw-r--r--@ 1 hol  staff   1.0M Jan  1 16:33 fri_binius_logn_24_oracle_skip_3.bin
+-rw-r--r--@ 1 hol  staff   1.4M Jan  1 16:41 fri_binius_logn_24_oracle_skip_4.bin
+-rw-r--r--@ 1 hol  staff   1.0M Jan  1 16:18 fri_binius_logn_25_oracle_skip_1.bin
+-rw-r--r--@ 1 hol  staff   965K Jan  1 16:26 fri_binius_logn_25_oracle_skip_2.bin
+-rw-r--r--@ 1 hol  staff   1.1M Jan  1 16:34 fri_binius_logn_25_oracle_skip_3.bin
+-rw-r--r--@ 1 hol  staff   1.6M Jan  1 16:41 fri_binius_logn_25_oracle_skip_4.bin
+-rw-r--r--@ 1 hol  staff   1.1M Jan  1 16:19 fri_binius_logn_26_oracle_skip_1.bin
+-rw-r--r--@ 1 hol  staff   1.1M Jan  1 16:27 fri_binius_logn_26_oracle_skip_2.bin
+-rw-r--r--@ 1 hol  staff   1.3M Jan  1 16:34 fri_binius_logn_26_oracle_skip_3.bin
+-rw-r--r--@ 1 hol  staff   1.8M Jan  1 16:42 fri_binius_logn_26_oracle_skip_4.bin
+-rw-r--r--@ 1 hol  staff   1.3M Jan  1 16:21 fri_binius_logn_27_oracle_skip_1.bin
+-rw-r--r--@ 1 hol  staff   1.2M Jan  1 16:29 fri_binius_logn_27_oracle_skip_2.bin
+-rw-r--r--@ 1 hol  staff   1.4M Jan  1 16:36 fri_binius_logn_27_oracle_skip_3.bin
+-rw-r--r--@ 1 hol  staff   2.1M Jan  1 16:44 fri_binius_logn_27_oracle_skip_4.bin
+-rw-r--r--@ 1 hol  staff   1.4M Jan  1 16:25 fri_binius_logn_28_oracle_skip_1.bin
+-rw-r--r--@ 1 hol  staff   1.3M Jan  1 16:33 fri_binius_logn_28_oracle_skip_2.bin
+-rw-r--r--@ 1 hol  staff   1.6M Jan  1 16:40 fri_binius_logn_28_oracle_skip_3.bin
+-rw-r--r--@ 1 hol  staff   2.3M Jan  1 16:47 fri_binius_logn_28_oracle_skip_4.bin
+-rw-r--r--@ 1 hol  staff    29K Jan  1 16:17 fri_binius_logn_8_oracle_skip_1.bin
+-rw-r--r--@ 1 hol  staff    23K Jan  1 16:25 fri_binius_logn_8_oracle_skip_2.bin
+-rw-r--r--@ 1 hol  staff    26K Jan  1 16:33 fri_binius_logn_8_oracle_skip_3.bin
+-rw-r--r--@ 1 hol  staff    34K Jan  1 16:40 fri_binius_logn_8_oracle_skip_4.bin
+-rw-r--r--@ 1 hol  staff    40K Jan  1 16:17 fri_binius_logn_9_oracle_skip_1.bin
+-rw-r--r--@ 1 hol  staff    32K Jan  1 16:25 fri_binius_logn_9_oracle_skip_2.bin
+-rw-r--r--@ 1 hol  staff    32K Jan  1 16:33 fri_binius_logn_9_oracle_skip_3.bin
+-rw-r--r--@ 1 hol  staff    42K Jan  1 16:40 fri_binius_logn_9_oracle_skip_4.bin
+
+-rw-r--r--@ 1 hol  staff   119K Jan  1 19:18 basefold_logn_10_oracle_skip_1.zip
+-rw-r--r--@ 1 hol  staff   103K Jan  1 19:18 basefold_logn_10_oracle_skip_2.zip
+-rw-r--r--@ 1 hol  staff   115K Jan  1 19:18 basefold_logn_10_oracle_skip_3.zip
+-rw-r--r--@ 1 hol  staff   139K Jan  1 19:18 basefold_logn_10_oracle_skip_4.zip
+-rw-r--r--@ 1 hol  staff   162K Jan  1 19:18 basefold_logn_11_oracle_skip_1.zip
+-rw-r--r--@ 1 hol  staff   142K Jan  1 19:18 basefold_logn_11_oracle_skip_2.zip
+-rw-r--r--@ 1 hol  staff   162K Jan  1 19:18 basefold_logn_11_oracle_skip_3.zip
+-rw-r--r--@ 1 hol  staff   198K Jan  1 19:18 basefold_logn_11_oracle_skip_4.zip
+-rw-r--r--@ 1 hol  staff   213K Jan  1 19:18 basefold_logn_12_oracle_skip_1.zip
+-rw-r--r--@ 1 hol  staff   182K Jan  1 19:18 basefold_logn_12_oracle_skip_2.zip
+-rw-r--r--@ 1 hol  staff   212K Jan  1 19:18 basefold_logn_12_oracle_skip_3.zip
+-rw-r--r--@ 1 hol  staff   271K Jan  1 19:18 basefold_logn_12_oracle_skip_4.zip
+-rw-r--r--@ 1 hol  staff   269K Jan  1 19:18 basefold_logn_13_oracle_skip_1.zip
+-rw-r--r--@ 1 hol  staff   228K Jan  1 19:18 basefold_logn_13_oracle_skip_2.zip
+-rw-r--r--@ 1 hol  staff   268K Jan  1 19:18 basefold_logn_13_oracle_skip_3.zip
+-rw-r--r--@ 1 hol  staff   370K Jan  1 19:18 basefold_logn_13_oracle_skip_4.zip
+-rw-r--r--@ 1 hol  staff   326K Jan  1 19:18 basefold_logn_14_oracle_skip_1.zip
+-rw-r--r--@ 1 hol  staff   295K Jan  1 19:18 basefold_logn_14_oracle_skip_2.zip
+-rw-r--r--@ 1 hol  staff   344K Jan  1 19:18 basefold_logn_14_oracle_skip_3.zip
+-rw-r--r--@ 1 hol  staff   475K Jan  1 19:18 basefold_logn_14_oracle_skip_4.zip
+-rw-r--r--@ 1 hol  staff   387K Jan  1 19:18 basefold_logn_15_oracle_skip_1.zip
+-rw-r--r--@ 1 hol  staff   364K Jan  1 19:18 basefold_logn_15_oracle_skip_2.zip
+-rw-r--r--@ 1 hol  staff   435K Jan  1 19:18 basefold_logn_15_oracle_skip_3.zip
+-rw-r--r--@ 1 hol  staff   591K Jan  1 19:18 basefold_logn_15_oracle_skip_4.zip
+-rw-r--r--@ 1 hol  staff   471K Jan  1 19:18 basefold_logn_16_oracle_skip_1.zip
+-rw-r--r--@ 1 hol  staff   426K Jan  1 19:18 basefold_logn_16_oracle_skip_2.zip
+-rw-r--r--@ 1 hol  staff   517K Jan  1 19:18 basefold_logn_16_oracle_skip_3.zip
+-rw-r--r--@ 1 hol  staff   688K Jan  1 19:18 basefold_logn_16_oracle_skip_4.zip
+-rw-r--r--@ 1 hol  staff   554K Jan  1 19:18 basefold_logn_17_oracle_skip_1.zip
+-rw-r--r--@ 1 hol  staff   514K Jan  1 19:18 basefold_logn_17_oracle_skip_2.zip
+-rw-r--r--@ 1 hol  staff   618K Jan  1 19:18 basefold_logn_17_oracle_skip_3.zip
+-rw-r--r--@ 1 hol  staff   861K Jan  1 19:18 basefold_logn_17_oracle_skip_4.zip
+-rw-r--r--@ 1 hol  staff   635K Jan  1 19:18 basefold_logn_18_oracle_skip_1.zip
+-rw-r--r--@ 1 hol  staff   589K Jan  1 19:18 basefold_logn_18_oracle_skip_2.zip
+-rw-r--r--@ 1 hol  staff   721K Jan  1 19:18 basefold_logn_18_oracle_skip_3.zip
+-rw-r--r--@ 1 hol  staff   1.0M Jan  1 19:18 basefold_logn_18_oracle_skip_4.zip
+-rw-r--r--@ 1 hol  staff   725K Jan  1 19:18 basefold_logn_19_oracle_skip_1.zip
+-rw-r--r--@ 1 hol  staff   678K Jan  1 19:18 basefold_logn_19_oracle_skip_2.zip
+-rw-r--r--@ 1 hol  staff   842K Jan  1 19:18 basefold_logn_19_oracle_skip_3.zip
+-rw-r--r--@ 1 hol  staff   1.1M Jan  1 19:18 basefold_logn_19_oracle_skip_4.zip
+-rw-r--r--@ 1 hol  staff   828K Jan  1 19:18 basefold_logn_20_oracle_skip_1.zip
+-rw-r--r--@ 1 hol  staff   777K Jan  1 19:18 basefold_logn_20_oracle_skip_2.zip
+-rw-r--r--@ 1 hol  staff   972K Jan  1 19:18 basefold_logn_20_oracle_skip_3.zip
+-rw-r--r--@ 1 hol  staff   1.3M Jan  1 19:18 basefold_logn_20_oracle_skip_4.zip
+-rw-r--r--@ 1 hol  staff   936K Jan  1 19:18 basefold_logn_21_oracle_skip_1.zip
+-rw-r--r--@ 1 hol  staff   877K Jan  1 19:18 basefold_logn_21_oracle_skip_2.zip
+-rw-r--r--@ 1 hol  staff   1.1M Jan  1 19:18 basefold_logn_21_oracle_skip_3.zip
+-rw-r--r--@ 1 hol  staff   1.5M Jan  1 19:18 basefold_logn_21_oracle_skip_4.zip
+-rw-r--r--@ 1 hol  staff   1.0M Jan  1 19:18 basefold_logn_22_oracle_skip_1.zip
+-rw-r--r--@ 1 hol  staff   986K Jan  1 19:18 basefold_logn_22_oracle_skip_2.zip
+-rw-r--r--@ 1 hol  staff   1.2M Jan  1 19:18 basefold_logn_22_oracle_skip_3.zip
+-rw-r--r--@ 1 hol  staff   1.7M Jan  1 19:18 basefold_logn_22_oracle_skip_4.zip
+-rw-r--r--@ 1 hol  staff   1.1M Jan  1 19:18 basefold_logn_23_oracle_skip_1.zip
+-rw-r--r--@ 1 hol  staff   1.1M Jan  1 19:18 basefold_logn_23_oracle_skip_2.zip
+-rw-r--r--@ 1 hol  staff   1.3M Jan  1 19:18 basefold_logn_23_oracle_skip_3.zip
+-rw-r--r--@ 1 hol  staff   1.9M Jan  1 19:18 basefold_logn_23_oracle_skip_4.zip
+-rw-r--r--@ 1 hol  staff   1.3M Jan  1 19:18 basefold_logn_24_oracle_skip_1.zip
+-rw-r--r--@ 1 hol  staff   1.2M Jan  1 19:18 basefold_logn_24_oracle_skip_2.zip
+-rw-r--r--@ 1 hol  staff   1.5M Jan  1 19:18 basefold_logn_24_oracle_skip_3.zip
+-rw-r--r--@ 1 hol  staff   2.2M Jan  1 19:18 basefold_logn_24_oracle_skip_4.zip
+-rw-r--r--@ 1 hol  staff   1.4M Jan  1 19:18 basefold_logn_25_oracle_skip_1.zip
+-rw-r--r--@ 1 hol  staff   1.3M Jan  1 19:18 basefold_logn_25_oracle_skip_2.zip
+-rw-r--r--@ 1 hol  staff   1.7M Jan  1 19:18 basefold_logn_25_oracle_skip_3.zip
+-rw-r--r--@ 1 hol  staff   2.4M Jan  1 19:18 basefold_logn_25_oracle_skip_4.zip
+-rw-r--r--@ 1 hol  staff   1.5M Jan  1 19:18 basefold_logn_26_oracle_skip_1.zip
+-rw-r--r--@ 1 hol  staff   1.5M Jan  1 19:18 basefold_logn_26_oracle_skip_2.zip
+-rw-r--r--@ 1 hol  staff   1.9M Jan  1 19:18 basefold_logn_26_oracle_skip_3.zip
+-rw-r--r--@ 1 hol  staff   2.6M Jan  1 19:18 basefold_logn_26_oracle_skip_4.zip
+-rw-r--r--@ 1 hol  staff   1.7M Jan  1 19:18 basefold_logn_27_oracle_skip_1.zip
+-rw-r--r--@ 1 hol  staff   1.6M Jan  1 19:18 basefold_logn_27_oracle_skip_2.zip
+-rw-r--r--@ 1 hol  staff   2.0M Jan  1 19:18 basefold_logn_27_oracle_skip_3.zip
+-rw-r--r--@ 1 hol  staff   2.9M Jan  1 19:18 basefold_logn_27_oracle_skip_4.zip
+-rw-r--r--@ 1 hol  staff    60K Jan  1 19:18 basefold_logn_8_oracle_skip_1.zip
+-rw-r--r--@ 1 hol  staff    48K Jan  1 19:18 basefold_logn_8_oracle_skip_2.zip
+-rw-r--r--@ 1 hol  staff    47K Jan  1 19:18 basefold_logn_8_oracle_skip_3.zip
+-rw-r--r--@ 1 hol  staff    48K Jan  1 19:18 basefold_logn_8_oracle_skip_4.zip
+-rw-r--r--@ 1 hol  staff    85K Jan  1 19:18 basefold_logn_9_oracle_skip_1.zip
+-rw-r--r--@ 1 hol  staff    70K Jan  1 19:18 basefold_logn_9_oracle_skip_2.zip
+-rw-r--r--@ 1 hol  staff    74K Jan  1 19:18 basefold_logn_9_oracle_skip_3.zip
+-rw-r--r--@ 1 hol  staff    87K Jan  1 19:18 basefold_logn_9_oracle_skip_4.zip
+-rw-r--r--@ 1 hol  staff    22K Jan  1 19:18 fri_binius_logn_10_oracle_skip_1.zip
+-rw-r--r--@ 1 hol  staff    15K Jan  1 19:18 fri_binius_logn_10_oracle_skip_2.zip
+-rw-r--r--@ 1 hol  staff    14K Jan  1 19:18 fri_binius_logn_10_oracle_skip_3.zip
+-rw-r--r--@ 1 hol  staff    13K Jan  1 19:18 fri_binius_logn_10_oracle_skip_4.zip
+-rw-r--r--@ 1 hol  staff    37K Jan  1 19:18 fri_binius_logn_11_oracle_skip_1.zip
+-rw-r--r--@ 1 hol  staff    28K Jan  1 19:18 fri_binius_logn_11_oracle_skip_2.zip
+-rw-r--r--@ 1 hol  staff    26K Jan  1 19:18 fri_binius_logn_11_oracle_skip_3.zip
+-rw-r--r--@ 1 hol  staff    25K Jan  1 19:18 fri_binius_logn_11_oracle_skip_4.zip
+-rw-r--r--@ 1 hol  staff    62K Jan  1 19:18 fri_binius_logn_12_oracle_skip_1.zip
+-rw-r--r--@ 1 hol  staff    46K Jan  1 19:18 fri_binius_logn_12_oracle_skip_2.zip
+-rw-r--r--@ 1 hol  staff    46K Jan  1 19:18 fri_binius_logn_12_oracle_skip_3.zip
+-rw-r--r--@ 1 hol  staff    50K Jan  1 19:18 fri_binius_logn_12_oracle_skip_4.zip
+-rw-r--r--@ 1 hol  staff    90K Jan  1 19:18 fri_binius_logn_13_oracle_skip_1.zip
+-rw-r--r--@ 1 hol  staff    72K Jan  1 19:18 fri_binius_logn_13_oracle_skip_2.zip
+-rw-r--r--@ 1 hol  staff    75K Jan  1 19:18 fri_binius_logn_13_oracle_skip_3.zip
+-rw-r--r--@ 1 hol  staff    83K Jan  1 19:18 fri_binius_logn_13_oracle_skip_4.zip
+-rw-r--r--@ 1 hol  staff   122K Jan  1 19:18 fri_binius_logn_14_oracle_skip_1.zip
+-rw-r--r--@ 1 hol  staff   104K Jan  1 19:18 fri_binius_logn_14_oracle_skip_2.zip
+-rw-r--r--@ 1 hol  staff   116K Jan  1 19:18 fri_binius_logn_14_oracle_skip_3.zip
+-rw-r--r--@ 1 hol  staff   134K Jan  1 19:18 fri_binius_logn_14_oracle_skip_4.zip
+-rw-r--r--@ 1 hol  staff   168K Jan  1 19:18 fri_binius_logn_15_oracle_skip_1.zip
+-rw-r--r--@ 1 hol  staff   143K Jan  1 19:18 fri_binius_logn_15_oracle_skip_2.zip
+-rw-r--r--@ 1 hol  staff   165K Jan  1 19:18 fri_binius_logn_15_oracle_skip_3.zip
+-rw-r--r--@ 1 hol  staff   200K Jan  1 19:18 fri_binius_logn_15_oracle_skip_4.zip
+-rw-r--r--@ 1 hol  staff   213K Jan  1 19:18 fri_binius_logn_16_oracle_skip_1.zip
+-rw-r--r--@ 1 hol  staff   190K Jan  1 19:18 fri_binius_logn_16_oracle_skip_2.zip
+-rw-r--r--@ 1 hol  staff   220K Jan  1 19:18 fri_binius_logn_16_oracle_skip_3.zip
+-rw-r--r--@ 1 hol  staff   273K Jan  1 19:18 fri_binius_logn_16_oracle_skip_4.zip
+-rw-r--r--@ 1 hol  staff   267K Jan  1 19:18 fri_binius_logn_17_oracle_skip_1.zip
+-rw-r--r--@ 1 hol  staff   239K Jan  1 19:18 fri_binius_logn_17_oracle_skip_2.zip
+-rw-r--r--@ 1 hol  staff   280K Jan  1 19:18 fri_binius_logn_17_oracle_skip_3.zip
+-rw-r--r--@ 1 hol  staff   356K Jan  1 19:18 fri_binius_logn_17_oracle_skip_4.zip
+-rw-r--r--@ 1 hol  staff   331K Jan  1 19:18 fri_binius_logn_18_oracle_skip_1.zip
+-rw-r--r--@ 1 hol  staff   290K Jan  1 19:18 fri_binius_logn_18_oracle_skip_2.zip
+-rw-r--r--@ 1 hol  staff   353K Jan  1 19:18 fri_binius_logn_18_oracle_skip_3.zip
+-rw-r--r--@ 1 hol  staff   467K Jan  1 19:18 fri_binius_logn_18_oracle_skip_4.zip
+-rw-r--r--@ 1 hol  staff   397K Jan  1 19:18 fri_binius_logn_19_oracle_skip_1.zip
+-rw-r--r--@ 1 hol  staff   358K Jan  1 19:18 fri_binius_logn_19_oracle_skip_2.zip
+-rw-r--r--@ 1 hol  staff   433K Jan  1 19:18 fri_binius_logn_19_oracle_skip_3.zip
+-rw-r--r--@ 1 hol  staff   567K Jan  1 19:18 fri_binius_logn_19_oracle_skip_4.zip
+-rw-r--r--@ 1 hol  staff   464K Jan  1 19:18 fri_binius_logn_20_oracle_skip_1.zip
+-rw-r--r--@ 1 hol  staff   429K Jan  1 19:18 fri_binius_logn_20_oracle_skip_2.zip
+-rw-r--r--@ 1 hol  staff   513K Jan  1 19:18 fri_binius_logn_20_oracle_skip_3.zip
+-rw-r--r--@ 1 hol  staff   707K Jan  1 19:18 fri_binius_logn_20_oracle_skip_4.zip
+-rw-r--r--@ 1 hol  staff   547K Jan  1 19:18 fri_binius_logn_21_oracle_skip_1.zip
+-rw-r--r--@ 1 hol  staff   504K Jan  1 19:18 fri_binius_logn_21_oracle_skip_2.zip
+-rw-r--r--@ 1 hol  staff   620K Jan  1 19:18 fri_binius_logn_21_oracle_skip_3.zip
+-rw-r--r--@ 1 hol  staff   835K Jan  1 19:18 fri_binius_logn_21_oracle_skip_4.zip
+-rw-r--r--@ 1 hol  staff   637K Jan  1 19:18 fri_binius_logn_22_oracle_skip_1.zip
+-rw-r--r--@ 1 hol  staff   590K Jan  1 19:18 fri_binius_logn_22_oracle_skip_2.zip
+-rw-r--r--@ 1 hol  staff   719K Jan  1 19:18 fri_binius_logn_22_oracle_skip_3.zip
+-rw-r--r--@ 1 hol  staff   1.0M Jan  1 19:18 fri_binius_logn_22_oracle_skip_4.zip
+-rw-r--r--@ 1 hol  staff   728K Jan  1 19:18 fri_binius_logn_23_oracle_skip_1.zip
+-rw-r--r--@ 1 hol  staff   674K Jan  1 19:18 fri_binius_logn_23_oracle_skip_2.zip
+-rw-r--r--@ 1 hol  staff   835K Jan  1 19:18 fri_binius_logn_23_oracle_skip_3.zip
+-rw-r--r--@ 1 hol  staff   1.1M Jan  1 19:18 fri_binius_logn_23_oracle_skip_4.zip
+-rw-r--r--@ 1 hol  staff   837K Jan  1 19:18 fri_binius_logn_24_oracle_skip_1.zip
+-rw-r--r--@ 1 hol  staff   781K Jan  1 19:18 fri_binius_logn_24_oracle_skip_2.zip
+-rw-r--r--@ 1 hol  staff   964K Jan  1 19:18 fri_binius_logn_24_oracle_skip_3.zip
+-rw-r--r--@ 1 hol  staff   1.3M Jan  1 19:18 fri_binius_logn_24_oracle_skip_4.zip
+-rw-r--r--@ 1 hol  staff   932K Jan  1 19:18 fri_binius_logn_25_oracle_skip_1.zip
+-rw-r--r--@ 1 hol  staff   880K Jan  1 19:18 fri_binius_logn_25_oracle_skip_2.zip
+-rw-r--r--@ 1 hol  staff   1.1M Jan  1 19:18 fri_binius_logn_25_oracle_skip_3.zip
+-rw-r--r--@ 1 hol  staff   1.5M Jan  1 19:18 fri_binius_logn_25_oracle_skip_4.zip
+-rw-r--r--@ 1 hol  staff   1.0M Jan  1 19:18 fri_binius_logn_26_oracle_skip_1.zip
+-rw-r--r--@ 1 hol  staff   995K Jan  1 19:18 fri_binius_logn_26_oracle_skip_2.zip
+-rw-r--r--@ 1 hol  staff   1.2M Jan  1 19:18 fri_binius_logn_26_oracle_skip_3.zip
+-rw-r--r--@ 1 hol  staff   1.7M Jan  1 19:18 fri_binius_logn_26_oracle_skip_4.zip
+-rw-r--r--@ 1 hol  staff   1.1M Jan  1 19:18 fri_binius_logn_27_oracle_skip_1.zip
+-rw-r--r--@ 1 hol  staff   1.1M Jan  1 19:18 fri_binius_logn_27_oracle_skip_2.zip
+-rw-r--r--@ 1 hol  staff   1.3M Jan  1 19:18 fri_binius_logn_27_oracle_skip_3.zip
+-rw-r--r--@ 1 hol  staff   1.9M Jan  1 19:18 fri_binius_logn_27_oracle_skip_4.zip
+-rw-r--r--@ 1 hol  staff   1.3M Jan  1 19:18 fri_binius_logn_28_oracle_skip_1.zip
+-rw-r--r--@ 1 hol  staff   1.2M Jan  1 19:18 fri_binius_logn_28_oracle_skip_2.zip
+-rw-r--r--@ 1 hol  staff   1.5M Jan  1 19:18 fri_binius_logn_28_oracle_skip_3.zip
+-rw-r--r--@ 1 hol  staff   2.2M Jan  1 19:18 fri_binius_logn_28_oracle_skip_4.zip
+-rw-r--r--@ 1 hol  staff   6.5K Jan  1 19:18 fri_binius_logn_8_oracle_skip_1.zip
+-rw-r--r--@ 1 hol  staff   4.7K Jan  1 19:18 fri_binius_logn_8_oracle_skip_2.zip
+-rw-r--r--@ 1 hol  staff   4.3K Jan  1 19:18 fri_binius_logn_8_oracle_skip_3.zip
+-rw-r--r--@ 1 hol  staff   4.0K Jan  1 19:18 fri_binius_logn_8_oracle_skip_4.zip
+-rw-r--r--@ 1 hol  staff    12K Jan  1 19:18 fri_binius_logn_9_oracle_skip_1.zip
+-rw-r--r--@ 1 hol  staff   8.5K Jan  1 19:18 fri_binius_logn_9_oracle_skip_2.zip
+-rw-r--r--@ 1 hol  staff   7.5K Jan  1 19:18 fri_binius_logn_9_oracle_skip_3.zip
+-rw-r--r--@ 1 hol  staff   7.2K Jan  1 19:18 fri_binius_logn_9_oracle_skip_4.zip
