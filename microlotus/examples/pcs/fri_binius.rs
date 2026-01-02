@@ -5,7 +5,7 @@ use microlotus::{
     field::{extension_field::ExtensionField, fermat::FermatPrimeField, fermat_tower::FermatTower, field::Field},    
     pcs::{fri_binius::{FRIBinius, verify_fri_binius_non_interactive}, ring_switching::{unpack_mle, lift_unpacked_mle_coeffs}, pcs::PCSProver},
     core::{transcript::ProverTranscript, utils::{inner_product, tensor_expand}},
-    iopp::{random_foldable_code::RandomFoldableCode, merkle_tree::MerkleTreeKeccak, fri::DEFAULT_ORACLE_SKIP},
+    iopp::{random_foldable_code::RandomFoldableCode, merkle_tree::MerkleTreeKeccak},
 };
 
 #[derive(Parser, Debug)]
@@ -19,6 +19,8 @@ struct Args {
     num_fri_queries: usize,
     #[arg(short, long, default_value = "fri_binius_proof.bin")]
     proof_file: String,
+    #[arg(short, long, default_value_t = 1)]
+    oracle_skip_arity: usize,
 }
 
 type F = FermatPrimeField;
@@ -61,7 +63,7 @@ fn main() {
 	let _guard = tracing_profile::init_tracing().unwrap();
 
     let mut pcs = FRIBinius::<F, K, MT>::new( // TODO: should this be outside of the commit span?
-        args.log_n, args.inv_log_rate, args.num_fri_queries, DEFAULT_ORACLE_SKIP);
+        args.log_n, args.inv_log_rate, args.num_fri_queries, args.oracle_skip_arity);
 
     pcs.set_eval_claim(eval_claim);
     pcs.set_eval_point(eval_point);
@@ -81,6 +83,8 @@ fn main() {
 
     let mut verifier_transcript = transcript.to_verifier();
 
+    let proof_bytes = verifier_transcript.n_bytes();
+
     // write proof to a file
     verifier_transcript.save_proof(&args.proof_file).unwrap();
 
@@ -94,7 +98,7 @@ fn main() {
         packed_mle_commit,
         &mut verifier_transcript, 
         &encoding_scheme, 
-        DEFAULT_ORACLE_SKIP,
+        args.oracle_skip_arity,
         args.num_fri_queries,
     ).unwrap();
 
@@ -102,7 +106,7 @@ fn main() {
 
     // print output as a jsonl
     println!(
-        r#"{{"bench":"fri_binius","log_n":{},"inv_log_rate":{},"num_fri_queries":{},"commit":"{:?}","prove":"{:?}","verify":"{:?}"}}"#, 
-        args.log_n, args.inv_log_rate, args.num_fri_queries, commit_time, prove_time, verify_time,
+        r#"{{"bench":"fri_binius","log_n":{},"inv_log_rate":{},"num_fri_queries":{},"oracle_skip_arity":{},"proof_bytes":{},"commit":"{:?}","prove":"{:?}","verify":"{:?}"}}"#, 
+        args.log_n, args.inv_log_rate, args.num_fri_queries, args.oracle_skip_arity, proof_bytes, commit_time, prove_time, verify_time,
     );
 }

@@ -5,7 +5,7 @@ use microlotus::{
     field::{fermat::FermatPrimeField, fermat_tower::FermatTower, field::Field}, 
     pcs::{basefold::{Basefold, verify_basefold_non_interactive_proof, check_fri_sumcheck_consistency}, pcs::PCSProver},
     core::{transcript::ProverTranscript, utils::{inner_product, tensor_expand, eq_r_eval}, test_utils::random_mle},
-    iopp::{random_foldable_code::RandomFoldableCode, merkle_tree::MerkleTreeKeccak, fri::DEFAULT_ORACLE_SKIP},
+    iopp::{random_foldable_code::RandomFoldableCode, merkle_tree::MerkleTreeKeccak},
 };
 
 #[derive(Parser, Debug)]
@@ -19,6 +19,8 @@ struct Args {
     num_fri_queries: usize,
     #[arg(short, long, default_value = "basefold_proof.bin")]
     proof_file: String,
+    #[arg(short, long, default_value_t = 1)]
+    oracle_skip_arity: usize,
 }
 
 // large and small field types
@@ -54,7 +56,7 @@ fn main() {
     let mut transcript: ProverTranscript<L> = ProverTranscript::new();
 
     let mut basefold_prover = Basefold::<L, MerkleTreeKeccak>::new(
-        args.log_n, args.inv_log_rate, args.num_fri_queries, DEFAULT_ORACLE_SKIP);
+        args.log_n, args.inv_log_rate, args.num_fri_queries, args.oracle_skip_arity);
 
     // commit
     let commit_start = Instant::now();
@@ -73,6 +75,8 @@ fn main() {
     // Save the proof to a file
     verifier_transcript.save_proof(&args.proof_file).unwrap();
 
+    let proof_bytes = verifier_transcript.n_bytes();
+
     // verify basefold
     let verify_start = Instant::now();
 
@@ -82,7 +86,7 @@ fn main() {
             eval_claim, 
             args.log_n, 
             args.num_fri_queries,
-            DEFAULT_ORACLE_SKIP,
+            args.oracle_skip_arity,
             &encoding_scheme, 
             &mut verifier_transcript,
             commitment,
@@ -100,7 +104,7 @@ fn main() {
 
    // print output as a jsonl
     println!(
-        r#"{{"bench":"basefold","log_n":{},"inv_log_rate":{},"num_fri_queries":{},"commit":"{:?}","prove":"{:?}","verify":"{:?}"}}"#, 
-        args.log_n, args.inv_log_rate, args.num_fri_queries, commit_time, prove_time, verify_time,
+        r#"{{"bench":"basefold","log_n":{},"inv_log_rate":{},"num_fri_queries":{},"oracle_skip_arity":{},"proof_bytes":{},"commit":"{:?}","prove":"{:?}","verify":"{:?}"}}"#, 
+        args.log_n, args.inv_log_rate, args.num_fri_queries, args.oracle_skip_arity, proof_bytes, commit_time, prove_time, verify_time,
     );
 }

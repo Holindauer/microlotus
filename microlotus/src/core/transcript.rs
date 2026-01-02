@@ -222,6 +222,10 @@ impl<F: Field> VerifierTranscript<F> {
             _pd: PhantomData,
         })
     }
+
+    pub fn n_bytes(&self) -> usize {
+        self.proof.len()
+    }
 }
 
 #[cfg(test)]
