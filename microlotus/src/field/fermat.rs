@@ -287,14 +287,12 @@ mod tests {
     field_unit_tests!(
         mod fermat_prime_257_field_unit,
         F = crate::field::Fp257,
-        raw = |x: &crate::field::Fp257| x.0 as u64,
         n_bytes = 2
     );
 
     field_unit_tests!(
         mod fermat_prime_65537_field_unit,
         F = crate::field::Fp65537,
-        raw = |x: &crate::field::Fp65537| x.0 as u64,
         n_bytes = 4
     );
 }

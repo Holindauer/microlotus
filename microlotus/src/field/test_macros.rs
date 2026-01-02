@@ -4,7 +4,6 @@ macro_rules! field_unit_tests {
     (
         mod $modname:ident,
         F = $F:path,
-        raw = $raw:expr,
         n_bytes = $n_bytes:expr
     ) => {
         #[cfg(test)]

@@ -340,7 +340,6 @@ mod tests {
     field_unit_tests!(
         mod univariate_extension_unit,
         F = crate::field::UnivariateExtension<crate::field::Fp257>,
-        raw = |x: &crate::field::UnivariateExtension<crate::field::Fp257>| x.coeffs[0].0 as u64,
         n_bytes = 32
     );
 }

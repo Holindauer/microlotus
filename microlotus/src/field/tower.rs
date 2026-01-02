@@ -1,4 +1,4 @@
-use crate::field::{extension_field::ExtensionField, field::Field};
+use crate::field::{extension_field::ExtensionField, field::Field, fermat::{Fp257, Fp65537}};
 use rand::Rng;
 use std::ops::{Add, AddAssign, Mul, MulAssign, Neg, Sub, SubAssign};
 use core::convert::TryInto;
@@ -6,10 +6,14 @@ use core::convert::TryInto;
 const EXTENSION_DEGREE_16: usize = 16;
 const EXTENSION_DEGREE_8: usize = 8;
 
-// GF(257^16)
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct Tower16<SF: Field> {
     pub coeffs: [SF; EXTENSION_DEGREE_16],
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct Tower8<SF: Field> {
+    pub coeffs: [SF; EXTENSION_DEGREE_8],
 }
 
 /// Degree 16 Tower Extension
@@ -42,58 +46,93 @@ impl<SF: Field> Tower16<SF> {
     }
 }
 
-impl<SF: Field> Field for Tower16<SF> {
-    const ZERO: Self = Self::lift_subfield(SF::ZERO);
-    const ONE: Self = Self::lift_subfield(SF::ONE);
-    const N_BYTES: usize = 18; // this is specific to GF(257^16), 9 bit base * 16 
+impl<SF: Field> Tower8<SF> {
+    pub fn new(coeffs: [SF; EXTENSION_DEGREE_8]) -> Self {
+        Self { coeffs }
+    }
+
+    pub fn all_ones() -> Self {
+        Self { coeffs: [SF::ONE; EXTENSION_DEGREE_8] }
+    }
+
+    const fn lift_subfield(f: SF) -> Self {
+        let mut coeffs = [SF::ZERO; EXTENSION_DEGREE_8];
+        coeffs[0] = f;
+        Self { coeffs }
+    }
+
+    #[inline]
+    fn mul_tower(&self, rhs: &Self) -> Self {
+        let mut out = [SF::ZERO; EXTENSION_DEGREE_8];
+        multiply_8::<SF>(&mut out, &self.coeffs, &rhs.coeffs);
+        Self { coeffs: out }
+    }
+
+    fn inv_tower(&self) -> Self {
+        let mut out = [SF::ZERO; EXTENSION_DEGREE_8];
+        invert_8::<SF>(&mut out, &self.coeffs);
+        Self { coeffs: out }
+    }
+}
+
+/// Handle size/byte specific logic Fp257 independently
+impl Field for Tower16<Fp257> {
+    const ZERO: Self = Tower16 { coeffs: [Fp257::ZERO; EXTENSION_DEGREE_16] };
+    const ONE: Self = {
+        let mut coeffs = [Fp257::ZERO; EXTENSION_DEGREE_16];
+        coeffs[0] = Fp257::ONE;
+        Tower16 { coeffs }
+    };
+    const N_BYTES: usize = 18; // 16 × 1 byte + 2 bytes = 18
 
     fn is_zero(&self) -> bool {
         *self == Self::ZERO
     }
 
     fn invert(&self) -> Self {
-        assert!(!self.is_zero(), "Cannot compute inverse of zero");
+        debug_assert!(!self.is_zero());
+
         if self.coeffs[1..].iter().all(|&c| c.is_zero()) {
-            return Self::lift_subfield(self.coeffs[0].invert());
+            let mut coeffs = [Fp257::ZERO; EXTENSION_DEGREE_16];
+            coeffs[0] = self.coeffs[0].invert();
+            return Tower16 { coeffs };
         }
         self.inv_tower()
     }
 
     fn random(rng: &mut impl Rng) -> Self {
-        let mut coeffs = [SF::ZERO; EXTENSION_DEGREE_16];
-        for i in 0..EXTENSION_DEGREE_16 {
-            coeffs[i] = SF::random(rng);
-        }
+        let mut coeffs = [Fp257::ZERO; EXTENSION_DEGREE_16];
+        for i in 0..EXTENSION_DEGREE_16 { coeffs[i] = Fp257::random(rng); }
         Self { coeffs }
     }
 
+    /// from compressed representation: 9 bits per coeff, 1 byte low, 1 bit high
     fn from_bytes(bytes: &[u8]) -> Self {
         debug_assert_eq!(bytes.len(), Self::N_BYTES);
-
+        // lo
         let mut lo = [0u8; 16];
         lo.copy_from_slice(&bytes[..16]);
 
+        // hi
         let hi = u16::from_le_bytes([bytes[16], bytes[17]]);
-
-        let mut coeffs = [SF::ZERO; 16];
+        let mut coeffs = [Fp257::ZERO; 16];
         for i in 0..16 {
-            let hi_bit = ((hi >> i) & 1) as u16;            
-            coeffs[i] = SF::from_bytes(&[lo[i], hi_bit as u8]);
+            let hi_bit = ((hi >> i) & 1) as u8;
+            coeffs[i] = Fp257::from_bytes(&[lo[i], hi_bit]);
         }
-
-        Self { coeffs }
+        Tower16 { coeffs }
     }
 
+    /// to compressed representation: 9 bits per coeff, 1 byte low, 1 bit high
     fn to_bytes(&self) -> Vec<u8> {
+
         let mut lo = [0u8; 16];
         let mut hi: u16 = 0;
-
         for (i, &coeff) in self.coeffs.iter().enumerate() {
             let bytes = coeff.to_bytes();
             lo[i] = bytes[0];
             hi |= (((bytes[1] & 1) as u16) << i) as u16;
         }
-
         let hi_bytes = hi.to_le_bytes();
         let mut out = Vec::with_capacity(18);
         out.extend_from_slice(&lo);
@@ -102,27 +141,242 @@ impl<SF: Field> Field for Tower16<SF> {
     }
 }
 
-impl<SF: Field> ExtensionField<SF> for Tower16<SF> {
+/// Handle size/byte specific logic Fp65537 independently
+impl Field for Tower16<Fp65537> {
+    const ZERO: Self = Tower16 { coeffs: [Fp65537::ZERO; EXTENSION_DEGREE_16] };
+    const ONE: Self = {
+        let mut coeffs = [Fp65537::ZERO; EXTENSION_DEGREE_16];
+        coeffs[0] = Fp65537::ONE;
+        Tower16 { coeffs }
+    };
+
+    const N_BYTES: usize = 34; // 17 × 2 bytes = 34
+
+    fn is_zero(&self) -> bool {
+        *self == Self::ZERO
+    }
+
+    fn invert(&self) -> Self {
+        debug_assert!(!self.is_zero());
+
+        if self.coeffs[1..].iter().all(|&c| c.is_zero()) {
+            let mut coeffs = [Fp65537::ZERO; EXTENSION_DEGREE_16];
+            coeffs[0] = self.coeffs[0].invert();
+            return Tower16 { coeffs };
+        }
+
+        self.inv_tower()
+    }
+
+    fn random(rng: &mut impl Rng) -> Self {
+        let mut coeffs = [Fp65537::ZERO; EXTENSION_DEGREE_16];
+        for i in 0..EXTENSION_DEGREE_16 {
+            coeffs[i] = Fp65537::random(rng);
+        }
+        Tower16 { coeffs }
+    }
+
+    /// from compressed representation: 17 bits per coeff, 2 bytes low, 1 bit high
+    fn from_bytes(bytes: &[u8]) -> Self {
+        debug_assert_eq!(bytes.len(), Self::N_BYTES);
+
+        // lo
+        let mut lo = [0u16; 16];
+        for i in 0..16 {
+            lo[i] = u16::from_le_bytes([bytes[i * 2], bytes[i * 2 + 1]]);
+        }
+
+        // hi
+        let hi = u16::from_le_bytes([bytes[32], bytes[33]]);
+        let mut coeffs = [Fp65537::ZERO; 16];
+        for i in 0..16 {
+            let hi_bit = ((hi >> i) & 1) as u32;
+            let value = lo[i] as u32 | (hi_bit << 16);
+            coeffs[i] = Fp65537::from_bytes(&value.to_le_bytes());
+        }
+
+        Tower16 { coeffs }
+    }
+
+    /// to compressed representation: 17 bits per coeff, 2 bytes low, 1 bit high
+    fn to_bytes(&self) -> Vec<u8> {
+        let mut lo_bytes = Vec::with_capacity(32);
+        let mut hi: u16 = 0;
+        for (i, &coeff) in self.coeffs.iter().enumerate() {
+            let bytes = coeff.to_bytes();
+            let value = u32::from_le_bytes(bytes.try_into().unwrap());
+            lo_bytes.extend_from_slice(&(value as u16).to_le_bytes());
+            hi |= (((value >> 16) & 1) as u16) << i;
+        }
+        let hi_bytes = hi.to_le_bytes();
+        let mut out = Vec::with_capacity(34);
+        out.extend_from_slice(&lo_bytes);
+        out.extend_from_slice(&hi_bytes);
+        out
+    }
+}
+
+
+// Handle size/byte specific logic Fp257 independently
+impl Field for Tower8<Fp257> {
+    const ZERO: Self = Tower8 { coeffs: [Fp257::ZERO; EXTENSION_DEGREE_8] };
+    const ONE: Self = {
+        let mut coeffs = [Fp257::ZERO; EXTENSION_DEGREE_8];
+        coeffs[0] = Fp257::ONE;
+        Tower8 { coeffs }
+    };
+    const N_BYTES: usize = 9; // 8 coeffs, 9 bits per coeff. 8 bytes for all lo, 1 byte for hi.
+
+    fn is_zero(&self) -> bool {
+        *self == Self::ZERO
+    }
+
+    fn invert(&self) -> Self {
+        debug_assert!(!self.is_zero());
+        
+        if self.coeffs[1..].iter().all(|&c| c.is_zero()) {
+            let mut coeffs = [Fp257::ZERO; EXTENSION_DEGREE_8];
+            coeffs[0] = self.coeffs[0].invert();
+            return Tower8 { coeffs };
+        }
+        self.inv_tower()
+    }
+
+    fn random(rng: &mut impl Rng) -> Self {
+        let mut coeffs = [crate::field::Fp257::ZERO; EXTENSION_DEGREE_8];
+        for i in 0..EXTENSION_DEGREE_8 {
+            coeffs[i] = crate::field::Fp257::random(rng);
+        }
+        Tower8 { coeffs }
+    }
+
+
+    /// from compressed representation: 9 bits per coeff, 1 byte low, 1 bit high
+    fn from_bytes(bytes: &[u8]) -> Self {
+        debug_assert_eq!(bytes.len(), Self::N_BYTES);
+        // lo
+        let mut lo = [0u8; EXTENSION_DEGREE_8];
+        lo.copy_from_slice(&bytes[..EXTENSION_DEGREE_8]);
+        let hi = bytes[8];
+        let mut coeffs = [Fp257::ZERO; EXTENSION_DEGREE_8];
+        for i in 0..EXTENSION_DEGREE_8 {
+            let hi_bit = ((hi >> i) & 1) as u8;
+            coeffs[i] = Fp257::from_bytes(&[lo[i], hi_bit]);
+        }
+        Tower8 { coeffs }
+    }
+
+    /// to compressed representation: 9 bits per coeff, 1 byte low, 1 bit high
+    fn to_bytes(&self) -> Vec<u8> {
+        let mut lo = [0u8; EXTENSION_DEGREE_8];
+        let mut hi: u8 = 0;
+        for (i, &coeff) in self.coeffs.iter().enumerate() {
+            let bytes = coeff.to_bytes();
+            lo[i] = bytes[0];
+            hi |= (((bytes[1] & 1) as u8) << i) as u8;
+        }
+        let hi_bytes = hi.to_le_bytes();
+        let mut out = Vec::with_capacity(9);
+        out.extend_from_slice(&lo);
+        out.extend_from_slice(&hi_bytes);
+        out
+    }
+}
+
+/// Handle size/byte specific logic Fp65537 independently
+impl Field for Tower8<Fp65537> {
+    const ZERO: Self = Tower8 { coeffs: [Fp65537::ZERO; EXTENSION_DEGREE_8] };
+    const ONE: Self = {
+        let mut coeffs = [Fp65537::ZERO; EXTENSION_DEGREE_8];
+        coeffs[0] = Fp65537::ONE;
+        Tower8 { coeffs }
+    };
+    const N_BYTES: usize = 18; // 8 coeffs, 17 bits per coeff. 16 bytes for all lo, 2 bytes for hi.
+
+    fn is_zero(&self) -> bool {
+        *self == Self::ZERO
+    }
+
+    fn invert(&self) -> Self {
+        debug_assert!(!self.is_zero());
+
+        if self.coeffs[1..].iter().all(|&c| c.is_zero()) {
+            let mut coeffs = [Fp65537::ZERO; EXTENSION_DEGREE_8];
+            coeffs[0] = self.coeffs[0].invert();
+            return Tower8 { coeffs };
+        }
+        self.inv_tower()
+    }
+
+    fn random(rng: &mut impl Rng) -> Self {
+        let mut coeffs = [Fp65537::ZERO; EXTENSION_DEGREE_8];
+        for i in 0..EXTENSION_DEGREE_8 {
+            coeffs[i] = Fp65537::random(rng);
+        }
+        Tower8 { coeffs }
+    }
+
+    /// from compressed representation: 17 bits per coeff, 2 bytes low, 1 bit high
+    fn from_bytes(bytes: &[u8]) -> Self {
+        debug_assert_eq!(bytes.len(), Self::N_BYTES);
+
+        // lo
+        let mut lo = [0u16; EXTENSION_DEGREE_8];
+        for i in 0..EXTENSION_DEGREE_8 {
+            lo[i] = u16::from_le_bytes([bytes[i * 2], bytes[i * 2 + 1]]);
+        }
+        let hi = u16::from_le_bytes([bytes[16], bytes[17]]);
+        let mut coeffs = [Fp65537::ZERO; EXTENSION_DEGREE_8];
+        for i in 0..EXTENSION_DEGREE_8 {
+            let hi_bit = ((hi >> i) & 1) as u32;
+            let value = lo[i] as u32 | (hi_bit << 16);
+            coeffs[i] = Fp65537::from_bytes(&value.to_le_bytes());
+        }
+        Tower8 { coeffs }
+    }
+
+    /// to compressed representation: 17 bits per coeff, 2 bytes low, 1 bit high
+    fn to_bytes(&self) -> Vec<u8> {
+        let mut lo_bytes = Vec::with_capacity(16);
+        let mut hi: u16 = 0;
+        for (i, &coeff) in self.coeffs.iter().enumerate() {
+            let bytes = coeff.to_bytes();
+            let value = u32::from_le_bytes(bytes.try_into().unwrap());
+            lo_bytes.extend_from_slice(&(value as u16).to_le_bytes());
+            hi |= (((value >> 16) & 1) as u16) << i;
+        }
+        let hi_bytes = hi.to_le_bytes();
+        let mut out = Vec::with_capacity(18);
+        out.extend_from_slice(&lo_bytes);
+        out.extend_from_slice(&hi_bytes);
+        out
+    }
+}
+
+impl<F: Field> ExtensionField<F> for Tower16<F> 
+where
+    Tower16<F>: Field,
+{
     const LOG_DEGREE: usize = 4;
 
-    fn lift(f: SF) -> Self { 
-        Self::lift_subfield(f) 
-    }
+    fn lift(f: F) -> Self { Self::lift_subfield(f) }
+    fn basis_decompose(f: Self) -> impl Iterator<Item = F> { f.coeffs.into_iter() }
+    fn recombine_bases(bases: Vec<F>) -> Self { Self { coeffs: bases.try_into().unwrap() } }
+    fn first_basis_element(&self) -> F { self.coeffs[0] }
+    fn invert_univariate_extension_powers(_x: Self, _i: F) -> Self { unimplemented!() }
+}
 
-    fn basis_decompose(f: Self) -> impl Iterator<Item = SF> {
-        f.coeffs.into_iter()
-    }
+impl<F: Field> ExtensionField<F> for Tower8<F>
+where
+    Tower8<F>: Field,
+{
+    const LOG_DEGREE: usize = 3;
 
-    fn recombine_bases(bases: Vec<SF>) -> Self {
-        Self { coeffs: bases.try_into().unwrap() }
-    }
-
-    fn first_basis_element(&self) -> SF {
-        self.coeffs[0]  
-    }
-
-    // only for univariate extnesion fields
-    fn invert_univariate_extension_powers(_x: Self, _i: SF) -> Self { unimplemented!() }
+    fn lift(f: F) -> Self { Self::lift_subfield(f) }
+    fn basis_decompose(f: Self) -> impl Iterator<Item = F> { f.coeffs.into_iter() }
+    fn recombine_bases(bases: Vec<F>) -> Self { Self { coeffs: bases.try_into().unwrap() } }
+    fn first_basis_element(&self) -> F { self.coeffs[0] }
+    fn invert_univariate_extension_powers(_x: Self, _i: F) -> Self { unimplemented!() }
 }
 
 impl<SF: Field> Neg for Tower16<SF> {
@@ -175,125 +429,6 @@ impl<SF: Field> MulAssign for Tower16<SF> {
     fn mul_assign(&mut self, rhs: Self) {
         *self = *self * rhs;
     }
-}
-
-/// GF(257^8)
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub struct Tower8<SF: Field> {
-    pub coeffs: [SF; EXTENSION_DEGREE_8],
-}
-
-impl<SF: Field> Field for Tower8<SF> {
-    const ZERO: Self = Self::lift_subfield(SF::ZERO);
-    const ONE: Self = Self::lift_subfield(SF::ONE);
-    const N_BYTES: usize = 9; // this is specific to GF(257^8), 8 bytes for low bits + 1 byte for high bits
-
-    fn is_zero(&self) -> bool {
-        *self == Self::ZERO
-    }
-
-    fn invert(&self) -> Self {
-        assert!(!self.is_zero(), "Cannot compute inverse of zero");
-        if self.coeffs[1..].iter().all(|&c| c.is_zero()) {
-            return Self::lift_subfield(self.coeffs[0].invert());
-        }
-        self.inv_tower()
-    }
-
-    fn random(rng: &mut impl Rng) -> Self {
-        let mut coeffs = [SF::ZERO; EXTENSION_DEGREE_8];
-        for i in 0..EXTENSION_DEGREE_8 {
-            coeffs[i] = SF::random(rng);
-        }
-        Self { coeffs }
-    }
-
-    fn from_bytes(bytes: &[u8]) -> Self {
-        debug_assert_eq!(bytes.len(), Self::N_BYTES);
-
-        let mut lo = [0u8; EXTENSION_DEGREE_8];
-        lo.copy_from_slice(&bytes[..EXTENSION_DEGREE_8]);
-
-        let hi = bytes[8];
-
-        let mut coeffs = [SF::ZERO; EXTENSION_DEGREE_8];
-        for i in 0..EXTENSION_DEGREE_8 {
-            let hi_bit = ((hi >> i) & 1) as u8;            
-            coeffs[i] = SF::from_bytes(&[lo[i], hi_bit]);
-        }
-
-        Self { coeffs }
-    }
-
-    fn to_bytes(&self) -> Vec<u8> {
-        let mut lo = [0u8; EXTENSION_DEGREE_8];
-        let mut hi: u8 = 0;
-
-        for (i, &coeff) in self.coeffs.iter().enumerate() {
-            let bytes = coeff.to_bytes();
-            lo[i] = bytes[0];
-            hi |= (((bytes[1] & 1) as u8) << i) as u8;
-        }
-
-        let hi_bytes = hi.to_le_bytes();
-        let mut out = Vec::with_capacity(9);
-        out.extend_from_slice(&lo);
-        out.extend_from_slice(&hi_bytes);
-        out
-    }
-}
-
-impl<SF: Field> Tower8<SF> {
-    pub fn new(coeffs: [SF; EXTENSION_DEGREE_8]) -> Self {
-        Self { coeffs }
-    }
-
-    pub fn all_ones() -> Self {
-        Self { coeffs: [SF::ONE; EXTENSION_DEGREE_8] }
-    }
-
-    const fn lift_subfield(f: SF) -> Self {
-        let mut coeffs = [SF::ZERO; EXTENSION_DEGREE_8];
-        coeffs[0] = f;
-        Self { coeffs }
-    }
-
-    #[inline]
-    fn mul_tower(&self, rhs: &Self) -> Self {
-        let mut out = [SF::ZERO; EXTENSION_DEGREE_8];
-        multiply_8::<SF>(&mut out, &self.coeffs, &rhs.coeffs);
-        Self { coeffs: out }
-    }
-
-    fn inv_tower(&self) -> Self {
-        let mut out = [SF::ZERO; EXTENSION_DEGREE_8];
-        invert_8::<SF>(&mut out, &self.coeffs);
-        Self { coeffs: out }
-    }
-}
-
-
-impl<SF: Field> ExtensionField<SF> for Tower8<SF> {
-    const LOG_DEGREE: usize = 3;
-
-    fn lift(f: SF) -> Self { 
-        Self::lift_subfield(f) 
-    }
-
-    fn basis_decompose(f: Self) -> impl Iterator<Item = SF> {
-        f.coeffs.into_iter()
-    }
-
-    fn recombine_bases(bases: Vec<SF>) -> Self {
-        Self { coeffs: bases.try_into().unwrap() }
-    }
-
-    fn first_basis_element(&self) -> SF {
-        self.coeffs[0]  
-    }
-
-    // only for univariate extnesion fields
-    fn invert_univariate_extension_powers(_x: Self, _i: SF) -> Self { unimplemented!() }
 }
 
 impl<SF: Field> Neg for Tower8<SF> {
@@ -592,19 +727,29 @@ karatsuba_level!(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{field_unit_tests, field::Fp257};
+    use crate::{field_unit_tests, field::{Fp257, Fp65537}};
 
     field_unit_tests!(
-        mod fermat_tower_16_unit,
+        mod fermat_257_tower_16_unit,
         F = crate::field::Tower16<Fp257>,
-        raw = |x: &crate::field::FermatTower<Fp257>| x.coeffs[0].as_u16() as u64,
         n_bytes = 18
     );
 
     field_unit_tests!(
-        mod fermat_tower_8_unit,
+        mod fermat_65537_tower_16_unit,
+        F = crate::field::Tower16<Fp65537>,
+        n_bytes = 34
+    );
+
+    field_unit_tests!(
+        mod fermat_257_tower_8_unit,
         F = crate::field::Tower8<Fp257>,
-        raw = |x: &crate::field::FermatTower<Fp257>| x.coeffs[0].as_u16() as u64,
         n_bytes = 9
+    );
+
+    field_unit_tests!(
+        mod fermat_65537_tower_8_unit,
+        F = crate::field::Tower8<Fp65537>,
+        n_bytes = 18
     );
 }
