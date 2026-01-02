@@ -1,7 +1,7 @@
 use criterion::{criterion_group, criterion_main, Criterion, BatchSize, black_box, SamplingMode};
 use rand::{SeedableRng, rngs::StdRng};
 use microlotus::{
-    field::{fermat::FermatPrimeField, field::Field, tower::Tower16},    
+    field::{fermat::Fp257, field::Field, tower::Tower16},    
     sumcheck::{sumcheck::FoldDirection, zerocheck::{ZerocheckProver, verify_zerocheck_non_interactive_proof}},
     pcs::ring_switching::lift_unpacked_mle_coeffs,
     core::{test_utils::{random_mle}, utils::eq_r_eval},
@@ -10,7 +10,7 @@ use microlotus::{
     pcs::{basefold::{Basefold, verify_basefold_non_interactive_proof, check_fri_sumcheck_consistency}, pcs::PCSProver},
 };
 
-type F = FermatPrimeField;
+type F = Fp257;
 type K = Tower16<F>;
 type MT = MerkleTreeKeccak;
 

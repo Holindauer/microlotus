@@ -1,13 +1,13 @@
 use criterion::{criterion_group, criterion_main, Criterion};
 use microlotus::{
-    field::{fermat::FermatPrimeField, tower::Tower16, field::Field},
+    field::{fermat::Fp257, tower::Tower16, field::Field},
     core::{utils::*, test_utils::random_mle},
     iopp::random_foldable_code::RandomFoldableCode,
 };
 use rand::{SeedableRng, rngs::StdRng, Rng};
 
-type F = FermatPrimeField;
-type K = Tower16<FermatPrimeField>;
+type F = Fp257;
+type K = Tower16<Fp257>;
 
 fn bench_lerp(c: &mut Criterion) {
     let mut rng = StdRng::seed_from_u64(0);

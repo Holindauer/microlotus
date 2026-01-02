@@ -1,5 +1,5 @@
 use microlotus::{
-    field::{fermat::FermatPrimeField, tower::Tower16, field::Field, univariate_extension::UnivariateExtension},
+    field::{fermat::Fp257, tower::Tower16, field::Field, univariate_extension::UnivariateExtension},
     sumcheck::{bivariate_mlecheck::BivariateMLECheckProver, sumcheck::{SumcheckProver, FoldDirection, check_round_msg_consistency_quadratic}},
     core::test_utils::random_mle,
 };
@@ -68,8 +68,8 @@ fn main() {
     let args = Args::parse();
     
     match args.field.as_str() {
-        "fermat_tower" => run_bivariate_mlecheck::<Tower16<FermatPrimeField>>(args),
-        "univariate_extension" => run_bivariate_mlecheck::<UnivariateExtension<FermatPrimeField>>(args),
+        "fermat_tower" => run_bivariate_mlecheck::<Tower16<Fp257>>(args),
+        "univariate_extension" => run_bivariate_mlecheck::<UnivariateExtension<Fp257>>(args),
         _ => panic!("Invalid field"),
     }
 }

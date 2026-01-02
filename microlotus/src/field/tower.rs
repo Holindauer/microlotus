@@ -177,13 +177,11 @@ impl<SF: Field> MulAssign for Tower16<SF> {
     }
 }
 
-
-
-
-
-
-
-
+/// GF(257^8)
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct Tower8<SF: Field> {
+    pub coeffs: [SF; EXTENSION_DEGREE_8],
+}
 
 impl<SF: Field> Field for Tower8<SF> {
     const ZERO: Self = Self::lift_subfield(SF::ZERO);
@@ -243,15 +241,6 @@ impl<SF: Field> Field for Tower8<SF> {
         out.extend_from_slice(&hi_bytes);
         out
     }
-}
-
-
-
-
-// GF(257^8)
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub struct Tower8<SF: Field> {
-    pub coeffs: [SF; EXTENSION_DEGREE_8],
 }
 
 impl<SF: Field> Tower8<SF> {
@@ -603,19 +592,19 @@ karatsuba_level!(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{field_unit_tests, field::FermatPrimeField};
+    use crate::{field_unit_tests, field::Fp257};
 
     field_unit_tests!(
         mod fermat_tower_16_unit,
-        F = crate::field::Tower16<FermatPrimeField>,
-        raw = |x: &crate::field::FermatTower<FermatPrimeField>| x.coeffs[0].as_u16() as u64,
+        F = crate::field::Tower16<Fp257>,
+        raw = |x: &crate::field::FermatTower<Fp257>| x.coeffs[0].as_u16() as u64,
         n_bytes = 18
     );
 
     field_unit_tests!(
         mod fermat_tower_8_unit,
-        F = crate::field::Tower8<FermatPrimeField>,
-        raw = |x: &crate::field::FermatTower<FermatPrimeField>| x.coeffs[0].as_u16() as u64,
+        F = crate::field::Tower8<Fp257>,
+        raw = |x: &crate::field::FermatTower<Fp257>| x.coeffs[0].as_u16() as u64,
         n_bytes = 9
     );
 }

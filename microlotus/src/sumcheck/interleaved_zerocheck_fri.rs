@@ -245,14 +245,14 @@ pub fn verify_interleaved_zerocheck_fri_non_interactive_proof<F: Field, K: Exten
 mod tests {
     use super::*;
     use crate::{
-        field::{fermat::FermatPrimeField, tower::Tower16},
+        field::{fermat::Fp257, tower::Tower16},
         core::{utils::tensor_expand, test_utils::random_mle},
         iopp::{merkle_tree::MerkleTreeKeccak, fri::DEFAULT_ORACLE_SKIP},
         pcs::ring_switching::lift_unpacked_mle_coeffs,
     };
     use rand::{rngs::StdRng, SeedableRng};
 
-    type F = FermatPrimeField;
+    type F = Fp257;
     type K = Tower16<F>;
     type MT = MerkleTreeKeccak;
 

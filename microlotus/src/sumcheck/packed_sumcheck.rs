@@ -93,7 +93,7 @@ pub fn invert_powers_of_elements_in_mle_over_univariate_extension_field<F: Field
 mod tests {
     use super::*;
     use crate::{
-        field::{fermat::FermatPrimeField, univariate_extension::UnivariateExtension, extension_field::ExtensionField, field::Field},
+        field::{fermat::Fp257, univariate_extension::UnivariateExtension, extension_field::ExtensionField, field::Field},
         pcs::ring_switching::unpack_mle,
         core::{utils::inner_product, test_utils::random_mle},
         sumcheck::sumcheck::check_round_msg_consistency_quadratic,
@@ -101,7 +101,7 @@ mod tests {
     use rand::{rngs::StdRng, SeedableRng};
 
     // K = Z_{257}[X]/(X^16-3), degree 16 extension of Z_{257} w/ |K|>2^128
-    type F = FermatPrimeField;
+    type F = Fp257;
     type K = UnivariateExtension<F>; 
 
     const KAPPA: usize = K::LOG_DEGREE;

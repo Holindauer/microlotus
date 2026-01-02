@@ -221,14 +221,14 @@ where
 mod tests {
     use super::*;
     use crate::{
-        field::{fermat::FermatPrimeField, tower::Tower16},   
+        field::{fermat::Fp257, tower::Tower16},   
         snark::{preprocessor::{preprocess_circuit_basefold, PreprocessedCircuit}, speedy_spartan::PCSBatchingStrategy},
         compiler::circuit::{Circuit, example_circuit_log_k_valid, example_circuit_log_k_invalid},
         iopp::{merkle_tree::MerkleTreeKeccak, fri::DEFAULT_ORACLE_SKIP, random_foldable_code::RandomFoldableCode},
         pcs::{ring_switching::lift_unpacked_mle_coeffs, batched_basefold::BatchedBasefold},
     };
 
-    type F = FermatPrimeField;
+    type F = Fp257;
     type K = Tower16<F>;
     type MT = MerkleTreeKeccak;
 

@@ -1,13 +1,13 @@
 use criterion::{criterion_group, criterion_main, Criterion, BatchSize, black_box, SamplingMode};
 use rand::{SeedableRng, rngs::StdRng};
 use microlotus::{
-    field::{fermat::FermatPrimeField, field::Field, extension_field::ExtensionField, univariate_extension::UnivariateExtension},    
+    field::{fermat::Fp257, field::Field, extension_field::ExtensionField, univariate_extension::UnivariateExtension},    
     sumcheck::{packed_sumcheck::PackedSumcheck, sumcheck::{SumcheckProver, FoldDirection, check_round_msg_consistency_quadratic}},
     pcs::ring_switching::unpack_mle,
     core::{test_utils::random_mle, utils::inner_product},
 };
 
-type F = FermatPrimeField;
+type F = Fp257;
 type K = UnivariateExtension<F>;
 
 const LOG_NS: [usize; 8] = [8, 10, 12, 14, 16, 18, 20, 22];

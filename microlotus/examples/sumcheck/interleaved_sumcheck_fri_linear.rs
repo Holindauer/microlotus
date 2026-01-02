@@ -1,7 +1,7 @@
 use clap::Parser;
 use std::time::Instant;
 use microlotus::{
-    field::{fermat::FermatPrimeField, tower::Tower16},
+    field::{fermat::Fp257, tower::Tower16},
     sumcheck::{interleaved_sumcheck_fri_linear::{BatchedInterleavedSumcheckProver, verify_interleaved_sumcheck_fri_batched}, sumcheck::FoldDirection},
     iopp::{random_foldable_code::RandomFoldableCode, merkle_tree::MerkleTreeKeccak, fri::DEFAULT_ORACLE_SKIP},
     core::{transcript::ProverTranscript, test_utils::random_mle},
@@ -22,7 +22,7 @@ struct Args {
 }
 
 type MT = MerkleTreeKeccak;
-type F = FermatPrimeField;
+type F = Fp257;
 type K = Tower16<F>;
 
 const RFC_SEED: u64 = 0;

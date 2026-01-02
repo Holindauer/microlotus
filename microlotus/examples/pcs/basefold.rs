@@ -2,7 +2,7 @@ use clap::Parser;
 use rand::{SeedableRng, rngs::StdRng};
 use std::time::Instant;
 use microlotus::{
-    field::{fermat::FermatPrimeField, tower::Tower16, field::Field}, 
+    field::{fermat::Fp257, tower::Tower16, field::Field}, 
     pcs::{basefold::{Basefold, verify_basefold_non_interactive_proof, check_fri_sumcheck_consistency}, pcs::PCSProver},
     core::{transcript::ProverTranscript, utils::{inner_product, tensor_expand, eq_r_eval}, test_utils::random_mle},
     iopp::{random_foldable_code::RandomFoldableCode, merkle_tree::MerkleTreeKeccak},
@@ -24,7 +24,7 @@ struct Args {
 }
 
 // large and small field types
-type K = FermatPrimeField;
+type K = Fp257;
 type L = Tower16<K>;
 
 const RFC_SEED: u64 = 0;

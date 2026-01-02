@@ -2,7 +2,7 @@ use clap::Parser;
 use rand::{SeedableRng, rngs::StdRng};
 use std::time::Instant;
 use microlotus::{
-    field::{extension_field::ExtensionField, fermat::FermatPrimeField, tower::Tower16, field::Field},    
+    field::{extension_field::ExtensionField, fermat::Fp257, tower::Tower16, field::Field},    
     pcs::{fri_binius::{FRIBinius, verify_fri_binius_non_interactive}, ring_switching::{unpack_mle, lift_unpacked_mle_coeffs}, pcs::PCSProver},
     core::{transcript::ProverTranscript, utils::{inner_product, tensor_expand}},
     iopp::{random_foldable_code::RandomFoldableCode, merkle_tree::MerkleTreeKeccak},
@@ -23,7 +23,7 @@ struct Args {
     oracle_skip_arity: usize,
 }
 
-type F = FermatPrimeField;
+type F = Fp257;
 type K = Tower16<F>;
 type MT = MerkleTreeKeccak;
 

@@ -228,14 +228,14 @@ where
 mod tests {
     use super::*;
     use crate::{
-        field::{fermat::FermatPrimeField, tower::Tower16},
+        field::{fermat::Fp257, tower::Tower16},
         iopp::{merkle_tree::MerkleTreeKeccak, random_foldable_code::RandomFoldableCode},
         pcs::{ring_switching::{lift_unpacked_mle_coeffs, pack_mle}, batched_fri_binius::BatchedFRIBinius},
         snark::{preprocessor::{preprocess_circuit_fri_binius, PreprocessedCircuit}, speedy_spartan::PCSBatchingStrategy},
         compiler::{circuit::{Circuit, example_circuit_log_k_valid, example_circuit_log_k_invalid}}, 
     };
 
-    type F = FermatPrimeField;
+    type F = Fp257;
     type K = Tower16<F>;
     type MT = MerkleTreeKeccak;
 

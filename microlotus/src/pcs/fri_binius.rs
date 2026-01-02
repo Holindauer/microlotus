@@ -292,7 +292,7 @@ mod tests {
     use super::*;
     use rand::{rngs::StdRng, SeedableRng};
     use crate::{
-        field::{extension_field::ExtensionField, fermat::FermatPrimeField, tower::Tower16},
+        field::{extension_field::ExtensionField, fermat::Fp257, tower::Tower16},
         core::utils::{inner_product, tensor_expand},
         iopp::merkle_tree::MerkleTreeKeccak,
         pcs::ring_switching::lift_unpacked_mle_coeffs,
@@ -304,7 +304,7 @@ mod tests {
     const RFC_SEED: u64 = 0;
 
     // large and small field types
-    type F = FermatPrimeField;
+    type F = Fp257;
     type K = Tower16<F>;
     type MT = MerkleTreeKeccak;
 

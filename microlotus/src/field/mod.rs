@@ -8,7 +8,7 @@ pub mod univariate_extension;
 
 pub use baby_bear::BabyBearField;
 pub use field::Field;
-pub use fermat::FermatPrimeField;
+pub use fermat::{Fp257, Fp65537};
 pub use tower::{Tower16, Tower8};
 pub use extension_field::ExtensionField;
 pub use univariate_extension::UnivariateExtension;

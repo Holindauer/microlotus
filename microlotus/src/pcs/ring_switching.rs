@@ -160,10 +160,10 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{field::{fermat::FermatPrimeField, tower::Tower16}, core::utils::inner_product, core::utils::tensor_expand_in_place};
+    use crate::{field::{fermat::Fp257, tower::Tower16}, core::utils::inner_product, core::utils::tensor_expand_in_place};
     use rand::{SeedableRng, rngs::StdRng};
 
-    type F = FermatPrimeField;
+    type F = Fp257;
     type K = Tower16<F>;
 
     #[test]

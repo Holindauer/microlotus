@@ -1,11 +1,11 @@
 use criterion::{criterion_group, criterion_main, Criterion};
 use microlotus::{
-    field::{fermat::FermatPrimeField, tower::Tower16, field::Field, extension_field::ExtensionField},
+    field::{fermat::Fp257, tower::Tower16, field::Field, extension_field::ExtensionField},
 };
 use rand::{SeedableRng, rngs::StdRng};
 
-type F = FermatPrimeField;
-type K = Tower16<FermatPrimeField>;
+type F = Fp257;
+type K = Tower16<Fp257>;
 
 fn bench_add(c: &mut Criterion) {
     let mut rng = StdRng::seed_from_u64(0);

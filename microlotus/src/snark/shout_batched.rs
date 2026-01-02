@@ -275,12 +275,12 @@ mod tests {
     use rand::{rngs::StdRng, SeedableRng};
     use crate::{
         compiler::circuit::example_circuit_log_k_valid,
-        field::{fermat::FermatPrimeField, tower::Tower16, field::Field},
+        field::{fermat::Fp257, tower::Tower16, field::Field},
         core::utils::{tensor_expand, inner_product, flatten_matrix, d_dim_one_hot_matrix},
     };
 
-    type F = FermatPrimeField;
-    type K = Tower16<FermatPrimeField>;
+    type F = Fp257;
+    type K = Tower16<Fp257>;
 
     #[allow(non_snake_case)]
     fn run_shout_read_check_batched(d: usize, valid_claim: bool) {

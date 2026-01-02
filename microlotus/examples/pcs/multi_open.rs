@@ -2,7 +2,7 @@ use clap::Parser;
 use rand::{SeedableRng, rngs::StdRng};
 use std::time::Instant;
 use microlotus::{
-    field::{extension_field::ExtensionField, fermat::FermatPrimeField, tower::Tower16, field::Field},    
+    field::{extension_field::ExtensionField, fermat::Fp257, tower::Tower16, field::Field},    
     pcs::{
         ring_switching::{lift_unpacked_mle_coeffs, pack_mle}, 
         hyperplonk_multi_open::{HyperPlonkMultiOpen, HyperPlonkMultiOpenBasefold, HyperPlonkMultiOpenFRIBinius},
@@ -32,7 +32,7 @@ struct Args {
     seed: u64,
 }
 
-type F = FermatPrimeField;
+type F = Fp257;
 type K = Tower16<F>;
 type MT = MerkleTreeKeccak;
 
