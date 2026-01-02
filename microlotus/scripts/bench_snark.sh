@@ -1,12 +1,10 @@
 #!/bin/bash
 
-
 LOWER_ORACLE_SKIP=1
 UPPER_ORACLE_SKIP=4
 
 # compile single threaded examples w/ native architecture optimizations
 RUSTFLAGS="-C target-cpu=native" cargo build --release --examples 
-
 
 for ORACLE_SKIP in $(seq $LOWER_ORACLE_SKIP $UPPER_ORACLE_SKIP); do
     for BATCHING_STRATEGY in batch_open multi_open; do 
@@ -16,7 +14,7 @@ for ORACLE_SKIP in $(seq $LOWER_ORACLE_SKIP $UPPER_ORACLE_SKIP); do
             for SHOUT_D in 2 4; do
                 ./../target/release/examples/snark_example_circuit \
                 --oracle-skip-arity $ORACLE_SKIP --pcs $PCS --pcs-batching-strategy $BATCHING_STRATEGY --shout-d $SHOUT_D \
-                --proof-file snark_logn_8_oracle_skip_${ORACLE_SKIP}_pcs_${PCS}_batch_strat_${BATCHING_STRATEGY}_shout_${SHOUT_D}_2.bin \
+                --proof-file snark_logn_8_oracle_skip_${ORACLE_SKIP}_pcs_${PCS}_batch_strat_${BATCHING_STRATEGY}_shout_${SHOUT_D}.bin \
                 --log-n-gates 8 
             done
 
@@ -24,7 +22,7 @@ for ORACLE_SKIP in $(seq $LOWER_ORACLE_SKIP $UPPER_ORACLE_SKIP); do
             for SHOUT_D in 3; do
                 ./../target/release/examples/snark_example_circuit \
                 --oracle-skip-arity $ORACLE_SKIP --pcs $PCS --pcs-batching-strategy $BATCHING_STRATEGY --shout-d $SHOUT_D \
-                --proof-file snark_logn_8_oracle_skip_${ORACLE_SKIP}_pcs_${PCS}_batch_strat_${BATCHING_STRATEGY}_shout_${SHOUT_D}_2.bin \
+                --proof-file snark_logn_9_oracle_skip_${ORACLE_SKIP}_pcs_${PCS}_batch_strat_${BATCHING_STRATEGY}_shout_${SHOUT_D}.bin \
                 --log-n-gates 9
             done
 
@@ -32,7 +30,7 @@ for ORACLE_SKIP in $(seq $LOWER_ORACLE_SKIP $UPPER_ORACLE_SKIP); do
             for SHOUT_D in 2 5; do
                 ./../target/release/examples/snark_example_circuit \
                 --oracle-skip-arity $ORACLE_SKIP --pcs $PCS --pcs-batching-strategy $BATCHING_STRATEGY --shout-d $SHOUT_D \
-                --proof-file snark_logn_8_oracle_skip_${ORACLE_SKIP}_pcs_${PCS}_batch_strat_${BATCHING_STRATEGY}_shout_${SHOUT_D}_2.bin \
+                --proof-file snark_logn_10_oracle_skip_${ORACLE_SKIP}_pcs_${PCS}_batch_strat_${BATCHING_STRATEGY}_shout_${SHOUT_D}.bin \
                 --log-n-gates 10
             done
 
@@ -40,7 +38,7 @@ for ORACLE_SKIP in $(seq $LOWER_ORACLE_SKIP $UPPER_ORACLE_SKIP); do
             for SHOUT_D in 2 3 4 6; do
                 ./../target/release/examples/snark_example_circuit \
                 --oracle-skip-arity $ORACLE_SKIP --pcs $PCS --pcs-batching-strategy $BATCHING_STRATEGY --shout-d $SHOUT_D \
-                --proof-file snark_logn_8_oracle_skip_${ORACLE_SKIP}_pcs_${PCS}_batch_strat_${BATCHING_STRATEGY}_shout_${SHOUT_D}_2.bin \
+                --proof-file snark_logn_12_oracle_skip_${ORACLE_SKIP}_pcs_${PCS}_batch_strat_${BATCHING_STRATEGY}_shout_${SHOUT_D}.bin \
                 --log-n-gates 12
             done
 
@@ -48,7 +46,7 @@ for ORACLE_SKIP in $(seq $LOWER_ORACLE_SKIP $UPPER_ORACLE_SKIP); do
             for SHOUT_D in 2 7; do
                 ./../target/release/examples/snark_example_circuit \
                 --oracle-skip-arity $ORACLE_SKIP --pcs $PCS --pcs-batching-strategy $BATCHING_STRATEGY --shout-d $SHOUT_D \
-                --proof-file snark_logn_8_oracle_skip_${ORACLE_SKIP}_pcs_${PCS}_batch_strat_${BATCHING_STRATEGY}_shout_${SHOUT_D}_2.bin \
+                --proof-file snark_logn_14_oracle_skip_${ORACLE_SKIP}_pcs_${PCS}_batch_strat_${BATCHING_STRATEGY}_shout_${SHOUT_D}.bin \
                 --log-n-gates 14
             done
 
@@ -56,7 +54,7 @@ for ORACLE_SKIP in $(seq $LOWER_ORACLE_SKIP $UPPER_ORACLE_SKIP); do
             for SHOUT_D in 3 5; do
                 ./../target/release/examples/snark_example_circuit \
                 --oracle-skip-arity $ORACLE_SKIP --pcs $PCS --pcs-batching-strategy $BATCHING_STRATEGY --shout-d $SHOUT_D \
-                --proof-file snark_logn_8_oracle_skip_${ORACLE_SKIP}_pcs_${PCS}_batch_strat_${BATCHING_STRATEGY}_shout_${SHOUT_D}_2.bin \
+                --proof-file snark_logn_15_oracle_skip_${ORACLE_SKIP}_pcs_${PCS}_batch_strat_${BATCHING_STRATEGY}_shout_${SHOUT_D}.bin \
                 --log-n-gates 15
             done
 
@@ -64,7 +62,7 @@ for ORACLE_SKIP in $(seq $LOWER_ORACLE_SKIP $UPPER_ORACLE_SKIP); do
             for SHOUT_D in 2 4 8; do
                 ./../target/release/examples/snark_example_circuit \
                 --oracle-skip-arity $ORACLE_SKIP --pcs $PCS --pcs-batching-strategy $BATCHING_STRATEGY --shout-d $SHOUT_D \
-                --proof-file snark_logn_8_oracle_skip_${ORACLE_SKIP}_pcs_${PCS}_batch_strat_${BATCHING_STRATEGY}_shout_${SHOUT_D}_2.bin \
+                --proof-file snark_logn_16_oracle_skip_${ORACLE_SKIP}_pcs_${PCS}_batch_strat_${BATCHING_STRATEGY}_shout_${SHOUT_D}.bin \
                 --log-n-gates 16
             done
 
@@ -72,7 +70,7 @@ for ORACLE_SKIP in $(seq $LOWER_ORACLE_SKIP $UPPER_ORACLE_SKIP); do
             for SHOUT_D in 3 6; do
                 ./../target/release/examples/snark_example_circuit \
                 --oracle-skip-arity $ORACLE_SKIP --pcs $PCS --pcs-batching-strategy $BATCHING_STRATEGY --shout-d $SHOUT_D \
-                --proof-file snark_logn_8_oracle_skip_${ORACLE_SKIP}_pcs_${PCS}_batch_strat_${BATCHING_STRATEGY}_shout_${SHOUT_D}_2.bin \
+                --proof-file snark_logn_18_oracle_skip_${ORACLE_SKIP}_pcs_${PCS}_batch_strat_${BATCHING_STRATEGY}_shout_${SHOUT_D}.bin \
                 --log-n-gates 18
             done
 
@@ -80,7 +78,7 @@ for ORACLE_SKIP in $(seq $LOWER_ORACLE_SKIP $UPPER_ORACLE_SKIP); do
             for SHOUT_D in 4 5 10; do
                 ./../target/release/examples/snark_example_circuit \
                 --oracle-skip-arity $ORACLE_SKIP --pcs $PCS --pcs-batching-strategy $BATCHING_STRATEGY --shout-d $SHOUT_D \
-                --proof-file snark_logn_8_oracle_skip_${ORACLE_SKIP}_pcs_${PCS}_batch_strat_${BATCHING_STRATEGY}_shout_${SHOUT_D}_2.bin \
+                --proof-file snark_logn_20_oracle_skip_${ORACLE_SKIP}_pcs_${PCS}_batch_strat_${BATCHING_STRATEGY}_shout_${SHOUT_D}.bin \
                 --log-n-gates 20
             done
 
@@ -88,7 +86,7 @@ for ORACLE_SKIP in $(seq $LOWER_ORACLE_SKIP $UPPER_ORACLE_SKIP); do
             for SHOUT_D in 11; do
                 ./../target/release/examples/snark_example_circuit \
                 --oracle-skip-arity $ORACLE_SKIP --pcs $PCS --pcs-batching-strategy $BATCHING_STRATEGY --shout-d $SHOUT_D \
-                --proof-file snark_logn_8_oracle_skip_${ORACLE_SKIP}_pcs_${PCS}_batch_strat_${BATCHING_STRATEGY}_shout_${SHOUT_D}_2.bin \
+                --proof-file snark_logn_22_oracle_skip_${ORACLE_SKIP}_pcs_${PCS}_batch_strat_${BATCHING_STRATEGY}_shout_${SHOUT_D}.bin \
                 --log-n-gates 22
             done
         done
@@ -104,4 +102,4 @@ ls -lh *.bin
 echo
 ls -lh *.zip
 
-rm -f *.bin *.zip
+# rm -f *.bin *.zip

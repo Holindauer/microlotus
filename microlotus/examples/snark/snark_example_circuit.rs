@@ -2,7 +2,7 @@ use clap::Parser;
 use std::time::Instant;
 use microlotus::{
     field::{fermat::FermatPrimeField, fermat_tower::FermatTower},
-    iopp::{random_foldable_code::RandomFoldableCode, merkle_tree::MerkleTreeKeccak, fri::DEFAULT_ORACLE_SKIP},
+    iopp::{random_foldable_code::RandomFoldableCode, merkle_tree::MerkleTreeKeccak},
     snark::{
         speedy_spartan::{SpeedySpartanProver, PCSBatchingStrategy, SpeedySpartanParams}, 
         speedy_spartan_basefold::SpeedySpartanBasefold,
@@ -36,6 +36,8 @@ struct Args {
     pcs: String,
     #[arg(long, default_value = "batch_open")]   // or "multi_open"
     pcs_batching_strategy: String,
+    #[arg(long, default_value_t = 1)]
+    oracle_skip_arity: usize,
 }
 
 type F = FermatPrimeField;
@@ -65,7 +67,7 @@ fn prove_and_verify_fri_binius(args: Args) {
     let params = SpeedySpartanParams::<K> {
         inv_log_rate: args.inv_log_rate,
         num_fri_queries: args.num_fri_queries,
-        target_oracle_skip_arity: DEFAULT_ORACLE_SKIP,
+        target_oracle_skip_arity: args.oracle_skip_arity,
         pcs_batching_strategy: batching_strategy,
         encoding_scheme: encoding_scheme,
         d: args.shout_d,
@@ -93,11 +95,9 @@ fn prove_and_verify_fri_binius(args: Args) {
     let prove_time = prove_start.elapsed();
 
     // save proof to file
-    let proof_fname = format!(
-        "snark_shout_d_{}_log_n_gates_{}_batch_strategy_{}_fri_binius_proof.bin", 
-        args.shout_d, args.log_n_gates, args.pcs_batching_strategy
-    );
-    verifier_transcript.save_proof(&proof_fname).unwrap();
+    verifier_transcript.save_proof(&args.proof_file).unwrap();
+
+    let proof_bytes = verifier_transcript.n_bytes();
 
     // Verify
     let verify_start = Instant::now();
@@ -107,8 +107,8 @@ fn prove_and_verify_fri_binius(args: Args) {
 
     // print output as a jsonl
     println!(
-        r#"{{"bench":"snark_fri_binius","shout_d":{},"log_n_gates":{},"inv_log_rate":{},"num_fri_queries":{},"pcs_batching_strategy":"{}","preprocess":"{:?}","commit":"{:?}","prove":"{:?}","verify":"{:?}"}}"#, 
-        args.shout_d, args.log_n_gates, args.inv_log_rate, args.num_fri_queries, args.pcs_batching_strategy, preprocess_time, commit_time, prove_time, verify_time,
+        r#"{{"bench":"snark_fri_binius","shout_d":{},"log_n_gates":{},"inv_log_rate":{},"num_fri_queries":{},"pcs_batching_strategy":"{}","oracle_skip_arity":{},"proof_bytes":{},"preprocess":"{:?}","commit":"{:?}","prove":"{:?}","verify":"{:?}"}}"#, 
+        args.shout_d, args.log_n_gates, args.inv_log_rate, args.num_fri_queries, args.pcs_batching_strategy, args.oracle_skip_arity, proof_bytes, preprocess_time, commit_time, prove_time, verify_time,
     );
 }
 
@@ -132,7 +132,7 @@ fn prove_and_verify_basefold(args: Args) {
     let params = SpeedySpartanParams::<K> {
         inv_log_rate: args.inv_log_rate,
         num_fri_queries: args.num_fri_queries,
-        target_oracle_skip_arity: DEFAULT_ORACLE_SKIP,
+        target_oracle_skip_arity: args.oracle_skip_arity,
         pcs_batching_strategy: batching_strategy,
         encoding_scheme: encoding_scheme,
         d: args.shout_d,
@@ -161,11 +161,7 @@ fn prove_and_verify_basefold(args: Args) {
     let prove_time = prove_start.elapsed();
 
     // save proof to file
-    let proof_fname = format!(
-        "snark_shout_d_{}_log_n_gates_{}_batch_strategy_{}_basefold_proof.bin", 
-        args.shout_d, args.log_n_gates, args.pcs_batching_strategy
-    );
-    verifier_transcript.save_proof(&proof_fname).unwrap();
+    verifier_transcript.save_proof(&args.proof_file).unwrap();
 
     // Verify
     let verify_start = Instant::now();
@@ -173,10 +169,12 @@ fn prove_and_verify_basefold(args: Args) {
         preprocessed_circuit, &mut verifier_transcript, &params).unwrap();
     let verify_time = verify_start.elapsed();
 
+    let proof_bytes = verifier_transcript.n_bytes();
+
     // print output as a jsonl
     println!(
-        r#"{{"bench":"snark_basefold","shout_d":{},"log_n_gates":{},"inv_log_rate":{},"num_fri_queries":{},"pcs_batching_strategy":"{}","preprocess":"{:?}","commit":"{:?}","prove":"{:?}","verify":"{:?}"}}"#, 
-        args.shout_d, args.log_n_gates, args.inv_log_rate, args.num_fri_queries, args.pcs_batching_strategy, preprocess_time, commit_time, prove_time, verify_time,
+        r#"{{"bench":"snark_basefold","shout_d":{},"log_n_gates":{},"inv_log_rate":{},"num_fri_queries":{},"pcs_batching_strategy":"{}","oracle_skip_arity":{},"proof_bytes":{},"preprocess":"{:?}","commit":"{:?}","prove":"{:?}","verify":"{:?}"}}"#, 
+        args.shout_d, args.log_n_gates, args.inv_log_rate, args.num_fri_queries, args.pcs_batching_strategy, args.oracle_skip_arity, proof_bytes, preprocess_time, commit_time, prove_time, verify_time,
     );
 }
 
