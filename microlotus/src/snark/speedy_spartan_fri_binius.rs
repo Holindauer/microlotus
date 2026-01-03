@@ -1,15 +1,12 @@
 use crate::{
     field::{Field, extension_field::ExtensionField}, iopp::{merkle_tree::{MerkleTree, KeccakDigest}},
-    core::{transcript::{ProverTranscript, VerifierTranscript}, utils::Error},
-    pcs::{
+    core::{transcript::{ProverTranscript, VerifierTranscript}, utils::Error}, sumcheck::sumcheck::FoldDirection,
+    snark::speedy_spartan::{SpeedySpartanProver, SpeedySpartanParams}, profile, pcs::{
         fri_binius::{FRIBinius, verify_fri_binius_non_interactive}, 
         pcs::{PCSProver, BatchedPCSProver}, ring_switching::{unlift_mle_coeffs, pack_mle}, 
         batched_fri_binius::{BatchedFRIBinius, verify_batched_fri_binius_non_interactive},
         hyperplonk_multi_open::{HyperPlonkMultiOpenFRIBinius, HyperPlonkMultiOpen}
     },
-    snark::speedy_spartan::{SpeedySpartanProver, SpeedySpartanParams},
-    sumcheck::sumcheck::FoldDirection,
-    profile,
 };
 use std::marker::PhantomData;
 
@@ -228,27 +225,30 @@ where
 mod tests {
     use super::*;
     use crate::{
-        field::{fermat::Fp257, tower::Tower16},
-        iopp::{merkle_tree::MerkleTreeKeccak, random_foldable_code::RandomFoldableCode},
+        field::{extension_field::ExtensionField, fermat::{Fp257, Fp65537}, tower::{Tower16, Tower8}},
+        iopp::{merkle_tree::MerkleTreeKeccak, random_foldable_code::RandomFoldableCode, fri::DEFAULT_ORACLE_SKIP},
         pcs::{ring_switching::{lift_unpacked_mle_coeffs, pack_mle}, batched_fri_binius::BatchedFRIBinius},
         snark::{preprocessor::{preprocess_circuit_fri_binius, PreprocessedCircuit}, speedy_spartan::PCSBatchingStrategy},
-        compiler::{circuit::{Circuit, example_circuit_log_k_valid, example_circuit_log_k_invalid}}, 
+        compiler::{circuit::{example_circuit_log_k_valid, example_circuit_log_k_invalid}}, 
     };
 
-    type F = Fp257;
-    type K = Tower16<F>;
     type MT = MerkleTreeKeccak;
 
+    const INV_LOG_RATE: usize = 1;
     const NUM_FRI_QUERIES: usize = 10;
-    const INV_LOG_RATE: usize = 2;
     const RFC_SEED: u64 = 0;
+    const LOG_N_GATES: usize = 4;
+    const VALID: bool = true;
+    const INVALID: bool = false;
+    const MULTI_OPEN: PCSBatchingStrategy = PCSBatchingStrategy::MultiOpen;
+    const BATCH_OPEN: PCSBatchingStrategy = PCSBatchingStrategy::BatchedOpen;
 
-    // TODO move a generic version of this to test utils
-    fn run_snark_proof_and_verify(circuit: Circuit<F, K>, d: usize, pcs_batching_strategy: PCSBatchingStrategy) {
+    fn run_snark<F: Field, K: Field + ExtensionField<F>>(log_n_gates: usize, valid: bool, d: usize, pcs_batching_strategy: PCSBatchingStrategy) {
 
-        let encoding_scheme = RandomFoldableCode::new(INV_LOG_RATE, RFC_SEED);
-
-        let target_oracle_skip_arity = 1;
+        let circuit = match valid {
+            true => example_circuit_log_k_valid::<F, K>(log_n_gates),
+            false => example_circuit_log_k_invalid::<F, K>(log_n_gates),
+        };
 
         let witness_lifted = lift_unpacked_mle_coeffs(&circuit.z);
         let witness_packed = pack_mle(&circuit.z);
@@ -256,87 +256,97 @@ mod tests {
         let params = SpeedySpartanParams::<K> {
             inv_log_rate: INV_LOG_RATE,
             num_fri_queries: NUM_FRI_QUERIES,
-            target_oracle_skip_arity: target_oracle_skip_arity,
+            target_oracle_skip_arity: DEFAULT_ORACLE_SKIP,
             pcs_batching_strategy: pcs_batching_strategy,
-            encoding_scheme: encoding_scheme,
+            encoding_scheme: RandomFoldableCode::new(INV_LOG_RATE, RFC_SEED),
             d: d,
         };
 
         let mut preprocessed_circuit: PreprocessedCircuit<F, K, MT, FRIBinius<F, K, MT>, BatchedFRIBinius<F, K, MT>> = 
             preprocess_circuit_fri_binius::<F, K, MT, FRIBinius<F, K, MT>>(circuit, params.clone()).unwrap();
 
-        let prover = 
-            SpeedySpartanFRIBinius::<F, K, MT, FRIBinius<F, K, MT>, BatchedFRIBinius<F, K, MT>>::commit(
-                witness_packed,
-                &mut preprocessed_circuit.transcript,
-                &params,
-            );
+        let prover = SpeedySpartanFRIBinius::<F, K, MT, FRIBinius<F, K, MT>, BatchedFRIBinius<F, K, MT>>::commit(
+                witness_packed, &mut preprocessed_circuit.transcript, &params);
 
-        let mut verifier_transcript = 
-            SpeedySpartanFRIBinius::<F, K, MT, FRIBinius<F, K, MT>, BatchedFRIBinius<F, K, MT>>::prove(
-                preprocessed_circuit.clone(), &witness_lifted, prover.fri_binius_witness).unwrap();
+        let mut verifier_transcript = SpeedySpartanFRIBinius::<F, K, MT, FRIBinius<F, K, MT>, BatchedFRIBinius<F, K, MT>>::prove(
+            preprocessed_circuit.clone(), &witness_lifted, prover.fri_binius_witness).unwrap();
 
         SpeedySpartanFRIBinius::<F, K, MT, FRIBinius<F, K, MT>, BatchedFRIBinius<F, K, MT>>::verify(
             preprocessed_circuit, &mut verifier_transcript, &params).unwrap();
     }
 
-    #[test]
-    fn test_speedy_spartan_fri_binius_d1_valid_proof() {
-        run_snark_proof_and_verify(example_circuit_log_k_valid::<F, K>(8), 1, PCSBatchingStrategy::MultiOpen);
-    }
+    /// tower16, fp257, multi open, valid circuit, d=1,2,4
+    #[test] fn test_speedy_spartan_d1_fri_binius_multi_open_tower16_fp257_valid() { run_snark::<Fp257, Tower16<Fp257>>(LOG_N_GATES, VALID, 1, MULTI_OPEN); }
+    #[test] fn test_speedy_spartan_d2_fri_binius_multi_open_tower16_fp257_valid() { run_snark::<Fp257, Tower16<Fp257>>(LOG_N_GATES, VALID, 2, MULTI_OPEN); }
+    #[test] fn test_speedy_spartan_d4_fri_binius_multi_open_tower16_fp257_valid() { run_snark::<Fp257, Tower16<Fp257>>(LOG_N_GATES, VALID, 4, MULTI_OPEN); }
 
-    #[test]
-    fn test_speedy_spartan_fri_binius_d2_valid_proof() {
-        run_snark_proof_and_verify(example_circuit_log_k_valid::<F, K>(8), 2, PCSBatchingStrategy::MultiOpen);
-    }
+    /// tower16, fp65537, multi open, valid circuit, d=1,2,4
+    #[test] fn test_speedy_spartan_d1_fri_binius_multi_open_tower16_fp65537_valid() { run_snark::<Fp65537, Tower16<Fp65537>>(LOG_N_GATES, VALID, 1, MULTI_OPEN); }
+    #[test] fn test_speedy_spartan_d2_fri_binius_multi_open_tower16_fp65537_valid() { run_snark::<Fp65537, Tower16<Fp65537>>(LOG_N_GATES, VALID, 2, MULTI_OPEN); }
+    #[test] fn test_speedy_spartan_d4_fri_binius_multi_open_tower16_fp65537_valid() { run_snark::<Fp65537, Tower16<Fp65537>>(LOG_N_GATES, VALID, 4, MULTI_OPEN); }
 
-    #[test]
-    fn test_speedy_spartan_fri_binius_d4_valid_proof() {
-        run_snark_proof_and_verify(example_circuit_log_k_valid::<F, K>(8), 4, PCSBatchingStrategy::MultiOpen);
-    }
+    /// tower8, fp257, multi open, valid circuit, d=1,2,4
+    #[test] fn test_speedy_spartan_d1_fri_binius_multi_open_tower8_fp257_valid() { run_snark::<Fp257, Tower8<Fp257>>(LOG_N_GATES, VALID, 1, MULTI_OPEN); }
+    #[test] fn test_speedy_spartan_d2_fri_binius_multi_open_tower8_fp257_valid() { run_snark::<Fp257, Tower8<Fp257>>(LOG_N_GATES, VALID, 2, MULTI_OPEN); }
+    #[test] fn test_speedy_spartan_d4_fri_binius_multi_open_tower8_fp257_valid() { run_snark::<Fp257, Tower8<Fp257>>(LOG_N_GATES, VALID, 4, MULTI_OPEN); }
 
-    #[test] #[should_panic]
-    fn test_speedy_spartan_fri_binius_d1_invalid_proof() {
-        run_snark_proof_and_verify(example_circuit_log_k_invalid::<F, K>(8), 1, PCSBatchingStrategy::MultiOpen);
-    }
+    /// tower8, fp65537, multi open, valid circuit, d=1,2,4
+    #[test] fn test_speedy_spartan_d1_fri_binius_multi_open_tower8_fp65537_valid() { run_snark::<Fp65537, Tower8<Fp65537>>(LOG_N_GATES, VALID, 1, MULTI_OPEN); }
+    #[test] fn test_speedy_spartan_d2_fri_binius_multi_open_tower8_fp65537_valid() { run_snark::<Fp65537, Tower8<Fp65537>>(LOG_N_GATES, VALID, 2, MULTI_OPEN); }
+    #[test] fn test_speedy_spartan_d4_fri_binius_multi_open_tower8_fp65537_valid() { run_snark::<Fp65537, Tower8<Fp65537>>(LOG_N_GATES, VALID, 4, MULTI_OPEN); }
+    
+    /// tower16, fp257, multi open, invalid circuit, d=1,2,4
+    #[test] #[should_panic] fn test_speedy_spartan_d1_fri_binius_multi_open_tower16_fp257_invalid() { run_snark::<Fp257, Tower16<Fp257>>(LOG_N_GATES, INVALID, 1, MULTI_OPEN); }
+    #[test] #[should_panic] fn test_speedy_spartan_d2_fri_binius_multi_open_tower16_fp257_invalid() { run_snark::<Fp257, Tower16<Fp257>>(LOG_N_GATES, INVALID, 2, MULTI_OPEN); }
+    #[test] #[should_panic] fn test_speedy_spartan_d4_fri_binius_multi_open_tower16_fp257_invalid() { run_snark::<Fp257, Tower16<Fp257>>(LOG_N_GATES, INVALID, 4, MULTI_OPEN); }
 
-    #[test] #[should_panic]
-    fn test_speedy_spartan_fri_binius_d2_invalid_proof() {
-        run_snark_proof_and_verify(example_circuit_log_k_invalid::<F, K>(8), 2, PCSBatchingStrategy::MultiOpen);
-    }
+    /// tower8, fp257, multi open, invalid circuit, d=1,2,4
+    #[test] #[should_panic] fn test_speedy_spartan_d1_fri_binius_multi_open_tower8_fp257_invalid() { run_snark::<Fp257, Tower8<Fp257>>(LOG_N_GATES, INVALID, 1, MULTI_OPEN); }
+    #[test] #[should_panic] fn test_speedy_spartan_d2_fri_binius_multi_open_tower8_fp257_invalid() { run_snark::<Fp257, Tower8<Fp257>>(LOG_N_GATES, INVALID, 2, MULTI_OPEN); }
+    #[test] #[should_panic] fn test_speedy_spartan_d4_fri_binius_multi_open_tower8_fp257_invalid() { run_snark::<Fp257, Tower8<Fp257>>(LOG_N_GATES, INVALID, 4, MULTI_OPEN); }
 
-    #[test] #[should_panic]
-    fn test_speedy_spartan_fri_binius_d4_invalid_proof() {
-        run_snark_proof_and_verify(example_circuit_log_k_invalid::<F, K>(8), 4, PCSBatchingStrategy::MultiOpen);
-    }
+    /// tower8, fp65537, multi open, invalid circuit, d=1,2,4
+    #[test] #[should_panic] fn test_speedy_spartan_d1_fri_binius_multi_open_tower8_fp65537_invalid() { run_snark::<Fp65537, Tower8<Fp65537>>(LOG_N_GATES, INVALID, 1, MULTI_OPEN); }
+    #[test] #[should_panic] fn test_speedy_spartan_d2_fri_binius_multi_open_tower8_fp65537_invalid() { run_snark::<Fp65537, Tower8<Fp65537>>(LOG_N_GATES, INVALID, 2, MULTI_OPEN); }
+    #[test] #[should_panic] fn test_speedy_spartan_d4_fri_binius_multi_open_tower8_fp65537_invalid() { run_snark::<Fp65537, Tower8<Fp65537>>(LOG_N_GATES, INVALID, 4, MULTI_OPEN); }
 
-    #[test]
-    fn test_speedy_spartan_fri_binius_d1_batch_open_valid_proof() {
-        run_snark_proof_and_verify(example_circuit_log_k_valid::<F, K>(8), 1, PCSBatchingStrategy::BatchedOpen);
-    }
+    /// tower16, fp257, batch open, valid circuit, d=1,2,4
+    #[test] fn test_speedy_spartan_d1_fri_binius_batch_open_tower16_fp257_valid() { run_snark::<Fp257, Tower16<Fp257>>(LOG_N_GATES, VALID, 1, BATCH_OPEN); }
+    #[test] fn test_speedy_spartan_d2_fri_binius_batch_open_tower16_fp257_valid() { run_snark::<Fp257, Tower16<Fp257>>(LOG_N_GATES, VALID, 2, BATCH_OPEN); }
+    #[test] fn test_speedy_spartan_d4_fri_binius_batch_open_tower16_fp257_valid() { run_snark::<Fp257, Tower16<Fp257>>(LOG_N_GATES, VALID, 4, BATCH_OPEN); }
 
-    #[test]
-    fn test_speedy_spartan_fri_binius_d2_batch_open_valid_proof() {
-        run_snark_proof_and_verify(example_circuit_log_k_valid::<F, K>(8), 2, PCSBatchingStrategy::BatchedOpen);
-    }
+    /// tower16, fp65537, batch open, valid circuit, d=1,2,4
+    #[test] fn test_speedy_spartan_d1_fri_binius_batch_open_tower16_fp65537_valid() { run_snark::<Fp65537, Tower16<Fp65537>>(LOG_N_GATES, VALID, 1, BATCH_OPEN); }
+    #[test] fn test_speedy_spartan_d2_fri_binius_batch_open_tower16_fp65537_valid() { run_snark::<Fp65537, Tower16<Fp65537>>(LOG_N_GATES, VALID, 2, BATCH_OPEN); }
+    #[test] fn test_speedy_spartan_d4_fri_binius_batch_open_tower16_fp65537_valid() { run_snark::<Fp65537, Tower16<Fp65537>>(LOG_N_GATES, VALID, 4, BATCH_OPEN); }
 
-    #[test]
-    fn test_speedy_spartan_fri_binius_d4_batch_open_valid_proof() {
-        run_snark_proof_and_verify(example_circuit_log_k_valid::<F, K>(8), 4, PCSBatchingStrategy::BatchedOpen);
-    }
+    /// tower8, fp257, batch open, valid circuit, d=1,2,4
+    #[test] fn test_speedy_spartan_d1_fri_binius_batch_open_tower8_fp257_valid() { run_snark::<Fp257, Tower8<Fp257>>(LOG_N_GATES, VALID, 1, BATCH_OPEN); }
+    #[test] fn test_speedy_spartan_d2_fri_binius_batch_open_tower8_fp257_valid() { run_snark::<Fp257, Tower8<Fp257>>(LOG_N_GATES, VALID, 2, BATCH_OPEN); }
+    #[test] fn test_speedy_spartan_d4_fri_binius_batch_open_tower8_fp257_valid() { run_snark::<Fp257, Tower8<Fp257>>(LOG_N_GATES, VALID, 4, BATCH_OPEN); }
 
-    #[test] #[should_panic]
-    fn test_speedy_spartan_fri_binius_d1_batch_open_invalid_proof() {
-        run_snark_proof_and_verify(example_circuit_log_k_invalid::<F, K>(8), 1, PCSBatchingStrategy::BatchedOpen);
-    }
+    /// tower8, fp257, batch open, valid circuit, d=1,2,4
+    #[test] fn test_speedy_spartan_d1_fri_binius_batch_open_tower8_fp65537_valid() { run_snark::<Fp65537, Tower8<Fp65537>>(LOG_N_GATES, VALID, 1, BATCH_OPEN); }
+    #[test] fn test_speedy_spartan_d2_fri_binius_batch_open_tower8_fp65537_valid() { run_snark::<Fp65537, Tower8<Fp65537>>(LOG_N_GATES, VALID, 2, BATCH_OPEN); }
+    #[test] fn test_speedy_spartan_d4_fri_binius_batch_open_tower8_fp65537_valid() { run_snark::<Fp65537, Tower8<Fp65537>>(LOG_N_GATES, VALID, 4, BATCH_OPEN); }
 
-    #[test] #[should_panic]
-    fn test_speedy_spartan_fri_binius_d2_batch_open_invalid_proof() {
-        run_snark_proof_and_verify(example_circuit_log_k_invalid::<F, K>(8), 2, PCSBatchingStrategy::BatchedOpen);
-    }
+    /// tower16, fp257, batch open, invalid circuit, d=1,2,4
+    #[test] #[should_panic] fn test_speedy_spartan_d1_fri_binius_batch_open_tower16_fp257_invalid() { run_snark::<Fp257, Tower16<Fp257>>(LOG_N_GATES, INVALID, 1, BATCH_OPEN); }
+    #[test] #[should_panic] fn test_speedy_spartan_d2_fri_binius_batch_open_tower16_fp257_invalid() { run_snark::<Fp257, Tower16<Fp257>>(LOG_N_GATES, INVALID, 2, BATCH_OPEN); }
+    #[test] #[should_panic] fn test_speedy_spartan_d4_fri_binius_batch_open_tower16_fp257_invalid() { run_snark::<Fp257, Tower16<Fp257>>(LOG_N_GATES, INVALID, 4, BATCH_OPEN); }
 
-    #[test] #[should_panic]
-    fn test_speedy_spartan_fri_binius_d4_batch_open_invalid_proof() {
-        run_snark_proof_and_verify(example_circuit_log_k_invalid::<F, K>(8), 4, PCSBatchingStrategy::BatchedOpen);
-    }
+    /// tower16, fp65537, batch open, invalid circuit, d=1,2,4
+    #[test] #[should_panic] fn test_speedy_spartan_d1_fri_binius_batch_open_tower16_fp65537_invalid() { run_snark::<Fp65537, Tower16<Fp65537>>(LOG_N_GATES, INVALID, 1, BATCH_OPEN); }
+    #[test] #[should_panic] fn test_speedy_spartan_d2_fri_binius_batch_open_tower16_fp65537_invalid() { run_snark::<Fp65537, Tower16<Fp65537>>(LOG_N_GATES, INVALID, 2, BATCH_OPEN); }
+    #[test] #[should_panic] fn test_speedy_spartan_d4_fri_binius_batch_open_tower16_fp65537_invalid() { run_snark::<Fp65537, Tower16<Fp65537>>(LOG_N_GATES, INVALID, 4, BATCH_OPEN); }
+
+    /// tower8, fp257, batch open, invalid circuit, d=1,2,4
+    #[test] #[should_panic] fn test_speedy_spartan_d1_fri_binius_batch_open_tower8_fp257_invalid() { run_snark::<Fp257, Tower8<Fp257>>(LOG_N_GATES, INVALID, 1, BATCH_OPEN); }
+    #[test] #[should_panic] fn test_speedy_spartan_d2_fri_binius_batch_open_tower8_fp257_invalid() { run_snark::<Fp257, Tower8<Fp257>>(LOG_N_GATES, INVALID, 2, BATCH_OPEN); }
+    #[test] #[should_panic] fn test_speedy_spartan_d4_fri_binius_batch_open_tower8_fp257_invalid() { run_snark::<Fp257, Tower8<Fp257>>(LOG_N_GATES, INVALID, 4, BATCH_OPEN); }
+
+    /// tower8, fp65537, batch open, invalid circuit, d=1,2,4
+    #[test] #[should_panic] fn test_speedy_spartan_d1_fri_binius_batch_open_tower8_fp65537_invalid() { run_snark::<Fp65537, Tower8<Fp65537>>(LOG_N_GATES, INVALID, 1, BATCH_OPEN); }
+    #[test] #[should_panic] fn test_speedy_spartan_d2_fri_binius_batch_open_tower8_fp65537_invalid() { run_snark::<Fp65537, Tower8<Fp65537>>(LOG_N_GATES, INVALID, 2, BATCH_OPEN); }
+    #[test] #[should_panic] fn test_speedy_spartan_d4_fri_binius_batch_open_tower8_fp65537_invalid() { run_snark::<Fp65537, Tower8<Fp65537>>(LOG_N_GATES, INVALID, 4, BATCH_OPEN); }
 }
