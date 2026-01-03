@@ -260,9 +260,8 @@ pub fn verify_batched_basefold_non_interactive_proof<F: Field>(
 mod tests {
     use super::*;
     use crate::{
-        field::baby_bear::BabyBearField,
+        iopp::{merkle_tree::MerkleTreeKeccak, fri::DEFAULT_ORACLE_SKIP}, field::baby_bear::BabyBearField,
         core::{utils::{inner_product, tensor_expand, eq_r_eval}, test_utils::random_mle},
-        iopp::{merkle_tree::MerkleTreeKeccak, fri::DEFAULT_ORACLE_SKIP},
     };
     use rand::{rngs::StdRng, SeedableRng};
 

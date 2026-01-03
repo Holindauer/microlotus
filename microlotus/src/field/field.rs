@@ -1,9 +1,5 @@
+use std::{ops::{Add, AddAssign, Mul, MulAssign, Neg, Sub, SubAssign}, fmt::Debug, hash::Hash};
 use rand::Rng;
-use std::{
-    fmt::Debug,
-    hash::Hash,
-    ops::{Add, AddAssign, Mul, MulAssign, Neg, Sub, SubAssign},
-};
 
 pub trait Field:
     Sized
