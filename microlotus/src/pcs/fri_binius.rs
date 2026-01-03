@@ -292,7 +292,8 @@ mod tests {
     use super::*;
     use rand::{rngs::StdRng, SeedableRng};
     use crate::{
-        field::{extension_field::ExtensionField, fermat::Fp257, tower::Tower16},
+        field::{extension_field::ExtensionField, tower::{Tower16, Tower8}, fermat::{Fp257, Fp65537}, univariate_extension::UnivariateExtension},
+
         core::utils::{inner_product, tensor_expand},
         iopp::merkle_tree::MerkleTreeKeccak,
         pcs::ring_switching::lift_unpacked_mle_coeffs,
@@ -304,11 +305,9 @@ mod tests {
     const RFC_SEED: u64 = 0;
 
     // large and small field types
-    type F = Fp257;
-    type K = Tower16<F>;
     type MT = MerkleTreeKeccak;
 
-    fn run_fri_binius_prove_and_verify(valid_proof: bool) {
+    fn fri_binius_prove_verify<F: Field, K: Field + ExtensionField<F>>(valid_proof: bool) {
         let mut rng = StdRng::seed_from_u64(0u64);
 
         let target_oracle_skip_arity = 1;
@@ -362,14 +361,13 @@ mod tests {
         assert_eq!(verified_eval_point, eval_point);
     }
     
-    #[test]
-    fn test_fri_binius_non_interactive_valid_proof() {
-        run_fri_binius_prove_and_verify(true);
-    }
+    #[test] fn test_fri_binius_tower16_fp257_valid() { fri_binius_prove_verify::<Fp257, Tower16<Fp257>>(true); }
+    #[test] fn test_fri_binius_tower8_fp257_valid() { fri_binius_prove_verify::<Fp257, Tower8<Fp257>>(true); }
+    #[test] fn test_fri_binius_tower16_fp65537_valid() { fri_binius_prove_verify::<Fp65537, Tower16<Fp65537>>(true); }
+    #[test] fn test_fri_binius_tower8_fp65537_valid() { fri_binius_prove_verify::<Fp65537, Tower8<Fp65537>>(true); }
 
-    #[test]
-    #[should_panic]
-    fn test_fri_binius_non_interactive_invalid_proof() {
-        run_fri_binius_prove_and_verify(false);
-    }
+    #[test] #[should_panic] fn test_fri_binius_tower16_fp257_invalid() { fri_binius_prove_verify::<Fp257, Tower16<Fp257>>(false); }
+    #[test] #[should_panic] fn test_fri_binius_tower8_fp257_invalid() { fri_binius_prove_verify::<Fp257, Tower8<Fp257>>(false); }
+    #[test] #[should_panic] fn test_fri_binius_tower16_fp65537_invalid() { fri_binius_prove_verify::<Fp65537, Tower16<Fp65537>>(false); }
+    #[test] #[should_panic] fn test_fri_binius_tower8_fp65537_invalid() { fri_binius_prove_verify::<Fp65537, Tower8<Fp65537>>(false); }
 }
