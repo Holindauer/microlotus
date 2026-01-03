@@ -213,9 +213,9 @@ impl Mul for Fp65537 {
     type Output = Self;
 
     fn mul(self, other: Self) -> Self::Output {
-        // Use u32 to prevent overflow during multiplication
-        let product = self.0 * other.0;
-        Self(mod_65537_u32(product))
+        // Use u64 to prevent overflow during multiplication, 65536 * 65536 > u32::MAX
+        let product = self.0 as u64 * other.0 as u64;
+        Self(mod_65537_u64(product))
     }
 }
 

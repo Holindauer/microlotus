@@ -292,8 +292,7 @@ mod tests {
     use super::*;
     use rand::{rngs::StdRng, SeedableRng};
     use crate::{
-        field::{extension_field::ExtensionField, tower::{Tower16, Tower8}, fermat::{Fp257, Fp65537}, univariate_extension::UnivariateExtension},
-
+        field::{extension_field::ExtensionField, tower::{Tower16, Tower8}, fermat::{Fp257, Fp65537}},
         core::utils::{inner_product, tensor_expand},
         iopp::merkle_tree::MerkleTreeKeccak,
         pcs::ring_switching::lift_unpacked_mle_coeffs,
