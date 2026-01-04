@@ -478,7 +478,11 @@ pub fn manual_encoded_fri_eval<F: Field>(
 /// the remainder target_sum is added to the last element of the vector to reach the 
 /// target sum.
 pub fn oracle_skip_by_target_increment(target_sum: usize, target_increment: usize) -> Option<Vec<usize>> {
-    debug_assert!(target_sum >= 1 && target_increment >= 1);
+    debug_assert!(target_increment >= 1);
+    
+    // no rounds
+    if target_sum == 0 { return Some(vec![]); }
+    
     debug_assert!(target_increment <= target_sum);
 
     let remainder = target_sum % target_increment;
