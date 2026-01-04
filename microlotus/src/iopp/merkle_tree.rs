@@ -97,7 +97,7 @@ impl InclusionProof {
 impl MerkleTreeKeccak {
     fn hash_single(data: &[u8]) -> KeccakDigest {
         profile!("MerkleTreeKeccak::hash_single");
-        
+
         KeccakDigest(Keccak256::digest(data).into())
     }
 

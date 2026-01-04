@@ -8,14 +8,13 @@ use std::marker::PhantomData;
 #[allow(non_snake_case)]
 pub struct Circuit<F: Field, K: ExtensionField<F> + Field> {
     pub z: Vec<F>,
-    pub A: Vec<Vec<F>>,
-    pub B: Vec<Vec<F>>,
-    pub C: Vec<Vec<F>>,
     pub q_m: Vec<F>,
     pub gates: Vec<Gate<F>>,
     pub raw_addresses_A: Vec<usize>,
     pub raw_addresses_B: Vec<usize>,
     pub raw_addresses_C: Vec<usize>,
+    pub n: usize,
+    pub m: usize,
     _phantom: PhantomData<K>,
 }
 
@@ -42,13 +41,8 @@ impl<F: Field, K: ExtensionField<F> + Field> Circuit<F, K> {
         let n = (max_wire + 1).max(0) as usize;
         let m = gates.len();
 
-        // pre allocate matrices
-        let mut A = vec![vec![F::ZERO; n]; m];
-        let mut B = vec![vec![F::ZERO; n]; m];
-        let mut C = vec![vec![F::ZERO; n]; m];
         let mut q_m = vec![F::ZERO; m];
         let mut z   = vec![F::ZERO; n];
-
         let mut raw_addresses_A = Vec::with_capacity(m);
         let mut raw_addresses_B = Vec::with_capacity(m);
         let mut raw_addresses_C = Vec::with_capacity(m);
@@ -64,15 +58,11 @@ impl<F: Field, K: ExtensionField<F> + Field> Circuit<F, K> {
                         assert_eq!(*value, F::ONE);
 
                         // Constraint: 1 * (z[wire] * 1 - z[wire]) + (1 - 1) * (z[wire] * 1 - z[wire]) = 0
-                        q_m[i]      = F::ONE;     // wire multiplication
-                        A[i][*wire] = F::ONE;     // A[i] gets z[wire]
-                        B[i][0]     = F::ONE;     // B[i] gets 1
-                        C[i][*wire] = F::ONE;     // C[i] gets z[wire]
-                        z[*wire] = *value;        // z[wire] set to value (in this case, 1)
-
-                        raw_addresses_A.push(*wire);
-                        raw_addresses_B.push(0);
-                        raw_addresses_C.push(*wire);
+                        q_m[i]      = F::ONE;        // wire multiplication
+                        z[*wire] = *value;           // z[wire] set to value (in this case, 1)
+                        raw_addresses_A.push(*wire); // A[i] gets z[wire]
+                        raw_addresses_B.push(0);     // B[i] gets 1
+                        raw_addresses_C.push(*wire); // C[i] gets z[wire]
                     }
                     _ => {}
                 }
@@ -82,79 +72,55 @@ impl<F: Field, K: ExtensionField<F> + Field> Circuit<F, K> {
                 // Constraint: 1 * (z[wire] * 1 - z[wire]) + (1 - 1) * (z[wire] + 1 - z[wire]) = 0
                 Gate::IO { wire, value } => {
                     q_m[i]      = F::ONE;         // wire multiplication
-                    A[i][*wire] = F::ONE;         // A[i] gets z[wire]
-                    B[i][0]     = F::ONE;         // B[i] gets 1
-                    C[i][*wire] = F::ONE;         // C[i] gets z[wire]
                     z[*wire]    = *value;         // z[wire] set to value
-
-                    raw_addresses_A.push(*wire);
-                    raw_addresses_B.push(0);
-                    raw_addresses_C.push(*wire);
+                    raw_addresses_A.push(*wire);  // A[i] gets z[wire]
+                    raw_addresses_B.push(0);      // B[i] gets 1
+                    raw_addresses_C.push(*wire);  // C[i] gets z[wire]
                 }
                 // Constraint: 0 * (z[l] * z[r] - z[wire]) + (1 - 0) * (z[l] + z[r] - z[wire]) = 0
                 Gate::Add { wire, l, r } => {
                     q_m[i]      = F::ZERO;        // wire addition
-                    A[i][*l]    = F::ONE;         // A[i] gets z[l]
-                    B[i][*r]    = F::ONE;         // B[i] gets z[r]
-                    C[i][*wire] = F::ONE;         // C[i] gets z[wire]
                     z[*wire]    = z[*l] + z[*r];  // z[wire] set to z[l] + z[r]
-
-                    raw_addresses_A.push(*l);
-                    raw_addresses_B.push(*r);
-                    raw_addresses_C.push(*wire);
+                    raw_addresses_A.push(*l);     // A[i] gets z[l]
+                    raw_addresses_B.push(*r);     // B[i] gets z[r]
+                    raw_addresses_C.push(*wire);  // C[i] gets z[wire]
                 }
                 // Constraint: 0 * (z[wire] * z[r] - z[l]) + (1 - 0) * (z[wire] + z[r] - z[l]) = 0
                 // symbolic substraction: z[wire] + z[r] = z[l] -> z[wire] = z[l] - z[r]
                 Gate::Sub { wire, l, r } => {
                     q_m[i]      = F::ZERO;        // wire addition
-                    A[i][*wire] = F::ONE;         // A[i] gets z[wire]
-                    B[i][*r]    = F::ONE;         // B[i] gets z[r]
-                    C[i][*l]    = F::ONE;         // C[i] gets z[l]
                     z[*wire]    = z[*l] - z[*r];  // z[wire] set to z[l] - z[r]
-
-                    raw_addresses_A.push(*wire);
-                    raw_addresses_B.push(*r);
-                    raw_addresses_C.push(*l);
+                    raw_addresses_A.push(*wire);  // A[i] gets z[wire]
+                    raw_addresses_B.push(*r);     // B[i] gets z[r]
+                    raw_addresses_C.push(*l);     // C[i] gets z[l]
                 }
                 // Constraint: 1 * (z[l] * z[r] - z[wire]) + (1 - 1) * (z[l] + z[r] - z[wire]) = 0
                 Gate::Mul { wire, l, r } => {
                     q_m[i]      = F::ONE;         // wire multiplication
-                    A[i][*l]    = F::ONE;         // A[i] gets z[l]
-                    B[i][*r]    = F::ONE;         // B[i] gets z[r]
-                    C[i][*wire] = F::ONE;         // C[i] gets z[wire]
                     z[*wire]    = z[*l] * z[*r];  // z[wire] set to z[l] * z[r]
-
-                    raw_addresses_A.push(*l);
-                    raw_addresses_B.push(*r);
-                    raw_addresses_C.push(*wire);
+                    raw_addresses_A.push(*l);     // A[i] gets z[l]
+                    raw_addresses_B.push(*r);     // B[i] gets z[r]
+                    raw_addresses_C.push(*wire);  // C[i] gets z[wire]
                 }
                 // Constraint: 1 * (z[addr] * 1 - z[wire]) + (1 - 1) * (z[addr] + 1 - z[wire]) = 0
                 Gate::AssertEqWireConst { wire, addr, value } => {
-                    q_m[i]       = F::ONE;         // wire multiplication
-                    A[i][*addr]  = F::ONE;         // A[i] gets z[addr]
-                    B[i][0]      = F::ONE;         // B[i] gets 1
-                    C[i][*wire]  = F::ONE;         // C[i] gets z[wire]
-                    z[*wire]     = *value;         // z[wire] set to constant value
-
-                    raw_addresses_A.push(*addr);
-                    raw_addresses_B.push(0);
-                    raw_addresses_C.push(*wire);
+                    q_m[i] = F::ONE;               // wire multiplication
+                    z[*wire] = *value;             // z[wire] set to constant value
+                    raw_addresses_A.push(*addr);   // A[i] gets z[addr]
+                    raw_addresses_B.push(0);       // B[i] gets 1
+                    raw_addresses_C.push(*wire);   // C[i] gets z[wire]
                 }
                 // Constraint: 1 * (z[l] * z[one_idx] - z[r]) + (1 - 1) * (z[l] + z[one_idx] - z[r]) = 0
                 Gate::AssertEqWireWire { l, r } => {
-                    q_m[i]       = F::ONE;         // wire multiplication
-                    A[i][*l]     = F::ONE;         // A[i] gets z[l]
-                    B[i][0]      = F::ONE;         // B[i] gets 1
-                    C[i][*r]     = F::ONE;         // C[i] gets z[r]
-
-                    raw_addresses_A.push(*l);
-                    raw_addresses_B.push(0);
-                    raw_addresses_C.push(*r);
+                    q_m[i] = F::ONE;               // wire multiplication
+                    raw_addresses_A.push(*l);      // A[i] gets z[l]
+                    raw_addresses_B.push(0);       // B[i] gets 1
+                    raw_addresses_C.push(*r);      // C[i] gets z[r]
                 }
             }
         }
 
-        Self { z, A, B, C, q_m, gates, raw_addresses_A, raw_addresses_B, raw_addresses_C, _phantom: PhantomData}
+        Self { z, q_m, gates, raw_addresses_A, raw_addresses_B, raw_addresses_C, n, m, _phantom: PhantomData}
     }
 
     /// extends z vector and A, B, C matrix rows to next power of two
@@ -166,13 +132,6 @@ impl<F: Field, K: ExtensionField<F> + Field> Circuit<F, K> {
         
         // Pad witness vector z
         self.z.resize(n_padded, F::ZERO);
-        
-        // Pad each row of matrices A, B, C
-        for i in 0..self.A.len() {
-            self.A[i].resize(n_padded, F::ZERO);
-            self.B[i].resize(n_padded, F::ZERO);
-            self.C[i].resize(n_padded, F::ZERO);
-        }
     }
 
     /// extends number of gates to the next power of two by adding 
@@ -192,35 +151,11 @@ impl<F: Field, K: ExtensionField<F> + Field> Circuit<F, K> {
     }
 }
 
-/// performs a full evaluation of circuit matrices across rows. This is the correct way
-/// to check circuit satisfiability, because each matrix incurrs O(mxn) time for the 
-/// matrix vector product w/ the z vector. This version will signal an invalid circuit
-/// if the circuit matrices themselves do not satisfy the specified computaiton, including
-/// if the matrices are not one hot. If the matrices are trusted to be one hot, it is 
-/// preferable as a sanity check to use the circuit_satisfiability_check_fast function,
-/// which will directly index the raw address of each matrix element.
+/// Checks circuit satisfiability by checking all constraints eval to zero. 
+/// Does not instantiate full dense one hot matrices.
 #[allow(non_snake_case)]
-pub fn circuit_satisfiability_check_slow<F: Field, K: ExtensionField<F>>(c: &Circuit<F, K>) -> bool {
-    let (m, n) = (c.A.len(), c.z.len());
-    for i in 0..m {
-        let (mut az, mut bz, mut cz) = (F::ZERO, F::ZERO, F::ZERO);
-        for j in 0..n {
-            az += c.A[i][j] * c.z[j];
-            bz += c.B[i][j] * c.z[j];
-            cz += c.C[i][j] * c.z[j];
-        }
-        let out = (F::ONE - c.q_m[i]) * (az + bz - cz) + c.q_m[i] * (az * bz - cz);
-        if out != F::ZERO { return false; }
-    }
-    true
-}
-
-/// Fast version of circuit satisfiability check that does not check booleanity.
-/// Only use this function if the boleanity of M matrices is trusted.
-#[allow(non_snake_case)]
-pub fn circuit_satisfiability_check_fast<F: Field, K: ExtensionField<F> + Field>(c: &Circuit<F, K>) -> bool {
-    let m = c.A.len();
-    for i in 0..m {
+pub fn circuit_satisfiability_check<F: Field, K: ExtensionField<F> + Field>(c: &Circuit<F, K>) -> bool {
+    for i in 0..c.m {
         let out = 
             (F::ONE - c.q_m[i]) * (c.z[c.raw_addresses_A[i]] + c.z[c.raw_addresses_B[i]] - c.z[c.raw_addresses_C[i]]) +  // add constraint
             c.q_m[i] * (c.z[c.raw_addresses_A[i]] * c.z[c.raw_addresses_B[i]] - c.z[c.raw_addresses_C[i]]);              // mul constraint
@@ -272,13 +207,13 @@ pub fn example_circuit_log_k_4<F: Field, K: ExtensionField<F> + Field>() -> Circ
 
     let circuit = Circuit::new(gates);
 
-    assert!(circuit.A.len().is_power_of_two());
+    assert!(circuit.gates.len().is_power_of_two());
 
     circuit
 }
 
 pub fn example_circuit_log_k<F: Field, K: ExtensionField<F> + Field>(log_k: usize) -> Circuit<F, K> {
-    let total_gates = 1usize << log_k; // 2^log_k
+    let total_gates = 1usize << log_k;   // 2^log_k
     let num_add_gates = total_gates - 2; // total_gates - 1 IO - 1 assert
     
     let g0 = F::ONE;
@@ -304,19 +239,20 @@ pub fn example_circuit_log_k<F: Field, K: ExtensionField<F> + Field>(log_k: usiz
     }
 
     gates.push(Gate::<F>::assert_eq_wire_const(out_idx, out_idx - 1, final_val));
+
     Circuit::new(gates)
 }
 
 pub fn example_circuit_log_k_valid<F: Field, K: ExtensionField<F> + Field>(log_k: usize) -> Circuit<F, K> {
     let c = example_circuit_log_k::<F, K>(log_k);
-    assert!(circuit_satisfiability_check_slow(&c));
+    assert!(circuit_satisfiability_check(&c));
     c
 }
 
 pub fn example_circuit_log_k_invalid<F: Field, K: ExtensionField<F> + Field>(log_k: usize) -> Circuit<F, K> {
     let mut c = example_circuit_log_k::<F, K>(log_k);
     c.z[1] = F::ZERO; // corrupt an IO gate
-    assert!(!circuit_satisfiability_check_slow(&c));
+    assert!(!circuit_satisfiability_check(&c));
     c
 }
 
@@ -348,33 +284,20 @@ mod tests {
     
         let circuit = Circuit::<F, K>::new(gates);
 
-        assert!(circuit.A.len().is_power_of_two());
+        assert!(circuit_satisfiability_check(&circuit));
     }
 
     #[test]
     fn test_example_circuit_various_log_k_valid() {
         for i in 4..=8 {
-            let c = example_circuit_log_k_valid::<F, K>(i);
-            assert_eq!(c.A[0].len().ilog2() as usize, i, "log_k ne {}", i);
+            let _ = example_circuit_log_k_valid::<F, K>(i);
         }
     }
 
     #[test]
     fn test_example_circuit_various_log_k_invalid() {
         for i in 4..=8 {
-            let c = example_circuit_log_k_invalid::<F, K>(i);
-            assert_eq!(c.A[0].len().ilog2() as usize, i, "log_k ne {}", i);
-        }
-    }
-
-    #[test]
-    fn test_all_rows_one_hot() {
-        let c = example_circuit_log_k_4::<F, K>();
-        for i in 0..c.A.len() {
-            let cnt = |row: &Vec<F>| row.iter().filter(|&&x| x == F::ONE).count();
-            assert_eq!(cnt(&c.A[i]), 1);
-            assert_eq!(cnt(&c.B[i]), 1);
-            assert_eq!(cnt(&c.C[i]), 1);
+            let _ = example_circuit_log_k_invalid::<F, K>(i);
         }
     }
 }

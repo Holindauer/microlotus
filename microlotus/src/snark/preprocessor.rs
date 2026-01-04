@@ -11,7 +11,7 @@ use crate::{
         pcs::{PCSProver, BatchedPCSProver},
         ring_switching::{pack_mle, lift_unpacked_mle_coeffs, lift_subfield_matrix_elements}
     },
-    snark::speedy_spartan::{PCSBatchingStrategy, SpeedySpartanParams},
+    snark::speedy_spartan::{PCSBatchingStrategy, SpeedySpartanParams}, profile,
 };
 use std::{marker::PhantomData, usize};
 
@@ -66,10 +66,12 @@ where
     MT: MerkleTree,
     PCS: PCSProver<K, MT>,
 {
+    profile!("preprocess_circuit_basefold");
+    
     let mut transcript = ProverTranscript::<K>::new();
 
     let q_m = circuit.q_m; 
-    let (m, n) = (circuit.A.len(), circuit.A[0].len());  // num constraints, num witness elms + io
+    let (m, n) = (circuit.m, circuit.n);  // num constraints, num witness elms + io
 
     let q_m_lifted = lift_unpacked_mle_coeffs(&q_m);
 
@@ -191,11 +193,13 @@ where
     MT: MerkleTree,
     PCS: PCSProver<K, MT>,
 {
+    profile!("preprocess_circuit_fri_binius");
+
     let mut transcript = ProverTranscript::<K>::new();
 
     // get polynomials/matrices from arithmetized circuit
     let q_m = circuit.q_m; 
-    let (m, n) = (circuit.A.len(), circuit.A[0].len());  // num constraints, num witness elms + io
+    let (m, n) = (circuit.m, circuit.n);  // num constraints, num witness elms + io
 
     assert!(n.is_power_of_two());
     assert!(m.is_power_of_two());
@@ -217,7 +221,6 @@ where
     let packed_addr_A_d = (0..params.d).map(|i| pack_mle(&addr_A_d[i])).collect::<Vec<Vec<K>>>();
     let packed_addr_B_d = (0..params.d).map(|i| pack_mle(&addr_B_d[i])).collect::<Vec<Vec<K>>>();
     let packed_addr_C_d = (0..params.d).map(|i| pack_mle(&addr_C_d[i])).collect::<Vec<Vec<K>>>();
-
 
     let mut packed_addr_M_d: Vec<Vec<K>> = Vec::with_capacity(params.d * 3);
     for i in 0..params.d {
@@ -243,6 +246,7 @@ where
                         let codeword = params.encoding_scheme.encode(polynomial);
                         let mut merkle_tree = MT::new();
                         let root_bytes = compute_merkle_commitment::<K, MT>(&codeword, &mut merkle_tree).unwrap();
+
                         (root_bytes, codeword, merkle_tree)
                     }).collect()
                 }

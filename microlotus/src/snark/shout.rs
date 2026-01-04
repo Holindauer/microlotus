@@ -403,7 +403,8 @@ mod tests {
 
         // params
         let c = example_circuit_log_k_valid::<F, K>(8);
-        let (k, t) = (c.A[0].len(), c.A.len());
+
+        let (k, t) = (c.n, c.m);
         let (log_k, log_t) = (k.ilog2() as usize, t.ilog2() as usize);
         assert_eq!(log_k % d, 0, "log_k must be divisible by d");
 
@@ -472,7 +473,8 @@ mod tests {
 
         // params
         let c = example_circuit_log_k_valid::<F, K>(8);
-        let (k, t) = (c.A[0].len(), c.A.len());
+
+        let (k, t) = (c.n, c.m);
         let (log_k, log_t) = (k.ilog2() as usize, t.ilog2() as usize);
         assert_eq!(log_k % d, 0, "log_k must be divisible by d");
 
