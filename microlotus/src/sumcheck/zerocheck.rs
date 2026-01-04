@@ -247,14 +247,14 @@ where
 mod tests {
     use super::*;
     use crate::{
-        field::{fermat::FermatPrimeField, fermat_tower::FermatTower},
+        field::{fermat::Fp257, tower::Tower16},
         core::{utils::{inner_product, tensor_expand}, test_utils::random_mle},
         pcs::ring_switching::lift_unpacked_mle_coeffs,
     }; 
     use rand::{rngs::StdRng, SeedableRng};
 
-    type F = FermatPrimeField;
-    type K = FermatTower<F>;
+    type F = Fp257;
+    type K = Tower16<F>;
 
     const N_VARS: usize = 8;
 

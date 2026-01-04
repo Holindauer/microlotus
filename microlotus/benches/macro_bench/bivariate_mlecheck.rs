@@ -1,12 +1,12 @@
 use criterion::{criterion_group, criterion_main, Criterion, BatchSize, black_box, SamplingMode};
 use rand::{SeedableRng, rngs::StdRng};
 use microlotus::{
-    field::{fermat::FermatPrimeField, fermat_tower::FermatTower, field::Field, univariate_extension::UnivariateExtension},    
+    field::{fermat::Fp257, tower::Tower16, field::Field, univariate_extension::UnivariateExtension},    
     sumcheck::{bivariate_mlecheck::BivariateMLECheckProver, sumcheck::{SumcheckProver, FoldDirection, check_round_msg_consistency_quadratic}},
     core::test_utils::random_mle,
 };
 
-type FT = FermatTower<FermatPrimeField>;
+type FT = Tower16<Fp257>;
 type UE = UnivariateExtension<FT>;
 
 const LOG_NS: [usize; 8] = [8, 10, 12, 14, 16, 18, 20, 22];

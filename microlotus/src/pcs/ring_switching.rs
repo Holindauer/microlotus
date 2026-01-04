@@ -128,10 +128,6 @@ where
         |row| row.iter().map(|&elm| K::lift(elm)).collect()).collect()
 }
 
-// specific to fermat tower, pack_mle is only used in this context though
-// regardless, it would be a good idea to generalize this...
-const EXTENSION_DEGREE: usize = 16;
-
 pub fn pack_mle<F, K>(subfield_mle: &[F]) -> Vec<K>
 where
     F: Field,
@@ -145,9 +141,8 @@ where
 
     for chunk in subfield_mle.chunks(chunk_size) {
         if chunk.len() == chunk_size {
-            // slice to arr w/o vec alloc
-            let arr: [F; EXTENSION_DEGREE] = chunk.try_into().unwrap();
-            result.push(K::recombine_bases(arr.into()));
+            let bases: Vec<F> = chunk.to_vec(); // chunk size dynamic to K::LOG_DEGREE
+            result.push(K::recombine_bases(bases));
         } else {
             let mut padded = chunk.to_vec();
             padded.resize(chunk_size, F::ZERO);
@@ -160,11 +155,11 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{field::{fermat::FermatPrimeField, fermat_tower::FermatTower}, core::utils::inner_product, core::utils::tensor_expand_in_place};
+    use crate::{field::{fermat::Fp257, tower::Tower16}, core::utils::inner_product, core::utils::tensor_expand_in_place};
     use rand::{SeedableRng, rngs::StdRng};
 
-    type F = FermatPrimeField;
-    type K = FermatTower<F>;
+    type F = Fp257;
+    type K = Tower16<F>;
 
     #[test]
     fn test_rs_eq_eval_off_hypercube() {

@@ -1,6 +1,6 @@
 use criterion::{criterion_group, criterion_main, Criterion, BatchSize, black_box, SamplingMode};
 use microlotus::{
-    field::{fermat::FermatPrimeField, fermat_tower::FermatTower},
+    field::{fermat::Fp257, tower::Tower16},
     iopp::{random_foldable_code::RandomFoldableCode, merkle_tree::MerkleTreeKeccak,},
     snark::{
         speedy_spartan::{SpeedySpartanProver, PCSBatchingStrategy, SpeedySpartanParams}, 
@@ -18,8 +18,8 @@ use microlotus::{
     }
 };
 
-type F = FermatPrimeField;
-type K = FermatTower<F>;
+type F = Fp257;
+type K = Tower16<F>;
 type MT = MerkleTreeKeccak;
 
 const RFC_SEED: u64 = 0;
