@@ -15,7 +15,7 @@ use microlotus::{
 struct Args {
     #[arg(short = 'v', long, default_value_t = 14)]
     n_vars: usize,
-    #[arg(short, long, default_value_t = 10)]
+    #[arg(short, long, default_value_t = 100)]
     num_fri_queries: usize,
     #[arg(short, long, default_value_t = 1)]
     inv_log_rate: usize,
