@@ -199,7 +199,7 @@ impl Add for Fp65537 {
     type Output = Self;
 
     fn add(self, other: Self) -> Self::Output {
-        // 9-bit + 9-bit fits in u16, no overflow possible
+        // 17-bit + 17-bit fits in u32, no overflow possible
         let sum = self.0 + other.0;
         if sum >= MODULUS_FERMAT_65537 {
             Self(sum - MODULUS_FERMAT_65537)
