@@ -90,7 +90,7 @@ impl Field for Tower16<Fp257> {
     }
 
     fn invert(&self) -> Self {
-        debug_assert!(!self.is_zero());
+        debug_assert!(!self.is_zero(), "Cannot compute inverse of zero");
 
         if self.coeffs[1..].iter().all(|&c| c.is_zero()) {
             let mut coeffs = [Fp257::ZERO; EXTENSION_DEGREE_16];
@@ -157,7 +157,7 @@ impl Field for Tower16<Fp65537> {
     }
 
     fn invert(&self) -> Self {
-        debug_assert!(!self.is_zero());
+        debug_assert!(!self.is_zero(), "Cannot compute inverse of zero");
 
         if self.coeffs[1..].iter().all(|&c| c.is_zero()) {
             let mut coeffs = [Fp65537::ZERO; EXTENSION_DEGREE_16];
@@ -232,7 +232,7 @@ impl Field for Tower8<Fp257> {
     }
 
     fn invert(&self) -> Self {
-        debug_assert!(!self.is_zero());
+        debug_assert!(!self.is_zero(), "Cannot compute inverse of zero");
         
         if self.coeffs[1..].iter().all(|&c| c.is_zero()) {
             let mut coeffs = [Fp257::ZERO; EXTENSION_DEGREE_8];
@@ -298,7 +298,7 @@ impl Field for Tower8<Fp65537> {
     }
 
     fn invert(&self) -> Self {
-        debug_assert!(!self.is_zero());
+        debug_assert!(!self.is_zero(), "Cannot compute inverse of zero");
 
         if self.coeffs[1..].iter().all(|&c| c.is_zero()) {
             let mut coeffs = [Fp65537::ZERO; EXTENSION_DEGREE_8];
