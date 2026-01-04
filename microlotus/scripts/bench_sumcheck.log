@@ -1,0 +1,128 @@
+
+packed sumcheck, univariate extension (only supported field)
+
+{"bench":"packed_sumcheck","unpacked_log_n":8,"fold_direction":"high_to_low","compute_sum_claim":"1.833µs","relate_packed_and_unpacked_claims":"42ns","prove":"12.333µs"}
+{"bench":"packed_sumcheck","unpacked_log_n":9,"fold_direction":"high_to_low","compute_sum_claim":"3.208µs","relate_packed_and_unpacked_claims":"0ns","prove":"21.917µs"}
+{"bench":"packed_sumcheck","unpacked_log_n":10,"fold_direction":"high_to_low","compute_sum_claim":"5.709µs","relate_packed_and_unpacked_claims":"41ns","prove":"39µs"}
+{"bench":"packed_sumcheck","unpacked_log_n":11,"fold_direction":"high_to_low","compute_sum_claim":"12.833µs","relate_packed_and_unpacked_claims":"41ns","prove":"82.375µs"}
+{"bench":"packed_sumcheck","unpacked_log_n":12,"fold_direction":"high_to_low","compute_sum_claim":"24.792µs","relate_packed_and_unpacked_claims":"0ns","prove":"140.583µs"}
+{"bench":"packed_sumcheck","unpacked_log_n":13,"fold_direction":"high_to_low","compute_sum_claim":"47.917µs","relate_packed_and_unpacked_claims":"0ns","prove":"278.916µs"}
+{"bench":"packed_sumcheck","unpacked_log_n":14,"fold_direction":"high_to_low","compute_sum_claim":"97.333µs","relate_packed_and_unpacked_claims":"0ns","prove":"581.666µs"}
+{"bench":"packed_sumcheck","unpacked_log_n":15,"fold_direction":"high_to_low","compute_sum_claim":"201.667µs","relate_packed_and_unpacked_claims":"0ns","prove":"1.202084ms"}
+{"bench":"packed_sumcheck","unpacked_log_n":16,"fold_direction":"high_to_low","compute_sum_claim":"396.833µs","relate_packed_and_unpacked_claims":"42ns","prove":"2.175917ms"}
+{"bench":"packed_sumcheck","unpacked_log_n":17,"fold_direction":"high_to_low","compute_sum_claim":"735.208µs","relate_packed_and_unpacked_claims":"0ns","prove":"4.437459ms"}
+{"bench":"packed_sumcheck","unpacked_log_n":18,"fold_direction":"high_to_low","compute_sum_claim":"1.7055ms","relate_packed_and_unpacked_claims":"0ns","prove":"9.11175ms"}
+{"bench":"packed_sumcheck","unpacked_log_n":19,"fold_direction":"high_to_low","compute_sum_claim":"3.2095ms","relate_packed_and_unpacked_claims":"41ns","prove":"18.577292ms"}
+{"bench":"packed_sumcheck","unpacked_log_n":20,"fold_direction":"high_to_low","compute_sum_claim":"6.414875ms","relate_packed_and_unpacked_claims":"0ns","prove":"36.165875ms"}
+{"bench":"packed_sumcheck","unpacked_log_n":21,"fold_direction":"high_to_low","compute_sum_claim":"12.8165ms","relate_packed_and_unpacked_claims":"42ns","prove":"73.276458ms"}
+{"bench":"packed_sumcheck","unpacked_log_n":22,"fold_direction":"high_to_low","compute_sum_claim":"25.690167ms","relate_packed_and_unpacked_claims":"0ns","prove":"146.793042ms"}
+{"bench":"packed_sumcheck","unpacked_log_n":23,"fold_direction":"high_to_low","compute_sum_claim":"51.217042ms","relate_packed_and_unpacked_claims":"0ns","prove":"298.692584ms"}
+{"bench":"packed_sumcheck","unpacked_log_n":24,"fold_direction":"high_to_low","compute_sum_claim":"102.820291ms","relate_packed_and_unpacked_claims":"0ns","prove":"587.427125ms"}
+{"bench":"packed_sumcheck","unpacked_log_n":25,"fold_direction":"high_to_low","compute_sum_claim":"204.635208ms","relate_packed_and_unpacked_claims":"0ns","prove":"1.175927791s"}
+{"bench":"packed_sumcheck","unpacked_log_n":26,"fold_direction":"high_to_low","compute_sum_claim":"409.383458ms","relate_packed_and_unpacked_claims":"42ns","prove":"2.34629s"}
+{"bench":"packed_sumcheck","unpacked_log_n":27,"fold_direction":"high_to_low","compute_sum_claim":"829.701916ms","relate_packed_and_unpacked_claims":"42ns","prove":"4.704014583s"}
+{"bench":"packed_sumcheck","unpacked_log_n":28,"fold_direction":"high_to_low","compute_sum_claim":"1.664803542s","relate_packed_and_unpacked_claims":"0ns","prove":"9.472375833s"}
+
+bivariate mlecheck w/ fermat tower, high to low
+
+{"bench":"bivariate_mlecheck","log_n":8,"fold_direction":"high_to_low","field":"fermat_tower","compute_sum_claim":"26.542µs","prove":"194.959µs"}
+{"bench":"bivariate_mlecheck","log_n":9,"fold_direction":"high_to_low","field":"fermat_tower","compute_sum_claim":"52.875µs","prove":"382.708µs"}
+{"bench":"bivariate_mlecheck","log_n":10,"fold_direction":"high_to_low","field":"fermat_tower","compute_sum_claim":"105.792µs","prove":"773.625µs"}
+{"bench":"bivariate_mlecheck","log_n":11,"fold_direction":"high_to_low","field":"fermat_tower","compute_sum_claim":"212.333µs","prove":"1.518917ms"}
+{"bench":"bivariate_mlecheck","log_n":12,"fold_direction":"high_to_low","field":"fermat_tower","compute_sum_claim":"427.292µs","prove":"3.018042ms"}
+{"bench":"bivariate_mlecheck","log_n":13,"fold_direction":"high_to_low","field":"fermat_tower","compute_sum_claim":"960.542µs","prove":"6.118875ms"}
+{"bench":"bivariate_mlecheck","log_n":14,"fold_direction":"high_to_low","field":"fermat_tower","compute_sum_claim":"1.75575ms","prove":"12.105667ms"}
+{"bench":"bivariate_mlecheck","log_n":15,"fold_direction":"high_to_low","field":"fermat_tower","compute_sum_claim":"3.40875ms","prove":"24.026709ms"}
+{"bench":"bivariate_mlecheck","log_n":16,"fold_direction":"high_to_low","field":"fermat_tower","compute_sum_claim":"6.797625ms","prove":"48.1055ms"}
+{"bench":"bivariate_mlecheck","log_n":17,"fold_direction":"high_to_low","field":"fermat_tower","compute_sum_claim":"13.503958ms","prove":"96.629333ms"}
+{"bench":"bivariate_mlecheck","log_n":18,"fold_direction":"high_to_low","field":"fermat_tower","compute_sum_claim":"27.161958ms","prove":"193.298333ms"}
+{"bench":"bivariate_mlecheck","log_n":19,"fold_direction":"high_to_low","field":"fermat_tower","compute_sum_claim":"54.882625ms","prove":"387.455375ms"}
+{"bench":"bivariate_mlecheck","log_n":20,"fold_direction":"high_to_low","field":"fermat_tower","compute_sum_claim":"108.730667ms","prove":"772.734542ms"}
+{"bench":"bivariate_mlecheck","log_n":21,"fold_direction":"high_to_low","field":"fermat_tower","compute_sum_claim":"218.732125ms","prove":"1.551799375s"}
+{"bench":"bivariate_mlecheck","log_n":22,"fold_direction":"high_to_low","field":"fermat_tower","compute_sum_claim":"438.2845ms","prove":"3.086370375s"}
+{"bench":"bivariate_mlecheck","log_n":23,"fold_direction":"high_to_low","field":"fermat_tower","compute_sum_claim":"869.535833ms","prove":"6.178419334s"}
+{"bench":"bivariate_mlecheck","log_n":24,"fold_direction":"high_to_low","field":"fermat_tower","compute_sum_claim":"1.750480583s","prove":"12.283012417s"}
+{"bench":"bivariate_mlecheck","log_n":25,"fold_direction":"high_to_low","field":"fermat_tower","compute_sum_claim":"3.481176666s","prove":"24.654159666s"}
+{"bench":"bivariate_mlecheck","log_n":26,"fold_direction":"high_to_low","field":"fermat_tower","compute_sum_claim":"7.10424575s","prove":"49.4161325s"}
+{"bench":"bivariate_mlecheck","log_n":27,"fold_direction":"high_to_low","field":"fermat_tower","compute_sum_claim":"14.416565208s","prove":"99.695684792s"}
+{"bench":"bivariate_mlecheck","log_n":28,"fold_direction":"high_to_low","field":"fermat_tower","compute_sum_claim":"30.969539459s","prove":"206.701750833s"}
+
+bivariate mlecheck w/ univariate extension, high to low
+
+{"bench":"bivariate_mlecheck","log_n":8,"fold_direction":"high_to_low","field":"univariate_extension","compute_sum_claim":"19.583µs","prove":"148.5µs"}
+{"bench":"bivariate_mlecheck","log_n":9,"fold_direction":"high_to_low","field":"univariate_extension","compute_sum_claim":"38.916µs","prove":"291.417µs"}
+{"bench":"bivariate_mlecheck","log_n":10,"fold_direction":"high_to_low","field":"univariate_extension","compute_sum_claim":"77.583µs","prove":"574.167µs"}
+{"bench":"bivariate_mlecheck","log_n":11,"fold_direction":"high_to_low","field":"univariate_extension","compute_sum_claim":"155.25µs","prove":"1.139625ms"}
+{"bench":"bivariate_mlecheck","log_n":12,"fold_direction":"high_to_low","field":"univariate_extension","compute_sum_claim":"310.292µs","prove":"2.291958ms"}
+{"bench":"bivariate_mlecheck","log_n":13,"fold_direction":"high_to_low","field":"univariate_extension","compute_sum_claim":"623.5µs","prove":"4.558542ms"}
+{"bench":"bivariate_mlecheck","log_n":14,"fold_direction":"high_to_low","field":"univariate_extension","compute_sum_claim":"1.2415ms","prove":"9.107417ms"}
+{"bench":"bivariate_mlecheck","log_n":15,"fold_direction":"high_to_low","field":"univariate_extension","compute_sum_claim":"2.482958ms","prove":"18.23475ms"}
+{"bench":"bivariate_mlecheck","log_n":16,"fold_direction":"high_to_low","field":"univariate_extension","compute_sum_claim":"4.980833ms","prove":"36.471292ms"}
+{"bench":"bivariate_mlecheck","log_n":17,"fold_direction":"high_to_low","field":"univariate_extension","compute_sum_claim":"9.946083ms","prove":"72.939458ms"}
+{"bench":"bivariate_mlecheck","log_n":18,"fold_direction":"high_to_low","field":"univariate_extension","compute_sum_claim":"19.672542ms","prove":"144.605625ms"}
+{"bench":"bivariate_mlecheck","log_n":19,"fold_direction":"high_to_low","field":"univariate_extension","compute_sum_claim":"39.771792ms","prove":"290.891291ms"}
+{"bench":"bivariate_mlecheck","log_n":20,"fold_direction":"high_to_low","field":"univariate_extension","compute_sum_claim":"79.524125ms","prove":"581.720375ms"}
+{"bench":"bivariate_mlecheck","log_n":21,"fold_direction":"high_to_low","field":"univariate_extension","compute_sum_claim":"159.09275ms","prove":"1.159656625s"}
+{"bench":"bivariate_mlecheck","log_n":22,"fold_direction":"high_to_low","field":"univariate_extension","compute_sum_claim":"316.006834ms","prove":"2.292205125s"}
+{"bench":"bivariate_mlecheck","log_n":23,"fold_direction":"high_to_low","field":"univariate_extension","compute_sum_claim":"635.244084ms","prove":"4.658161208s"}
+{"bench":"bivariate_mlecheck","log_n":24,"fold_direction":"high_to_low","field":"univariate_extension","compute_sum_claim":"1.272438459s","prove":"9.313937542s"}
+{"bench":"bivariate_mlecheck","log_n":25,"fold_direction":"high_to_low","field":"univariate_extension","compute_sum_claim":"2.554883792s","prove":"18.62178725s"}
+{"bench":"bivariate_mlecheck","log_n":26,"fold_direction":"high_to_low","field":"univariate_extension","compute_sum_claim":"4.920143167s","prove":"36.535164875s"}
+{"bench":"bivariate_mlecheck","log_n":27,"fold_direction":"high_to_low","field":"univariate_extension","compute_sum_claim":"10.357057208s","prove":"72.951214125s"}
+{"bench":"bivariate_mlecheck","log_n":28,"fold_direction":"high_to_low","field":"univariate_extension","compute_sum_claim":"21.4789925s","prove":"151.060973583s"}
+
+bivariate mlecheck w/ fermat tower, low to high
+
+./bench_sumcheck.sh: line 38: ./../../target/release/examples/bivariate_mlecheck: No such file or directory
+./bench_sumcheck.sh: line 38: ./../../target/release/examples/bivariate_mlecheck: No such file or directory
+./bench_sumcheck.sh: line 38: ./../../target/release/examples/bivariate_mlecheck: No such file or directory
+./bench_sumcheck.sh: line 38: ./../../target/release/examples/bivariate_mlecheck: No such file or directory
+./bench_sumcheck.sh: line 38: ./../../target/release/examples/bivariate_mlecheck: No such file or directory
+./bench_sumcheck.sh: line 38: ./../../target/release/examples/bivariate_mlecheck: No such file or directory
+./bench_sumcheck.sh: line 38: ./../../target/release/examples/bivariate_mlecheck: No such file or directory
+./bench_sumcheck.sh: line 38: ./../../target/release/examples/bivariate_mlecheck: No such file or directory
+./bench_sumcheck.sh: line 38: ./../../target/release/examples/bivariate_mlecheck: No such file or directory
+./bench_sumcheck.sh: line 38: ./../../target/release/examples/bivariate_mlecheck: No such file or directory
+./bench_sumcheck.sh: line 38: ./../../target/release/examples/bivariate_mlecheck: No such file or directory
+./bench_sumcheck.sh: line 38: ./../../target/release/examples/bivariate_mlecheck: No such file or directory
+./bench_sumcheck.sh: line 38: ./../../target/release/examples/bivariate_mlecheck: No such file or directory
+./bench_sumcheck.sh: line 38: ./../../target/release/examples/bivariate_mlecheck: No such file or directory
+./bench_sumcheck.sh: line 38: ./../../target/release/examples/bivariate_mlecheck: No such file or directory
+./bench_sumcheck.sh: line 38: ./../../target/release/examples/bivariate_mlecheck: No such file or directory
+./bench_sumcheck.sh: line 38: ./../../target/release/examples/bivariate_mlecheck: No such file or directory
+./bench_sumcheck.sh: line 38: ./../../target/release/examples/bivariate_mlecheck: No such file or directory
+./bench_sumcheck.sh: line 38: ./../../target/release/examples/bivariate_mlecheck: No such file or directory
+./bench_sumcheck.sh: line 38: ./../../target/release/examples/bivariate_mlecheck: No such file or directory
+./bench_sumcheck.sh: line 38: ./../../target/release/examples/bivariate_mlecheck: No such file or directory
+
+bivariate mlecheck w/ univariate extension low to high
+
+{"bench":"bivariate_mlecheck","log_n":8,"fold_direction":"low_to_high","field":"univariate_extension","compute_sum_claim":"17.666µs","prove":"146.417µs"}
+{"bench":"bivariate_mlecheck","log_n":9,"fold_direction":"low_to_high","field":"univariate_extension","compute_sum_claim":"35.958µs","prove":"291.875µs"}
+{"bench":"bivariate_mlecheck","log_n":10,"fold_direction":"low_to_high","field":"univariate_extension","compute_sum_claim":"77.709µs","prove":"543.083µs"}
+{"bench":"bivariate_mlecheck","log_n":11,"fold_direction":"low_to_high","field":"univariate_extension","compute_sum_claim":"155.25µs","prove":"1.098833ms"}
+{"bench":"bivariate_mlecheck","log_n":12,"fold_direction":"low_to_high","field":"univariate_extension","compute_sum_claim":"282.75µs","prove":"2.152125ms"}
+{"bench":"bivariate_mlecheck","log_n":13,"fold_direction":"low_to_high","field":"univariate_extension","compute_sum_claim":"589.209µs","prove":"4.165625ms"}
+{"bench":"bivariate_mlecheck","log_n":14,"fold_direction":"low_to_high","field":"univariate_extension","compute_sum_claim":"1.171666ms","prove":"8.519875ms"}
+{"bench":"bivariate_mlecheck","log_n":15,"fold_direction":"low_to_high","field":"univariate_extension","compute_sum_claim":"2.312209ms","prove":"17.097458ms"}
+{"bench":"bivariate_mlecheck","log_n":16,"fold_direction":"low_to_high","field":"univariate_extension","compute_sum_claim":"4.672375ms","prove":"34.270209ms"}
+{"bench":"bivariate_mlecheck","log_n":17,"fold_direction":"low_to_high","field":"univariate_extension","compute_sum_claim":"9.363041ms","prove":"68.533667ms"}
+{"bench":"bivariate_mlecheck","log_n":18,"fold_direction":"low_to_high","field":"univariate_extension","compute_sum_claim":"19.476208ms","prove":"139.831291ms"}
+{"bench":"bivariate_mlecheck","log_n":19,"fold_direction":"low_to_high","field":"univariate_extension","compute_sum_claim":"39.412833ms","prove":"280.518709ms"}
+{"bench":"bivariate_mlecheck","log_n":20,"fold_direction":"low_to_high","field":"univariate_extension","compute_sum_claim":"77.757917ms","prove":"558.553833ms"}
+{"bench":"bivariate_mlecheck","log_n":21,"fold_direction":"low_to_high","field":"univariate_extension","compute_sum_claim":"155.028541ms","prove":"1.137554416s"}
+{"bench":"bivariate_mlecheck","log_n":22,"fold_direction":"low_to_high","field":"univariate_extension","compute_sum_claim":"310.944791ms","prove":"2.303841417s"}
+{"bench":"bivariate_mlecheck","log_n":23,"fold_direction":"low_to_high","field":"univariate_extension","compute_sum_claim":"633.224292ms","prove":"4.63671375s"}
+{"bench":"bivariate_mlecheck","log_n":24,"fold_direction":"low_to_high","field":"univariate_extension","compute_sum_claim":"1.267766625s","prove":"9.288243417s"}
+{"bench":"bivariate_mlecheck","log_n":25,"fold_direction":"low_to_high","field":"univariate_extension","compute_sum_claim":"2.547413041s","prove":"18.665171792s"}
+{"bench":"bivariate_mlecheck","log_n":26,"fold_direction":"low_to_high","field":"univariate_extension","compute_sum_claim":"4.978208917s","prove":"36.93857375s"}
+{"bench":"bivariate_mlecheck","log_n":27,"fold_direction":"low_to_high","field":"univariate_extension","compute_sum_claim":"10.337889666s","prove":"76.802949834s"}
+{"bench":"bivariate_mlecheck","log_n":28,"fold_direction":"low_to_high","field":"univariate_extension","compute_sum_claim":"25.233641917s","prove":"147.623520041s"}
+
+	zip warning: name not matched: *.bin
+
+zip error: Nothing to do! (*.zip)
+
+ls: *.bin: No such file or directory
+
+ls: *.zip: No such file or directory
