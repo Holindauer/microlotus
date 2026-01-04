@@ -34,7 +34,7 @@ echo
 echo "bivariate mlecheck w/ fermat tower, low to high" 
 echo 
 for i in $(seq $LOWER_LOG_N $UPPER_LOG_N); do
-    ./../../target/release/examples/bivariate_mlecheck \
+    ./../target/release/examples/bivariate_mlecheck \
     --log-n $i \
     --field fermat_tower \
     --fold-direction low_to_high
