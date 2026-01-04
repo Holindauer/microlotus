@@ -18,9 +18,9 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - name: Debug tests
         working-directory: microlotus
-        run: cargo test --locked --all-features
+        run: cargo test --all-features
       - name: Release tests
         working-directory: microlotus
         env:
           RUSTFLAGS: "-C target-cpu=native"
-        run: cargo test --release --locked --all-features
+        run: cargo test --release --all-features
