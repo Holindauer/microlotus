@@ -428,7 +428,7 @@ mod tests {
         // setup protocol
         let encoding_scheme = RandomFoldableCode::new(inv_log_rate, RFC_SEED);
         let mut fri = BatchedFRI::<F, MT>::new(log_n, inv_log_rate, target_oracle_skip_arity, encoding_scheme);
-        let mut transcript = ProverTranscript::new(0);
+        let mut transcript = ProverTranscript::new();
 
         // FRI commit phase
         fri.commit(&polynomials, &mut transcript).unwrap();

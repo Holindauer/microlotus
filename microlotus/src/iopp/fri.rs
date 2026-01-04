@@ -478,7 +478,7 @@ mod tests {
         let encoding_scheme = RandomFoldableCode::new(inv_log_rate, RFC_SEED);
         let mut fri = FRI::<F, MT>::new(log_n, inv_log_rate, target_oracle_skip_arity, &encoding_scheme);
         let oracle_skipping_arities = fri.oracle_skipping_arities.clone();
-        let mut transcript = ProverTranscript::new(0);
+        let mut transcript = ProverTranscript::new();
 
         // FRI commit phase
         fri.commit(&polynomial, &mut transcript).unwrap();
@@ -540,7 +540,7 @@ mod tests {
         let encoding_scheme = RandomFoldableCode::new(inv_log_rate, RFC_SEED);
         let mut fri = FRI::<F, MT>::new(LOG_N, inv_log_rate, 1, &encoding_scheme);
 
-        let mut transcript = ProverTranscript::new(0);
+        let mut transcript = ProverTranscript::new();
         
         // run FRI protocol
         fri.commit(&mle, &mut transcript).unwrap();
@@ -577,7 +577,7 @@ mod tests {
         let encoding_scheme = RandomFoldableCode::new(inv_log_rate, RFC_SEED);
         let mut fri = FRI::<F, MT>::new(LOG_N, inv_log_rate, DEFAULT_ORACLE_SKIP, &encoding_scheme);
         let oracle_skipping_arities = fri.oracle_skipping_arities.clone();
-        let mut transcript = ProverTranscript::new(0);
+        let mut transcript = ProverTranscript::new();
 
         // Run a valid FRI proof for the correct polynomial
         fri.commit(&correct_polynomial, &mut transcript).unwrap();

@@ -47,7 +47,7 @@ fn bench_fri_binius_log_n(c: &mut Criterion, log_n: usize) {
     pcs.set_eval_point(eval_point);
     pcs.set_mle(packed_mle.clone());
 
-    let mut transcript: ProverTranscript<K> = ProverTranscript::new(0u64);
+    let mut transcript: ProverTranscript<K> = ProverTranscript::new();
 
     let mut group = c.benchmark_group(
         format!(
@@ -113,7 +113,7 @@ fn bench_basefold_log_n(c: &mut Criterion, log_n: usize) {
 
     // setup
     let encoding_scheme: RandomFoldableCode<K> = RandomFoldableCode::new(INV_LOG_RATE, RFC_SEED);
-    let mut transcript: ProverTranscript<K> = ProverTranscript::new(0u64);
+    let mut transcript: ProverTranscript<K> = ProverTranscript::new();
     let mut pcs = Basefold::<K, MT>::new(log_n, INV_LOG_RATE, NUM_FRI_QUERIES, ORACLE_SKIPPING);
 
     let mut group = c.benchmark_group(format!("basefold_fermat_tower_log_n_{}", log_n));

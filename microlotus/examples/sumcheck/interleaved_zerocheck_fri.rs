@@ -30,7 +30,6 @@ const RFC_SEED: u64 = 0;
 fn main() {
     let args = Args::parse();
 
-    let seed = 0u64;
     let mut rng = StdRng::seed_from_u64(0);
 
     // a * b - c = 0
@@ -59,7 +58,7 @@ fn main() {
 
     assert_eq!(sum_zerocheck_composition, K::ZERO);
 
-    let mut transcript = ProverTranscript::<K>::new(seed);
+    let mut transcript = ProverTranscript::<K>::new();
 
     let encoding_scheme = RandomFoldableCode::new(args.inv_log_rate, RFC_SEED);
 

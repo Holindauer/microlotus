@@ -257,7 +257,7 @@ mod tests {
 
         let claim = BatchedInterleavedSumcheckProver::<F, K, MT>::sum_composition(&p, &q);
 
-        let mut prover_transcript = ProverTranscript::<K>::new(0);
+        let mut prover_transcript = ProverTranscript::<K>::new();
 
         // encoding scheme for the r(x, z) commitment, which is +1 variable more than p and q
         let encoding_scheme = RandomFoldableCode::new(INV_LOG_RATE, RFC_SEED);
@@ -299,7 +299,7 @@ mod tests {
 
         let claim = BatchedInterleavedSumcheckProver::<F, K, MT>::sum_composition(&p, &q) + K::ONE;
 
-        let mut prover_transcript = ProverTranscript::<K>::new(0);
+        let mut prover_transcript = ProverTranscript::<K>::new();
 
         // encoding scheme for the r(x, z) commitment, which is +1 variable more than p and q
         let encoding_scheme = RandomFoldableCode::new(INV_LOG_RATE, RFC_SEED);

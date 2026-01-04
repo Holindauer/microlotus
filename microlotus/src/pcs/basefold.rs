@@ -252,7 +252,7 @@ mod tests {
         };
 
         let encoding_scheme = RandomFoldableCode::new(INV_LOG_RATE, RFC_SEED);
-        let mut transcript: ProverTranscript<F> = ProverTranscript::new(0u64);
+        let mut transcript: ProverTranscript<F> = ProverTranscript::new();
 
         let mut basefold_prover = Basefold::<F, MT>::new(LOG_N, INV_LOG_RATE, NUM_FRI_QUERIES, DEFAULT_ORACLE_SKIP);
 

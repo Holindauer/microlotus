@@ -44,7 +44,7 @@ fn bench_batched_fri(c: &mut Criterion) {
                 b.iter_batched(
                     || {
                         let mut batched_fri = BatchedFRI::<F, MT>::new(log_n, INV_LOG_RATE, DEFAULT_ORACLE_SKIP, encoding_scheme);
-                        let mut transcript = ProverTranscript::<F>::new(0);
+                        let mut transcript = ProverTranscript::<F>::new();
                         batched_fri.commit(&polynomials, &mut transcript).unwrap();
                         
                         for _ in 0..log_n {
@@ -65,7 +65,7 @@ fn bench_batched_fri(c: &mut Criterion) {
                 b.iter_batched(
                     || {
                         let mut batched_fri = BatchedFRI::<F, MT>::new(log_n, INV_LOG_RATE, DEFAULT_ORACLE_SKIP, encoding_scheme);
-                        let mut prover_transcript = ProverTranscript::<F>::new(0);
+                        let mut prover_transcript = ProverTranscript::<F>::new();
                         batched_fri.commit(&polynomials, &mut prover_transcript).unwrap();
                         
                         for _ in 0..log_n {
@@ -129,7 +129,7 @@ fn bench_separate_fri_proofs(c: &mut Criterion) {
                         let mut fri_instances: Vec<(FRI<F, MT>, ProverTranscript<F>)> = Vec::new();
                         for polynomial in &polynomials {
                             let mut fri = FRI::<F, MT>::new(log_n, INV_LOG_RATE, DEFAULT_ORACLE_SKIP, &encoding_scheme);
-                            let mut transcript = ProverTranscript::<F>::new(0);
+                            let mut transcript = ProverTranscript::<F>::new();
                             fri.commit(polynomial, &mut transcript).unwrap();
                             
                             for _ in 0..log_n {
@@ -156,7 +156,7 @@ fn bench_separate_fri_proofs(c: &mut Criterion) {
                         let mut fri_instances: Vec<(FRI<F, MT>, ProverTranscript<F>)> = Vec::new();
                         for polynomial in &polynomials {
                             let mut fri = FRI::<F, MT>::new(log_n, INV_LOG_RATE, DEFAULT_ORACLE_SKIP, &encoding_scheme);
-                            let mut prover_transcript = ProverTranscript::<F>::new(0);
+                            let mut prover_transcript = ProverTranscript::<F>::new();
                             fri.commit(polynomial, &mut prover_transcript).unwrap();
                             
                             for _ in 0..log_n {
