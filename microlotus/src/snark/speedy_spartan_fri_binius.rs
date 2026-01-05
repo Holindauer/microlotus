@@ -230,6 +230,7 @@ mod tests {
         pcs::{ring_switching::{lift_unpacked_mle_coeffs, pack_mle}, batched_fri_binius::BatchedFRIBinius},
         snark::{preprocessor::{preprocess_circuit_fri_binius, PreprocessedCircuit}, speedy_spartan::PCSBatchingStrategy},
         compiler::{circuit::{example_circuit_log_k_valid, example_circuit_log_k_invalid}}, 
+        core::test_utils::check_proof_save_load_consistency,
     };
 
     type MT = MerkleTreeKeccak;
@@ -244,7 +245,6 @@ mod tests {
     const BATCH_OPEN: PCSBatchingStrategy = PCSBatchingStrategy::BatchedOpen;
 
     fn run_snark<F: Field, K: Field + ExtensionField<F>>(log_n_gates: usize, valid: bool, d: usize, pcs_batching_strategy: PCSBatchingStrategy) {
-
         let circuit = match valid {
             true => example_circuit_log_k_valid::<F, K>(log_n_gates),
             false => example_circuit_log_k_invalid::<F, K>(log_n_gates),
@@ -262,17 +262,28 @@ mod tests {
             d: d,
         };
 
+        // preprocess
         let mut preprocessed_circuit: PreprocessedCircuit<F, K, MT, FRIBinius<F, K, MT>, BatchedFRIBinius<F, K, MT>> = 
             preprocess_circuit_fri_binius::<F, K, MT, FRIBinius<F, K, MT>>(circuit, params.clone()).unwrap();
 
+        // commit
         let prover = SpeedySpartanFRIBinius::<F, K, MT, FRIBinius<F, K, MT>, BatchedFRIBinius<F, K, MT>>::commit(
                 witness_packed, &mut preprocessed_circuit.transcript, &params);
 
+        // prove
         let mut verifier_transcript = SpeedySpartanFRIBinius::<F, K, MT, FRIBinius<F, K, MT>, BatchedFRIBinius<F, K, MT>>::prove(
             preprocessed_circuit.clone(), &witness_lifted, prover.fri_binius_witness).unwrap();
 
+        // save/load the proof before verifying the in memory proof
+        let mut loaded_transcript = check_proof_save_load_consistency(&verifier_transcript);
+
+        // verify the in memory proof
         SpeedySpartanFRIBinius::<F, K, MT, FRIBinius<F, K, MT>, BatchedFRIBinius<F, K, MT>>::verify(
-            preprocessed_circuit, &mut verifier_transcript, &params).unwrap();
+            &preprocessed_circuit, &mut verifier_transcript, &params).unwrap();
+
+        // verify loaded proof
+        SpeedySpartanFRIBinius::<F, K, MT, FRIBinius<F, K, MT>, BatchedFRIBinius<F, K, MT>>::verify(
+            &preprocessed_circuit, &mut loaded_transcript, &params).unwrap();
     }
 
     /// tower16, fp257, multi open, valid circuit, d=1,2,4

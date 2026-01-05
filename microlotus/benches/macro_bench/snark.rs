@@ -123,7 +123,7 @@ fn bench_snark_fri_binius_n_gates(c: &mut Criterion, num_gates: usize, shout_d: 
             || (preprocessed_circuit.clone(), verifier_transcript.clone()), // not timed
             |(preprocessed_circuit, mut verifier_transcript)| {             // timed
                 let result = SpeedySpartanFRIBinius::<F, K, MT, FRIBinius<F, K, MT>, BatchedFRIBinius<F, K, MT>>::verify(
-                    preprocessed_circuit, &mut verifier_transcript,  &params
+                    &preprocessed_circuit, &mut verifier_transcript,  &params
                 ).unwrap();
 
                 black_box(result);
@@ -224,7 +224,7 @@ fn bench_snark_basefold_n_gates(c: &mut Criterion, num_gates: usize, shout_d: us
             || (preprocessed_circuit.clone(), verifier_transcript.clone()), // not timed
             |(preprocessed_circuit, mut verifier_transcript)| {             // timed
                 let result = SpeedySpartanBasefold::<F, K, MT, Basefold<K, MT>, BatchedBasefold<K, MT>>::verify(
-                    preprocessed_circuit, &mut verifier_transcript, &params).unwrap();
+                    &preprocessed_circuit, &mut verifier_transcript, &params).unwrap();
 
                 black_box(result);
             },

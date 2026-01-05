@@ -225,7 +225,7 @@ mod tests {
     use super::*;
     use crate::{
         field::{baby_bear::BabyBearField, tower::{Tower16, Tower8}, fermat::{Fp257, Fp65537}},
-        core::{utils::{inner_product, tensor_expand, eq_r_eval}, test_utils::random_mle},
+        core::{utils::{inner_product, tensor_expand, eq_r_eval}, test_utils::{random_mle, check_proof_save_load_consistency, random_eval_point}},
         iopp::{merkle_tree::MerkleTreeKeccak, fri::DEFAULT_ORACLE_SKIP},
     };
     use rand::{rngs::StdRng, SeedableRng};
@@ -241,7 +241,7 @@ mod tests {
         let mut rng = StdRng::seed_from_u64(0u64);
 
         let mle = random_mle(&mut rng, LOG_N);
-        let eval_point = (0..LOG_N).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
+        let eval_point = random_eval_point(&mut rng, LOG_N);
         let eval_point_tensor = tensor_expand(&eval_point);
 
         // compute mle evaluation at eval_point
@@ -261,17 +261,24 @@ mod tests {
 
         let mut verifier_transcript = transcript.to_verifier();
 
-        let keccak_digest = KeccakDigest(verifier_transcript.read_bytes().try_into().unwrap());
+        // save/load the proof before verifying the in memory proof
+        let mut loaded_transcript = check_proof_save_load_consistency(&verifier_transcript);
+
+        // verify both the in memory and loaded proofs
+        verify_helper(eval_claim, &eval_point, encoding_scheme, &mut verifier_transcript);
+        verify_helper(eval_claim, &eval_point, encoding_scheme, &mut loaded_transcript);
+    }
+
+    fn verify_helper<F: Field>(
+        eval_claim: F, 
+        eval_point: &Vec<F>, 
+        encoding_scheme: RandomFoldableCode<F>, 
+        transcript: &mut VerifierTranscript<F>
+    ) {
+        let commitment = KeccakDigest(transcript.read_bytes().try_into().unwrap());
 
         let (fri_final_oracle, sumcheck_final_claim, basefold_challenges) = verify_basefold_non_interactive_proof(
-            eval_claim,
-            LOG_N,
-            NUM_FRI_QUERIES,
-            DEFAULT_ORACLE_SKIP,
-            &encoding_scheme,
-            &mut verifier_transcript,
-            keccak_digest,
-        );
+            eval_claim, LOG_N, NUM_FRI_QUERIES, DEFAULT_ORACLE_SKIP, &encoding_scheme, transcript, commitment);
 
         // fri folds high to low atm so we need to reverse the challenges
         let mut rev_basefold_challenges: Vec<F> = basefold_challenges.to_vec();

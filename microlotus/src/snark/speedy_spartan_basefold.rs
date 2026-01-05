@@ -226,6 +226,7 @@ mod tests {
         compiler::circuit::{example_circuit_log_k_valid, example_circuit_log_k_invalid},
         iopp::{merkle_tree::MerkleTreeKeccak, fri::DEFAULT_ORACLE_SKIP, random_foldable_code::RandomFoldableCode},
         pcs::{ring_switching::lift_unpacked_mle_coeffs, batched_basefold::BatchedBasefold},
+        core::test_utils::check_proof_save_load_consistency,
     };
 
     type MT = MerkleTreeKeccak;
@@ -240,7 +241,6 @@ mod tests {
     const BATCH_OPEN: PCSBatchingStrategy = PCSBatchingStrategy::BatchedOpen;
 
     fn run_snark<F: Field, K: Field + ExtensionField<F>>(log_n_gates: usize, valid: bool, d: usize, pcs_batching_strategy: PCSBatchingStrategy) {
-
         let circuit = match valid {
             true => example_circuit_log_k_valid::<F, K>(log_n_gates),
             false => example_circuit_log_k_invalid::<F, K>(log_n_gates),
@@ -257,17 +257,28 @@ mod tests {
 
         let lifted_witness = lift_unpacked_mle_coeffs(&circuit.z);
 
+        // preprocess
         let mut preprocessed_circuit: PreprocessedCircuit<F, K, MT, Basefold<K, MT>, BatchedBasefold<K, MT>> = 
             preprocess_circuit_basefold::<F, K, MT, Basefold<K, MT>>(circuit, params.clone()).unwrap();
 
+        // commit
         let prover = SpeedySpartanBasefold::<F, K, MT, Basefold<K, MT>, BatchedBasefold<K, MT>>::commit(
             lifted_witness.clone(),&mut preprocessed_circuit.transcript, &params);
 
+        // prove
         let mut verifier_transcript = SpeedySpartanBasefold::<F, K, MT, Basefold<K, MT>, BatchedBasefold<K, MT>>::prove(
             preprocessed_circuit.clone(), &lifted_witness, prover.basefold_witness).unwrap();
 
+        // save/load the proof before verifying the in memory proof
+        let mut loaded_transcript = check_proof_save_load_consistency(&verifier_transcript);
+
+        // verify the in memory proof
         SpeedySpartanBasefold::<F, K, MT, Basefold<K, MT>, BatchedBasefold<K, MT>>::verify(
-            preprocessed_circuit, &mut verifier_transcript, &params).unwrap();
+            &preprocessed_circuit, &mut verifier_transcript, &params).unwrap();
+
+        // verify loaded proof
+        SpeedySpartanBasefold::<F, K, MT, Basefold<K, MT>, BatchedBasefold<K, MT>>::verify(
+            &preprocessed_circuit, &mut loaded_transcript, &params).unwrap();
     }
 
     /// tower16, fp257, multi open, valid circuit, d=1,2,4

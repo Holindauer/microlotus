@@ -293,13 +293,13 @@ mod tests {
     use rand::{rngs::StdRng, SeedableRng};
     use crate::{
         field::{extension_field::ExtensionField, tower::{Tower16, Tower8}, fermat::{Fp257, Fp65537}},
-        core::utils::{inner_product, tensor_expand},
-        iopp::merkle_tree::MerkleTreeKeccak,
+        core::{utils::{inner_product, tensor_expand}, test_utils::{check_proof_save_load_consistency, random_mle, random_eval_point}},
+        iopp::{merkle_tree::MerkleTreeKeccak, fri::DEFAULT_ORACLE_SKIP},
         pcs::ring_switching::lift_unpacked_mle_coeffs,
     };
 
     const NUM_FRI_QUERIES: usize = 10;
-    const SMALL_FIELD_LOG_N: usize = 12;
+    const UNPACKED_LOG_N: usize = 12;
     const INV_LOG_RATE: usize = 2;
     const RFC_SEED: u64 = 0;
 
@@ -309,31 +309,25 @@ mod tests {
     fn fri_binius_prove_verify<F: Field, K: Field + ExtensionField<F>>(valid_proof: bool) {
         let mut rng = StdRng::seed_from_u64(0u64);
 
-        let target_oracle_skip_arity = 1;
-
         // extension degree parameters
-        let large_field_log_n = SMALL_FIELD_LOG_N - K::LOG_DEGREE;
+        let large_field_log_n = UNPACKED_LOG_N - K::LOG_DEGREE;
         
         let encoding_scheme: RandomFoldableCode<K> = RandomFoldableCode::new(INV_LOG_RATE, RFC_SEED);
         
-        let packed_mle = (0..(1 << large_field_log_n))
-            .map(|_| K::random(&mut rng)).collect::<Vec<K>>();
+        let packed_mle = random_mle(&mut rng, large_field_log_n);
+        let eval_point = random_eval_point(&mut rng, UNPACKED_LOG_N); // over the extension field
 
-        // eval point over the large field
-        let eval_point = (0..SMALL_FIELD_LOG_N)
-            .map(|_| K::random(&mut rng)).collect::<Vec<K>>();
-
-        let eval_point_tensor = tensor_expand(&eval_point);
+        let eq_eval_point = tensor_expand(&eval_point);
         let lifted_small_field_mle = lift_unpacked_mle_coeffs(&unpack_mle(&packed_mle));
 
         // expected eval of the small field mle at the full eval point
         let eval_claim = match valid_proof {
-            true => inner_product(&eval_point_tensor, &lifted_small_field_mle),
-            false => inner_product(&eval_point_tensor, &lifted_small_field_mle) + K::ONE,
+            true => inner_product(&eq_eval_point, &lifted_small_field_mle),
+            false => inner_product(&eq_eval_point, &lifted_small_field_mle) + K::ONE,
         };
 
         let mut pcs = FRIBinius::<F, K, MT>::new(
-            SMALL_FIELD_LOG_N, INV_LOG_RATE, NUM_FRI_QUERIES, target_oracle_skip_arity);
+            UNPACKED_LOG_N, INV_LOG_RATE, NUM_FRI_QUERIES, DEFAULT_ORACLE_SKIP);
 
         // commit 
         let mut prover_transcript = ProverTranscript::new();
@@ -349,15 +343,30 @@ mod tests {
         // verify
         let mut verifier_transcript = prover_transcript.to_verifier();
 
-        let packed_mle_commitment = FRIBinius::<F, K, MT>::read_commitment(
-            &mut verifier_transcript).unwrap();
+        // save/load the proof before verifying the in memory proof
+        let mut loaded_transcript = check_proof_save_load_consistency(&verifier_transcript);
 
+        // verify both the in memory and loaded proofs
+        verify_helper(eval_claim, &eval_point, &encoding_scheme, &mut verifier_transcript);
+        verify_helper(eval_claim, &eval_point, &encoding_scheme, &mut loaded_transcript);
+    }
+
+    fn verify_helper<F: Field, K: Field + ExtensionField<F>>(
+        eval_claim: K, 
+        eval_point: &Vec<K>, 
+        encoding_scheme: &RandomFoldableCode<K>, 
+        transcript: &mut VerifierTranscript<K>,
+    ) {
+        // read loaded commitment
+        let packed_mle_commitment = FRIBinius::<F, K, MT>::read_commitment(transcript).unwrap();
+
+        // verify loaded proof
         let (verified_eval_claim, verified_eval_point, _verified_packed_mle_commitment) = 
             verify_fri_binius_non_interactive::<F, K, MT>(
-                packed_mle_commitment, &mut verifier_transcript, &encoding_scheme, target_oracle_skip_arity, NUM_FRI_QUERIES).unwrap();
-
+                packed_mle_commitment, transcript, &encoding_scheme, DEFAULT_ORACLE_SKIP, NUM_FRI_QUERIES).unwrap();
+        
         assert_eq!(verified_eval_claim, eval_claim);
-        assert_eq!(verified_eval_point, eval_point);
+        assert_eq!(verified_eval_point, *eval_point.clone());
     }
     
     #[test] fn test_fri_binius_tower16_fp257_valid() { fri_binius_prove_verify::<Fp257, Tower16<Fp257>>(true); }

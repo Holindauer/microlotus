@@ -290,38 +290,29 @@ mod tests {
     use super::*;
     use rand::{rngs::StdRng, SeedableRng};
     use crate::{
-        field::{extension_field::ExtensionField, fermat::Fp257, tower::Tower16},
-        core::utils::{inner_product, tensor_expand},
+        field::{extension_field::ExtensionField, fermat::{Fp257, Fp65537}, tower::{Tower16, Tower8}},
+        core::{utils::{inner_product, tensor_expand}, test_utils::{random_mles, check_proof_save_load_consistency, random_eval_point}},
         iopp::{merkle_tree::MerkleTreeKeccak, fri::DEFAULT_ORACLE_SKIP},
         pcs::ring_switching::lift_unpacked_mle_coeffs,
     };
 
     const NUM_FRI_QUERIES: usize = 10;
-    const SMALL_FIELD_LOG_N: usize = 12;
+    const UNPACKED_LOG_N: usize = 12;
     const INV_LOG_RATE: usize = 2;
     const RFC_SEED: u64 = 0;
     const NUM_MLES: usize = 3;
 
-    // large and small field types
-    type F = Fp257;
-    type K = Tower16<F>;
     type MT = MerkleTreeKeccak;
 
-    fn run_batched_rs_basefold_prove_and_verify(valid_proof: bool) {
+    fn run_batched_fri_binius_prove_verify<F: Field, K: Field + ExtensionField<F>>(valid_proof: bool) {
         let mut rng = StdRng::seed_from_u64(0u64);
 
-        // extension degree parameters
-        let large_field_log_n = SMALL_FIELD_LOG_N - K::LOG_DEGREE;
+        let packed_log_n = UNPACKED_LOG_N - K::LOG_DEGREE;
         
         let encoding_scheme: RandomFoldableCode<K> = RandomFoldableCode::new(INV_LOG_RATE, RFC_SEED);
         
-        let packed_mles = (0..NUM_MLES).map(|_| 
-            (0..(1 << large_field_log_n)).map(|_| K::random(&mut rng)).collect::<Vec<K>>()
-        ).collect::<Vec<Vec<K>>>();
-
-        // eval point over the large field
-        let eval_point = (0..SMALL_FIELD_LOG_N)
-            .map(|_| K::random(&mut rng)).collect::<Vec<K>>();
+        let packed_mles = random_mles(&mut rng, packed_log_n, NUM_MLES);
+        let eval_point = random_eval_point(&mut rng, UNPACKED_LOG_N); // over the extension field
 
         let eval_point_tensor = tensor_expand(&eval_point);
         let lifted_small_field_mles = packed_mles.iter().map(|packed_mle| 
@@ -333,7 +324,7 @@ mod tests {
         if !valid_proof { eval_claims[0] = eval_claims[0] + K::ONE; }
 
         let mut pcs = BatchedFRIBinius::<F, K, MT>::new(
-            SMALL_FIELD_LOG_N, INV_LOG_RATE, NUM_FRI_QUERIES, DEFAULT_ORACLE_SKIP, encoding_scheme);
+            UNPACKED_LOG_N, INV_LOG_RATE, NUM_FRI_QUERIES, DEFAULT_ORACLE_SKIP, encoding_scheme);
 
         // commit 
         let mut prover_transcript = ProverTranscript::new();
@@ -349,29 +340,41 @@ mod tests {
         // verify
         let mut verifier_transcript = prover_transcript.to_verifier();
 
-        let (unaggregated_poly_commitments, aggregate_commitment, lambda_powers) = 
-            BatchedFRIBinius::<F, K, MT>::read_aggregate_commitment(NUM_MLES, &mut verifier_transcript).unwrap();
+        // save/load the proof before verifying the in memory proof
+        let mut loaded_transcript = check_proof_save_load_consistency(&verifier_transcript);
 
+        // verify both the in memory and loaded proofs
+        verify_helper(&eval_claims, &eval_point, &encoding_scheme, &mut verifier_transcript);
+        verify_helper(&eval_claims, &eval_point, &encoding_scheme, &mut loaded_transcript);
+    }
+
+    fn verify_helper<F: Field, K: Field + ExtensionField<F>>(
+        eval_claims: &Vec<K>, 
+        eval_point: &Vec<K>, 
+        encoding_scheme: &RandomFoldableCode<K>, 
+        transcript: &mut VerifierTranscript<K>,
+    ) {
+        let (unaggregated_poly_commitments, aggregate_commitment, lambda_powers) = 
+            BatchedFRIBinius::<F, K, MT>::read_aggregate_commitment(NUM_MLES, transcript).unwrap();
 
         let (verified_eval_claim, verified_eval_point) = 
         verify_batched_fri_binius_non_interactive::<F, K, MT>(
             &unaggregated_poly_commitments, aggregate_commitment, lambda_powers,
-            &mut verifier_transcript, &encoding_scheme, INV_LOG_RATE, DEFAULT_ORACLE_SKIP, NUM_FRI_QUERIES).unwrap();
+            transcript, &encoding_scheme, INV_LOG_RATE, DEFAULT_ORACLE_SKIP, NUM_FRI_QUERIES).unwrap();
 
         for (i, eval_claim) in verified_eval_claim.iter().enumerate() {
             assert_eq!(*eval_claim, eval_claims[i]);
         }
-        assert_eq!(verified_eval_point, eval_point);
+        assert_eq!(verified_eval_point, *eval_point.clone());
     }
     
-    #[test]
-    fn test_batched_fri_binius_non_interactive_valid_proof() {
-        run_batched_rs_basefold_prove_and_verify(true);
-    }
+    #[test] fn test_batched_fri_binius_tower16_fp257_valid() { run_batched_fri_binius_prove_verify::<Fp257, Tower16<Fp257>>(true); }
+    #[test] fn test_batched_fri_binius_tower16_fp65537_valid() { run_batched_fri_binius_prove_verify::<Fp65537, Tower16<Fp65537>>(true); }
+    #[test] fn test_batched_fri_binius_tower8_fp257_valid() { run_batched_fri_binius_prove_verify::<Fp257, Tower8<Fp257>>(true); }
+    #[test] fn test_batched_fri_binius_tower8_fp65537_valid() { run_batched_fri_binius_prove_verify::<Fp65537, Tower8<Fp65537>>(true); }
 
-    #[test]
-    #[should_panic]
-    fn test_batched_fri_binius_non_interactive_invalid_proof() {
-        run_batched_rs_basefold_prove_and_verify(false);
-    }
+    #[test] #[should_panic] fn test_batched_fri_binius_tower16_fp257_invalid() { run_batched_fri_binius_prove_verify::<Fp257, Tower16<Fp257>>(false); }
+    #[test] #[should_panic] fn test_batched_fri_binius_tower16_fp65537_invalid() { run_batched_fri_binius_prove_verify::<Fp65537, Tower16<Fp65537>>(false); }
+    #[test] #[should_panic] fn test_batched_fri_binius_tower8_fp257_invalid() { run_batched_fri_binius_prove_verify::<Fp257, Tower8<Fp257>>(false); }
+    #[test] #[should_panic] fn test_batched_fri_binius_tower8_fp65537_invalid() { run_batched_fri_binius_prove_verify::<Fp65537, Tower8<Fp65537>>(false); }
 }

@@ -399,7 +399,7 @@ where
 
     /// Verify the SpeedySpartan proof for a given preprocessed circuit, transcript, and params.
     fn verify(
-        circuit: PreprocessedCircuit<F, K, MT, PCS, BatchedPCS>,
+        circuit: &PreprocessedCircuit<F, K, MT, PCS, BatchedPCS>,
         transcript: &mut VerifierTranscript<K>,
         params: &SpeedySpartanParams<K>,
     ) -> Result<(), Error> {
