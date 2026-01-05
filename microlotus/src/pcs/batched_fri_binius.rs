@@ -291,7 +291,7 @@ mod tests {
     use rand::{rngs::StdRng, SeedableRng};
     use crate::{
         field::{extension_field::ExtensionField, fermat::{Fp257, Fp65537}, tower::{Tower16, Tower8}},
-        core::{utils::{inner_product, tensor_expand}, test_utils::{random_mles, check_proof_save_load_consistency}},
+        core::{utils::{inner_product, tensor_expand}, test_utils::{random_mles, check_proof_save_load_consistency, random_eval_point}},
         iopp::{merkle_tree::MerkleTreeKeccak, fri::DEFAULT_ORACLE_SKIP},
         pcs::ring_switching::lift_unpacked_mle_coeffs,
     };
@@ -312,7 +312,7 @@ mod tests {
         let encoding_scheme: RandomFoldableCode<K> = RandomFoldableCode::new(INV_LOG_RATE, RFC_SEED);
         
         let packed_mles = random_mles(&mut rng, packed_log_n, NUM_MLES);
-        let eval_point = (0..UNPACKED_LOG_N).map(|_| K::random(&mut rng)).collect::<Vec<K>>(); // over the extension field
+        let eval_point = random_eval_point(&mut rng, UNPACKED_LOG_N); // over the extension field
 
         let eval_point_tensor = tensor_expand(&eval_point);
         let lifted_small_field_mles = packed_mles.iter().map(|packed_mle| 

@@ -293,13 +293,13 @@ mod tests {
     use rand::{rngs::StdRng, SeedableRng};
     use crate::{
         field::{extension_field::ExtensionField, tower::{Tower16, Tower8}, fermat::{Fp257, Fp65537}},
-        core::{utils::{inner_product, tensor_expand}, test_utils::check_proof_save_load_consistency},
+        core::{utils::{inner_product, tensor_expand}, test_utils::{check_proof_save_load_consistency, random_mle, random_eval_point}},
         iopp::{merkle_tree::MerkleTreeKeccak, fri::DEFAULT_ORACLE_SKIP},
         pcs::ring_switching::lift_unpacked_mle_coeffs,
     };
 
     const NUM_FRI_QUERIES: usize = 10;
-    const SMALL_FIELD_LOG_N: usize = 12;
+    const UNPACKED_LOG_N: usize = 12;
     const INV_LOG_RATE: usize = 2;
     const RFC_SEED: u64 = 0;
 
@@ -310,14 +310,12 @@ mod tests {
         let mut rng = StdRng::seed_from_u64(0u64);
 
         // extension degree parameters
-        let large_field_log_n = SMALL_FIELD_LOG_N - K::LOG_DEGREE;
+        let large_field_log_n = UNPACKED_LOG_N - K::LOG_DEGREE;
         
         let encoding_scheme: RandomFoldableCode<K> = RandomFoldableCode::new(INV_LOG_RATE, RFC_SEED);
         
-        let packed_mle = (0..(1 << large_field_log_n)).map(|_| K::random(&mut rng)).collect::<Vec<K>>();
-
-        // eval point over the large field
-        let eval_point = (0..SMALL_FIELD_LOG_N).map(|_| K::random(&mut rng)).collect::<Vec<K>>();
+        let packed_mle = random_mle(&mut rng, large_field_log_n);
+        let eval_point = random_eval_point(&mut rng, UNPACKED_LOG_N); // over the extension field
 
         let eq_eval_point = tensor_expand(&eval_point);
         let lifted_small_field_mle = lift_unpacked_mle_coeffs(&unpack_mle(&packed_mle));
@@ -329,7 +327,7 @@ mod tests {
         };
 
         let mut pcs = FRIBinius::<F, K, MT>::new(
-            SMALL_FIELD_LOG_N, INV_LOG_RATE, NUM_FRI_QUERIES, DEFAULT_ORACLE_SKIP);
+            UNPACKED_LOG_N, INV_LOG_RATE, NUM_FRI_QUERIES, DEFAULT_ORACLE_SKIP);
 
         // commit 
         let mut prover_transcript = ProverTranscript::new();

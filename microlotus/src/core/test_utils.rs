@@ -11,6 +11,10 @@ pub fn random_mles<F: Field>(rng: &mut impl Rng, n_vars: usize, num_mles: usize)
         |_| F::random(rng)).collect::<Vec<F>>()).collect::<Vec<Vec<F>>>()
 }
 
+pub fn random_eval_point<F: Field>(rng: &mut impl Rng, n_vars: usize) -> Vec<F> {
+    (0..n_vars).map(|_| F::random(rng)).collect::<Vec<F>>()
+}
+
 /// Saves a proof to a file, loads it back, checks it is the same and returns the loaded transcript
 pub fn check_proof_save_load_consistency<F: Field>(transcript: &VerifierTranscript<F>) -> VerifierTranscript<F> {
 
