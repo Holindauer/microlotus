@@ -350,27 +350,28 @@ mod tests {
         // save/load the proof before verifying the in memory proof
         let mut loaded_transcript = check_proof_save_load_consistency(&verifier_transcript);
 
-        // read in-memory commitment
-        let packed_mle_commitment = FRIBinius::<F, K, MT>::read_commitment(&mut verifier_transcript).unwrap();
 
-        // prove in memory proof 
-        let (verified_eval_claim, verified_eval_point, _verified_packed_mle_commitment) = 
-            verify_fri_binius_non_interactive::<F, K, MT>(
-                packed_mle_commitment, &mut verifier_transcript, &encoding_scheme, DEFAULT_ORACLE_SKIP, NUM_FRI_QUERIES).unwrap();
+        // verify both the in memory and loaded proofs
+        verify_helper(eval_claim, &eval_point, &encoding_scheme, &mut verifier_transcript);
+        verify_helper(eval_claim, &eval_point, &encoding_scheme, &mut loaded_transcript);
+    }
 
-        assert_eq!(verified_eval_claim, eval_claim);
-        assert_eq!(verified_eval_point, eval_point);
-
+    fn verify_helper<F: Field, K: Field + ExtensionField<F>>(
+        eval_claim: K, 
+        eval_point: &Vec<K>, 
+        encoding_scheme: &RandomFoldableCode<K>, 
+        transcript: &mut VerifierTranscript<K>,
+    ) {
         // read loaded commitment
-        let packed_mle_commitment = FRIBinius::<F, K, MT>::read_commitment(&mut loaded_transcript).unwrap();
+        let packed_mle_commitment = FRIBinius::<F, K, MT>::read_commitment(transcript).unwrap();
 
         // verify loaded proof
         let (verified_eval_claim, verified_eval_point, _verified_packed_mle_commitment) = 
             verify_fri_binius_non_interactive::<F, K, MT>(
-                packed_mle_commitment, &mut loaded_transcript, &encoding_scheme, DEFAULT_ORACLE_SKIP, NUM_FRI_QUERIES).unwrap();
-
+                packed_mle_commitment, transcript, &encoding_scheme, DEFAULT_ORACLE_SKIP, NUM_FRI_QUERIES).unwrap();
+        
         assert_eq!(verified_eval_claim, eval_claim);
-        assert_eq!(verified_eval_point, eval_point);
+        assert_eq!(verified_eval_point, *eval_point.clone());
     }
     
     #[test] fn test_fri_binius_tower16_fp257_valid() { fri_binius_prove_verify::<Fp257, Tower16<Fp257>>(true); }

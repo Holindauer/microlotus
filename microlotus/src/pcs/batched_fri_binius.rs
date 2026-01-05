@@ -297,7 +297,7 @@ mod tests {
     };
 
     const NUM_FRI_QUERIES: usize = 10;
-    const SMALL_FIELD_LOG_N: usize = 12;
+    const UNPACKED_LOG_N: usize = 12;
     const INV_LOG_RATE: usize = 2;
     const RFC_SEED: u64 = 0;
     const NUM_MLES: usize = 3;
@@ -311,7 +311,7 @@ mod tests {
         let mut rng = StdRng::seed_from_u64(0u64);
 
         // extension degree parameters
-        let large_field_log_n = SMALL_FIELD_LOG_N - K::LOG_DEGREE;
+        let large_field_log_n = UNPACKED_LOG_N - K::LOG_DEGREE;
         
         let encoding_scheme: RandomFoldableCode<K> = RandomFoldableCode::new(INV_LOG_RATE, RFC_SEED);
         
@@ -320,7 +320,7 @@ mod tests {
         ).collect::<Vec<Vec<K>>>();
 
         // eval point over the large field
-        let eval_point = (0..SMALL_FIELD_LOG_N)
+        let eval_point = (0..UNPACKED_LOG_N)
             .map(|_| K::random(&mut rng)).collect::<Vec<K>>();
 
         let eval_point_tensor = tensor_expand(&eval_point);
@@ -333,7 +333,7 @@ mod tests {
         if !valid_proof { eval_claims[0] = eval_claims[0] + K::ONE; }
 
         let mut pcs = BatchedFRIBinius::<F, K, MT>::new(
-            SMALL_FIELD_LOG_N, INV_LOG_RATE, NUM_FRI_QUERIES, DEFAULT_ORACLE_SKIP, encoding_scheme);
+            UNPACKED_LOG_N, INV_LOG_RATE, NUM_FRI_QUERIES, DEFAULT_ORACLE_SKIP, encoding_scheme);
 
         // commit 
         let mut prover_transcript = ProverTranscript::new();
@@ -351,7 +351,6 @@ mod tests {
 
         let (unaggregated_poly_commitments, aggregate_commitment, lambda_powers) = 
             BatchedFRIBinius::<F, K, MT>::read_aggregate_commitment(NUM_MLES, &mut verifier_transcript).unwrap();
-
 
         let (verified_eval_claim, verified_eval_point) = 
         verify_batched_fri_binius_non_interactive::<F, K, MT>(
