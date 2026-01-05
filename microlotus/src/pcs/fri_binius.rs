@@ -314,12 +314,10 @@ mod tests {
         
         let encoding_scheme: RandomFoldableCode<K> = RandomFoldableCode::new(INV_LOG_RATE, RFC_SEED);
         
-        let packed_mle = (0..(1 << large_field_log_n))
-            .map(|_| K::random(&mut rng)).collect::<Vec<K>>();
+        let packed_mle = (0..(1 << large_field_log_n)).map(|_| K::random(&mut rng)).collect::<Vec<K>>();
 
         // eval point over the large field
-        let eval_point = (0..SMALL_FIELD_LOG_N)
-            .map(|_| K::random(&mut rng)).collect::<Vec<K>>();
+        let eval_point = (0..SMALL_FIELD_LOG_N).map(|_| K::random(&mut rng)).collect::<Vec<K>>();
 
         let eq_eval_point = tensor_expand(&eval_point);
         let lifted_small_field_mle = lift_unpacked_mle_coeffs(&unpack_mle(&packed_mle));
@@ -349,7 +347,6 @@ mod tests {
 
         // save/load the proof before verifying the in memory proof
         let mut loaded_transcript = check_proof_save_load_consistency(&verifier_transcript);
-
 
         // verify both the in memory and loaded proofs
         verify_helper(eval_claim, &eval_point, &encoding_scheme, &mut verifier_transcript);

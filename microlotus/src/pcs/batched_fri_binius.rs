@@ -291,7 +291,7 @@ mod tests {
     use rand::{rngs::StdRng, SeedableRng};
     use crate::{
         field::{extension_field::ExtensionField, fermat::Fp257, tower::Tower16},
-        core::utils::{inner_product, tensor_expand},
+        core::{utils::{inner_product, tensor_expand}, test_utils::{random_mles, check_proof_save_load_consistency}},
         iopp::{merkle_tree::MerkleTreeKeccak, fri::DEFAULT_ORACLE_SKIP},
         pcs::ring_switching::lift_unpacked_mle_coeffs,
     };
@@ -310,18 +310,12 @@ mod tests {
     fn run_batched_rs_basefold_prove_and_verify(valid_proof: bool) {
         let mut rng = StdRng::seed_from_u64(0u64);
 
-        // extension degree parameters
-        let large_field_log_n = UNPACKED_LOG_N - K::LOG_DEGREE;
+        let packed_log_n = UNPACKED_LOG_N - K::LOG_DEGREE;
         
         let encoding_scheme: RandomFoldableCode<K> = RandomFoldableCode::new(INV_LOG_RATE, RFC_SEED);
         
-        let packed_mles = (0..NUM_MLES).map(|_| 
-            (0..(1 << large_field_log_n)).map(|_| K::random(&mut rng)).collect::<Vec<K>>()
-        ).collect::<Vec<Vec<K>>>();
-
-        // eval point over the large field
-        let eval_point = (0..UNPACKED_LOG_N)
-            .map(|_| K::random(&mut rng)).collect::<Vec<K>>();
+        let packed_mles = random_mles(&mut rng, packed_log_n, NUM_MLES);
+        let eval_point = (0..UNPACKED_LOG_N).map(|_| K::random(&mut rng)).collect::<Vec<K>>(); // over the extension field
 
         let eval_point_tensor = tensor_expand(&eval_point);
         let lifted_small_field_mles = packed_mles.iter().map(|packed_mle| 
@@ -349,18 +343,32 @@ mod tests {
         // verify
         let mut verifier_transcript = prover_transcript.to_verifier();
 
+        // save/load the proof before verifying the in memory proof
+        let mut loaded_transcript = check_proof_save_load_consistency(&verifier_transcript);
+
+        // verify both the in memory and loaded proofs
+        verify_helper(&eval_claims, &eval_point, &encoding_scheme, &mut verifier_transcript);
+        verify_helper(&eval_claims, &eval_point, &encoding_scheme, &mut loaded_transcript);
+    }
+
+    fn verify_helper<F: Field, K: Field + ExtensionField<F>>(
+        eval_claims: &Vec<K>, 
+        eval_point: &Vec<K>, 
+        encoding_scheme: &RandomFoldableCode<K>, 
+        transcript: &mut VerifierTranscript<K>,
+    ) {
         let (unaggregated_poly_commitments, aggregate_commitment, lambda_powers) = 
-            BatchedFRIBinius::<F, K, MT>::read_aggregate_commitment(NUM_MLES, &mut verifier_transcript).unwrap();
+            BatchedFRIBinius::<F, K, MT>::read_aggregate_commitment(NUM_MLES, transcript).unwrap();
 
         let (verified_eval_claim, verified_eval_point) = 
         verify_batched_fri_binius_non_interactive::<F, K, MT>(
             &unaggregated_poly_commitments, aggregate_commitment, lambda_powers,
-            &mut verifier_transcript, &encoding_scheme, INV_LOG_RATE, DEFAULT_ORACLE_SKIP, NUM_FRI_QUERIES).unwrap();
+            transcript, &encoding_scheme, INV_LOG_RATE, DEFAULT_ORACLE_SKIP, NUM_FRI_QUERIES).unwrap();
 
         for (i, eval_claim) in verified_eval_claim.iter().enumerate() {
             assert_eq!(*eval_claim, eval_claims[i]);
         }
-        assert_eq!(verified_eval_point, eval_point);
+        assert_eq!(verified_eval_point, *eval_point.clone());
     }
     
     #[test]

@@ -2,9 +2,13 @@ use crate::{field::field::Field, core::transcript::VerifierTranscript};
 use std::{time::{SystemTime, UNIX_EPOCH}, process};
 use rand::Rng;
 
-#[inline(always)]
-pub fn random_mle<F: Field>(r: &mut impl Rng, n_vars: usize) -> Vec<F> {
-    (0..(1 << n_vars)).map(|_| F::random(r)).collect()
+pub fn random_mle<F: Field>(rng: &mut impl Rng, n_vars: usize) -> Vec<F> {
+    (0..(1 << n_vars)).map(|_| F::random(rng)).collect()
+}
+
+pub fn random_mles<F: Field>(rng: &mut impl Rng, n_vars: usize, num_mles: usize) -> Vec<Vec<F>> {
+    (0..num_mles).map(|_| (0..(1 << n_vars)).map(
+        |_| F::random(rng)).collect::<Vec<F>>()).collect::<Vec<Vec<F>>>()
 }
 
 /// Saves a proof to a file, loads it back, checks it is the same and returns the loaded transcript
