@@ -30,7 +30,7 @@ pub fn check_proof_save_load_consistency<F: Field>(transcript: &VerifierTranscri
         assert_eq!(raw_proof_buffer, loaded_transcript.proof);
         
         // remove the temporary proof file
-        // std::fs::remove_file(&proof_filename).unwrap();
+        std::fs::remove_file(&proof_filename).unwrap();
 
         loaded_transcript
 }

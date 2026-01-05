@@ -102,7 +102,7 @@ fn prove_and_verify_fri_binius(args: Args) {
     // Verify
     let verify_start = Instant::now();
     SpeedySpartanFRIBinius::<F, K, MT, FRIBinius<F, K, MT>, BatchedFRIBinius<F, K, MT>>::verify(
-        preprocessed_circuit, &mut verifier_transcript, &params).unwrap();
+        &preprocessed_circuit, &mut verifier_transcript, &params).unwrap();
     let verify_time = verify_start.elapsed();
 
     // print output as a jsonl
@@ -166,7 +166,7 @@ fn prove_and_verify_basefold(args: Args) {
     // Verify
     let verify_start = Instant::now();
     SpeedySpartanBasefold::<F, K, MT, Basefold<K, MT>, BatchedBasefold<K, MT>>::verify(
-        preprocessed_circuit, &mut verifier_transcript, &params).unwrap();
+        &preprocessed_circuit, &mut verifier_transcript, &params).unwrap();
     let verify_time = verify_start.elapsed();
 
     let proof_bytes = verifier_transcript.n_bytes();

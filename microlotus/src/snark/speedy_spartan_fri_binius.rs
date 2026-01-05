@@ -272,7 +272,7 @@ mod tests {
             preprocessed_circuit.clone(), &witness_lifted, prover.fri_binius_witness).unwrap();
 
         SpeedySpartanFRIBinius::<F, K, MT, FRIBinius<F, K, MT>, BatchedFRIBinius<F, K, MT>>::verify(
-            preprocessed_circuit, &mut verifier_transcript, &params).unwrap();
+            &preprocessed_circuit, &mut verifier_transcript, &params).unwrap();
     }
 
     /// tower16, fp257, multi open, valid circuit, d=1,2,4

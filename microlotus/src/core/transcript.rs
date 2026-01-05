@@ -11,16 +11,16 @@ const CHALLENGE_VEC_LEN: &[u8] = b"VL";
 
 #[derive(Clone)]
 pub struct ProverTranscript<F: Field> {
-    transcript: Transcript,   // merlin transcript (state hash)
-    proof: Vec<u8>,           // raw proof bytes
+    pub transcript: Transcript,   // merlin transcript (state hash)
+    pub proof: Vec<u8>,           // raw proof bytes
     _pd: PhantomData<F>,   
 }
 
 #[derive(Clone)]
 pub struct VerifierTranscript<F: Field> {
-    transcript: Transcript,  // merlin transcript (state hash)
-    proof: Vec<u8>,          // raw proof bytes 
-    offset: usize,
+    pub transcript: Transcript,  // merlin transcript (state hash)
+    pub proof: Vec<u8>,          // raw proof bytes 
+    pub offset: usize,
     _pd: PhantomData<F>,
 }
 
