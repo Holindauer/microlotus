@@ -17,7 +17,7 @@ pub fn bit_reverse(mut x: usize, bits: u32) -> usize {
     r
 }
 
-pub fn ntt(vector: &mut [F], omega: F) {
+pub fn ntt<F: Field>(vector: &mut [F], omega: F) {
     let n = vector.len();
     assert!(n.is_power_of_two());
 
