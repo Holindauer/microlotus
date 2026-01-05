@@ -293,8 +293,8 @@ mod tests {
     use rand::{rngs::StdRng, SeedableRng};
     use crate::{
         field::{extension_field::ExtensionField, tower::{Tower16, Tower8}, fermat::{Fp257, Fp65537}},
-        core::utils::{inner_product, tensor_expand},
-        iopp::merkle_tree::MerkleTreeKeccak,
+        core::{utils::{inner_product, tensor_expand}, test_utils::check_proof_save_load_consistency},
+        iopp::{merkle_tree::MerkleTreeKeccak, fri::DEFAULT_ORACLE_SKIP},
         pcs::ring_switching::lift_unpacked_mle_coeffs,
     };
 
@@ -309,8 +309,6 @@ mod tests {
     fn fri_binius_prove_verify<F: Field, K: Field + ExtensionField<F>>(valid_proof: bool) {
         let mut rng = StdRng::seed_from_u64(0u64);
 
-        let target_oracle_skip_arity = 1;
-
         // extension degree parameters
         let large_field_log_n = SMALL_FIELD_LOG_N - K::LOG_DEGREE;
         
@@ -323,17 +321,17 @@ mod tests {
         let eval_point = (0..SMALL_FIELD_LOG_N)
             .map(|_| K::random(&mut rng)).collect::<Vec<K>>();
 
-        let eval_point_tensor = tensor_expand(&eval_point);
+        let eq_eval_point = tensor_expand(&eval_point);
         let lifted_small_field_mle = lift_unpacked_mle_coeffs(&unpack_mle(&packed_mle));
 
         // expected eval of the small field mle at the full eval point
         let eval_claim = match valid_proof {
-            true => inner_product(&eval_point_tensor, &lifted_small_field_mle),
-            false => inner_product(&eval_point_tensor, &lifted_small_field_mle) + K::ONE,
+            true => inner_product(&eq_eval_point, &lifted_small_field_mle),
+            false => inner_product(&eq_eval_point, &lifted_small_field_mle) + K::ONE,
         };
 
         let mut pcs = FRIBinius::<F, K, MT>::new(
-            SMALL_FIELD_LOG_N, INV_LOG_RATE, NUM_FRI_QUERIES, target_oracle_skip_arity);
+            SMALL_FIELD_LOG_N, INV_LOG_RATE, NUM_FRI_QUERIES, DEFAULT_ORACLE_SKIP);
 
         // commit 
         let mut prover_transcript = ProverTranscript::new();
@@ -349,12 +347,27 @@ mod tests {
         // verify
         let mut verifier_transcript = prover_transcript.to_verifier();
 
-        let packed_mle_commitment = FRIBinius::<F, K, MT>::read_commitment(
-            &mut verifier_transcript).unwrap();
+        // save/load the proof before verifying the in memory proof
+        let mut loaded_transcript = check_proof_save_load_consistency(&verifier_transcript);
 
+        // read in-memory commitment
+        let packed_mle_commitment = FRIBinius::<F, K, MT>::read_commitment(&mut verifier_transcript).unwrap();
+
+        // prove in memory proof 
         let (verified_eval_claim, verified_eval_point, _verified_packed_mle_commitment) = 
             verify_fri_binius_non_interactive::<F, K, MT>(
-                packed_mle_commitment, &mut verifier_transcript, &encoding_scheme, target_oracle_skip_arity, NUM_FRI_QUERIES).unwrap();
+                packed_mle_commitment, &mut verifier_transcript, &encoding_scheme, DEFAULT_ORACLE_SKIP, NUM_FRI_QUERIES).unwrap();
+
+        assert_eq!(verified_eval_claim, eval_claim);
+        assert_eq!(verified_eval_point, eval_point);
+
+        // read loaded commitment
+        let packed_mle_commitment = FRIBinius::<F, K, MT>::read_commitment(&mut loaded_transcript).unwrap();
+
+        // verify loaded proof
+        let (verified_eval_claim, verified_eval_point, _verified_packed_mle_commitment) = 
+            verify_fri_binius_non_interactive::<F, K, MT>(
+                packed_mle_commitment, &mut loaded_transcript, &encoding_scheme, DEFAULT_ORACLE_SKIP, NUM_FRI_QUERIES).unwrap();
 
         assert_eq!(verified_eval_claim, eval_claim);
         assert_eq!(verified_eval_point, eval_point);
