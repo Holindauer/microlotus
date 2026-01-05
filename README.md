@@ -9,8 +9,8 @@ The cryptographic backend is a SpeedySpartan prover instantiated with the FRI-Bi
 # Features
 
 Fields:
-- [x] Fermat Prime $\mathbb{Z_{257}}$
-- [x] Fermat Tower $\mathbb{Z_{257^{16}}}$
+- [x] Fermat Prime $\mathbb{Z_{257}}$, $\mathbb{Z_{65537}}$
+- [x] Fermat Tower $\mathbb{Z_{257^{16}}}$, $\mathbb{Z_{257^{8}}}$, $\mathbb{Z_{65537^{16}}}$, $\mathbb{Z_{65537^{8}}}$
     - [x] Karatsuba Multiplication
 - [x] Baby Bear
 - [x] Univiarate Extension
@@ -35,7 +35,6 @@ IOPP:
 PCS:
 - [x] Basefold
 - [x] FRI-Binius
-- [ ] Packed Basefold
 - [x] Batched Openings
     - [x] Distinct MLEs, Same Point
     - [x] Distinct MLEs, Distinct Points (HyperPlonk Algorithm 4)
