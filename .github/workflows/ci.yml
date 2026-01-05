@@ -24,7 +24,7 @@ jobs:
         env:
           RUSTFLAGS: "-C target-cpu=native"
         run: cargo test --release 
-      - name: Multi-threaded tests
+      - name: Multi-threaded Release tests
         working-directory: microlotus
         env:
           RUSTFLAGS: "-C target-cpu=native"
