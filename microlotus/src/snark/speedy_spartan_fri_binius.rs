@@ -262,21 +262,26 @@ mod tests {
             d: d,
         };
 
+        // preprocess
         let mut preprocessed_circuit: PreprocessedCircuit<F, K, MT, FRIBinius<F, K, MT>, BatchedFRIBinius<F, K, MT>> = 
             preprocess_circuit_fri_binius::<F, K, MT, FRIBinius<F, K, MT>>(circuit, params.clone()).unwrap();
 
+        // commit
         let prover = SpeedySpartanFRIBinius::<F, K, MT, FRIBinius<F, K, MT>, BatchedFRIBinius<F, K, MT>>::commit(
                 witness_packed, &mut preprocessed_circuit.transcript, &params);
 
+        // prove
         let mut verifier_transcript = SpeedySpartanFRIBinius::<F, K, MT, FRIBinius<F, K, MT>, BatchedFRIBinius<F, K, MT>>::prove(
             preprocessed_circuit.clone(), &witness_lifted, prover.fri_binius_witness).unwrap();
 
-        // verify in memory proof
+        // save/load the proof before verifying the in memory proof
+        let mut loaded_transcript = check_proof_save_load_consistency(&verifier_transcript);
+
+        // verify the in memory proof
         SpeedySpartanFRIBinius::<F, K, MT, FRIBinius<F, K, MT>, BatchedFRIBinius<F, K, MT>>::verify(
             &preprocessed_circuit, &mut verifier_transcript, &params).unwrap();
 
-        // verify saved proof
-        let mut loaded_transcript = check_proof_save_load_consistency(&verifier_transcript);
+        // verify loaded proof
         SpeedySpartanFRIBinius::<F, K, MT, FRIBinius<F, K, MT>, BatchedFRIBinius<F, K, MT>>::verify(
             &preprocessed_circuit, &mut loaded_transcript, &params).unwrap();
     }
