@@ -241,7 +241,6 @@ mod tests {
     const BATCH_OPEN: PCSBatchingStrategy = PCSBatchingStrategy::BatchedOpen;
 
     fn run_snark<F: Field, K: Field + ExtensionField<F>>(log_n_gates: usize, valid: bool, d: usize, pcs_batching_strategy: PCSBatchingStrategy) {
-
         let circuit = match valid {
             true => example_circuit_log_k_valid::<F, K>(log_n_gates),
             false => example_circuit_log_k_invalid::<F, K>(log_n_gates),
