@@ -225,7 +225,7 @@ mod tests {
     use super::*;
     use crate::{
         field::{baby_bear::BabyBearField, tower::{Tower16, Tower8}, fermat::{Fp257, Fp65537}},
-        core::{utils::{inner_product, tensor_expand, eq_r_eval}, test_utils::{random_mle, check_proof_save_load_consistency}},
+        core::{utils::{inner_product, tensor_expand, eq_r_eval}, test_utils::{random_mle, check_proof_save_load_consistency, random_eval_point}},
         iopp::{merkle_tree::MerkleTreeKeccak, fri::DEFAULT_ORACLE_SKIP},
     };
     use rand::{rngs::StdRng, SeedableRng};
@@ -241,7 +241,7 @@ mod tests {
         let mut rng = StdRng::seed_from_u64(0u64);
 
         let mle = random_mle(&mut rng, LOG_N);
-        let eval_point = (0..LOG_N).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
+        let eval_point = random_eval_point(&mut rng, LOG_N);
         let eval_point_tensor = tensor_expand(&eval_point);
 
         // compute mle evaluation at eval_point

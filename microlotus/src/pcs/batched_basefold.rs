@@ -261,7 +261,7 @@ mod tests {
     use super::*;
     use crate::{
         field::baby_bear::BabyBearField,
-        core::{utils::{inner_product, tensor_expand, eq_r_eval}, test_utils::random_mle},
+        core::{utils::{inner_product, tensor_expand, eq_r_eval}, test_utils::{random_mle, check_proof_save_load_consistency, random_eval_point}},
         iopp::{merkle_tree::MerkleTreeKeccak, fri::DEFAULT_ORACLE_SKIP},
     };
     use rand::{rngs::StdRng, SeedableRng};
@@ -279,7 +279,7 @@ mod tests {
         let mut rng = StdRng::seed_from_u64(0u64);
 
         let mles: Vec<Vec<F>> = (0..NUM_MLES).map(|_| random_mle(&mut rng, LOG_N)).collect();
-        let eval_point = (0..LOG_N).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
+        let eval_point = random_eval_point(&mut rng, LOG_N);
         let eval_point_tensor = tensor_expand(&eval_point);
 
         let encoding_scheme = RandomFoldableCode::new(INV_LOG_RATE, RFC_SEED);
@@ -290,8 +290,7 @@ mod tests {
         BatchedPCSProver::commit(&mut basefold_prover, &mles, &mut transcript).unwrap();
         
         // Compute individual eval_claims for each MLE
-        let mut eval_claims: Vec<F> = mles.iter()
-            .map(|mle| inner_product(&eval_point_tensor, mle)).collect();
+        let mut eval_claims: Vec<F> = mles.iter().map(|mle| inner_product(&eval_point_tensor, mle)).collect();
         
         if !valid_proof { eval_claims[0] = eval_claims[0] + F::ONE; }
         
@@ -300,24 +299,35 @@ mod tests {
 
         let mut verifier_transcript = transcript.to_verifier();
 
-        let (
-            unaggregated_poly_commitments,
-            initial_aggregate_commitment,
-            lambda_powers
-        ) = BatchedBasefold::<F, MT>::read_aggregate_commitment(NUM_MLES, &mut verifier_transcript).unwrap();
+        // save/load the proof before verifying the in memory proof
+        let mut loaded_transcript = check_proof_save_load_consistency(&verifier_transcript);
+
+        // verify both the in memory and loaded proofs
+        verify_helper(&eval_claims, &eval_point, &encoding_scheme, &mut verifier_transcript);
+        verify_helper(&eval_claims, &eval_point, &encoding_scheme, &mut loaded_transcript);
+    }
+
+    fn verify_helper<F: Field>(
+        eval_claims: &Vec<F>,
+        eval_point: &Vec<F>,
+        encoding_scheme: &RandomFoldableCode<F>,
+        transcript: &mut VerifierTranscript<F>,
+    ) {
+        let (unaggregated_poly_commitments, aggregate_commitment, lambda_powers) = 
+            BatchedBasefold::<F, MT>::read_aggregate_commitment(NUM_MLES, transcript).unwrap();
 
         let (fri_final_oracle, sumcheck_final_claim, basefold_challenges) = verify_batched_basefold_non_interactive_proof(
             &unaggregated_poly_commitments,
-            initial_aggregate_commitment,
+            aggregate_commitment,
             lambda_powers,
-            eval_claims,
+            eval_claims.clone(),
             LOG_N,
             INV_LOG_RATE,
             NUM_MLES,
             NUM_FRI_QUERIES,
             DEFAULT_ORACLE_SKIP,
             &encoding_scheme,
-            &mut verifier_transcript,
+            transcript,
         ).unwrap();
 
         // fri folds high to low atm so we need to reverse the challenges
