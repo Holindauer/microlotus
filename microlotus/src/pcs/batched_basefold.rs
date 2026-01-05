@@ -260,13 +260,12 @@ pub fn verify_batched_basefold_non_interactive_proof<F: Field>(
 mod tests {
     use super::*;
     use crate::{
-        field::baby_bear::BabyBearField,
+        field::{baby_bear::BabyBearField, fermat::{Fp257, Fp65537}, tower::{Tower16, Tower8}},
         core::{utils::{inner_product, tensor_expand, eq_r_eval}, test_utils::{random_mle, check_proof_save_load_consistency, random_eval_point}},
         iopp::{merkle_tree::MerkleTreeKeccak, fri::DEFAULT_ORACLE_SKIP},
     };
     use rand::{rngs::StdRng, SeedableRng};
 
-    type F = BabyBearField;
     type MT = MerkleTreeKeccak;
 
     const NUM_FRI_QUERIES: usize = 4;
@@ -275,7 +274,7 @@ mod tests {
     const RFC_SEED: u64 = 0;
     const NUM_MLES: usize = 3;
 
-    fn batched_basefold_prove_verify(valid_proof: bool) {
+    fn batched_basefold_prove_verify<F: Field>(valid_proof: bool) {
         let mut rng = StdRng::seed_from_u64(0u64);
 
         let mles: Vec<Vec<F>> = (0..NUM_MLES).map(|_| random_mle(&mut rng, LOG_N)).collect();
@@ -339,14 +338,19 @@ mod tests {
         check_fri_sumcheck_consistency(fri_final_oracle, sumcheck_final_claim, eq_at_r);
     }
 
-    #[test]
-    fn test_batched_basefold_valid_proof() {
-        batched_basefold_prove_verify(true);
-    }
+    #[test] fn test_batched_basefold_fp257_valid() { batched_basefold_prove_verify::<Fp257>(true); }
+    #[test] fn test_batched_basefold_fp65537_valid() { batched_basefold_prove_verify::<Fp65537>(true); }
+    #[test] fn test_batched_basefold_babybear_valid() { batched_basefold_prove_verify::<BabyBearField>(true); }
+    #[test] fn test_batched_basefold_tower16_fp257_valid() { batched_basefold_prove_verify::<Tower16<Fp257>>(true); }
+    #[test] fn test_batched_basefold_tower16_fp65537_valid() { batched_basefold_prove_verify::<Tower16<Fp65537>>(true); }
+    #[test] fn test_batched_basefold_tower8_fp257_valid() { batched_basefold_prove_verify::<Tower8<Fp257>>(true); }
+    #[test] fn test_batched_basefold_tower8_fp65537_valid() { batched_basefold_prove_verify::<Tower8<Fp65537>>(true); }
 
-    #[test]
-    #[should_panic]
-    fn test_batched_basefold_invalid_proof() {
-        batched_basefold_prove_verify(false);
-    }
+    #[test] #[should_panic] fn test_batched_basefold_fp257_invalid() { batched_basefold_prove_verify::<Fp257>(false); }
+    #[test] #[should_panic] fn test_batched_basefold_fp65537_invalid() { batched_basefold_prove_verify::<Fp65537>(false); }
+    #[test] #[should_panic] fn test_batched_basefold_babybear_invalid() { batched_basefold_prove_verify::<BabyBearField>(false); }
+    #[test] #[should_panic] fn test_batched_basefold_tower16_fp257_invalid() { batched_basefold_prove_verify::<Tower16<Fp257>>(false); }
+    #[test] #[should_panic] fn test_batched_basefold_tower16_fp65537_invalid() { batched_basefold_prove_verify::<Tower16<Fp65537>>(false); }
+    #[test] #[should_panic] fn test_batched_basefold_tower8_fp257_invalid() { batched_basefold_prove_verify::<Tower8<Fp257>>(false); }
+    #[test] #[should_panic] fn test_batched_basefold_tower8_fp65537_invalid() { batched_basefold_prove_verify::<Tower8<Fp65537>>(false); }
 }
