@@ -66,9 +66,10 @@ impl RingElement<F> {
 /// https://eprint.iacr.org/2013/746.pdf
 pub struct LM08 {
     // hash matrix in frequency domain, shape (1, m)
-    hash_matrix_freq: Vec<RingElement<F>>,     
+    h_freq: Vec<RingElement<F>>,     
 
     // secret key in frequency domain, shape (m, 2)
+    // k1, k2 are the column vectors
     k1_freq: Option<Vec<RingElement<F>>>,  
     k2_freq: Option<Vec<RingElement<F>>>,   
 
@@ -80,13 +81,13 @@ impl LM08 {
     pub fn new(rng: &mut impl Rng) -> Self {
         // sample R^{1 x m} hash matrix (each R element has n coefficients)
         // begins in the time domain
-        let mut hash_matrix_freq = Vec::with_capacity(LM08_M);
-        for _ in 0..(LM08_M) { hash_matrix_freq.push(RingElement::random(rng)); }
+        let mut h_freq = Vec::with_capacity(LM08_M);
+        for _ in 0..(LM08_M) { h_freq.push(RingElement::random(rng)); }
 
         // transform hash matrix to frequency domain and convert to Vec<Vec<F>> format
-        hash_matrix_freq.iter_mut().for_each(|ring_elm| negacyclic_ntt(&mut ring_elm.coeffs));
+        h_freq.iter_mut().for_each(|ring_elm| negacyclic_ntt(&mut ring_elm.coeffs));
 
-        Self { hash_matrix_freq, k1_freq: None, k2_freq: None, k_hat_freq: None }
+        Self { h_freq, k1_freq: None, k2_freq: None, k_hat_freq: None }
     }
 
     pub fn key_gen(&mut self, rng: &mut impl Rng) {
@@ -126,41 +127,36 @@ impl LM08 {
         let k2 = self.k2_freq.as_ref().unwrap();
         
         // shape (m, 2) in row major
-        let k_matrix_frequency_domain: Vec<RingElement<F>> = 
+        let k_matrix_freq: Vec<RingElement<F>> = 
             (0..LM08_M).flat_map(|i| [k1[i].clone(), k2[i].clone()]).collect();
 
-        // Compute K_hat = H @ K 
-        let mut k_hat_matrix = vec![RingElement::zero(), RingElement::zero()];
+        // Compute K_hat = H @ K, shape (1, m) @ (m, 2) --> (1, 2)
+        let mut k_hat_freq = vec![RingElement::zero(), RingElement::zero()];
         matmul_poly_matrix_in_ntt_domain(
-            &self.hash_matrix_freq, &k_matrix_frequency_domain, &mut k_hat_matrix, 1,  LM08_M, 2);
+            &self.h_freq, &k_matrix_freq, &mut k_hat_freq, 1,  LM08_M, 2);
 
-        self.k_hat_freq = Some(k_hat_matrix);
+        self.k_hat_freq = Some(k_hat_freq);
     }
 
+    // Signs a message m w/ private key [k1, k2], returns signature s of shape (m, 1)
     /// s = Km
-    fn sign(&self, msg: &Vec<RingElement<F>>) {
+    fn sign(&self, msg: &Vec<RingElement<F>>) -> Vec<RingElement<F>> {
         debug_assert_eq!(msg.len(), 2);
 
-        // bring msg to frequency domain
-        let mut msg_ntt = msg.clone();
-        negacyclic_ntt(&mut msg_ntt[0].coeffs);
-        negacyclic_ntt(&mut msg_ntt[1].coeffs);
+        // bring msg to frequency domain, shape (2, 1)
+        let mut msg_freq = msg.clone();
+        negacyclic_ntt(&mut msg_freq[0].coeffs);
+        negacyclic_ntt(&mut msg_freq[1].coeffs);
 
-        let mut k_freq = vec![
-            self.k1_freq.as_ref().unwrap().clone(), 
-            self.k2_freq.as_ref().unwrap().clone()
-        ];
+        // gather row major k matrix from individual column vectors, shape (m, 2)
+        let (k1, k2) = (self.k1_freq.as_ref().unwrap(), self.k2_freq.as_ref().unwrap());
+        let k_matrix_freq: Vec<RingElement<F>> = 
+            (0..LM08_M).flat_map(|i| [k1[i].clone(), k2[i].clone()]).collect();
 
-        println!("k_freq size : {}", k_freq.len());
-        println!("k_freq[0] size : {}", k_freq[0].len());
-        println!("k_freq[1] size : {}", k_freq[1].len());
-
-
-
+        // s = Km: (m, 2) @ (2, 1) --> (m, 1)
         let mut s = vec![RingElement::zero(); LM08_M];
-
-        // matmul_poly_matrix_in_ntt_domain(
-        //     &self.k_hat_freq.as_ref().unwrap(), &msg_ntt, &mut s, 1, LM08_M, 2);
+        matmul_poly_matrix_in_ntt_domain(&k_matrix_freq, &msg_freq, &mut s, LM08_M, 2, 1);
+        s 
     }
 
     fn verify() {}
@@ -215,7 +211,6 @@ pub fn negacyclic_intt(polynomial: &mut [F]) {
         }
     }
 }
-
 
 /// message vector size is R^2, requiring N*2 total ring coefficents
 /// m [m1, 1] \in R^2, m1 has inf norm of at most 1, one-norm at most W
