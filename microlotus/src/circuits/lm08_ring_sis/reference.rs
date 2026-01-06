@@ -65,12 +65,12 @@ impl RingElement<F> {
 /// 
 /// https://eprint.iacr.org/2013/746.pdf
 pub struct LM08 {
-    // hash matrix in frequency domain
-    hash_matrix_freq: Vec<Vec<F>>, 
+    // hash matrix in frequency domain, shape (1, m)
+    hash_matrix_freq: Vec<RingElement<F>>,     
 
-    // secret key in frequency domain
+    // secret key in frequency domain, shape (m, 2)
     k1_freq: Option<Vec<RingElement<F>>>,  
-    k2_freq: Option<Vec<RingElement<F>>>,  
+    k2_freq: Option<Vec<RingElement<F>>>,   
 
     // public key in frequency domain: K_hat = H @ K, shape (1, 2) 
     k_hat_freq: Option<Vec<RingElement<F>>>,
@@ -79,16 +79,12 @@ pub struct LM08 {
 impl LM08 {
     pub fn new(rng: &mut impl Rng) -> Self {
         // sample R^{1 x m} hash matrix (each R element has n coefficients)
-        let mut hash_matrix_time = Vec::with_capacity(LM08_M);
-        for _ in 0..(LM08_M) { hash_matrix_time.push(RingElement::random(rng)); }
+        // begins in the time domain
+        let mut hash_matrix_freq = Vec::with_capacity(LM08_M);
+        for _ in 0..(LM08_M) { hash_matrix_freq.push(RingElement::random(rng)); }
 
         // transform hash matrix to frequency domain and convert to Vec<Vec<F>> format
-        let hash_matrix_freq: Vec<Vec<F>> = hash_matrix_time.iter()
-            .map(|ring_elm| {
-                let mut coeffs = ring_elm.coeffs.clone();
-                negacyclic_ntt(&mut coeffs);
-                coeffs
-            }).collect();
+        hash_matrix_freq.iter_mut().for_each(|ring_elm| negacyclic_ntt(&mut ring_elm.coeffs));
 
         Self { hash_matrix_freq, k1_freq: None, k2_freq: None, k_hat_freq: None }
     }
@@ -129,22 +125,16 @@ impl LM08 {
         let k1 = self.k1_freq.as_ref().unwrap();
         let k2 = self.k2_freq.as_ref().unwrap();
         
-        // shape (m, 2)
-        let k_matrix_frequency_domain: Vec<Vec<F>> = 
-            (0..LM08_M).flat_map(|i| [k1[i].coeffs.clone(), k2[i].coeffs.clone()]).collect();
+        // shape (m, 2) in row major
+        let k_matrix_frequency_domain: Vec<RingElement<F>> = 
+            (0..LM08_M).flat_map(|i| [k1[i].clone(), k2[i].clone()]).collect();
 
         // Compute K_hat = H @ K 
-        let mut k_hat_matrix = vec![vec![F::ZERO; LM08_N], vec![F::ZERO; LM08_N]];
+        let mut k_hat_matrix = vec![RingElement::zero(), RingElement::zero()];
         matmul_poly_matrix_in_ntt_domain(
             &self.hash_matrix_freq, &k_matrix_frequency_domain, &mut k_hat_matrix, 1,  LM08_M, 2);
 
-        // Convert result to RingElement format 
-        let k_hat_freq = vec![
-            RingElement::new(std::mem::take(&mut k_hat_matrix[0])),
-            RingElement::new(std::mem::take(&mut k_hat_matrix[1])),
-        ];
-
-        self.k_hat_freq = Some(k_hat_freq);
+        self.k_hat_freq = Some(k_hat_matrix);
     }
 
     /// s = Km
@@ -155,7 +145,6 @@ impl LM08 {
         let mut msg_ntt = msg.clone();
         negacyclic_ntt(&mut msg_ntt[0].coeffs);
         negacyclic_ntt(&mut msg_ntt[1].coeffs);
-
 
         let mut k_freq = vec![
             self.k1_freq.as_ref().unwrap().clone(), 
@@ -208,11 +197,11 @@ pub fn negacyclic_intt(polynomial: &mut [F]) {
 }
 
 /// A @ B = C, where A, B have ring elements in the frequency domain
-pub fn matmul_poly_matrix_in_ntt_domain(a: &[Vec<F>], b: &[Vec<F>], c: &mut [Vec<F>], rows_a: usize, cols_a: usize, cols_b: usize) {
+    pub fn matmul_poly_matrix_in_ntt_domain(a: &[RingElement<F>], b: &[RingElement<F>], c: &mut [RingElement<F>], rows_a: usize, cols_a: usize, cols_b: usize) {
     // zero out c matrix
     for i in 0..(rows_a * cols_b) {
-        debug_assert_eq!(c[i].len(), LM08_N);
-        for coeff in c[i].iter_mut() { *coeff = F::ZERO; }
+        debug_assert_eq!(c[i].coeffs.len(), LM08_N);
+        for coeff in c[i].coeffs.iter_mut() { *coeff = F::ZERO; }
     }
     // ring elements in frequency domain are multiplied coefficient-wise
     for i in 0..rows_a {
@@ -220,7 +209,7 @@ pub fn matmul_poly_matrix_in_ntt_domain(a: &[Vec<F>], b: &[Vec<F>], c: &mut [Vec
             for k in 0..cols_a {
                 // elementwise mul
                 for l in 0..LM08_N {
-                    c[i * cols_b + j][l] += a[i * cols_a + k][l] * b[k * cols_b + j][l];
+                    c[i * cols_b + j].coeffs[l] += a[i * cols_a + k].coeffs[l] * b[k * cols_b + j].coeffs[l];
                 }
             }
         }
