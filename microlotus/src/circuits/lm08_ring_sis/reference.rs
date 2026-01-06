@@ -3,9 +3,6 @@ use rand::Rng;
 
 type F = Fp65537;
 
-/// TODO: review the way we sample/check the norm bound...
-/// ! TODO infinity norm may need to be adjusted? 
-
 /// 4.1KiB - Fermat prime p=2^16+1, (log_p=17, m=6, b=7, w=44, n=512). 
 pub const LM08_P: u32 = 65537;
 pub const LM08_LOG_P: usize = 17;
@@ -25,6 +22,7 @@ pub const LM08_VALID_NORM_SIGNATURE: u32 = 2 * LM08_W * LM08_B;
 
 pub const OMEGA_2N: F = Fp65537(19139);
 pub const OMEGA_2N_SQUARED: F = Fp65537(15028);
+
 
 // Macro to convert u32 array to Fp65537 array
 macro_rules! fp65537_array {
@@ -97,10 +95,16 @@ impl LM08 {
             let (mut k1_coeffs, mut k2_coeffs) = (Vec::with_capacity(LM08_N), Vec::with_capacity(LM08_N));
 
             // generate ring elm coeffs according to inf norm bounds
+            // sample uniformly in [-K_MAX, +K_MAX] (centered representation)
             for _ in 0..LM08_N {
-                // ! TODO, this may need to be adjusted for 'negative' values... 
-                k1_coeffs.push(Fp65537(rng.random_range(0..LM08_K1_MAX)));
-                k2_coeffs.push(Fp65537(rng.random_range(0..LM08_K2_MAX)));
+                // Sample t in [0, 2*K_MAX), then map to [-K_MAX, K_MAX] in Z_p
+                let coeff_k1: u32 = rng.random_range(0..(2 * LM08_K1_MAX));
+                let coeff_k2: u32 = rng.random_range(0..(2 * LM08_K2_MAX));
+                
+                // Map: (p - K_MAX + t) % p gives values in [p-K_MAX, p-K_MAX+2*K_MAX) mod p
+                // which represents [-K_MAX, K_MAX] in centered representation
+                k1_coeffs.push(Fp65537((LM08_P - LM08_K1_MAX + coeff_k1) % LM08_P));
+                k2_coeffs.push(Fp65537((LM08_P - LM08_K2_MAX + coeff_k2) % LM08_P));
             }
 
             // check norm bound
@@ -140,7 +144,7 @@ impl LM08 {
 
     // Signs a message m by s = Km w/ private key [k1, k2], returns signature s of shape (m, 1)
     /// signature is returned in the time domain
-    fn sign(&self, msg: &Vec<RingElement<F>>) -> Vec<RingElement<F>> {
+    pub fn sign(&self, msg: &Vec<RingElement<F>>) -> Vec<RingElement<F>> {
         debug_assert_eq!(msg.len(), 2);
 
         // bring msg to frequency domain, shape (2, 1)
@@ -163,7 +167,7 @@ impl LM08 {
 
     /// Checks H @ s = K_hat @ m
     pub fn verify(&self, msg: &Vec<RingElement<F>>, s_time: &Vec<RingElement<F>>, k_hat_freq: &Vec<RingElement<F>>) {
-        
+
         // bring msg to frequency domain, shape (2, 1)
         let mut msg_freq = msg.clone();
         negacyclic_ntt(&mut msg_freq[0].coeffs);
@@ -191,43 +195,61 @@ impl LM08 {
         // check that h_s = k_hat_m, shape (1, 1)
         debug_assert_eq!(h_s[0], k_hat_m[0]);
 
-        // // check signature norm bound
-        // for elm in s_time.iter() {
-        //     println!("inf norm: {}", infinity_norm(&elm.coeffs).0);
-        //     assert!(infinity_norm(&elm.coeffs).0 <= LM08_VALID_NORM_SIGNATURE);
-        // }
+        // check signature norm bound
+        for elm in s_time.iter() {
+            assert!(infinity_norm(&elm.coeffs).0 <= LM08_VALID_NORM_SIGNATURE);
+        }
 
         // ! TODO check pub key norm bound
+        
     }
 }
 
-/// largest absolute value of any element in a vector
+/// largest absolute value of any element in a vector (centered representation)
 pub fn infinity_norm(vector: &[F]) -> F {
-    let mut max = F::ZERO;
+    let mut max_magnitude = 0u32;
     for &x in vector.iter() {
-        if x.0 > max.0 { max = x; }
+        // Compute centered absolute value: min(x.0, p - x.0)
+        let abs_centered = if x.0 <= LM08_P / 2 { x.0 } else { LM08_P - x.0 };
+        if abs_centered > max_magnitude {
+            max_magnitude = abs_centered;
+        }
     }
-    max
+    Fp65537(max_magnitude)
 }
 
-/// Sum of absolute value of each elm in a vector
+/// Sum of absolute value of each elm in a vector (centered representation)
 pub fn one_norm(vector: &[F]) -> F {
-    vector.iter().fold(F::ZERO, |acc, &x| acc + x)
+    let mut sum: u32 = 0;
+    for &x in vector.iter() {
+        // sum centered absolute values: min(x.0, p - x.0)
+        sum += if x.0 <= LM08_P / 2 { x.0 } else { LM08_P - x.0 };
+    }
+    Fp65537(sum)
 }
 
 /// Sets up a ring element coefficient vector for a negacyclic convolution by 
 /// applying twist preprocessing and ntt, returns vector in frequncy domain
+/// 
+/// Note on NTT: for a cyclic convolution, we need a primitive n-th root of unity,
+/// for cooley-tukey. However, for a negacyclic convolution, prior to the ntt, we 
+/// apply the twist preprocessing, which requires powers of a primitive 2n-th root of unity.
 pub fn negacyclic_ntt(polynomial: &mut [F]) {
     debug_assert_eq!(polynomial.len(), LM08_N);
     for i in 0..polynomial.len() { polynomial[i] *= OMEGA_2N_POWERS[i]; }
-    ntt(polynomial, OMEGA_2N);
+    ntt(polynomial, OMEGA_2N_SQUARED);
 }
 
 /// Inversion of necacylic convolution setup for a ring element coefficient vector
 /// by applying intt then twist preprocessing, returns vector in time domain
+/// 
+/// Note on NTT: for a cyclic convolution, we need a primitive n-th root of unity,
+/// for cooley-tukey. However, for a negacyclic convolution, prior to the ntt, we 
+/// apply the twist preprocessing, which requires powers of a primitive 2n-th root of unity.
+/// This is undone here in reverse order w/ intt and inverse powers of 2n-th root of unity.
 pub fn negacyclic_intt(polynomial: &mut [F]) {
     debug_assert_eq!(polynomial.len(), LM08_N);
-    intt(polynomial, OMEGA_2N, LM08_N_FIELD_ELM);
+    intt(polynomial, OMEGA_2N_SQUARED, LM08_N_FIELD_ELM);
     for i in 0..polynomial.len() { polynomial[i] *= OMEGA_2N_INV_POWERS[i]; }
 }
 
@@ -272,6 +294,12 @@ pub fn example_message(rng: &mut impl Rng) -> Vec<RingElement<F>> {
 mod tests {
     use super::*;
     use rand::{SeedableRng, rngs::StdRng};
+
+    #[test]
+    fn test_omega_2n_squared() {
+        // a primitive 2n-th root of unity squared is an n-th root of unity
+        assert_eq!(OMEGA_2N_SQUARED, OMEGA_2N * OMEGA_2N);
+    }
 
     #[test]
     fn test_lm08_valid() {
