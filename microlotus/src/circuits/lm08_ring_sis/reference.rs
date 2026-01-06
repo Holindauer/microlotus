@@ -138,8 +138,8 @@ impl LM08 {
         self.k_hat_freq = Some(k_hat_freq);
     }
 
-    // Signs a message m w/ private key [k1, k2], returns signature s of shape (m, 1)
-    /// s = Km
+    // Signs a message m by s = Km w/ private key [k1, k2], returns signature s of shape (m, 1)
+    /// signature is returned in the time domain
     fn sign(&self, msg: &Vec<RingElement<F>>) -> Vec<RingElement<F>> {
         debug_assert_eq!(msg.len(), 2);
 
@@ -156,10 +156,49 @@ impl LM08 {
         // s = Km: (m, 2) @ (2, 1) --> (m, 1)
         let mut s = vec![RingElement::zero(); LM08_M];
         matmul_poly_matrix_in_ntt_domain(&k_matrix_freq, &msg_freq, &mut s, LM08_M, 2, 1);
-        s 
+        for elm in s.iter_mut() { negacyclic_intt(&mut elm.coeffs); }
+
+        s
     }
 
-    fn verify() {}
+    /// Checks H @ s = K_hat @ m
+    pub fn verify(&self, msg: &Vec<RingElement<F>>, s_time: &Vec<RingElement<F>>, k_hat_freq: &Vec<RingElement<F>>) {
+        
+        // bring msg to frequency domain, shape (2, 1)
+        let mut msg_freq = msg.clone();
+        negacyclic_ntt(&mut msg_freq[0].coeffs);
+        negacyclic_ntt(&mut msg_freq[1].coeffs);
+
+        // bring signature to frequency domain
+        let mut s_freq = s_time.clone();
+        for elm in s_freq.iter_mut() { negacyclic_ntt(&mut elm.coeffs); }
+
+        // outputs, both in frequency domain to begin with
+        let (mut h_s, mut k_hat_m) = (vec![RingElement::zero()], vec![RingElement::zero()]);
+
+        // H @ s: (1, m) @ (m, 1) --> (1, 1)
+        matmul_poly_matrix_in_ntt_domain(&self.h_freq, &s_freq, &mut h_s, 1, LM08_M, 1);
+        debug_assert_eq!(h_s.len(), 1);
+
+        // K_hat @ m: (1, 2) @ (2, 1) --> (1, 1)
+        matmul_poly_matrix_in_ntt_domain(k_hat_freq, &msg_freq, &mut k_hat_m, 1, 2, 1);
+        debug_assert_eq!(k_hat_m.len(), 1);
+
+        // convert back to time domain for norm bound check
+        negacyclic_intt(&mut h_s[0].coeffs);
+        negacyclic_intt(&mut k_hat_m[0].coeffs);
+
+        // check that h_s = k_hat_m, shape (1, 1)
+        debug_assert_eq!(h_s[0], k_hat_m[0]);
+
+        // // check signature norm bound
+        // for elm in s_time.iter() {
+        //     println!("inf norm: {}", infinity_norm(&elm.coeffs).0);
+        //     assert!(infinity_norm(&elm.coeffs).0 <= LM08_VALID_NORM_SIGNATURE);
+        // }
+
+        // ! TODO check pub key norm bound
+    }
 }
 
 /// largest absolute value of any element in a vector
@@ -241,7 +280,8 @@ mod tests {
         let mut lm08 = LM08::new(&mut rng);
         lm08.key_gen(&mut rng);
         let msg = example_message(&mut rng);
-        lm08.sign(&msg);
+        let signature = lm08.sign(&msg);
+        lm08.verify(&msg, &signature, &lm08.k_hat_freq.clone().unwrap());
     }
 
     #[test]
