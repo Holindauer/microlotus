@@ -52,7 +52,6 @@ impl RingElement<F> {
     }
 }
 
-// ! polynomial vecs size n 
 
 pub struct LM08 {
     hash_matrix: Vec<RingElement<F>>, // size m vector of ring elements
@@ -61,7 +60,7 @@ pub struct LM08 {
 }
 
 impl LM08 {
-    fn new() -> Self {
+    pub fn new() -> Self {
 
         let mut rng = StdRng::seed_from_u64(0u64);
 
@@ -74,14 +73,11 @@ impl LM08 {
         Self { hash_matrix, k1: None, k2: None }
     }
 
-    fn key_gen(&mut self, rng: &mut impl Rng) {
-
-        let mut k1 = Vec::with_capacity(LM08_M);
-        let mut k2 = Vec::with_capacity(LM08_M);
+    pub fn key_gen(&mut self, rng: &mut impl Rng) {
+        let (mut k1, mut k2) = (Vec::with_capacity(LM08_M), Vec::with_capacity(LM08_M));
 
         for _ in 0..LM08_M {
-            let mut k1_coeffs = Vec::with_capacity(LM08_N);
-            let mut k2_coeffs = Vec::with_capacity(LM08_N);
+            let (mut k1_coeffs, mut k2_coeffs) = (Vec::with_capacity(LM08_N), Vec::with_capacity(LM08_N));
 
             // generate ring elm coeffs according to inf norm bounds
             for _ in 0..LM08_N {
@@ -118,20 +114,39 @@ impl LM08 {
 }
 
 /// largest absolute value of any element in a vector
-fn infinity_norm(vector: &[F]) -> F {
-
+pub fn infinity_norm(vector: &[F]) -> F {
     let mut max = F::ZERO;
-
     for &x in vector.iter() {
         if x.0 > max.0 { max = x; }
     }
-
     max
+}
+
+/// Sum of absolute value of each elm in a vector
+pub fn one_norm(vector: &[F]) -> F {
+    vector.iter().fold(F::ZERO, |acc, &x| acc + x)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // message vector size is R^2, requiring N*2 total ring coefficents
+    const MSG_TOTAL_RING_COEFFS: usize = LM08_N * 2;
+
+    fn example_message(rng: &mut impl Rng) -> Vec<F> {
+
+        // one-norm of at most W, infinity norm at most 1
+        let mut message = vec![F::ZERO; MSG_TOTAL_RING_COEFFS];
+        for _ in 0..LM08_W {
+            message[rng.random_range(0..(MSG_TOTAL_RING_COEFFS))] = F::ONE;
+        }
+
+        assert_eq!(infinity_norm(&message), F::ONE);
+        assert!(one_norm(&message).0 <= LM08_W);
+
+        message
+    }
 
     #[test]
     fn test_lm08_valid() {
@@ -140,6 +155,8 @@ mod tests {
         let mut lm08 = LM08::new();
 
         lm08.key_gen(&mut rng);
+
+        let message = example_message(&mut rng);
     }
 
     #[test]
