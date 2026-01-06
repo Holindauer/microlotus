@@ -56,14 +56,14 @@ pub fn ntt<F: Field>(vector: &mut [F], omega: F) {
     }
 }
 
-pub fn intt(vector: &mut [F], omega: F) {
+pub fn intt<F: Field>(vector: &mut [F], omega: F, n: F) {
     assert!(vector.len().is_power_of_two());
 
     // ntt w/ inverse omega
     ntt(vector, omega.invert());
 
     // scale
-    let n_inv = Fp257(vector.len() as u16).invert();
+    let n_inv = n.invert();
     for x in vector.iter_mut() { *x = *x * n_inv; }
 }
 
@@ -142,7 +142,7 @@ mod tests {
         let original_input = input.clone();
 
         ntt(&mut input, OMEGA_N);
-        intt(&mut input, OMEGA_N);
+        intt(&mut input, OMEGA_N, Fp257(N as u16));
 
         assert_eq!(input, original_input);
     }
