@@ -1,10 +1,7 @@
-use crate::{
-    field::{fermat::Fp65537, field::Field}, circuits::swifft::reference::ntt
-};
+use crate::{field::{fermat::Fp65537, field::Field}, circuits::swifft::reference::ntt};
 use rand::{SeedableRng, rngs::StdRng, Rng};
 
 type F = Fp65537;
-
 
 /// 4.1KiB - Fermat prime p=2^16+1, (log_p=17, m=6, b=7, w=44, n=512). 
 pub const LM08_P: u32 = 65537;
@@ -25,7 +22,6 @@ pub const LM08_VALID_NORM_SIGNATURE: u32 = 2 * LM08_W * LM08_B;
 pub const OMEGA_2N: F = Fp65537(19139);
 pub const OMEGA_2N_SQUARED: F = Fp65537(15028);
 
-
 // Macro to convert u32 array to Fp65537 array
 macro_rules! fp65537_array {
     ($($x:expr),* $(,)?) => { [$(Fp65537($x)),*] };
@@ -37,7 +33,7 @@ const omega_2n_inverse_powers: [F; LM08_N] = fp65537_array![1, 23398, 35843, 430
 const omega_2n_squared_powers: [F; LM08_N] = fp65537_array![1, 15028, 282, 43528, 13987, 19477, 12114, 52943, 8224, 53027, 25373, 11178, 11653, 6420, 9296, 40941, 65529, 10850, 63281, 44998, 19178, 40795, 34162, 35215, 65282, 34543, 59164, 41650, 37850, 14177, 56706, 157, 64, 44274, 18048, 33238, 43187, 1325, 54389, 45965, 2040, 51341, 50984, 60022, 24885, 17658, 5111, 64281, 65025, 39030, 52227, 61781, 47726, 54937, 23647, 25502, 49217, 48031, 50887, 44120, 63068, 55347, 24649, 10048, 4096, 15445, 40943, 30048, 11414, 19263, 7435, 58132, 65023, 8974, 51663, 40262, 19752, 15983, 64956, 50690, 32769, 7514, 141, 21764, 39762, 42507, 6057, 59240, 4112, 59282, 45455, 5589, 38595, 3210, 4648, 53239, 65533, 5425, 64409, 22499, 9589, 53166, 17081, 50376, 32641, 50040, 29582, 20825, 18925, 39857, 28353, 32847, 32, 22137, 9024, 16619, 54362, 33431, 59963, 55751, 1020, 58439, 25492, 30011, 45211, 8829, 35324, 64909, 65281, 19515, 58882, 63659, 23863, 60237, 44592, 12751, 57377, 56784, 58212, 22060, 31534, 60442, 45093, 5024, 2048, 40491, 53240, 15024, 5707, 42400, 36486, 29066, 65280, 4487, 58600, 20131, 9876, 40760, 32478, 25345, 49153, 3757, 32839, 10882, 19881, 54022, 35797, 29620, 2056, 29641, 55496, 35563, 52066, 1605, 2324, 59388, 65535, 35481, 64973, 44018, 37563, 26583, 41309, 25188, 49089, 25020, 14791, 43181, 42231, 52697, 46945, 49192, 16, 43837, 4512, 41078, 27181, 49484, 62750, 60644, 510, 61988, 12746, 47774, 55374, 37183, 17662, 65223, 65409, 42526, 29441, 64598, 44700, 62887, 22296, 39144, 61457, 28392, 29106, 11030, 15767, 30221, 55315, 2512, 1024, 53014, 26620, 7512, 35622, 21200, 18243, 14533, 32640, 35012, 29300, 42834, 4938, 20380, 16239, 45441, 57345, 34647, 49188, 5441, 42709, 27011, 50667, 14810, 1028, 47589, 27748, 50550, 26033, 33571, 1162, 29694, 65536, 50509, 65255, 22009, 51550, 46060, 53423, 12594, 57313, 12510, 40164, 54359, 53884, 59117, 56241, 24596, 8, 54687, 2256, 20539, 46359, 24742, 31375, 30322, 255, 30994, 6373, 23887, 27687, 51360, 8831, 65380, 65473, 21263, 47489, 32299, 22350, 64212, 11148, 19572, 63497, 14196, 14553, 5515, 40652, 47879, 60426, 1256, 512, 26507, 13310, 3756, 17811, 10600, 41890, 40035, 16320, 17506, 14650, 21417, 2469, 10190, 40888, 55489, 61441, 50092, 24594, 35489, 54123, 46274, 58102, 7405, 514, 56563, 13874, 25275, 45785, 49554, 581, 14847, 32768, 58023, 65396, 43773, 25775, 23030, 59480, 6297, 61425, 6255, 20082, 59948, 26942, 62327, 60889, 12298, 4, 60112, 1128, 43038, 55948, 12371, 48456, 15161, 32896, 15497, 35955, 44712, 46612, 25680, 37184, 32690, 65505, 43400, 56513, 48918, 11175, 32106, 5574, 9786, 64517, 7098, 40045, 35526, 20326, 56708, 30213, 628, 256, 46022, 6655, 1878, 41674, 5300, 20945, 52786, 8160, 8753, 7325, 43477, 34003, 5095, 20444, 60513, 63489, 25046, 12297, 50513, 59830, 23137, 29051, 36471, 257, 61050, 6937, 45406, 55661, 24777, 33059, 40192, 16384, 61780, 32698, 54655, 45656, 11515, 29740, 35917, 63481, 35896, 10041, 29974, 13471, 63932, 63213, 6149, 2, 30056, 564, 21519, 27974, 38954, 24228, 40349, 16448, 40517, 50746, 22356, 23306, 12840, 18592, 16345, 65521, 21700, 61025, 24459, 38356, 16053, 2787, 4893, 65027, 3549, 52791, 17763, 10163, 28354, 47875, 314, 128, 23011, 36096, 939, 20837, 2650, 43241, 26393, 4080, 37145, 36431, 54507, 49770, 35316, 10222, 63025, 64513, 12523, 38917, 58025, 29915, 44337, 47294, 51004, 32897, 30525, 36237, 22703, 60599, 45157, 49298, 20096, 8192, 30890, 16349, 60096, 22828, 38526, 14870, 50727, 64509, 17948, 37789, 14987, 39504, 31966, 64375, 35843];
 const omega_2n_squared_inverse_powers: [F; LM08_N] = fp65537_array![1, 35843, 64375, 31966, 39504, 14987, 37789, 17948, 64509, 50727, 14870, 38526, 22828, 60096, 16349, 30890, 8192, 20096, 49298, 45157, 60599, 22703, 36237, 30525, 32897, 51004, 47294, 44337, 29915, 58025, 38917, 12523, 64513, 63025, 10222, 35316, 49770, 54507, 36431, 37145, 4080, 26393, 43241, 2650, 20837, 939, 36096, 23011, 128, 314, 47875, 28354, 10163, 17763, 52791, 3549, 65027, 4893, 2787, 16053, 38356, 24459, 61025, 21700, 65521, 16345, 18592, 12840, 23306, 22356, 50746, 40517, 16448, 40349, 24228, 38954, 27974, 21519, 564, 30056, 2, 6149, 63213, 63932, 13471, 29974, 10041, 35896, 63481, 35917, 29740, 11515, 45656, 54655, 32698, 61780, 16384, 40192, 33059, 24777, 55661, 45406, 6937, 61050, 257, 36471, 29051, 23137, 59830, 50513, 12297, 25046, 63489, 60513, 20444, 5095, 34003, 43477, 7325, 8753, 8160, 52786, 20945, 5300, 41674, 1878, 6655, 46022, 256, 628, 30213, 56708, 20326, 35526, 40045, 7098, 64517, 9786, 5574, 32106, 11175, 48918, 56513, 43400, 65505, 32690, 37184, 25680, 46612, 44712, 35955, 15497, 32896, 15161, 48456, 12371, 55948, 43038, 1128, 60112, 4, 12298, 60889, 62327, 26942, 59948, 20082, 6255, 61425, 6297, 59480, 23030, 25775, 43773, 65396, 58023, 32768, 14847, 581, 49554, 45785, 25275, 13874, 56563, 514, 7405, 58102, 46274, 54123, 35489, 24594, 50092, 61441, 55489, 40888, 10190, 2469, 21417, 14650, 17506, 16320, 40035, 41890, 10600, 17811, 3756, 13310, 26507, 512, 1256, 60426, 47879, 40652, 5515, 14553, 14196, 63497, 19572, 11148, 64212, 22350, 32299, 47489, 21263, 65473, 65380, 8831, 51360, 27687, 23887, 6373, 30994, 255, 30322, 31375, 24742, 46359, 20539, 2256, 54687, 8, 24596, 56241, 59117, 53884, 54359, 40164, 12510, 57313, 12594, 53423, 46060, 51550, 22009, 65255, 50509, 65536, 29694, 1162, 33571, 26033, 50550, 27748, 47589, 1028, 14810, 50667, 27011, 42709, 5441, 49188, 34647, 57345, 45441, 16239, 20380, 4938, 42834, 29300, 35012, 32640, 14533, 18243, 21200, 35622, 7512, 26620, 53014, 1024, 2512, 55315, 30221, 15767, 11030, 29106, 28392, 61457, 39144, 22296, 62887, 44700, 64598, 29441, 42526, 65409, 65223, 17662, 37183, 55374, 47774, 12746, 61988, 510, 60644, 62750, 49484, 27181, 41078, 4512, 43837, 16, 49192, 46945, 52697, 42231, 43181, 14791, 25020, 49089, 25188, 41309, 26583, 37563, 44018, 64973, 35481, 65535, 59388, 2324, 1605, 52066, 35563, 55496, 29641, 2056, 29620, 35797, 54022, 19881, 10882, 32839, 3757, 49153, 25345, 32478, 40760, 9876, 20131, 58600, 4487, 65280, 29066, 36486, 42400, 5707, 15024, 53240, 40491, 2048, 5024, 45093, 60442, 31534, 22060, 58212, 56784, 57377, 12751, 44592, 60237, 23863, 63659, 58882, 19515, 65281, 64909, 35324, 8829, 45211, 30011, 25492, 58439, 1020, 55751, 59963, 33431, 54362, 16619, 9024, 22137, 32, 32847, 28353, 39857, 18925, 20825, 29582, 50040, 32641, 50376, 17081, 53166, 9589, 22499, 64409, 5425, 65533, 53239, 4648, 3210, 38595, 5589, 45455, 59282, 4112, 59240, 6057, 42507, 39762, 21764, 141, 7514, 32769, 50690, 64956, 15983, 19752, 40262, 51663, 8974, 65023, 58132, 7435, 19263, 11414, 30048, 40943, 15445, 4096, 10048, 24649, 55347, 63068, 44120, 50887, 48031, 49217, 25502, 23647, 54937, 47726, 61781, 52227, 39030, 65025, 64281, 5111, 17658, 24885, 60022, 50984, 51341, 2040, 45965, 54389, 1325, 43187, 33238, 18048, 44274, 64, 157, 56706, 14177, 37850, 41650, 59164, 34543, 65282, 35215, 34162, 40795, 19178, 44998, 63281, 10850, 65529, 40941, 9296, 6420, 11653, 11178, 25373, 53027, 8224, 52943, 12114, 19477, 13987, 43528, 282, 15028];
 
-
+#[derive(Clone)]
 pub struct RingElement<F: Field> {
     coeffs: Vec<F>,
 }
@@ -52,25 +48,53 @@ impl RingElement<F> {
     }
 }
 
+// ! TODO infinity norm may need to be adjusted? 
 
+/// LM08 one-time digital signature scheme for the following Ring-SIS Construction in section 4.2
+/// 
+/// https://eprint.iacr.org/2013/746.pdf
 pub struct LM08 {
-    hash_matrix: Vec<RingElement<F>>, // size m vector of ring elements
-    k1: Option<Vec<RingElement<F>>>,  // k1, k2 are secrete key
-    k2: Option<Vec<RingElement<F>>>
+    // hash matrix in both time/frequency domain
+    hash_matrix_time: Vec<RingElement<F>>, 
+    hash_matrix_frequency_domain: Vec<Vec<F>>, 
+
+    // secret key in time domain
+    k1_time: Option<Vec<RingElement<F>>>, 
+    k2_time: Option<Vec<RingElement<F>>>,
+
+    // secret key in frequency domain
+    k1_frequency_domain: Option<Vec<RingElement<F>>>,  
+    k2_frequency_domain: Option<Vec<RingElement<F>>>,  
+
+    // public key: K_hat = H @ K, shape (1, 2) 
+    k_hat_frequency_domain: Option<Vec<RingElement<F>>>,
 }
 
 impl LM08 {
-    pub fn new() -> Self {
-
-        let mut rng = StdRng::seed_from_u64(0u64);
+    pub fn new(rng: &mut impl Rng) -> Self {
 
         // sample R^{1 x m} hash matrix (each R element has n coefficients)
-        let mut hash_matrix = Vec::with_capacity(LM08_M * LM08_N);
-        for _ in 0..(LM08_M) {
-            hash_matrix.push(RingElement::random(&mut rng));
-        }
+        let mut hash_matrix_time = Vec::with_capacity(LM08_M);
+        for _ in 0..(LM08_M) { hash_matrix_time.push(RingElement::random(rng)); }
 
-        Self { hash_matrix, k1: None, k2: None }
+        // transform hash matrix to frequency domain and convert to Vec<Vec<F>> format
+        let hash_matrix_frequency_domain: Vec<Vec<F>> = hash_matrix_time.iter()
+            .map(|ring_elm| {
+                let mut coeffs = ring_elm.coeffs.clone();
+                negacyclic_ntt(&mut coeffs);
+                coeffs
+            })
+            .collect();
+
+        Self { 
+            hash_matrix_time, 
+            hash_matrix_frequency_domain,
+            k1_time: None, 
+            k2_time: None, 
+            k1_frequency_domain: None,
+            k2_frequency_domain: None,
+            k_hat_frequency_domain: None 
+        }
     }
 
     pub fn key_gen(&mut self, rng: &mut impl Rng) {
@@ -81,6 +105,7 @@ impl LM08 {
 
             // generate ring elm coeffs according to inf norm bounds
             for _ in 0..LM08_N {
+                // ! TODO, this may need to be adjusted for 'negative' values... 
                 k1_coeffs.push(Fp65537(rng.random_range(0..LM08_K1_MAX)));
                 k2_coeffs.push(Fp65537(rng.random_range(0..LM08_K2_MAX)));
             }
@@ -89,7 +114,39 @@ impl LM08 {
             k2.push(RingElement::new(k2_coeffs));
         }
 
-        (self.k1, self.k2) = (Some(k1), Some(k2));
+        // store secret key in time domain
+        (self.k1_time, self.k2_time) = (Some(k1.clone()), Some(k2.clone()));
+
+        // transform secret key to frequency domain
+        (self.k1_frequency_domain, self.k2_frequency_domain) = (Some(k1), Some(k2));
+        for i in 0..LM08_M {
+            negacyclic_ntt(&mut self.k1_frequency_domain.as_mut().unwrap()[i].coeffs);
+            negacyclic_ntt(&mut self.k2_frequency_domain.as_mut().unwrap()[i].coeffs);
+        }
+
+        // Compute public key: K_hat = H @ K with shape (1, 2)
+        self.compute_public_key();
+    }
+
+    fn compute_public_key(&mut self) {
+        let k1 = self.k1_frequency_domain.as_ref().unwrap();
+        let k2 = self.k2_frequency_domain.as_ref().unwrap();
+        
+        // shape (m, 2)
+        let k_matrix_frequency_domain: Vec<Vec<F>> = 
+            (0..LM08_M).flat_map(|i| [k1[i].coeffs.clone(), k2[i].coeffs.clone()]).collect();
+
+        // Compute K_hat = H @ K 
+        let mut k_hat_matrix = vec![vec![F::ZERO; LM08_N], vec![F::ZERO; LM08_N]];
+        matmul_poly_matrix_in_ntt_domain(&&self.hash_matrix_frequency_domain, &k_matrix_frequency_domain, &mut k_hat_matrix, 1,  LM08_M, 2);
+
+        // Convert result to RingElement format (
+        let k_hat_frequency_domain = vec![
+            RingElement::new(std::mem::take(&mut k_hat_matrix[0])),
+            RingElement::new(std::mem::take(&mut k_hat_matrix[1])),
+        ];
+
+        self.k_hat_frequency_domain = Some(k_hat_frequency_domain);
     }
 
     fn sign() {
@@ -98,19 +155,6 @@ impl LM08 {
     fn verify() {
     }
 
-    /// performs a negacyclic convolution on a polynomial
-    /// assumes the polynomial begins in the time domain,
-    /// the convolution result is returned in the frequency domain
-    fn negacyclic_ntt(polynomial: &mut [F]) {
-        assert_eq!(polynomial.len(), LM08_N);
-
-        // twist preprocessing
-        for i in 0..polynomial.len() {
-            polynomial[i] *= omega_2n_powers[i];
-        }
-
-        ntt(polynomial, OMEGA_2N);
-    }
 }
 
 /// largest absolute value of any element in a vector
@@ -125,6 +169,52 @@ pub fn infinity_norm(vector: &[F]) -> F {
 /// Sum of absolute value of each elm in a vector
 pub fn one_norm(vector: &[F]) -> F {
     vector.iter().fold(F::ZERO, |acc, &x| acc + x)
+}
+
+/// performs a negacyclic convolution on a polynomial
+/// assumes the polynomial begins in the time domain,
+/// the convolution result is returned in the frequency domain
+fn negacyclic_ntt(polynomial: &mut [F]) {
+    assert_eq!(polynomial.len(), LM08_N);
+
+    // twist preprocessing and ntt
+    for i in 0..polynomial.len() { polynomial[i] *= omega_2n_powers[i]; }
+    ntt(polynomial, OMEGA_2N);
+}
+
+/// A @ B = C, where A, B have ring elements in the frequency domain
+pub fn matmul_poly_matrix_in_ntt_domain(
+    a_matrix: &[Vec<F>],
+    b_matrix: &[Vec<F>],
+    c_matrix: &mut [Vec<F>],
+    rows_a: usize,
+    cols_a: usize,
+    cols_b: usize,
+) {
+    // zero out c matrix
+    for i in 0..(rows_a * cols_b) {
+        assert_eq!(c_matrix[i].len(), LM08_N);
+        for coeff in c_matrix[i].iter_mut() {
+            *coeff = F::ZERO;
+        }
+    }
+
+    // matmul
+    for i in 0..rows_a {
+        for j in 0..cols_b {
+            for k in 0..cols_a {
+
+                // Polynomials in NTT domain are multiplied coefficient-wise
+                let a_poly = &a_matrix[i * cols_a + k];
+                let b_poly = &b_matrix[k * cols_b + j];
+                let c_poly = &mut c_matrix[i * cols_b + j];
+                
+                for l in 0..LM08_N {
+                    c_poly[l] = c_poly[l] + a_poly[l] * b_poly[l];
+                }
+            }
+        }
+    }
 }
 
 #[cfg(test)]
@@ -152,7 +242,7 @@ mod tests {
     fn test_lm08_valid() {
         let mut rng = StdRng::seed_from_u64(0u64);
 
-        let mut lm08 = LM08::new();
+        let mut lm08 = LM08::new(&mut rng);
 
         lm08.key_gen(&mut rng);
 
@@ -163,13 +253,13 @@ mod tests {
     fn test_lm08_secret_key_inf_norm_bounds() {
         let mut rng = StdRng::seed_from_u64(0u64);
 
-        let mut lm08 = LM08::new();
+        let mut lm08 = LM08::new(&mut rng);
         lm08.key_gen(&mut rng);
 
-        for elm in lm08.k1.unwrap().iter() {
+        for elm in lm08.k1_time.unwrap().iter() {
             assert!(infinity_norm(&elm.coeffs).0 <= LM08_K1_MAX);
         }
-        for elm in lm08.k2.unwrap().iter() {
+        for elm in lm08.k2_time.unwrap().iter() {
             assert!(infinity_norm(&elm.coeffs).0 <= LM08_K2_MAX);
         }
     }
