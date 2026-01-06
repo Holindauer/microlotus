@@ -1,5 +1,5 @@
 use crate::{field::{fermat::Fp65537, field::Field}, circuits::swifft::reference::{ntt, intt}};
-use rand::{SeedableRng, rngs::StdRng, Rng};
+use rand::Rng;
 
 type F = Fp65537;
 
@@ -37,9 +37,7 @@ const OMEGA_2N_SQUARED_POWERS: [F; LM08_N] = fp65537_array![1, 15028, 282, 43528
 const OMEGA_2N_SQUARED_INVERSE_POWERS: [F; LM08_N] = fp65537_array![1, 35843, 64375, 31966, 39504, 14987, 37789, 17948, 64509, 50727, 14870, 38526, 22828, 60096, 16349, 30890, 8192, 20096, 49298, 45157, 60599, 22703, 36237, 30525, 32897, 51004, 47294, 44337, 29915, 58025, 38917, 12523, 64513, 63025, 10222, 35316, 49770, 54507, 36431, 37145, 4080, 26393, 43241, 2650, 20837, 939, 36096, 23011, 128, 314, 47875, 28354, 10163, 17763, 52791, 3549, 65027, 4893, 2787, 16053, 38356, 24459, 61025, 21700, 65521, 16345, 18592, 12840, 23306, 22356, 50746, 40517, 16448, 40349, 24228, 38954, 27974, 21519, 564, 30056, 2, 6149, 63213, 63932, 13471, 29974, 10041, 35896, 63481, 35917, 29740, 11515, 45656, 54655, 32698, 61780, 16384, 40192, 33059, 24777, 55661, 45406, 6937, 61050, 257, 36471, 29051, 23137, 59830, 50513, 12297, 25046, 63489, 60513, 20444, 5095, 34003, 43477, 7325, 8753, 8160, 52786, 20945, 5300, 41674, 1878, 6655, 46022, 256, 628, 30213, 56708, 20326, 35526, 40045, 7098, 64517, 9786, 5574, 32106, 11175, 48918, 56513, 43400, 65505, 32690, 37184, 25680, 46612, 44712, 35955, 15497, 32896, 15161, 48456, 12371, 55948, 43038, 1128, 60112, 4, 12298, 60889, 62327, 26942, 59948, 20082, 6255, 61425, 6297, 59480, 23030, 25775, 43773, 65396, 58023, 32768, 14847, 581, 49554, 45785, 25275, 13874, 56563, 514, 7405, 58102, 46274, 54123, 35489, 24594, 50092, 61441, 55489, 40888, 10190, 2469, 21417, 14650, 17506, 16320, 40035, 41890, 10600, 17811, 3756, 13310, 26507, 512, 1256, 60426, 47879, 40652, 5515, 14553, 14196, 63497, 19572, 11148, 64212, 22350, 32299, 47489, 21263, 65473, 65380, 8831, 51360, 27687, 23887, 6373, 30994, 255, 30322, 31375, 24742, 46359, 20539, 2256, 54687, 8, 24596, 56241, 59117, 53884, 54359, 40164, 12510, 57313, 12594, 53423, 46060, 51550, 22009, 65255, 50509, 65536, 29694, 1162, 33571, 26033, 50550, 27748, 47589, 1028, 14810, 50667, 27011, 42709, 5441, 49188, 34647, 57345, 45441, 16239, 20380, 4938, 42834, 29300, 35012, 32640, 14533, 18243, 21200, 35622, 7512, 26620, 53014, 1024, 2512, 55315, 30221, 15767, 11030, 29106, 28392, 61457, 39144, 22296, 62887, 44700, 64598, 29441, 42526, 65409, 65223, 17662, 37183, 55374, 47774, 12746, 61988, 510, 60644, 62750, 49484, 27181, 41078, 4512, 43837, 16, 49192, 46945, 52697, 42231, 43181, 14791, 25020, 49089, 25188, 41309, 26583, 37563, 44018, 64973, 35481, 65535, 59388, 2324, 1605, 52066, 35563, 55496, 29641, 2056, 29620, 35797, 54022, 19881, 10882, 32839, 3757, 49153, 25345, 32478, 40760, 9876, 20131, 58600, 4487, 65280, 29066, 36486, 42400, 5707, 15024, 53240, 40491, 2048, 5024, 45093, 60442, 31534, 22060, 58212, 56784, 57377, 12751, 44592, 60237, 23863, 63659, 58882, 19515, 65281, 64909, 35324, 8829, 45211, 30011, 25492, 58439, 1020, 55751, 59963, 33431, 54362, 16619, 9024, 22137, 32, 32847, 28353, 39857, 18925, 20825, 29582, 50040, 32641, 50376, 17081, 53166, 9589, 22499, 64409, 5425, 65533, 53239, 4648, 3210, 38595, 5589, 45455, 59282, 4112, 59240, 6057, 42507, 39762, 21764, 141, 7514, 32769, 50690, 64956, 15983, 19752, 40262, 51663, 8974, 65023, 58132, 7435, 19263, 11414, 30048, 40943, 15445, 4096, 10048, 24649, 55347, 63068, 44120, 50887, 48031, 49217, 25502, 23647, 54937, 47726, 61781, 52227, 39030, 65025, 64281, 5111, 17658, 24885, 60022, 50984, 51341, 2040, 45965, 54389, 1325, 43187, 33238, 18048, 44274, 64, 157, 56706, 14177, 37850, 41650, 59164, 34543, 65282, 35215, 34162, 40795, 19178, 44998, 63281, 10850, 65529, 40941, 9296, 6420, 11653, 11178, 25373, 53027, 8224, 52943, 12114, 19477, 13987, 43528, 282, 15028];
 
 #[derive(Clone, Eq, PartialEq, Debug)]
-pub struct RingElement<F: Field> {
-    coeffs: Vec<F>,
-}
+pub struct RingElement<F: Field> { coeffs: Vec<F> }
 
 impl RingElement<F> {
     fn new(coeffs: Vec<F>) -> Self {
@@ -56,14 +54,14 @@ impl RingElement<F> {
 /// 
 /// https://eprint.iacr.org/2013/746.pdf
 pub struct LM08 {
-    // hash matrix in both time/frequency domain
+    // hash matrix in frequency domain
     hash_matrix_freq: Vec<Vec<F>>, 
 
     // secret key in frequency domain
     k1_freq: Option<Vec<RingElement<F>>>,  
     k2_freq: Option<Vec<RingElement<F>>>,  
 
-    // public key: K_hat = H @ K, shape (1, 2) 
+    // public key in frequency domain: K_hat = H @ K, shape (1, 2) 
     k_hat_freq: Option<Vec<RingElement<F>>>,
 }
 
@@ -151,25 +149,20 @@ pub fn one_norm(vector: &[F]) -> F {
     vector.iter().fold(F::ZERO, |acc, &x| acc + x)
 }
 
-/// performs a negacyclic convolution on a polynomial
-/// assumes the polynomial begins in the time domain,
-/// the convolution result is returned in the frequency domain
+/// Sets up a ring element coefficient vector for a negacyclic convolution by 
+/// applying twist preprocessing and ntt, returns vector in frequncy domain
 pub fn negacyclic_ntt(polynomial: &mut [F]) {
     assert_eq!(polynomial.len(), LM08_N);
 
-    // twist preprocessing and ntt
     for i in 0..polynomial.len() { polynomial[i] *= OMEGA_2N_POWERS[i]; }
     ntt(polynomial, OMEGA_2N);
 }
 
-
-/// performs a negacyclic convolution on a polynomial
-/// assumes the polynomial begins in the time domain,
-/// the convolution result is returned in the frequency domain
+/// Inversion of necacylic convolution setup for a ring element coefficient vector
+/// by applying intt then twist preprocessing, returns vector in time domain
 pub fn negacyclic_intt(polynomial: &mut [F]) {
     assert_eq!(polynomial.len(), LM08_N);
 
-    // intt and undo twist preprocessing
     intt(polynomial, OMEGA_2N, LM08_N_FIELD_ELM);
     for i in 0..polynomial.len() { polynomial[i] *= OMEGA_2N_INV_POWERS[i]; }
 }
@@ -213,6 +206,7 @@ pub fn matmul_poly_matrix_in_ntt_domain(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use rand::{SeedableRng, rngs::StdRng};
 
     // message vector size is R^2, requiring N*2 total ring coefficents
     const MSG_TOTAL_RING_COEFFS: usize = LM08_N * 2;
