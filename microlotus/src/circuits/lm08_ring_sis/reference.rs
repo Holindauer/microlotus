@@ -192,7 +192,7 @@ impl LM08 {
         negacyclic_intt(&mut k_hat_m[0].coeffs);
 
         // check that h_s = k_hat_m, shape (1, 1)
-        debug_assert_eq!(h_s[0], k_hat_m[0]);
+        assert_eq!(h_s[0], k_hat_m[0]);
 
         // check signature norm bound
         for elm in s_time.iter() {
@@ -271,7 +271,7 @@ pub fn negacyclic_intt(polynomial: &mut [F]) {
 
 /// message vector size is R^2, requiring N*2 total ring coefficents
 /// m [m1, 1] \in R^2, m1 has inf norm of at most 1, one-norm at most W
-pub fn example_message(rng: &mut impl Rng) -> Vec<RingElement<F>> {
+pub fn example_message_valid_norm(rng: &mut impl Rng) -> Vec<RingElement<F>> {
 
     // ring elm one-norm of at most W, infinity norm at most 1
     let mut buf = vec![F::ZERO; LM08_N];
@@ -292,20 +292,49 @@ mod tests {
     use rand::{SeedableRng, rngs::StdRng};
 
     #[test]
-    fn test_omega_2n_squared() {
-        // a primitive 2n-th root of unity squared is an n-th root of unity
-        assert_eq!(OMEGA_N, OMEGA_2N * OMEGA_2N);
-    }
-
-    #[test]
     fn test_lm08_valid() {
         let mut rng = StdRng::seed_from_u64(0u64);
 
         let mut lm08 = LM08::new(&mut rng);
         lm08.key_gen(&mut rng);
-        let msg = example_message(&mut rng);
+        let msg = example_message_valid_norm(&mut rng);
         let signature = lm08.sign(&msg);
         lm08.verify(&msg, &signature, &lm08.k_hat_freq.clone().unwrap());
+    }
+
+    #[test]
+    #[should_panic]
+    fn test_lm08_invalid_message_norm() {
+        let mut rng = StdRng::seed_from_u64(0u64);
+
+        let mut lm08 = LM08::new(&mut rng);
+        lm08.key_gen(&mut rng);
+
+        // this message is far over the norm bound
+        let msg = vec![RingElement::random(&mut rng), RingElement::random(&mut rng)];
+
+        let signature = lm08.sign(&msg);
+        lm08.verify(&msg, &signature, &lm08.k_hat_freq.clone().unwrap());
+    }
+
+    #[test]
+    #[should_panic]
+    fn test_lm08_incorrect_public_key() {
+        let mut rng = StdRng::seed_from_u64(0u64);
+
+        let mut lm08 = LM08::new(&mut rng);
+        lm08.key_gen(&mut rng);
+        let msg = example_message_valid_norm(&mut rng);
+
+        let signature = lm08.sign(&msg);
+
+        // incorrect pub key
+        let mut incorrect_public_key = lm08.k_hat_freq.clone().unwrap();
+        for elm in incorrect_public_key.iter_mut() {
+            *elm = RingElement::random(&mut rng);
+        }
+
+        lm08.verify(&msg, &signature, &incorrect_public_key);
     }
 
     #[test]
@@ -338,5 +367,11 @@ mod tests {
         negacyclic_intt(&mut ring_elm_ntt_intt.coeffs);
 
         assert_eq!(ring_elm_original, ring_elm_ntt_intt);
+    }
+
+    #[test]
+    fn test_omega_2n_squared() {
+        // a primitive 2n-th root of unity squared is an n-th root of unity
+        assert_eq!(OMEGA_N, OMEGA_2N * OMEGA_2N);
     }
 }
