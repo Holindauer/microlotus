@@ -43,14 +43,25 @@ impl RingElement<F> {
     fn new(coeffs: Vec<F>) -> Self {
         Self { coeffs }
     }
-
     fn random(rng: &mut impl Rng) -> Self {
         Self { coeffs: (0..LM08_N).map(|_| F::random(rng)).collect::<Vec<F>>() }
+    }
+    fn zero() -> Self {
+        Self { coeffs: vec![F::ZERO; LM08_N]}
+    }
+    fn one() -> Self {
+        let mut coeffs = vec![F::ZERO; LM08_N];
+        coeffs[LM08_N - 1] = F::ONE;
+        Self { coeffs }
     }
 }
 
 
 /// LM08 one-time digital signature scheme for the following Ring-SIS Construction in section 4.2
+/// 
+/// H \in R^{1xm}
+/// [k1, k2] \in R^{mx2}
+/// m [m1, 1] \in R^2
 /// 
 /// https://eprint.iacr.org/2013/746.pdf
 pub struct LM08 {
@@ -95,6 +106,10 @@ impl LM08 {
                 k2_coeffs.push(Fp65537(rng.random_range(0..LM08_K2_MAX)));
             }
 
+            // check norm bound
+            debug_assert!(infinity_norm(&k1_coeffs).0 <= LM08_K1_MAX);
+            debug_assert!(infinity_norm(&k2_coeffs).0 <= LM08_K2_MAX);
+
             k1.push(RingElement::new(k1_coeffs));
             k2.push(RingElement::new(k2_coeffs));
         }
@@ -120,7 +135,8 @@ impl LM08 {
 
         // Compute K_hat = H @ K 
         let mut k_hat_matrix = vec![vec![F::ZERO; LM08_N], vec![F::ZERO; LM08_N]];
-        matmul_poly_matrix_in_ntt_domain(&self.hash_matrix_freq, &k_matrix_frequency_domain, &mut k_hat_matrix, 1,  LM08_M, 2);
+        matmul_poly_matrix_in_ntt_domain(
+            &self.hash_matrix_freq, &k_matrix_frequency_domain, &mut k_hat_matrix, 1,  LM08_M, 2);
 
         // Convert result to RingElement format 
         let k_hat_freq = vec![
@@ -131,7 +147,33 @@ impl LM08 {
         self.k_hat_freq = Some(k_hat_freq);
     }
 
-    fn sign() {}
+    /// s = Km
+    fn sign(&self, msg: &Vec<RingElement<F>>) {
+        debug_assert_eq!(msg.len(), 2);
+
+        // bring msg to frequency domain
+        let mut msg_ntt = msg.clone();
+        negacyclic_ntt(&mut msg_ntt[0].coeffs);
+        negacyclic_ntt(&mut msg_ntt[1].coeffs);
+
+
+        let mut k_freq = vec![
+            self.k1_freq.as_ref().unwrap().clone(), 
+            self.k2_freq.as_ref().unwrap().clone()
+        ];
+
+        println!("k_freq size : {}", k_freq.len());
+        println!("k_freq[0] size : {}", k_freq[0].len());
+        println!("k_freq[1] size : {}", k_freq[1].len());
+
+
+
+        let mut s = vec![RingElement::zero(); LM08_M];
+
+        // matmul_poly_matrix_in_ntt_domain(
+        //     &self.k_hat_freq.as_ref().unwrap(), &msg_ntt, &mut s, 1, LM08_M, 2);
+    }
+
     fn verify() {}
 }
 
@@ -152,8 +194,7 @@ pub fn one_norm(vector: &[F]) -> F {
 /// Sets up a ring element coefficient vector for a negacyclic convolution by 
 /// applying twist preprocessing and ntt, returns vector in frequncy domain
 pub fn negacyclic_ntt(polynomial: &mut [F]) {
-    assert_eq!(polynomial.len(), LM08_N);
-
+    debug_assert_eq!(polynomial.len(), LM08_N);
     for i in 0..polynomial.len() { polynomial[i] *= OMEGA_2N_POWERS[i]; }
     ntt(polynomial, OMEGA_2N);
 }
@@ -161,46 +202,47 @@ pub fn negacyclic_ntt(polynomial: &mut [F]) {
 /// Inversion of necacylic convolution setup for a ring element coefficient vector
 /// by applying intt then twist preprocessing, returns vector in time domain
 pub fn negacyclic_intt(polynomial: &mut [F]) {
-    assert_eq!(polynomial.len(), LM08_N);
-
+    debug_assert_eq!(polynomial.len(), LM08_N);
     intt(polynomial, OMEGA_2N, LM08_N_FIELD_ELM);
     for i in 0..polynomial.len() { polynomial[i] *= OMEGA_2N_INV_POWERS[i]; }
 }
 
-
 /// A @ B = C, where A, B have ring elements in the frequency domain
-pub fn matmul_poly_matrix_in_ntt_domain(
-    a_matrix: &[Vec<F>],
-    b_matrix: &[Vec<F>],
-    c_matrix: &mut [Vec<F>],
-    rows_a: usize,
-    cols_a: usize,
-    cols_b: usize,
-) {
+pub fn matmul_poly_matrix_in_ntt_domain(a: &[Vec<F>], b: &[Vec<F>], c: &mut [Vec<F>], rows_a: usize, cols_a: usize, cols_b: usize) {
     // zero out c matrix
     for i in 0..(rows_a * cols_b) {
-        assert_eq!(c_matrix[i].len(), LM08_N);
-        for coeff in c_matrix[i].iter_mut() {
-            *coeff = F::ZERO;
-        }
+        debug_assert_eq!(c[i].len(), LM08_N);
+        for coeff in c[i].iter_mut() { *coeff = F::ZERO; }
     }
-
-    // matmul
+    // ring elements in frequency domain are multiplied coefficient-wise
     for i in 0..rows_a {
         for j in 0..cols_b {
             for k in 0..cols_a {
-
-                // Polynomials in NTT domain are multiplied coefficient-wise
-                let a_poly = &a_matrix[i * cols_a + k];
-                let b_poly = &b_matrix[k * cols_b + j];
-                let c_poly = &mut c_matrix[i * cols_b + j];
-                
+                // elementwise mul
                 for l in 0..LM08_N {
-                    c_poly[l] = c_poly[l] + a_poly[l] * b_poly[l];
+                    c[i * cols_b + j][l] += a[i * cols_a + k][l] * b[k * cols_b + j][l];
                 }
             }
         }
     }
+}
+
+
+/// message vector size is R^2, requiring N*2 total ring coefficents
+/// m [m1, 1] \in R^2, m1 has inf norm of at most 1, one-norm at most W
+pub fn example_message(rng: &mut impl Rng) -> Vec<RingElement<F>> {
+
+    // ring elm one-norm of at most W, infinity norm at most 1
+    let mut buf = vec![F::ZERO; LM08_N];
+    for _ in 0..LM08_W { buf[rng.random_range(0..LM08_N)] = F::ONE; }
+
+    let msg = vec![RingElement::new(buf), RingElement::one()];
+    for elm in msg.iter() {
+        assert_eq!(infinity_norm(&elm.coeffs), F::ONE);
+        assert!(one_norm(&elm.coeffs).0 <= LM08_W);
+    }
+
+    msg
 }
 
 #[cfg(test)]
@@ -208,32 +250,14 @@ mod tests {
     use super::*;
     use rand::{SeedableRng, rngs::StdRng};
 
-    // message vector size is R^2, requiring N*2 total ring coefficents
-    const MSG_TOTAL_RING_COEFFS: usize = LM08_N * 2;
-
-    fn example_message(rng: &mut impl Rng) -> Vec<F> {
-
-        // one-norm of at most W, infinity norm at most 1
-        let mut message = vec![F::ZERO; MSG_TOTAL_RING_COEFFS];
-        for _ in 0..LM08_W {
-            message[rng.random_range(0..(MSG_TOTAL_RING_COEFFS))] = F::ONE;
-        }
-
-        assert_eq!(infinity_norm(&message), F::ONE);
-        assert!(one_norm(&message).0 <= LM08_W);
-
-        message
-    }
-
     #[test]
     fn test_lm08_valid() {
         let mut rng = StdRng::seed_from_u64(0u64);
 
         let mut lm08 = LM08::new(&mut rng);
-
         lm08.key_gen(&mut rng);
-
-        let message = example_message(&mut rng);
+        let msg = example_message(&mut rng);
+        lm08.sign(&msg);
     }
 
     #[test]
