@@ -1,7 +1,6 @@
 use crate::{
     compiler::{dag::{CircuitDAG, Wire}, circuit::Circuit},
-    field::{fermat::Fp257, tower::Tower16},
-    circuits::swifft::reference::bit_reverse,
+    field::{fermat::Fp257, tower::Tower16}, circuits::ntt::ntt_gadget,
 };
 
 // Field is hardcoded due to the SWIFFT spec
@@ -33,7 +32,6 @@ impl SWIFFT {
         omega_n: F, 
         omega_2n: F
     ) -> Self {
-
         let mut c = CircuitDAG::<F, K>::new();
 
         // reusable wires
@@ -56,9 +54,8 @@ impl SWIFFT {
         SWIFFT::ntt_step(&mut c, &mut post_twiddle_input, omega_n_wire, m, n, one);
 
         // final fixed multiplier step
-        let computed_output = 
-            SWIFFT::fixed_multiplier_step(
-                &mut c, &post_twiddle_input, &fixed_multipliers_wires, n, m, zero);
+        let computed_output = SWIFFT::fixed_multiplier_step(
+            &mut c, &post_twiddle_input, &fixed_multipliers_wires, n, m, zero);
         
         // verify output matches
         for i in 0..n { c.assert_eq_wire_const(computed_output[i], output[i]); }
@@ -91,8 +88,7 @@ impl SWIFFT {
 
         for i in 0..n {
             for j in 0..m {
-                let idx = i * m + j;
-                post_twiddle_input[idx] = c.mul(input[idx], twiddle_wire);
+                post_twiddle_input[i * m + j] = c.mul(input[i * m + j], twiddle_wire);
             }
             twiddle_wire = c.mul(twiddle_wire, omega_2n_wire); 
         }
@@ -110,7 +106,7 @@ impl SWIFFT {
             for i in 0..n { col[i] = input[i * m + j]; }
 
             // ntt columns
-            Self::ntt(c, &mut col, omega, n, one); // nth root of unity of n-point ntt
+            ntt_gadget(c, &mut col, omega, n, one); // nth root of unity of n-point ntt
 
             // copy back to correct position
             for i in 0..n { input[i * m + j] = col[i]; }
@@ -133,42 +129,6 @@ impl SWIFFT {
         }
 
         output_wires
-    }
-
-    fn ntt(c: &mut CircuitDAG<F, K>, vector: &mut Vec<Wire>, omega: Wire, n: usize, one: Wire) {
-        assert!(n.is_power_of_two());
-    
-        // bit rev perm, note this does not add gates
-        let bits = (n as u64).ilog2() as u32; 
-        for i in 0..n {
-            let j = bit_reverse(i, bits);
-            if i < j { vector.swap(i, j); }
-        }
-    
-        // precompute powers of omega
-        let mut omega_pows = vec![one];
-        for t in 1..n {
-            omega_pows.push(c.mul(omega_pows[t - 1], omega));
-        }
-
-        // ntt
-        let mut size = 2;
-        while size <= n {   
-            let half = size / 2;
-            let step = n / size;
-            let mut k = 0;
-            while k < n {
-                for j in 0..half {
-                    let u = vector[k + j];
-                    let v = c.mul(vector[k + j + half], omega_pows[j * step]);
-                    vector[k + j] = c.add(u, v);
-                    vector[k + j + half] = c.sub(u, v);
-                }
-                k += size;
-            }
-    
-            size <<= 1;
-        }
     }
 
     pub fn n_gates(&self) -> usize {
