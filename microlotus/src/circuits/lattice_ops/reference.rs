@@ -10,10 +10,6 @@ const N: usize = 64;
 const OMEGA_2N: F = Fp257(42 as u16);
 const OMEGA_N: F = Fp257(222 as u16);
 
-fn f_circulant_matrix() {
-
-}
-
 fn dft_matrix(n: usize, omega_n: F) -> Vec<F> {
     let mut dft_matrix = vec![vec![F::ZERO; n]; n];
     for i in 0..n {
@@ -38,10 +34,93 @@ fn matmul(a: &Vec<F>, b: &Vec<F>, a_rows: usize, a_cols: usize, b_cols: usize) -
     result
 }
 
+pub fn intt(vector: &mut [F], omega: F, n: F) {
+    assert!(vector.len().is_power_of_two());
+
+    // ntt w/ inverse omega
+    ntt(vector, omega.invert());
+
+    // scale
+    let n_inv = n.invert();
+    for x in vector.iter_mut() { *x = *x * n_inv; }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use rand::{rngs::StdRng, SeedableRng};
+
+    fn circulant_matrix_ring_mul(a: &[F], b: &[F]) -> Vec<F> {
+        debug_assert_eq!(a.len(), b.len());
+
+        let n = a.len();
+        let mut out = vec![F::ZERO; n];
+
+        for row in 0..N {
+            let mut acc = F::ZERO;
+
+            for col in 0..N {
+                // f-circulant matrix row indexing of (row, col) element of a
+                let a_idx = match row >= col {
+                    true => row - col,
+                    false => N + row - col
+                };
+
+                // determine if we are in the f triangle, if so select 
+                // -1 for the skew matrix property
+                let sign = if row >= col { F::ONE } else { -F::ONE };
+
+                // acc into the output vector
+                acc += sign * a[a_idx] * b[col];
+            }
+
+            out[row] = acc;
+        }
+
+        out
+    }
+
+    #[test]
+    fn test_ring_multiplication() {
+        let mut rng = StdRng::seed_from_u64(0u64);
+
+        let a_time = (0..N).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
+        let b_time = (0..N).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
+
+        // twist vec for negacyclic convolution
+        let mut twist_vector = vec![F::ONE];
+        let mut acc = OMEGA_2N;
+        for _ in 0..(N - 1) {
+            twist_vector.push(acc);
+            acc *= OMEGA_2N;
+        }
+        let mut a_freq = a_time.clone();
+        let mut b_freq = b_time.clone();
+        let mut c = vec![F::ZERO; N];
+        for i in 0..N {
+            a_freq[i] = a_freq[i] * twist_vector[i];
+            b_freq[i] = b_freq[i] * twist_vector[i];
+        }
+        ntt(&mut a_freq, OMEGA_N);
+        ntt(&mut b_freq, OMEGA_N);
+
+        for i in 0..N {
+            c[i] = a_freq[i] * b_freq[i];
+        }
+        intt(&mut c, OMEGA_N, Fp257(N as u16));
+        for i in 0..N {
+            c[i] = c[i] * twist_vector[i].invert();
+        }
+        
+
+        let iter_vec = (0..8).map(|i| Fp257(i as u16)).collect::<Vec<F>>();
+        println!("iter_vec: {:?}", iter_vec);
+
+        let negative_one = -F::ONE;
+        let a_times_b = circulant_matrix_ring_mul(&a_time, &b_time);
+
+        assert_eq!(a_times_b, c);
+    }
 
     #[test]
     fn test_primitive_2n_root_of_unity() {
@@ -56,7 +135,7 @@ mod tests {
     }
 
     #[test]
-    fn test() {
+    fn test_dft_matrix() {
         let mut rng = StdRng::seed_from_u64(0u64);
 
         let dft_matrix = dft_matrix(N, OMEGA_N);
@@ -70,5 +149,18 @@ mod tests {
         ntt(&mut poly_freq_cooley_tukey, OMEGA_N);
 
         assert_eq!(poly_freq_cooley_tukey, poly_freq_dft_matrix);
+    }
+
+    #[test]
+    fn test_ntt_intt_roundtrip() {
+        let mut rng = StdRng::seed_from_u64(0u64);
+
+        let mut input = (0..(N)).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
+        let original_input = input.clone();
+
+        ntt(&mut input, OMEGA_N);
+        intt(&mut input, OMEGA_N, Fp257(N as u16));
+
+        assert_eq!(input, original_input);
     }
 }
