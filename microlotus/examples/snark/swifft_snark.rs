@@ -37,6 +37,8 @@ struct Args {
     pcs: String,
     #[arg(long, default_value = "batch_open")] // or "multi_open"
     pcs_batching_strategy: String,
+    #[arg(long, default_value = "swifft_proof.bin")]
+    proof_file: String,
     #[arg(long, default_value_t = 1)]
     oracle_skip_arity: usize,
 }
@@ -109,9 +111,9 @@ fn prove_and_verify_swifft_fri_binius(args: Args, compiled_circuit: Circuit<F, K
     let prove_time = prove_start.elapsed();
 
     // save proof to file
-    verifier_transcript.save_proof(
-        &format!("swifft_fri_binius_shout_d_{}_batch_strategy_{}_proof.bin", args.shout_d, args.pcs_batching_strategy)
-    ).unwrap();
+    verifier_transcript.save_proof(&args.proof_file).unwrap();
+
+    let proof_bytes = verifier_transcript.n_bytes();
 
     // Verify
     let verify_start = Instant::now();
@@ -121,8 +123,8 @@ fn prove_and_verify_swifft_fri_binius(args: Args, compiled_circuit: Circuit<F, K
 
     // print output as a jsonl
     println!(
-        r#"{{"bench":"swifft_fri_binius","shout_d":{},"inv_log_rate":{},"num_fri_queries":{},"pcs_batching_strategy":"{}","oracle_skip_arity":{},"preprocess":"{:?}","commit":"{:?}","prove":"{:?}","verify":"{:?}"}}"#, 
-        args.shout_d, args.inv_log_rate, args.num_fri_queries, args.pcs_batching_strategy, args.oracle_skip_arity, preprocess_time, commit_time, prove_time, verify_time,
+        r#"{{"bench":"swifft_fri_binius","shout_d":{},"inv_log_rate":{},"num_fri_queries":{},"pcs_batching_strategy":"{}","oracle_skip_arity":{},"proof_bytes":{},"preprocess":"{:?}","commit":"{:?}","prove":"{:?}","verify":"{:?}"}}"#, 
+        args.shout_d, args.inv_log_rate, args.num_fri_queries, args.pcs_batching_strategy, args.oracle_skip_arity, proof_bytes, preprocess_time, commit_time, prove_time, verify_time,
     );
 }
 
@@ -165,9 +167,9 @@ fn prove_and_verify_swifft_basefold(args: Args, compiled_circuit: Circuit<F, K>)
     let prove_time = prove_start.elapsed();
 
     // save proof to file
-    verifier_transcript.save_proof(
-        &format!("swifft_basefold_shout_d_{}_batch_strategy_{}_proof.bin", args.shout_d, args.pcs_batching_strategy)
-    ).unwrap();
+    verifier_transcript.save_proof(&args.proof_file).unwrap();
+
+    let proof_bytes = verifier_transcript.n_bytes();
 
     // Verify
     let verify_start = Instant::now();
@@ -177,8 +179,8 @@ fn prove_and_verify_swifft_basefold(args: Args, compiled_circuit: Circuit<F, K>)
 
     // print output as a jsonl
     println!(
-        r#"{{"bench":"swifft_basefold","shout_d":{},"inv_log_rate":{},"num_fri_queries":{},"pcs_batching_strategy":"{}","oracle_skip_arity":{},"preprocess":"{:?}","commit":"{:?}","prove":"{:?}","verify":"{:?}"}}"#, 
-        args.shout_d, args.inv_log_rate, args.num_fri_queries, args.pcs_batching_strategy, args.oracle_skip_arity, preprocess_time, commit_time, prove_time, verify_time,
+        r#"{{"bench":"swifft_basefold","shout_d":{},"inv_log_rate":{},"num_fri_queries":{},"pcs_batching_strategy":"{}","oracle_skip_arity":{},"proof_bytes":{},"preprocess":"{:?}","commit":"{:?}","prove":"{:?}","verify":"{:?}"}}"#, 
+        args.shout_d, args.inv_log_rate, args.num_fri_queries, args.pcs_batching_strategy, args.oracle_skip_arity, proof_bytes, preprocess_time, commit_time, prove_time, verify_time,
     );
 }
 

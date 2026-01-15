@@ -1,2 +1,2 @@
 pub mod swifft;
-pub mod lattice_ops;
+pub mod ring_ops;
