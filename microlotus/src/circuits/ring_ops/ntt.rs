@@ -1,11 +1,58 @@
-use crate::{field::{fermat::Fp257, field::Field}, circuits::swifft::reference::ntt};
+use crate::field::{fermat::Fp257, field::Field};
 
 pub type F = Fp257;
 pub const N: usize = 64;
 pub const OMEGA_2N: F = Fp257(42 as u16);
 pub const OMEGA_N: F = Fp257(222 as u16);
 
-// TODO move the NTT in SWIFFT here...
+#[inline]
+pub fn bit_reverse(mut x: usize, bits: u32) -> usize {
+    let mut r = 0usize;
+    for _ in 0..bits {
+        r = (r << 1) | (x & 1);
+        x >>= 1;
+    }
+    r
+}
+
+pub fn ntt(vector: &mut [F], omega: F) {
+    let n = vector.len();
+    assert!(n.is_power_of_two());
+
+    // bit rev perm
+    let bits = (n as u64).ilog2() as u32; 
+    for i in 0..n {
+        let j = bit_reverse(i, bits);
+        if i < j {
+            vector.swap(i, j);
+        }
+    }
+
+    // precompute powers of omega
+    let mut omega_pows = vec![F::ONE; n];
+    for t in 1..n {
+        omega_pows[t] = omega_pows[t - 1] * omega;
+    }
+
+    // ntt
+    let mut size = 2;
+    while size <= n {   
+        let half = size / 2;
+        let step = n / size;
+        let mut k = 0;
+        while k < n {
+            for j in 0..half {
+                let u = vector[k + j];
+                let v = vector[k + j + half] * omega_pows[j * step];
+                vector[k + j] = u + v; 
+                vector[k + j + half]  = u - v;
+            }
+            k += size;
+        }
+
+        size <<= 1;
+    }
+}
 
 pub fn intt(vector: &mut [F], omega: F, n: F) {
     assert!(vector.len().is_power_of_two());

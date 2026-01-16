@@ -1,6 +1,6 @@
 use crate::{
-    field::{fermat::Fp257, field::Field}, circuits::swifft::reference::ntt,
-    circuits::ring_ops::ntt::{intt, OMEGA_2N, OMEGA_N, N, F},
+    field::{fermat::Fp257, field::Field},
+    circuits::ring_ops::ntt::{ntt, intt, OMEGA_2N, OMEGA_N, N, F},
 };
 
 /// Computes a ring multiplication via f-circulant matrix-vector product technique
