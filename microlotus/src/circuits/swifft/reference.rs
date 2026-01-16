@@ -1,4 +1,4 @@
-use crate::{field::{fermat::Fp257, field::Field}, circuits::ring_ops::ntt::{ntt, intt}};
+use crate::{field::{fermat::Fp257, field::Field}, ring_iop::ntt::{ntt, intt}};
 
 type F = Fp257;
 
@@ -67,24 +67,5 @@ mod tests {
             if i % 2 == 0 { F::ONE } else { F::ZERO } ).collect();
 
         let _output = swifft(&input, &fixed_multipliers);
-    }
-
-    #[test]
-    fn test_primitive_root_of_unity() {
-        for i in 1..(2 * N - 1) { assert!(OMEGA_2N.power(i as u32) != F::ONE); }
-        assert!(OMEGA_2N.power(2 * N as u32) == F::ONE);
-    }
-
-    #[test]
-    fn test_ntt_intt_roundtrip() {
-        let mut rng = StdRng::seed_from_u64(0u64);
-
-        let mut input = (0..(N)).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
-        let original_input = input.clone();
-
-        ntt(&mut input, OMEGA_N);
-        intt(&mut input, OMEGA_N, Fp257(N as u16));
-
-        assert_eq!(input, original_input);
     }
 }

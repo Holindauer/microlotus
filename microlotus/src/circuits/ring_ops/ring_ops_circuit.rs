@@ -1,7 +1,7 @@
 use crate::{
     compiler::dag::{CircuitDAG, Wire},
     field::{fermat::Fp257, tower::Tower16, field::Field},
-    circuits::swifft::circuit::{ntt_gadget, intt_gadget},
+    circuits::swifft::ntt_gadget::{ntt_gadget, intt_gadget},
 };
 
 // TODO maybe we should also have a version that does a bunch of ring muls in one gadget?
@@ -68,8 +68,6 @@ impl NTTRingMul {
         omega_n: F,
         omega_2n: F
     ) -> Vec<Wire> {
-    // -> Vec<Wire> {
-
         let n = a.len();
 
         let one = circuit.one();
@@ -140,7 +138,7 @@ pub struct SumcheckRingMul { c: CircuitDAG<F, K>}
 mod tests {
     use super::*;
     use rand::{rngs::StdRng, SeedableRng};
-    use crate::{field::field::Field,circuits::ring_ops::ntt::{OMEGA_2N, OMEGA_N, N, F}};
+    use crate::{field::field::Field, ring_iop::ntt::{OMEGA_2N, OMEGA_N, N, F}};
 
     #[test]
     fn test_negacyclic_ntt_ring_mul_gadget() {
@@ -150,7 +148,7 @@ mod tests {
         let b = (0..N).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
 
         let mut circuit = CircuitDAG::<F, K>::new();
-        let output_wires = NTTRingMul::ring_mul(&mut circuit, a, b, OMEGA_N, OMEGA_2N);
+        let _output_wires = NTTRingMul::ring_mul(&mut circuit, a, b, OMEGA_N, OMEGA_2N);
 
         println!("num gates: {}", circuit.nodes.len());
         // let compiled_circuit = circuit.build();
@@ -164,7 +162,7 @@ mod tests {
         let b = (0..N).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
 
         let mut circuit = CircuitDAG::<F, K>::new();
-        let output_wires = FCirculantRingMul::ring_mul(&mut circuit, a, b);
+        let _output_wires = FCirculantRingMul::ring_mul(&mut circuit, a, b);
 
         println!("num gates: {}", circuit.nodes.len());
         // let compiled_circuit = circuit.build();
