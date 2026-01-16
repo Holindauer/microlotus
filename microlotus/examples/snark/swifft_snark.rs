@@ -18,7 +18,7 @@ use microlotus::{
         batched_basefold::BatchedBasefold
     },
     circuits::{
-        swifft::circuit::SWIFFT,
+        swifft::swifft_circuit::SWIFFT,
         swifft::reference::{M, N, OMEGA_2N, OMEGA_N, swifft},
     },
 };
