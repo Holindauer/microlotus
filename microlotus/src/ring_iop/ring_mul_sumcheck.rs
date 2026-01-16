@@ -5,7 +5,6 @@ use crate::{
         bivariate_mlecheck::BivariateMLECheckProver,
     },
     field::{fermat::Fp257, tower::Tower16, extension_field::ExtensionField},
-    circuits::ring_ops::ntt::N,
     ring_iop::ring_ops::f_circulant_matrix,
     core::{
         transcript::{ProverTranscript, VerifierTranscript}, utils::Error,
@@ -15,8 +14,6 @@ use crate::{
 
 type F = Fp257;
 type K = Tower16<F>;
-
-// TODO challenges need to be over the extension
 
 pub struct RingMulSumcheck { 
     log_n: usize,
@@ -30,8 +27,10 @@ impl RingMulSumcheck {
     pub fn new(a: Vec<F>, b: Vec<F>,c: Vec<F>, transcript: &mut ProverTranscript<K>) -> Self {
         debug_assert_eq!(a.len(), b.len());
 
-        let b_lifted = (0..N).map(|i| K::lift(b[i])).collect::<Vec<K>>();
-        let c_lifted = (0..N).map(|i| K::lift(c[i])).collect::<Vec<K>>();
+        let n = a.len();
+
+        let b_lifted = (0..n).map(|i| K::lift(b[i])).collect::<Vec<K>>();
+        let c_lifted = (0..n).map(|i| K::lift(c[i])).collect::<Vec<K>>();
 
         // let n = N as usize;
         let n = a.len();
@@ -45,9 +44,9 @@ impl RingMulSumcheck {
         let neg_one_circulant_matrix: Vec<Vec<F>> = f_circulant_matrix(&a, -F::ONE);
 
         // e_A = Z_{-1}(a).T * [eq(i, alpha)]_{i \in \{0,1\}^v}
-        let mut e_A = vec![K::ZERO; N];
-        for row in 0..N {
-            for col in 0..N {
+        let mut e_A = vec![K::ZERO; n];
+        for row in 0..n {
+            for col in 0..n {
                 e_A[row] += K::lift(neg_one_circulant_matrix[col][row]) * eq_alpha[col];
             }
         }
@@ -117,7 +116,7 @@ mod tests {
     use super::*;
     use rand::{rngs::StdRng, SeedableRng};
     use crate::{
-        core::utils::{tensor_expand, inner_product},
+        core::utils::{tensor_expand, inner_product}, circuits::ring_ops::ntt::N,
         ring_iop::ring_ops::{circulant_matrix_ring_mul, f_circulant_matrix, ring_mul_negacyclic_ntt},
     };
 
@@ -138,14 +137,40 @@ mod tests {
 
         // init prover
         let mut transcript = ProverTranscript::<K>::new();
-        let ring_mul_sumcheck = RingMulSumcheck::new(a, b, c, &mut transcript);
+        let ring_mul_sumcheck = RingMulSumcheck::new(a.clone(), b.clone(), c.clone(), &mut transcript);
 
         // prove
         let transcript = ring_mul_sumcheck.prove(&mut transcript).unwrap();
 
+        // verify
         let mut verifier_transcript = transcript.to_verifier();
         let (claim, alpha, folding_challenges) = 
             RingMulSumcheck::verify(log_n, &mut verifier_transcript).unwrap();
+
+        // next check that final claim is consistent w/ the actual eval
+        let eq_alpha = tensor_expand(&alpha);
+        let eq_folding_challenges = tensor_expand(&folding_challenges);
+
+        // build -1 circulant matrix of a
+        let neg_one_circulant_matrix: Vec<Vec<F>> = f_circulant_matrix(&a, -F::ONE);
+    
+        // e_A = Z_{-1}(a).T * [eq(i, alpha)]_{i \in \{0,1\}^v}
+        let mut e_A = vec![K::ZERO; N];
+        for row in 0..N {
+            for col in 0..N {
+                e_A[row] += K::lift(neg_one_circulant_matrix[col][row]) * eq_alpha[col];
+            }
+        }
+        
+        // evaluate e_A at folding challenges
+        let e_A_at_folding_challenges = inner_product(&e_A, &eq_folding_challenges);
+
+        // evaluate b at folding challenges
+        let b_lifted = (0..N).map(|i| K::lift(b[i])).collect::<Vec<K>>();
+        let b_at_folding_challenges = inner_product(&b_lifted, &eq_folding_challenges);
+
+        // check that the sumcheck claim is consistent with the actual eval
+        assert_eq!(e_A_at_folding_challenges * b_at_folding_challenges, claim);
     }
 
     #[test] fn test_ring_mul_iop_valid() { run_ring_mul_iop(true); }
