@@ -5,7 +5,7 @@ use crate::{
 
 
 /// Builds an nxn f-circuit matrix for n-d vector a w/ f
-pub fn f_circulant_matrix(a: &[F], f: F) -> Vec<Vec<F>> {
+pub fn f_circulant_matrix<F: Field>(a: &[F], f: F) -> Vec<Vec<F>> {
     let n = a.len();
     let mut matrix = vec![vec![F::ZERO; n]; n];
 
