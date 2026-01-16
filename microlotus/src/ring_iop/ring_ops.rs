@@ -29,7 +29,7 @@ pub fn f_circulant_matrix<F: Field>(a: &[F], f: F) -> Vec<Vec<F>> {
 }
 
 /// Computes a ring multiplication via f-circulant matrix-vector product technique
-pub fn circulant_matrix_ring_mul(a: &[F], b: &[F]) -> Vec<F> {
+pub fn circulant_matrix_ring_mul<F: Field>(a: &[F], b: &[F]) -> Vec<F> {
     debug_assert_eq!(a.len(), b.len());
 
     let n = a.len();

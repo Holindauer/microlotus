@@ -1,27 +1,25 @@
 use crate::{
-    field::field::Field,
+    field::{field::Field, extension_field::ExtensionField},
     sumcheck::{
         sumcheck::{SumcheckProver, FoldDirection, check_round_msg_consistency_quadratic},
         bivariate_mlecheck::BivariateMLECheckProver,
     },
-    field::{fermat::Fp257, tower::Tower16, extension_field::ExtensionField},
     ring_iop::ring_ops::f_circulant_matrix,
     core::{
         transcript::{ProverTranscript, VerifierTranscript}, utils::Error,
         utils::{tensor_expand, inner_product},
     }
 };
+use std::marker::PhantomData;
 
-type F = Fp257;
-type K = Tower16<F>;
-
-pub struct RingMulSumcheck { 
+pub struct RingMulSumcheck<F: Field,K: ExtensionField<F>> { 
     log_n: usize,
     sumcheck_prover: BivariateMLECheckProver<K>,
+    _phantom: PhantomData<(F, K)>,
 }
 
 #[allow(non_snake_case)]
-impl RingMulSumcheck {
+impl<F: Field, K: ExtensionField<F>> RingMulSumcheck<F, K> {
     /// a, b, c are ring elements 
     /// c = ab
     pub fn new(a: Vec<F>, b: Vec<F>,c: Vec<F>, transcript: &mut ProverTranscript<K>) -> Self {
@@ -61,7 +59,7 @@ impl RingMulSumcheck {
         let sumcheck_prover = BivariateMLECheckProver::new(
             e_A, b_lifted, claim, FoldDirection::LowToHigh);
 
-        Self { log_n, sumcheck_prover }
+        Self { log_n, sumcheck_prover, _phantom: PhantomData }
     }
 
     pub fn prove(mut self, transcript: &mut ProverTranscript<K>) -> Result<ProverTranscript<K>, Error> {
@@ -116,9 +114,13 @@ mod tests {
     use super::*;
     use rand::{rngs::StdRng, SeedableRng};
     use crate::{
+        field::{fermat::Fp257, tower::Tower16},
         core::utils::{tensor_expand, inner_product}, ring_iop::ntt::N,
         ring_iop::ring_ops::{circulant_matrix_ring_mul, f_circulant_matrix, ring_mul_negacyclic_ntt},
     };
+
+    type F = Fp257;
+    type K = Tower16<F>;
 
     fn run_ring_mul_iop(valid_claim: bool) {
         let mut rng = StdRng::seed_from_u64(0u64);
