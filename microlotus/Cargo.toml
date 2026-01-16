@@ -110,6 +110,22 @@ name = "swifft_snark"
 path = "examples/snark/swifft_snark.rs"
 
 [[example]]
+name = "swifft_gadget_snark"
+path = "examples/snark/swifft_gadget_snark.rs"
+
+[[example]]
+name = "ring_mul_f_circulant_snark"
+path = "examples/snark/ring_mul_f_circulant_snark.rs"
+
+[[example]]
+name = "ring_mul_ntt_snark"
+path = "examples/snark/ring_mul_ntt_snark.rs"
+
+[[example]]
+name = "ring_iop"
+path = "examples/ring_iop/ring_iop.rs"
+
+[[example]]
 name = "snark_example_circuit"
 path = "examples/snark/snark_example_circuit.rs"
 
