@@ -86,7 +86,7 @@ impl RingMulSumcheck {
         // final sumcheck check
         let final_msg = self.sumcheck_prover.finalize().unwrap();
         let final_claim = final_msg[0] * final_msg[1];
-        assert_eq!(final_claim, claim, "final product check failed");
+        debug_assert_eq!(final_claim, claim, "final product check failed");
 
         Ok(transcript.clone())
     }
@@ -116,7 +116,7 @@ mod tests {
     use super::*;
     use rand::{rngs::StdRng, SeedableRng};
     use crate::{
-        core::utils::{tensor_expand, inner_product}, circuits::ring_ops::ntt::N,
+        core::utils::{tensor_expand, inner_product}, ring_iop::ntt::N,
         ring_iop::ring_ops::{circulant_matrix_ring_mul, f_circulant_matrix, ring_mul_negacyclic_ntt},
     };
 

@@ -1,7 +1,7 @@
 use crate::{
     compiler::dag::{CircuitDAG, Wire},
     field::{fermat::Fp257, tower::Tower16},
-    circuits::ring_ops::ntt::bit_reverse,
+    ring_iop::ntt::bit_reverse,
 };
 
 type F = Fp257;
