@@ -3,7 +3,6 @@ use crate::{
     ring_iop::ntt::{ntt, intt, OMEGA_2N, OMEGA_N, N, F},
 };
 
-
 /// Builds an nxn f-circuit matrix for n-d vector a w/ f
 pub fn f_circulant_matrix<F: Field>(a: &[F], f: F) -> Vec<Vec<F>> {
     let n = a.len();
@@ -36,14 +35,14 @@ pub fn circulant_matrix_ring_mul(a: &[F], b: &[F]) -> Vec<F> {
     let n = a.len();
     let mut out = vec![F::ZERO; n];
 
-    for row in 0..N {
+    for row in 0..n {
         let mut acc = F::ZERO;
 
-        for col in 0..N {
+        for col in 0..n {
             // f-circulant matrix row indexing of (row, col) element of a
             let a_idx = match row >= col {
                 true => row - col,
-                false => N + row - col
+                false => n + row - col
             };
 
             // determine if we are in the f triangle, if so select 
@@ -98,15 +97,11 @@ pub fn ring_mul_negacyclic_ntt(mut a: Vec<F>, mut b: Vec<F>) -> Vec<F> {
     c
 }
 
-
-
 #[cfg(test)]
 #[allow(non_snake_case)]
 mod tests {
     use super::*;
     use rand::{rngs::StdRng, SeedableRng};
-    use crate::core::utils::{tensor_expand, inner_product};
-
 
     #[test]
     fn test_ring_multiplications_match() {

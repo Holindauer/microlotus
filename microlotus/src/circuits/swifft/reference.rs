@@ -1,4 +1,4 @@
-use crate::{field::{fermat::Fp257, field::Field}, ring_iop::ntt::{ntt, intt}};
+use crate::{field::{fermat::Fp257, field::Field}, ring_iop::ntt::ntt};
 
 type F = Fp257;
 

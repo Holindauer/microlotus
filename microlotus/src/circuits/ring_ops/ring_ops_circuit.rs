@@ -132,7 +132,7 @@ impl NTTRingMul {
     }
 }
 
-pub struct SumcheckRingMul { c: CircuitDAG<F, K>}
+pub struct SumcheckRingMul {}
 
 #[cfg(test)]
 mod tests {
