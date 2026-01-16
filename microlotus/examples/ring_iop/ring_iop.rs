@@ -52,13 +52,14 @@ fn run<F: Field,K: ExtensionField<F>>(args: Args) {
     check_sumcheck_reduction::<F, K>(&a, &b, &alpha, &folding_challenges, claim);
 
     println!(
-        r#"{{"log_ring_degree":{},"setup":"{:?}","prove":"{:?}","verify":"{:?}"}}"#, 
-        args.log_ring_degree, setup_time, prove_time, verify_time,
+        r#"{{"log_ring_degree":{}, extension_field:"{:?}", "setup":"{:?}","prove":"{:?}","verify":"{:?}"}}"#, 
+        args.log_ring_degree, args.extension_field, setup_time, prove_time, verify_time,
     );
 }
 
 /// This is just a sanity check that the benchmark is working correctly,
 /// should not be included in times
+#[allow(non_snake_case)]
 fn check_sumcheck_reduction<F: Field,K: ExtensionField<F>>(a: &[F], b: &[F], alpha: &[K], folding_challenges: &[K], final_claim: K) {
     let n = a.len();
 
@@ -88,7 +89,6 @@ fn check_sumcheck_reduction<F: Field,K: ExtensionField<F>>(a: &[F], b: &[F], alp
     assert_eq!(e_A_at_folding_challenges * b_at_folding_challenges, final_claim);
 }
 
-#[allow(non_snake_case)]
 fn main() {
     let args = Args::parse();
 
