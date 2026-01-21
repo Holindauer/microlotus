@@ -16,23 +16,21 @@ impl Fp3Config for F3Config64 {
 
     const FROBENIUS_COEFF_FP3_C1: &'static [Self::Fp] = &[
         MontFp!("1"),
-        MontFp!("4294967295"),           // Fq(2)^(((q^1) - 1) / 3)
-        MontFp!("18446744065119617025"), // Fq(2)^(((q^2) - 1) / 3)
+        MontFp!("4294967295"),           
+        MontFp!("18446744065119617025"), 
     ];
 
     const FROBENIUS_COEFF_FP3_C2: &'static [Self::Fp] = &[
         MontFp!("1"),
-        MontFp!("18446744065119617025"), // Fq(2)^(((2q^1) - 2) / 3)
-        MontFp!("4294967295"),           // Fq(2)^(((2q^2) - 2) / 3)
+        MontFp!("18446744065119617025"), 
+        MontFp!("4294967295"),         
     ];
 
     const TWO_ADICITY: u32 = 32;
 
-    // 11^T
     const QUADRATIC_NONRESIDUE_TO_T: Fp3<Self> =
         Fp3::new(MontFp!("5944137876247729999"), MontFp!("0"), MontFp!("0"));
 
-    // T - 1 / 2
     #[allow(clippy::unreadable_literal)]
     const TRACE_MINUS_ONE_DIV_TWO: &'static [u64] =
         &[0x80000002fffffffe, 0x80000002fffffffc, 0x7ffffffe];
