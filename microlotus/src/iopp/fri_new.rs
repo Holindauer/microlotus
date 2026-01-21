@@ -1,11 +1,11 @@
 use crate::{
     field::field::Field, profile,
     core::{
-        utils::{interpolate2, serialize_field_elements, Error}, 
+        utils::{serialize_field_elements, Error}, 
         transcript::{ProverTranscript, VerifierTranscript}
     },
     iopp::{
-        rfc_prebuilt_table::RandomFoldableCode,
+        rfc_prebuilt_table::{RandomFoldableCode, interpolate2_with_weight},
         merkle_tree::{MerkleTree, MultiInclusionProof, KeccakDigest, MerkleTreeKeccak}
     },
 };
@@ -463,19 +463,19 @@ pub fn interp_from_challenge_points<F: Field>(
         
         // Compute the current round's low-half size
         let curr_half = codeword_curr_len >> (t + 1);
-
+        
         for mask in 0..(1usize << arity_i) {
             if ((mask >> t) & 1) == 0 {
                 let lo_pos = mask;
                 let hi_pos = mask | (1usize << t);
 
                 // Project to the current round's low-half index
-                let i =  block_idxs[lo_pos] % curr_half;
-                let rfc = encoding_scheme.get_level(stage_idx)[i];
+                let i = block_idxs[lo_pos] % curr_half;
+                let (r, w) = encoding_scheme.get_level(stage_idx)[i];
 
                 let lo = vals[lo_pos];
                 let hi = vals[hi_pos];
-                vals[lo_pos] = interpolate2(&[(rfc, lo), (-rfc, hi)], challenges_over_arity_rounds[t]);
+                vals[lo_pos] = interpolate2_with_weight(&[(r, lo), (-r, hi)], challenges_over_arity_rounds[t], w);
             }
         }
     }
@@ -495,7 +495,6 @@ pub fn fold_codeword_high_to_low<F: Field>(
 
     let stage_idx = encoding_scheme.log_rate + (preimage_log_n - 1 - round);
 
-
     // let level = encoding_scheme.get_full_level(stage_idx);
     let level = encoding_scheme.get_level(stage_idx);
 
@@ -504,18 +503,15 @@ pub fn fold_codeword_high_to_low<F: Field>(
     let (low_half, high_half) = values.split_at_mut(half);
 
     for i in 0..half {
+        let (r, w) = level[i];
         let low_i = low_half[i];
         let high_i = high_half[i];
-        low_half[i] = interpolate2(
-            &[(level[i], low_i), (-level[i], high_i)],
-            challenge,
-        );
+        low_half[i] = interpolate2_with_weight(&[(r, low_i), (-r, high_i)], challenge, w);
     }
     
     // Deallocate the upper half
     values.truncate(half);
 }
-
 
 pub fn manual_encoded_fri_eval<F: Field>(
     mle: &[F],
@@ -538,7 +534,8 @@ pub fn manual_encoded_fri_eval<F: Field>(
 
         let mut new_cw = Vec::with_capacity(half);
         for i in 0..half {
-            let interp = interpolate2(&[(level[i], cw[i]), (-level[i], cw[i + half])], r);
+            let (r_level, w) = level[i];
+            let interp = interpolate2_with_weight(&[(r_level, cw[i]), (-r_level, cw[i + half])], r, w);
             new_cw.push(interp);
         }
         cw = new_cw;
@@ -580,7 +577,6 @@ mod tests {
     type F = BabyBearField;
     type MT = MerkleTreeKeccak;
     const NUM_QUERIES: usize = 20;
-    const RFC_SEED: u64 = 0;
     const LOG_N: usize = 5;
 
     fn run_fri_composable(log_n: usize, target_oracle_skip_arity: usize) {
