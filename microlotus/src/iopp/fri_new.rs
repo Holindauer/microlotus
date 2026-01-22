@@ -495,7 +495,6 @@ pub fn fold_codeword_high_to_low<F: Field>(
 
     let stage_idx = encoding_scheme.log_rate + (preimage_log_n - 1 - round);
 
-    // let level = encoding_scheme.get_full_level(stage_idx);
     let level = encoding_scheme.get_level(stage_idx);
 
     let half = values.len() / 2;
@@ -526,7 +525,6 @@ pub fn manual_encoded_fri_eval<F: Field>(
     for (rnd, &r) in challenges.iter().enumerate() {
         let stage_idx = inv_log_rate + (log_n - 1 - rnd);
 
-        // let level = encoding_scheme.get_full_level(stage_idx);
         let level = encoding_scheme.get_level(stage_idx);
 
         let half = cw.len() / 2;

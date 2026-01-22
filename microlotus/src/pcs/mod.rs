@@ -9,3 +9,4 @@ pub mod hyperplonk_multi_open;
 
 pub mod basefold_new; // integrate back into basefold.rs later...
 pub mod pcs_new;
+pub mod fri_binius_new;
