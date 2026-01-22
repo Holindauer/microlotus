@@ -1,7 +1,7 @@
 use crate::{
     field::{Field, extension_field::ExtensionField},
     sumcheck::sumcheck::check_round_msg_consistency_quartic,
-    core::{transcript::{ProverTranscript, VerifierTranscript}, utils::{Error, tensor_expand, fold_mle_low_to_high, inner_product, lerp, eq_r_eval}, parallel},
+    core::{transcript::{ProverTranscript, VerifierTranscript}, utils::{Error, tensor_expand, fold_mle_low_to_high, inner_product, lerp, eq_r_eval}},
     iopp::{merkle_tree::{MerkleTree, KeccakDigest}, rfc_prebuilt_table::RandomFoldableCode},
     snark::{shout_batched::SHOUTReadCheckBatched, preprocessor::PreprocessedCircuit},
     pcs::pcs_new::{PCSProver, BatchedPCSProver},
