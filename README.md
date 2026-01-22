@@ -2,31 +2,27 @@
 
 ![Nelumbo nucifera](nelumbo-nucifera.jpg)
 
-Microlotus is a high performance SNARK library written in Rust, enabling efficient arithemtization of lattice primitives defined over small prime fields. It enables protocols such as the SWIFFT compression function and LM08 signatures to be arithmetized directly over their native field without needing to represent their field's modulo operator in circuit logic. This gives rise to circuits with a smaller gate count overall. 
-
-The cryptographic backend is a SpeedySpartan prover instantiated with the FRI-Binius PCS. Microlotus instantiates FRI-Binius without the additive NTT, using random foldable codes as the underlying encoding scheme. This enables small prime field multilinear openings that leverage the packing/ring-switching techniques of DP24. Beyond the main SNARK prover, microlotus also provides protocol level optimizations for fast sumchecks and PCS proofs with packing.
+Microlotus is a high-performance Rust library for tiny field hash-based SNARKs and novel IOPs. Applications defined over polynomial rings can be arithmetized directly over the same field as their coefficients. Also implemented are IOPs for proving tiny-field witnesses and ring-multiplications.
 
 # Features
 
 Fields:
-- [x] Fermat Prime $\mathbb{Z_{257}}$
-- [x] Fermat Tower $\mathbb{Z_{257^{16}}}$
-    - [x] Karatsuba Multiplication
+- [x] Fermat Prime $\mathbb{Z_{257}}, \mathbb{Z_{65537}}$
+    - [x] Tower Field Extension (Karatsuba, degree 8, 16)
+    - [x] Univiarate Extension (degree 16)
 - [x] Baby Bear
-- [x] Univiarate Extension
+- [x] Goldilocks
+    - [x] Cubic Extension
 
 IOP:
 - [x] Sumcheck
-    - [x] Interleaved + Packing
-- [x] Bivariate MLE Check
-- [x] Zerocheck
-    - [x] Interleaved + Packing
+    - [x] Zerocheck
+- [x] Packed Sumcheck
 - [x] SHOUT
     - [x] General d
-    - [x] Sparse-Dense Sumcheck
     - [x] Prefix-Suffix Table
-- [x] Packed Sumcheck
- 
+- [x] Ring Multiplication IOP
+
 IOPP:
 - [x] FRI
   - [x] Oracle Skipping
@@ -35,46 +31,47 @@ IOPP:
 PCS:
 - [x] Basefold
 - [x] FRI-Binius
-- [ ] Packed Basefold
 - [x] Batched Openings
     - [x] Distinct MLEs, Same Point
-    - [x] Distinct MLEs, Distinct Points (HyperPlonk Algorithm 4)
+    - [x] Distinct MLEs, Distinct Points
 
 SNARK
 - [x] Speedy Spartan
-    - [x] Preprocesor
     - [x] Basefold Backend
     - [x] FRI-Binius Backend
 
 Codes:
 - [x] Random Foldable Code
+    - [x] Pre-built Table
     - [x] ChaCha20 Streaming of Table
 
 Merkle Tree:
 - [x] Keccak
 - [x] Tree Caching
+- [x] Multi-Openings
 
 Compiler
-- [x] Circuit DAG Compiler API
-    - [x] Small Field Arithmetization
+- [x] Circuit DAG Compiler for Tiny Field Circuits
 
 Gadgets
 - [x] SWIFFT Compression Function
+- [x] Ring Multiplications 
+    - [x] $-1$ circulant matrix-vector product
+    - [x] NTT
 
 Non Interactive Transcript
-- [x] Fiat Shamir (merlin)
+- [x] Fiat Shamir
 
 # Build
 
 ### Rust flags and Environment Variables
 
-- For rayon multithreading, compile with *--features parallel* 
 
-- For perfetto instrumentation, compile with *--features profile* . Note that profiling incurrs overhead for large workloads. This flag should be used for performance inspection, rather than benchmarking.
+- For perfetto instrumentation, compile with *--features profile* (profiling will cause runtime overhead for large workloads).
 
-- For both, *--featues "profile,parallel"*
+- For rayon multithreading, compile with *--features parallel* (Though, minimal multithreading is currently supported).
 
-- Compiling with *RUSTFLAGS="-C target-cpu=native"* will result in architecture specific optimizations
+- Compiling with *RUSTFLAGS="-C target-cpu=native"* for architecture specific optimizations
 
 ### Tests
 
@@ -83,45 +80,29 @@ Non Interactive Transcript
 
 ### Examples
 
-Single threaded release build
+Examples are provided for core protocols in the *examples* directory. Protocol specific parameters can be passed through the CLI in the following manner
 
-    RUSTFLAGS="-C target-cpu=native" cargo run --example swifft_snark --release  
+     RUSTFLAGS="-C target-cpu=native" cargo run --example packed_sumcheck --release -- --unpacked-log-n 24
 
-Multi threaded release build
-        
-    RUSTFLAGS="-C target-cpu=native" cargo run --example swifft_snark --release --features parallel
+Which will output jsonl to the CLI
 
-Release build with perfetto call stack instrumentation. This will generate a .perfetto-trace file that can be dragged and dropped into [https://ui.perfetto.dev/](https://ui.perfetto.dev/)
 
-Note that large call stacks may not display in perfetto UI. 
+    Finished `release` profile [optimized] target(s) in 0.05s
+     Running `target/release/examples/packed_sumcheck --unpacked-log-n 24`
+    {"bench":"packed_sumcheck","unpacked_log_n":24,"fold_direction":"high_to_low","compute_sum_claim":"89.88425ms","relate_packed_and_unpacked_claims":"42ns","prove":"528.245334ms"}
 
-    # profile single threaded
-    RUSTFLAGS="-C target-cpu=native" cargo run --example snark_example_circuit --release --features profile  
-
-    # profile multi threaded
-    RUSTFLAGS="-C target-cpu=native" cargo run --example snark_example_circuit --release --features "profile,parallel" 
-
-The proof will be saved as a .bin file.
-
-Also note that snark proofs can be passed in rust flags (-- --features) to specify the pcs batching style, number of fri queries, inverse log rate for ecoding, oracle skip setting, etc.
+- Builds that specify perfetto call stack instrumentation will generate a .perfetto-trace file that can be drag and dropped into [https://ui.perfetto.dev/](https://ui.perfetto.dev/)
+- Proof files are saved as a .bin file.
 
 # Benchmarks 
 
-To run automated criterion benchmarks, run [microlotus/scripts/bench_criterion.sh](microlotus/scripts/bench_criterion.sh).
+The scripts directory contains shell scripts for running automated benchmarks on AWS. For example, to collect jsonl formatted benchmarks into a log file, run
 
-    cd microlotus/scripts
-    ./bench_criterion.sh
+    cd microlotus/scripts/pcs_bench
+    nohup ./bench_pcs.sh > bench_pcs.log 2>&1 &    
 
-To run automated one shot macro benchmark, run the *bench_one_shot.sh* script in [microlotus/scripts/m4_max/bench_one_shot.sh](microlotus/scripts/m4_max/bench_one_shot.sh)
 
-    cd microlotus/scripts/m4_max
-    ./bench_one_shot.sh
 
-Prior benchmarks on various architectures can be found:
+There are also Criterion benchmarks for various utilities.
 
-- [microlotus/scripts/m4_max/bench.log](microlotus/scripts/m4_max/bench.log)
-- [microlotus/scripts/r7iz.8xlarge/bench.log](microlotus/scripts/r7iz.8xlarge/bench.log)
- 
-# Software Architecture
-
-Refer to the [ARCHITECTURE.md](ARCHITECTURE.md) for specifics.
+    cargo bench
