@@ -1,11 +1,11 @@
 use crate::{
     profile, field::{field::Field, extension_field::ExtensionField}, 
     sumcheck::sumcheck::{SumcheckProver, FoldDirection, check_round_msg_consistency_quadratic},
-    pcs::basefold_new::BasefoldProver, 
+    pcs::basefold::BasefoldProver, 
     core::{transcript::{ProverTranscript, VerifierTranscript}, utils::Error},
     iopp::{
         rfc_prebuilt_table::RandomFoldableCode,
-        fri_new::{FRI, FRIProver, verify_fri_queries, oracle_skip_by_target_increment, fold_codeword_high_to_low},
+        fri::{FRI, FRIProver, verify_fri_queries, oracle_skip_by_target_increment, fold_codeword_high_to_low},
         merkle_tree::{MerkleTree, KeccakDigest},
     },
     sumcheck::bivariate_mlecheck::BivariateMLECheckProver,

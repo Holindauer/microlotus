@@ -12,10 +12,10 @@ use microlotus::{
     compiler::circuit::Circuit,
     pcs::{
         ring_switching::{lift_unpacked_mle_coeffs, pack_mle}, 
-        fri_binius_new::FRIBinius, 
-        basefold_new::Basefold,
-        batched_fri_binius_new::BatchedFRIBinius,
-        batched_basefold_new::BatchedBasefold
+        fri_binius::FRIBinius, 
+        basefold::Basefold,
+        batched_fri_binius::BatchedFRIBinius,
+        batched_basefold::BatchedBasefold
     },
     circuits::{
         swifft::swifft_circuit::SWIFFT,
@@ -46,8 +46,6 @@ struct Args {
 type F = Fp257;
 type K = Tower16<F>;
 type MT = MerkleTreeKeccak;
-
-const RFC_SEED: u64 = 0;
 
 #[inline]
 fn setup_swifft() -> (Vec<F>, Vec<F>, Vec<F>) {

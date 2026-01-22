@@ -5,9 +5,9 @@ use crate::{
     pcs::{
         tensor_algebra::TensorAlgebra, 
         ring_switching::{ring_switch_eq_indicator, ring_switch_eq_eval, unpack_mle}, 
-        pcs_new::BatchedPCSProver, 
-        basefold_new::check_fri_sumcheck_consistency,
-        batched_basefold_new::{BatchedBasefold, verify_batched_basefold_non_interactive_proof},
+        pcs::BatchedPCSProver, 
+        basefold::check_fri_sumcheck_consistency,
+        batched_basefold::{BatchedBasefold, verify_batched_basefold_non_interactive_proof},
     },
     profile,
 };
@@ -287,7 +287,7 @@ mod tests {
     use crate::{
         field::{extension_field::ExtensionField, fermat::{Fp257, Fp65537}, tower::{Tower16, Tower8}},
         core::{utils::{inner_product, tensor_expand}, test_utils::{random_mles, check_proof_save_load_consistency, random_eval_point}},
-        iopp::{merkle_tree::MerkleTreeKeccak, fri_new::DEFAULT_ORACLE_SKIP},
+        iopp::{merkle_tree::MerkleTreeKeccak, fri::DEFAULT_ORACLE_SKIP},
         pcs::ring_switching::lift_unpacked_mle_coeffs,
     };
 

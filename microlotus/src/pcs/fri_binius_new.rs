@@ -6,8 +6,8 @@ use crate::{
     iopp::{rfc_prebuilt_table::RandomFoldableCode, merkle_tree::{MerkleTree, KeccakDigest}},
     pcs::{
         tensor_algebra::TensorAlgebra, ring_switching::{ring_switch_eq_indicator, ring_switch_eq_eval, unpack_mle}, 
-        pcs_new::PCSProver,
-        basefold_new::{verify_basefold_non_interactive_proof, check_fri_sumcheck_consistency, Basefold},
+        pcs::PCSProver,
+        basefold::{verify_basefold_non_interactive_proof, check_fri_sumcheck_consistency, Basefold},
     },
 };
 use std::marker::PhantomData;
@@ -298,7 +298,7 @@ mod tests {
     use crate::{
         field::{extension_field::ExtensionField, tower::{Tower16, Tower8}, fermat::{Fp257, Fp65537}},
         core::{utils::{inner_product, tensor_expand}, test_utils::{check_proof_save_load_consistency, random_mle, random_eval_point}},
-        iopp::{merkle_tree::MerkleTreeKeccak, fri_new::DEFAULT_ORACLE_SKIP},
+        iopp::{merkle_tree::MerkleTreeKeccak, fri::DEFAULT_ORACLE_SKIP},
         pcs::ring_switching::lift_unpacked_mle_coeffs,
     };
 

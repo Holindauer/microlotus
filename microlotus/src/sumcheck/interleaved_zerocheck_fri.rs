@@ -2,10 +2,10 @@ use crate::{
     core::{utils::{eq_r_eval, tensor_expand, Error}, transcript::{ProverTranscript, VerifierTranscript}},
     field::{field::Field, extension_field::ExtensionField}, 
     sumcheck::{sumcheck::{SumcheckProver, FoldDirection, check_round_msg_consistency_quadratic},zerocheck::ZerocheckProver},
-    pcs::basefold_new::BasefoldProver, 
+    pcs::basefold::BasefoldProver, 
     iopp::{
         rfc_prebuilt_table::RandomFoldableCode, merkle_tree::{MerkleTree, KeccakDigest},
-        fri_new::{FRI, FRIProver, verify_fri_queries, oracle_skip_by_target_increment}
+        fri::{FRI, FRIProver, verify_fri_queries, oracle_skip_by_target_increment}
     },
     profile, 
 };
@@ -247,7 +247,7 @@ mod tests {
     use crate::{
         field::{fermat::Fp257, tower::Tower16},
         core::{utils::tensor_expand, test_utils::random_mle},
-        iopp::{merkle_tree::MerkleTreeKeccak, fri_new::DEFAULT_ORACLE_SKIP},
+        iopp::{merkle_tree::MerkleTreeKeccak, fri::DEFAULT_ORACLE_SKIP},
         pcs::ring_switching::lift_unpacked_mle_coeffs,
     };
     use rand::{rngs::StdRng, SeedableRng};

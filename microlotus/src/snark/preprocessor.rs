@@ -2,13 +2,13 @@
 use crate::{
     field::{Field, extension_field::ExtensionField},
     core::{transcript::ProverTranscript, utils::{flatten_matrix, Error, d_dim_one_hot_matrix}},
-    iopp::{merkle_tree::MerkleTree, fri_new::compute_merkle_commitment, batched_fri_new::BatchedFRI}, compiler::circuit::Circuit,
+    iopp::{merkle_tree::MerkleTree, fri::compute_merkle_commitment, batched_fri::BatchedFRI}, compiler::circuit::Circuit,
     pcs::{
-        basefold_new::Basefold, 
-        batched_basefold_new::BatchedBasefold,
-        fri_binius_new::FRIBinius, 
-        batched_fri_binius_new::BatchedFRIBinius,
-        pcs_new::{PCSProver, BatchedPCSProver},
+        basefold::Basefold, 
+        batched_basefold::BatchedBasefold,
+        fri_binius::FRIBinius, 
+        batched_fri_binius::BatchedFRIBinius,
+        pcs::{PCSProver, BatchedPCSProver},
         ring_switching::{pack_mle, lift_unpacked_mle_coeffs, lift_subfield_matrix_elements}
     },
     snark::speedy_spartan::{PCSBatchingStrategy, SpeedySpartanParams}, profile,

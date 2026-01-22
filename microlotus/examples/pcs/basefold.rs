@@ -3,7 +3,7 @@ use rand::{SeedableRng, rngs::StdRng};
 use std::time::Instant;
 use microlotus::{
     field::goldilocks_cubic::GoldilocksCubic, 
-    pcs::{basefold_new::{Basefold, verify_basefold_non_interactive_proof, check_fri_sumcheck_consistency}, pcs_new::PCSProver},
+    pcs::{basefold::{Basefold, verify_basefold_non_interactive_proof, check_fri_sumcheck_consistency}, pcs::PCSProver},
     iopp::{rfc_prebuilt_table::RandomFoldableCode, merkle_tree::MerkleTreeKeccak},
     core::{transcript::ProverTranscript, utils::{inner_product, tensor_expand, eq_r_eval}, test_utils::random_mle},
 };

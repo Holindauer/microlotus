@@ -3,7 +3,7 @@ use rand::{SeedableRng, rngs::StdRng};
 use std::time::Instant;
 use microlotus::{
     field::{extension_field::ExtensionField, fermat::Fp257, tower::Tower16, field::Field}, 
-    pcs::{fri_binius_new::{FRIBinius, verify_fri_binius_non_interactive}, ring_switching::{unpack_mle, lift_unpacked_mle_coeffs}, pcs_new::PCSProver},
+    pcs::{fri_binius::{FRIBinius, verify_fri_binius_non_interactive}, ring_switching::{unpack_mle, lift_unpacked_mle_coeffs}, pcs::PCSProver},
     core::{transcript::ProverTranscript, utils::{inner_product, tensor_expand}, test_utils::random_mle},
     iopp::{rfc_prebuilt_table::RandomFoldableCode, merkle_tree::MerkleTreeKeccak},
 };

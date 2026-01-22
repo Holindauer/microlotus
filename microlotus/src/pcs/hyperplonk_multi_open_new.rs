@@ -7,9 +7,9 @@ use crate::{
         bivariate_mlecheck::BivariateMLECheckProver
     }, 
     pcs::{
-        batched_basefold_new::{BatchedBasefold, verify_batched_basefold_non_interactive_proof, check_fri_sumcheck_consistency},
-        batched_fri_binius_new::{BatchedFRIBinius, verify_batched_fri_binius_non_interactive},
-        pcs_new::BatchedPCSProver,
+        batched_basefold::{BatchedBasefold, verify_batched_basefold_non_interactive_proof, check_fri_sumcheck_consistency},
+        batched_fri_binius::{BatchedFRIBinius, verify_batched_fri_binius_non_interactive},
+        pcs::BatchedPCSProver,
         ring_switching::{unpack_mle, lift_unpacked_mle_coeffs}
     }
 };
@@ -518,8 +518,8 @@ mod tests {
     use crate::{
         field::{fermat::Fp257, tower::Tower16, field::Field},
         core::{test_utils::random_mle, utils::{tensor_expand, inner_product}},
-        iopp::{merkle_tree::MerkleTreeKeccak, fri_new::DEFAULT_ORACLE_SKIP},
-        pcs::{batched_basefold_new::BatchedBasefold, batched_fri_binius_new::BatchedFRIBinius, pcs_new::BatchedPCSProver, ring_switching::{pack_mle, lift_unpacked_mle_coeffs}},
+        iopp::{merkle_tree::MerkleTreeKeccak, fri::DEFAULT_ORACLE_SKIP},
+        pcs::{batched_basefold::BatchedBasefold, batched_fri_binius::BatchedFRIBinius, pcs::BatchedPCSProver, ring_switching::{pack_mle, lift_unpacked_mle_coeffs}},
         field::extension_field::ExtensionField,
     };
     use rand::{SeedableRng, rngs::StdRng};

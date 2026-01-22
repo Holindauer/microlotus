@@ -12,10 +12,10 @@ use microlotus::{
     compiler::{dag::CircuitDAG, circuit::Circuit},
     pcs::{
         ring_switching::{lift_unpacked_mle_coeffs, pack_mle}, 
-        fri_binius_new::FRIBinius, 
-        basefold_new::Basefold,
-        batched_fri_binius_new::BatchedFRIBinius,
-        batched_basefold_new::BatchedBasefold
+        fri_binius::FRIBinius, 
+        basefold::Basefold,
+        batched_fri_binius::BatchedFRIBinius,
+        batched_basefold::BatchedBasefold
     },
     circuits::{
         ring_ops::ring_ops_circuit::FCirculantRingMul,
@@ -46,8 +46,6 @@ struct Args {
 type F = Fp257;
 type K = Tower16<F>;
 type MT = MerkleTreeKeccak;
-
-const RFC_SEED: u64 = 0;
 
 /// proves using fri-binius pcs in snark backend
 fn prove_and_verify_swifft_fri_binius(args: Args, compiled_circuit: Circuit<F, K>) {

@@ -3,10 +3,10 @@ use crate::{
     core::{transcript::{ProverTranscript, VerifierTranscript}, utils::Error}, sumcheck::sumcheck::FoldDirection,
     snark::speedy_spartan::{SpeedySpartanProver, SpeedySpartanParams}, profile, 
     pcs::{
-        fri_binius_new::{FRIBinius, verify_fri_binius_non_interactive}, 
-        pcs_new::{PCSProver, BatchedPCSProver}, ring_switching::{unlift_mle_coeffs, pack_mle}, 
-        batched_fri_binius_new::{BatchedFRIBinius, verify_batched_fri_binius_non_interactive},
-        hyperplonk_multi_open_new::{HyperPlonkMultiOpenFRIBinius, HyperPlonkMultiOpen}
+        fri_binius::{FRIBinius, verify_fri_binius_non_interactive}, 
+        pcs::{PCSProver, BatchedPCSProver}, ring_switching::{unlift_mle_coeffs, pack_mle}, 
+        batched_fri_binius::{BatchedFRIBinius, verify_batched_fri_binius_non_interactive},
+        hyperplonk_multi_open::{HyperPlonkMultiOpenFRIBinius, HyperPlonkMultiOpen}
     },
 };
 use std::marker::PhantomData;
@@ -230,8 +230,8 @@ mod tests {
     use super::*;
     use crate::{
         field::{extension_field::ExtensionField, fermat::{Fp257, Fp65537}, tower::{Tower16, Tower8}},
-        iopp::{merkle_tree::MerkleTreeKeccak, rfc_prebuilt_table::RandomFoldableCode, fri_new::DEFAULT_ORACLE_SKIP},
-        pcs::{ring_switching::{lift_unpacked_mle_coeffs, pack_mle}, batched_fri_binius_new::BatchedFRIBinius},
+        iopp::{merkle_tree::MerkleTreeKeccak, rfc_prebuilt_table::RandomFoldableCode, fri::DEFAULT_ORACLE_SKIP},
+        pcs::{ring_switching::{lift_unpacked_mle_coeffs, pack_mle}, batched_fri_binius::BatchedFRIBinius},
         snark::{preprocessor::{preprocess_circuit_fri_binius, PreprocessedCircuit}, speedy_spartan::{PCSBatchingStrategy, SpeedySpartanParams}},
         compiler::{circuit::{example_circuit_log_k_valid, example_circuit_log_k_invalid}}, 
         core::test_utils::check_proof_save_load_consistency,

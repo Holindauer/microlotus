@@ -3,9 +3,9 @@ use crate::{
     core::{transcript::{ProverTranscript, VerifierTranscript}, utils::{Error, eq_r_eval, tensor_expand}},
     snark::speedy_spartan::{SpeedySpartanProver, SpeedySpartanParams}, sumcheck::sumcheck::FoldDirection,
     pcs::{
-        basefold_new::{check_fri_sumcheck_consistency, Basefold, verify_basefold_non_interactive_proof}, 
-        batched_basefold_new::{BatchedBasefold, verify_batched_basefold_non_interactive_proof}, pcs_new::{PCSProver, BatchedPCSProver},
-        hyperplonk_multi_open_new::{HyperPlonkMultiOpenBasefold, HyperPlonkMultiOpen}
+        basefold::{check_fri_sumcheck_consistency, Basefold, verify_basefold_non_interactive_proof}, 
+        batched_basefold::{BatchedBasefold, verify_batched_basefold_non_interactive_proof}, pcs::{PCSProver, BatchedPCSProver},
+        hyperplonk_multi_open::{HyperPlonkMultiOpenBasefold, HyperPlonkMultiOpen}
     },
     profile,
 };
@@ -227,8 +227,8 @@ mod tests {
         field::{fermat::{Fp257, Fp65537}, tower::{Tower16, Tower8}},   
         snark::{preprocessor::{preprocess_circuit_basefold, PreprocessedCircuit}, speedy_spartan::PCSBatchingStrategy},
         compiler::circuit::{example_circuit_log_k_valid, example_circuit_log_k_invalid},
-        iopp::{merkle_tree::MerkleTreeKeccak, fri_new::DEFAULT_ORACLE_SKIP, rfc_prebuilt_table::RandomFoldableCode},
-        pcs::{ring_switching::lift_unpacked_mle_coeffs, batched_basefold_new::BatchedBasefold},
+        iopp::{merkle_tree::MerkleTreeKeccak, fri::DEFAULT_ORACLE_SKIP, rfc_prebuilt_table::RandomFoldableCode},
+        pcs::{ring_switching::lift_unpacked_mle_coeffs, batched_basefold::BatchedBasefold},
         core::test_utils::check_proof_save_load_consistency,
     };
     use rand::{rngs::StdRng, SeedableRng};

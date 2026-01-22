@@ -4,10 +4,10 @@ use crate::{
     sumcheck::bivariate_mlecheck::BivariateMLECheckProver,
     core::{transcript::{ProverTranscript, VerifierTranscript}, utils::Error},
     iopp::{
-        fri_new::{FRIProver, FRI, verify_fri_queries, oracle_skip_by_target_increment}, 
+        fri::{FRIProver, FRI, verify_fri_queries, oracle_skip_by_target_increment}, 
         rfc_prebuilt_table::RandomFoldableCode, merkle_tree::{MerkleTree, KeccakDigest}
     },
-    pcs::pcs_new::PCSProver, profile,
+    pcs::pcs::PCSProver, profile,
 };
 
 pub trait BasefoldProver<F: Field> {
@@ -235,7 +235,7 @@ mod tests {
     use crate::{
         field::{baby_bear::BabyBearField, tower::{Tower16, Tower8}, fermat::{Fp257, Fp65537}},
         core::{utils::{inner_product, tensor_expand, eq_r_eval}, test_utils::{random_mle, check_proof_save_load_consistency, random_eval_point}},
-        iopp::{merkle_tree::MerkleTreeKeccak, fri_new::DEFAULT_ORACLE_SKIP},
+        iopp::{merkle_tree::MerkleTreeKeccak, fri::DEFAULT_ORACLE_SKIP},
     };
     use rand::{rngs::StdRng, SeedableRng};
 
