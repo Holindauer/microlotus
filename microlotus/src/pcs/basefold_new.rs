@@ -235,7 +235,7 @@ mod tests {
     use crate::{
         field::{baby_bear::BabyBearField, tower::{Tower16, Tower8}, fermat::{Fp257, Fp65537}},
         core::{utils::{inner_product, tensor_expand, eq_r_eval}, test_utils::{random_mle, check_proof_save_load_consistency, random_eval_point}},
-        iopp::{merkle_tree::MerkleTreeKeccak, fri::DEFAULT_ORACLE_SKIP},
+        iopp::{merkle_tree::MerkleTreeKeccak, fri_new::DEFAULT_ORACLE_SKIP},
     };
     use rand::{rngs::StdRng, SeedableRng};
 

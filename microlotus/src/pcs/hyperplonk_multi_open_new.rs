@@ -518,7 +518,7 @@ mod tests {
     use crate::{
         field::{fermat::Fp257, tower::Tower16, field::Field},
         core::{test_utils::random_mle, utils::{tensor_expand, inner_product}},
-        iopp::{merkle_tree::MerkleTreeKeccak, fri::DEFAULT_ORACLE_SKIP},
+        iopp::{merkle_tree::MerkleTreeKeccak, fri_new::DEFAULT_ORACLE_SKIP},
         pcs::{batched_basefold_new::BatchedBasefold, batched_fri_binius_new::BatchedFRIBinius, pcs_new::BatchedPCSProver, ring_switching::{pack_mle, lift_unpacked_mle_coeffs}},
         field::extension_field::ExtensionField,
     };

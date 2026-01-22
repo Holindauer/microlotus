@@ -482,7 +482,6 @@ pub fn interp_from_challenge_points<F: Field>(
     vals[0]
 }
 
-
 #[inline(always)]
 pub fn fold_codeword_high_to_low<F: Field>(
     values: &mut Vec<F>,

@@ -1,4 +1,4 @@
-use crate::{field::field::Field, iopp::random_foldable_code::RandomFoldableCode};
+use crate::field::field::Field;
 
 pub type Error = Box<dyn std::error::Error>;
 
@@ -234,35 +234,6 @@ pub fn fold_mle_high_to_low<F: Field>(mle: &mut Vec<F>, challenge: F) {
     
     // deallocate the upper half
     mle.truncate(n_half);
-}
-
-#[inline(always)]
-pub fn fold_codeword_high_to_low<F: Field>(
-    values: &mut Vec<F>,
-    challenge: F,
-    encoding_scheme: &RandomFoldableCode<F>,
-    round: usize,
-    preimage_log_n: usize, // log n of thepre image of the unfolded codeword
-) {
-    profile!("FRI::fold_codeword_high_to_low_seq");
-
-    let stage_idx = encoding_scheme.log_rate + (preimage_log_n - 1 - round);
-    let level = encoding_scheme.get_full_level(stage_idx);
-    let half = values.len() / 2;
-
-    let (low_half, high_half) = values.split_at_mut(half);
-
-    for i in 0..half {
-        let low_i = low_half[i];
-        let high_i = high_half[i];
-        low_half[i] = interpolate2(
-            &[(level[i], low_i), (-level[i], high_i)],
-            challenge,
-        );
-    }
-    
-    // Deallocate the upper half
-    values.truncate(half);
 }
 
 #[cfg(test)]

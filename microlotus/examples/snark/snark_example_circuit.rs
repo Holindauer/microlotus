@@ -2,7 +2,7 @@ use clap::Parser;
 use std::time::Instant;
 use microlotus::{
     field::{fermat::Fp257, tower::Tower16},
-    iopp::{random_foldable_code::RandomFoldableCode, merkle_tree::MerkleTreeKeccak},
+    iopp::{rfc_prebuilt_table::RandomFoldableCode, merkle_tree::MerkleTreeKeccak},
     snark::{
         speedy_spartan::{SpeedySpartanProver, PCSBatchingStrategy, SpeedySpartanParams}, 
         speedy_spartan_basefold::SpeedySpartanBasefold,
@@ -12,12 +12,13 @@ use microlotus::{
     compiler::circuit::{Circuit, example_circuit_log_k_valid},
     pcs::{
         ring_switching::{lift_unpacked_mle_coeffs, pack_mle}, 
-        fri_binius::FRIBinius, 
-        basefold::Basefold,
-        batched_fri_binius::BatchedFRIBinius,
-        batched_basefold::BatchedBasefold
+        fri_binius_new::FRIBinius, 
+        basefold_new::Basefold,
+        batched_fri_binius_new::BatchedFRIBinius,
+        batched_basefold_new::BatchedBasefold
     },
 };
+use rand::{rngs::StdRng, SeedableRng};
 
 #[derive(Parser, Debug)]
 #[command(author, version, about, long_about = None)]
@@ -56,7 +57,9 @@ fn prove_and_verify_fri_binius(args: Args) {
     let witness_lifted = lift_unpacked_mle_coeffs(&compiled_circuit.z);
     let witness_packed = pack_mle(&compiled_circuit.z);
 
-    let encoding_scheme = RandomFoldableCode::new(args.inv_log_rate, RFC_SEED);
+    let mut rng = StdRng::seed_from_u64(0);
+    let max_log_h = (compiled_circuit.n * compiled_circuit.m) / args.shout_d;
+    let encoding_scheme = RandomFoldableCode::new(max_log_h, args.inv_log_rate, &mut rng);
 
     let batching_strategy = match args.pcs_batching_strategy.as_str() {
         "batch_open" => PCSBatchingStrategy::BatchedOpen,
@@ -121,7 +124,9 @@ fn prove_and_verify_basefold(args: Args) {
 
     let witness_lifted = lift_unpacked_mle_coeffs(&compiled_circuit.z);
 
-    let encoding_scheme = RandomFoldableCode::new(args.inv_log_rate, RFC_SEED);
+    let mut rng = StdRng::seed_from_u64(0);
+    let max_log_h = (compiled_circuit.n * compiled_circuit.m) / args.shout_d;
+    let encoding_scheme = RandomFoldableCode::new(max_log_h, args.inv_log_rate, &mut rng);
 
     let batching_strategy = match args.pcs_batching_strategy.as_str() {
         "batch_open" => PCSBatchingStrategy::BatchedOpen,
