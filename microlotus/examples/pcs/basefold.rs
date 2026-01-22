@@ -24,9 +24,6 @@ struct Args {
 }
 
 // large and small field types
-// type K = Fp257;
-// type L = Tower16<K>;
-// type L = GoldilocksField;
 type L = GoldilocksCubic;
 
 fn main() {
@@ -39,7 +36,6 @@ fn main() {
     // eval point over the large field
     let eval_point = (0..args.log_n)
         .map(|_| L::random(&mut rng))
-        // .map(|_| GoldilocksCubic::random(&mut rng))
         .collect::<Vec<L>>();
 
     // expected eval of the small field mle at the full eval point
