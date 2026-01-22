@@ -114,7 +114,7 @@ use clap::Parser;
 use rand::{SeedableRng, rngs::StdRng};
 use std::time::Instant;
 use microlotus::{
-    field::{fermat::Fp257, tower::Tower16, field::Field}, 
+    field::{fermat::Fp257, tower::Tower16, field::Field, goldilocks::GoldilocksField, goldilocks_cubic::GoldilocksCubic}, 
 
     pcs::{basefold_new::{Basefold, verify_basefold_non_interactive_proof, check_fri_sumcheck_consistency}, pcs_new::PCSProver},
     iopp::{rfc_prebuilt_table::RandomFoldableCode, merkle_tree::MerkleTreeKeccak},
@@ -139,8 +139,10 @@ struct Args {
 }
 
 // large and small field types
-type K = Fp257;
-type L = Tower16<K>;
+// type K = Fp257;
+// type L = Tower16<K>;
+// type L = GoldilocksField;
+type L = GoldilocksCubic;
 
 fn main() {
     let args = Args::parse();
@@ -152,6 +154,7 @@ fn main() {
     // eval point over the large field
     let eval_point = (0..args.log_n)
         .map(|_| L::random(&mut rng))
+        // .map(|_| GoldilocksCubic::random(&mut rng))
         .collect::<Vec<L>>();
 
     // expected eval of the small field mle at the full eval point
