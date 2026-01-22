@@ -56,7 +56,7 @@ fn prove_and_verify_fri_binius(args: Args) {
     let witness_packed = pack_mle(&compiled_circuit.z);
 
     let mut rng = StdRng::seed_from_u64(0);
-    let max_log_h = (compiled_circuit.n * compiled_circuit.m) / args.shout_d;
+    let max_log_h = (compiled_circuit.n.ilog2() as usize + compiled_circuit.m.ilog2() as usize) - args.shout_d;
     let encoding_scheme = RandomFoldableCode::new(max_log_h, args.inv_log_rate, &mut rng);
 
     let batching_strategy = match args.pcs_batching_strategy.as_str() {
@@ -123,7 +123,7 @@ fn prove_and_verify_basefold(args: Args) {
     let witness_lifted = lift_unpacked_mle_coeffs(&compiled_circuit.z);
 
     let mut rng = StdRng::seed_from_u64(0);
-    let max_log_h = (compiled_circuit.n * compiled_circuit.m) / args.shout_d;
+    let max_log_h = (compiled_circuit.n.ilog2() as usize + compiled_circuit.m.ilog2() as usize) - args.shout_d;
     let encoding_scheme = RandomFoldableCode::new(max_log_h, args.inv_log_rate, &mut rng);
 
     let batching_strategy = match args.pcs_batching_strategy.as_str() {
