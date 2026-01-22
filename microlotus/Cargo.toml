@@ -25,58 +25,28 @@ parallel = []
 criterion = { version = "0.5", features = ["csv_output"] }
 
 [[bench]]
-name = "pcs"
-path = "benches/macro_bench/pcs.rs"
-harness = false
-
-[[bench]]
-name = "snark"
-path = "benches/macro_bench/snark.rs"
-harness = false
-
-[[bench]]
-name = "bivariate_mlecheck"
-path = "benches/macro_bench/bivariate_mlecheck.rs"
-harness = false
-
-[[bench]]
-name = "packed_sumcheck"
-path = "benches/macro_bench/packed_sumcheck.rs"
-harness = false
-
-[[bench]]
-name = "interleaved_zerocheck_fri"
-path = "benches/macro_bench/interleaved_zerocheck_fri.rs"
-harness = false
-
-[[bench]]
-name = "zerocheck_basefold"
-path = "benches/macro_bench/zerocheck_basefold.rs"
-harness = false
-
-[[bench]]
 name = "random_foldable_code"
-path = "benches/micro_bench/random_foldable_code.rs"
+path = "benches/random_foldable_code.rs"
 harness = false
 
 [[bench]]
 name = "utils"
-path = "benches/micro_bench/utils.rs"
+path = "benches/utils.rs"
 harness = false
 
 [[bench]]
 name = "ring_switching"
-path = "benches/micro_bench/ring_switching.rs"
+path = "benches/ring_switching.rs"
 harness = false
 
 [[bench]]
 name = "fermat_tower_field"
-path = "benches/micro_bench/fermat_tower_field.rs"
+path = "benches/fermat_tower_field.rs"
 harness = false
 
 [[bench]]
 name = "fermat_prime_field"
-path = "benches/micro_bench/fermat_prime_field.rs"
+path = "benches/fermat_prime_field.rs"
 harness = false
 
 [[bench]]
@@ -94,8 +64,6 @@ name = "fri"
 path = "benches/micro_bench/fri.rs"
 harness = false
 
-
-
 [[example]]
 name = "fri_binius"
 path = "examples/pcs/fri_binius.rs"
@@ -103,8 +71,6 @@ path = "examples/pcs/fri_binius.rs"
 [[example]]
 name = "basefold"
 path = "examples/pcs/basefold.rs"
-
-
 
 [[example]]
 name = "swifft_snark"
@@ -126,11 +92,9 @@ path = "examples/snark/ring_mul_ntt_snark.rs"
 name = "snark_example_circuit"
 path = "examples/snark/snark_example_circuit.rs"
 
-
 [[example]]
 name = "ring_iop"
 path = "examples/ring_iop/ring_iop.rs"
-
 
 [[example]]
 name = "bivariate_mlecheck"
