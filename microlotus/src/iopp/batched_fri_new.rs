@@ -1,11 +1,8 @@
-#[allow(unused_imports)] // conditional comp doesnt recognize rayon when not enabled, causing false syntax errors
 use crate::{
     field::field::Field, core::{utils::Error, transcript::{ProverTranscript, VerifierTranscript}},
     iopp::{
-        // fri::{commit_codeword, compute_merkle_commitment, interp_from_challenge_points, determine_interp_indices, FRI, FRIProver}, 
-        fri_new::{commit_codeword, compute_merkle_commitment, interp_from_challenge_points, determine_interp_indices, FRI, FRIProver}, 
+        fri_new::{commit_codeword, interp_from_challenge_points, determine_interp_indices, FRI, FRIProver}, 
         merkle_tree::{MerkleTree, MultiInclusionProof, KeccakDigest, MerkleTreeKeccak},
-        // random_foldable_code::RandomFoldableCode, 
         rfc_prebuilt_table::RandomFoldableCode,
     },
     profile,
