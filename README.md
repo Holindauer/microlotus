@@ -2,7 +2,7 @@
 
 ![Nelumbo nucifera](nelumbo-nucifera.jpg)
 
-Microlotus is a high-performance Rust library for tiny field hash-based SNARKs and novel IOPs. Applications defined over polynomial rings can be arithmetized directly over the same field as their coefficients. Also implemented are IOPs for proving tiny-field witnesses and ring-multiplications.
+Microlotus is a high-performance Rust library for hash-based SNARKs and novel IOPs over tiny fields. Applications defined over polynomial rings can be arithmetized directly over the same field as their coefficients. Also implemented are IOPs for proving tiny-field witnesses and ring-multiplications.
 
 # Features
 
