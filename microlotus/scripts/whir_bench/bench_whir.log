@@ -1,0 +1,4189 @@
+nohup: ignoring input
+    Finished `release` profile [optimized + debuginfo] target(s) in 0.05s
+
+FOLD_ARITY: 1
+
+
+NUM_VARIABLES: 8
+
+=========================================
+Whir (PCS) 🌪️
+Field: Goldilocks3 and MT: Keccak256
+Number of variables: 8, folding factor: ConstantFromSecondRound(4, 1)
+Security level: 128 bits using ProvableList security and 6 bits of PoW
+initial_folding_pow_bits: 0
+Num_queries: 244, rate: 2^-1, pow_bits: 6, ood_samples: 1, folding_pow: 0
+Num_queries: 61, rate: 2^-4, pow_bits: 6, ood_samples: 1, folding_pow: 0
+Num_queries: 61, rate: 2^-4, pow_bits: 6, ood_samples: 1, folding_pow: 0
+Num_queries: 61, rate: 2^-4, pow_bits: 6, ood_samples: 1, folding_pow: 0
+final_queries: 61, final_rate: 2^-4, final_pow_bits: 6, final_folding_pow_bits: 0
+------------------------------------
+Round by round soundness analysis:
+------------------------------------
+176.4 bits -- OOD commitment
+169.2 bits -- (x4) prox gaps: 169.2, sumcheck: 186.7, pow: 0.0
+174.4 bits -- OOD sample
+128.0 bits -- query error: 122.0, combination: 175.7, pow: 6.0
+166.7 bits -- (x1) prox gaps: 166.7, sumcheck: 183.7, pow: 0.0
+175.4 bits -- OOD sample
+128.0 bits -- query error: 122.0, combination: 177.7, pow: 6.0
+168.7 bits -- (x1) prox gaps: 168.7, sumcheck: 183.7, pow: 0.0
+176.4 bits -- OOD sample
+128.0 bits -- query error: 122.0, combination: 177.7, pow: 6.0
+170.7 bits -- (x1) prox gaps: 170.7, sumcheck: 183.7, pow: 0.0
+177.4 bits -- OOD sample
+128.0 bits -- query error: 122.0, combination: 177.7, pow: 6.0
+172.7 bits -- (x1) prox gaps: 172.7, sumcheck: 183.7, pow: 0.0
+128.0 bits -- query error: 122.0, pow: 6.0
+
+Prover time: 2.2ms
+Proof size: 34.8 KiB
+Verifier time: 652.7µs
+Average hashes: 0.4k
+
+NUM_VARIABLES: 9
+
+=========================================
+Whir (PCS) 🌪️
+Field: Goldilocks3 and MT: Keccak256
+Number of variables: 9, folding factor: ConstantFromSecondRound(4, 1)
+Security level: 128 bits using ProvableList security and 7 bits of PoW
+initial_folding_pow_bits: 0
+Num_queries: 242, rate: 2^-1, pow_bits: 7, ood_samples: 1, folding_pow: 0
+Num_queries: 61, rate: 2^-4, pow_bits: 6, ood_samples: 1, folding_pow: 0
+Num_queries: 61, rate: 2^-4, pow_bits: 6, ood_samples: 1, folding_pow: 0
+Num_queries: 61, rate: 2^-4, pow_bits: 6, ood_samples: 1, folding_pow: 0
+Num_queries: 61, rate: 2^-4, pow_bits: 6, ood_samples: 1, folding_pow: 0
+final_queries: 61, final_rate: 2^-4, final_pow_bits: 6, final_folding_pow_bits: 0
+------------------------------------
+Round by round soundness analysis:
+------------------------------------
+175.4 bits -- OOD commitment
+167.2 bits -- (x4) prox gaps: 167.2, sumcheck: 186.7, pow: 0.0
+173.4 bits -- OOD sample
+128.0 bits -- query error: 121.0, combination: 175.8, pow: 7.0
+164.7 bits -- (x1) prox gaps: 164.7, sumcheck: 183.7, pow: 0.0
+174.4 bits -- OOD sample
+128.0 bits -- query error: 122.0, combination: 177.7, pow: 6.0
+166.7 bits -- (x1) prox gaps: 166.7, sumcheck: 183.7, pow: 0.0
+175.4 bits -- OOD sample
+128.0 bits -- query error: 122.0, combination: 177.7, pow: 6.0
+168.7 bits -- (x1) prox gaps: 168.7, sumcheck: 183.7, pow: 0.0
+176.4 bits -- OOD sample
+128.0 bits -- query error: 122.0, combination: 177.7, pow: 6.0
+170.7 bits -- (x1) prox gaps: 170.7, sumcheck: 183.7, pow: 0.0
+177.4 bits -- OOD sample
+128.0 bits -- query error: 122.0, combination: 177.7, pow: 6.0
+172.7 bits -- (x1) prox gaps: 172.7, sumcheck: 183.7, pow: 0.0
+128.0 bits -- query error: 122.0, pow: 6.0
+
+Prover time: 3.4ms
+Proof size: 60.0 KiB
+Verifier time: 1.1ms
+Average hashes: 0.7k
+
+NUM_VARIABLES: 10
+
+=========================================
+Whir (PCS) 🌪️
+Field: Goldilocks3 and MT: Keccak256
+Number of variables: 10, folding factor: ConstantFromSecondRound(4, 1)
+Security level: 128 bits using ProvableList security and 8 bits of PoW
+initial_folding_pow_bits: 0
+Num_queries: 240, rate: 2^-1, pow_bits: 8, ood_samples: 1, folding_pow: 0
+Num_queries: 60, rate: 2^-4, pow_bits: 8, ood_samples: 1, folding_pow: 0
+Num_queries: 60, rate: 2^-4, pow_bits: 8, ood_samples: 1, folding_pow: 0
+Num_queries: 60, rate: 2^-4, pow_bits: 8, ood_samples: 1, folding_pow: 0
+Num_queries: 60, rate: 2^-4, pow_bits: 8, ood_samples: 1, folding_pow: 0
+Num_queries: 60, rate: 2^-4, pow_bits: 8, ood_samples: 1, folding_pow: 0
+final_queries: 60, final_rate: 2^-4, final_pow_bits: 8, final_folding_pow_bits: 0
+------------------------------------
+Round by round soundness analysis:
+------------------------------------
+174.4 bits -- OOD commitment
+165.2 bits -- (x4) prox gaps: 165.2, sumcheck: 186.7, pow: 0.0
+172.4 bits -- OOD sample
+128.0 bits -- query error: 120.0, combination: 175.8, pow: 8.0
+162.7 bits -- (x1) prox gaps: 162.7, sumcheck: 183.7, pow: 0.0
+173.4 bits -- OOD sample
+128.0 bits -- query error: 120.0, combination: 177.7, pow: 8.0
+164.7 bits -- (x1) prox gaps: 164.7, sumcheck: 183.7, pow: 0.0
+174.4 bits -- OOD sample
+128.0 bits -- query error: 120.0, combination: 177.7, pow: 8.0
+166.7 bits -- (x1) prox gaps: 166.7, sumcheck: 183.7, pow: 0.0
+175.4 bits -- OOD sample
+128.0 bits -- query error: 120.0, combination: 177.7, pow: 8.0
+168.7 bits -- (x1) prox gaps: 168.7, sumcheck: 183.7, pow: 0.0
+176.4 bits -- OOD sample
+128.0 bits -- query error: 120.0, combination: 177.7, pow: 8.0
+170.7 bits -- (x1) prox gaps: 170.7, sumcheck: 183.7, pow: 0.0
+177.4 bits -- OOD sample
+128.0 bits -- query error: 120.0, combination: 177.7, pow: 8.0
+172.7 bits -- (x1) prox gaps: 172.7, sumcheck: 183.7, pow: 0.0
+128.0 bits -- query error: 120.0, pow: 8.0
+
+Prover time: 6.0ms
+Proof size: 93.9 KiB
+Verifier time: 1.7ms
+Average hashes: 1.0k
+
+NUM_VARIABLES: 11
+
+=========================================
+Whir (PCS) 🌪️
+Field: Goldilocks3 and MT: Keccak256
+Number of variables: 11, folding factor: ConstantFromSecondRound(4, 1)
+Security level: 128 bits using ProvableList security and 9 bits of PoW
+initial_folding_pow_bits: 0
+Num_queries: 238, rate: 2^-1, pow_bits: 9, ood_samples: 1, folding_pow: 0
+Num_queries: 60, rate: 2^-4, pow_bits: 8, ood_samples: 1, folding_pow: 0
+Num_queries: 60, rate: 2^-4, pow_bits: 8, ood_samples: 1, folding_pow: 0
+Num_queries: 60, rate: 2^-4, pow_bits: 8, ood_samples: 1, folding_pow: 0
+Num_queries: 60, rate: 2^-4, pow_bits: 8, ood_samples: 1, folding_pow: 0
+Num_queries: 60, rate: 2^-4, pow_bits: 8, ood_samples: 1, folding_pow: 0
+Num_queries: 60, rate: 2^-4, pow_bits: 8, ood_samples: 1, folding_pow: 0
+final_queries: 60, final_rate: 2^-4, final_pow_bits: 8, final_folding_pow_bits: 0
+------------------------------------
+Round by round soundness analysis:
+------------------------------------
+173.4 bits -- OOD commitment
+163.2 bits -- (x4) prox gaps: 163.2, sumcheck: 186.7, pow: 0.0
+171.4 bits -- OOD sample
+128.0 bits -- query error: 119.0, combination: 175.8, pow: 9.0
+160.7 bits -- (x1) prox gaps: 160.7, sumcheck: 183.7, pow: 0.0
+172.4 bits -- OOD sample
+128.0 bits -- query error: 120.0, combination: 177.7, pow: 8.0
+162.7 bits -- (x1) prox gaps: 162.7, sumcheck: 183.7, pow: 0.0
+173.4 bits -- OOD sample
+128.0 bits -- query error: 120.0, combination: 177.7, pow: 8.0
+164.7 bits -- (x1) prox gaps: 164.7, sumcheck: 183.7, pow: 0.0
+174.4 bits -- OOD sample
+128.0 bits -- query error: 120.0, combination: 177.7, pow: 8.0
+166.7 bits -- (x1) prox gaps: 166.7, sumcheck: 183.7, pow: 0.0
+175.4 bits -- OOD sample
+128.0 bits -- query error: 120.0, combination: 177.7, pow: 8.0
+168.7 bits -- (x1) prox gaps: 168.7, sumcheck: 183.7, pow: 0.0
+176.4 bits -- OOD sample
+128.0 bits -- query error: 120.0, combination: 177.7, pow: 8.0
+170.7 bits -- (x1) prox gaps: 170.7, sumcheck: 183.7, pow: 0.0
+177.4 bits -- OOD sample
+128.0 bits -- query error: 120.0, combination: 177.7, pow: 8.0
+172.7 bits -- (x1) prox gaps: 172.7, sumcheck: 183.7, pow: 0.0
+128.0 bits -- query error: 120.0, pow: 8.0
+
+Prover time: 10.2ms
+Proof size: 136.8 KiB
+Verifier time: 2.5ms
+Average hashes: 1.5k
+
+NUM_VARIABLES: 12
+
+=========================================
+Whir (PCS) 🌪️
+Field: Goldilocks3 and MT: Keccak256
+Number of variables: 12, folding factor: ConstantFromSecondRound(4, 1)
+Security level: 128 bits using ProvableList security and 10 bits of PoW
+initial_folding_pow_bits: 0
+Num_queries: 236, rate: 2^-1, pow_bits: 10, ood_samples: 1, folding_pow: 0
+Num_queries: 59, rate: 2^-4, pow_bits: 10, ood_samples: 1, folding_pow: 0
+Num_queries: 59, rate: 2^-4, pow_bits: 10, ood_samples: 1, folding_pow: 0
+Num_queries: 59, rate: 2^-4, pow_bits: 10, ood_samples: 1, folding_pow: 0
+Num_queries: 59, rate: 2^-4, pow_bits: 10, ood_samples: 1, folding_pow: 0
+Num_queries: 59, rate: 2^-4, pow_bits: 10, ood_samples: 1, folding_pow: 0
+Num_queries: 59, rate: 2^-4, pow_bits: 10, ood_samples: 1, folding_pow: 0
+Num_queries: 59, rate: 2^-4, pow_bits: 10, ood_samples: 1, folding_pow: 0
+final_queries: 59, final_rate: 2^-4, final_pow_bits: 10, final_folding_pow_bits: 0
+------------------------------------
+Round by round soundness analysis:
+------------------------------------
+172.4 bits -- OOD commitment
+161.2 bits -- (x4) prox gaps: 161.2, sumcheck: 186.7, pow: 0.0
+170.4 bits -- OOD sample
+128.0 bits -- query error: 118.0, combination: 175.8, pow: 10.0
+158.7 bits -- (x1) prox gaps: 158.7, sumcheck: 183.7, pow: 0.0
+171.4 bits -- OOD sample
+128.0 bits -- query error: 118.0, combination: 177.8, pow: 10.0
+160.7 bits -- (x1) prox gaps: 160.7, sumcheck: 183.7, pow: 0.0
+172.4 bits -- OOD sample
+128.0 bits -- query error: 118.0, combination: 177.8, pow: 10.0
+162.7 bits -- (x1) prox gaps: 162.7, sumcheck: 183.7, pow: 0.0
+173.4 bits -- OOD sample
+128.0 bits -- query error: 118.0, combination: 177.8, pow: 10.0
+164.7 bits -- (x1) prox gaps: 164.7, sumcheck: 183.7, pow: 0.0
+174.4 bits -- OOD sample
+128.0 bits -- query error: 118.0, combination: 177.8, pow: 10.0
+166.7 bits -- (x1) prox gaps: 166.7, sumcheck: 183.7, pow: 0.0
+175.4 bits -- OOD sample
+128.0 bits -- query error: 118.0, combination: 177.8, pow: 10.0
+168.7 bits -- (x1) prox gaps: 168.7, sumcheck: 183.7, pow: 0.0
+176.4 bits -- OOD sample
+128.0 bits -- query error: 118.0, combination: 177.8, pow: 10.0
+170.7 bits -- (x1) prox gaps: 170.7, sumcheck: 183.7, pow: 0.0
+177.4 bits -- OOD sample
+128.0 bits -- query error: 118.0, combination: 177.8, pow: 10.0
+172.7 bits -- (x1) prox gaps: 172.7, sumcheck: 183.7, pow: 0.0
+128.0 bits -- query error: 118.0, pow: 10.0
+
+Prover time: 18.4ms
+Proof size: 174.1 KiB
+Verifier time: 3.3ms
+Average hashes: 2.1k
+
+NUM_VARIABLES: 13
+
+=========================================
+Whir (PCS) 🌪️
+Field: Goldilocks3 and MT: Keccak256
+Number of variables: 13, folding factor: ConstantFromSecondRound(4, 1)
+Security level: 128 bits using ProvableList security and 11 bits of PoW
+initial_folding_pow_bits: 0
+Num_queries: 234, rate: 2^-1, pow_bits: 11, ood_samples: 1, folding_pow: 0
+Num_queries: 59, rate: 2^-4, pow_bits: 10, ood_samples: 1, folding_pow: 0
+Num_queries: 59, rate: 2^-4, pow_bits: 10, ood_samples: 1, folding_pow: 0
+Num_queries: 59, rate: 2^-4, pow_bits: 10, ood_samples: 1, folding_pow: 0
+Num_queries: 59, rate: 2^-4, pow_bits: 10, ood_samples: 1, folding_pow: 0
+Num_queries: 59, rate: 2^-4, pow_bits: 10, ood_samples: 1, folding_pow: 0
+Num_queries: 59, rate: 2^-4, pow_bits: 10, ood_samples: 1, folding_pow: 0
+Num_queries: 59, rate: 2^-4, pow_bits: 10, ood_samples: 1, folding_pow: 0
+Num_queries: 59, rate: 2^-4, pow_bits: 10, ood_samples: 1, folding_pow: 0
+final_queries: 59, final_rate: 2^-4, final_pow_bits: 10, final_folding_pow_bits: 0
+------------------------------------
+Round by round soundness analysis:
+------------------------------------
+171.4 bits -- OOD commitment
+159.2 bits -- (x4) prox gaps: 159.2, sumcheck: 186.7, pow: 0.0
+169.4 bits -- OOD sample
+128.0 bits -- query error: 117.0, combination: 175.8, pow: 11.0
+156.7 bits -- (x1) prox gaps: 156.7, sumcheck: 183.7, pow: 0.0
+170.4 bits -- OOD sample
+128.0 bits -- query error: 118.0, combination: 177.8, pow: 10.0
+158.7 bits -- (x1) prox gaps: 158.7, sumcheck: 183.7, pow: 0.0
+171.4 bits -- OOD sample
+128.0 bits -- query error: 118.0, combination: 177.8, pow: 10.0
+160.7 bits -- (x1) prox gaps: 160.7, sumcheck: 183.7, pow: 0.0
+172.4 bits -- OOD sample
+128.0 bits -- query error: 118.0, combination: 177.8, pow: 10.0
+162.7 bits -- (x1) prox gaps: 162.7, sumcheck: 183.7, pow: 0.0
+173.4 bits -- OOD sample
+128.0 bits -- query error: 118.0, combination: 177.8, pow: 10.0
+164.7 bits -- (x1) prox gaps: 164.7, sumcheck: 183.7, pow: 0.0
+174.4 bits -- OOD sample
+128.0 bits -- query error: 118.0, combination: 177.8, pow: 10.0
+166.7 bits -- (x1) prox gaps: 166.7, sumcheck: 183.7, pow: 0.0
+175.4 bits -- OOD sample
+128.0 bits -- query error: 118.0, combination: 177.8, pow: 10.0
+168.7 bits -- (x1) prox gaps: 168.7, sumcheck: 183.7, pow: 0.0
+176.4 bits -- OOD sample
+128.0 bits -- query error: 118.0, combination: 177.8, pow: 10.0
+170.7 bits -- (x1) prox gaps: 170.7, sumcheck: 183.7, pow: 0.0
+177.4 bits -- OOD sample
+128.0 bits -- query error: 118.0, combination: 177.8, pow: 10.0
+172.7 bits -- (x1) prox gaps: 172.7, sumcheck: 183.7, pow: 0.0
+128.0 bits -- query error: 118.0, pow: 10.0
+
+Prover time: 35.9ms
+Proof size: 201.1 KiB
+Verifier time: 4.0ms
+Average hashes: 2.7k
+
+NUM_VARIABLES: 14
+
+=========================================
+Whir (PCS) 🌪️
+Field: Goldilocks3 and MT: Keccak256
+Number of variables: 14, folding factor: ConstantFromSecondRound(4, 1)
+Security level: 128 bits using ProvableList security and 12 bits of PoW
+initial_folding_pow_bits: 0
+Num_queries: 232, rate: 2^-1, pow_bits: 12, ood_samples: 1, folding_pow: 0
+Num_queries: 58, rate: 2^-4, pow_bits: 12, ood_samples: 1, folding_pow: 0
+Num_queries: 58, rate: 2^-4, pow_bits: 12, ood_samples: 1, folding_pow: 0
+Num_queries: 58, rate: 2^-4, pow_bits: 12, ood_samples: 1, folding_pow: 0
+Num_queries: 58, rate: 2^-4, pow_bits: 12, ood_samples: 1, folding_pow: 0
+Num_queries: 58, rate: 2^-4, pow_bits: 12, ood_samples: 1, folding_pow: 0
+Num_queries: 58, rate: 2^-4, pow_bits: 12, ood_samples: 1, folding_pow: 0
+Num_queries: 58, rate: 2^-4, pow_bits: 12, ood_samples: 1, folding_pow: 0
+Num_queries: 58, rate: 2^-4, pow_bits: 12, ood_samples: 1, folding_pow: 0
+Num_queries: 58, rate: 2^-4, pow_bits: 12, ood_samples: 1, folding_pow: 0
+final_queries: 58, final_rate: 2^-4, final_pow_bits: 12, final_folding_pow_bits: 0
+------------------------------------
+Round by round soundness analysis:
+------------------------------------
+170.4 bits -- OOD commitment
+157.2 bits -- (x4) prox gaps: 157.2, sumcheck: 186.7, pow: 0.0
+168.4 bits -- OOD sample
+128.0 bits -- query error: 116.0, combination: 175.8, pow: 12.0
+154.7 bits -- (x1) prox gaps: 154.7, sumcheck: 183.7, pow: 0.0
+169.4 bits -- OOD sample
+128.0 bits -- query error: 116.0, combination: 177.8, pow: 12.0
+156.7 bits -- (x1) prox gaps: 156.7, sumcheck: 183.7, pow: 0.0
+170.4 bits -- OOD sample
+128.0 bits -- query error: 116.0, combination: 177.8, pow: 12.0
+158.7 bits -- (x1) prox gaps: 158.7, sumcheck: 183.7, pow: 0.0
+171.4 bits -- OOD sample
+128.0 bits -- query error: 116.0, combination: 177.8, pow: 12.0
+160.7 bits -- (x1) prox gaps: 160.7, sumcheck: 183.7, pow: 0.0
+172.4 bits -- OOD sample
+128.0 bits -- query error: 116.0, combination: 177.8, pow: 12.0
+162.7 bits -- (x1) prox gaps: 162.7, sumcheck: 183.7, pow: 0.0
+173.4 bits -- OOD sample
+128.0 bits -- query error: 116.0, combination: 177.8, pow: 12.0
+164.7 bits -- (x1) prox gaps: 164.7, sumcheck: 183.7, pow: 0.0
+174.4 bits -- OOD sample
+128.0 bits -- query error: 116.0, combination: 177.8, pow: 12.0
+166.7 bits -- (x1) prox gaps: 166.7, sumcheck: 183.7, pow: 0.0
+175.4 bits -- OOD sample
+128.0 bits -- query error: 116.0, combination: 177.8, pow: 12.0
+168.7 bits -- (x1) prox gaps: 168.7, sumcheck: 183.7, pow: 0.0
+176.4 bits -- OOD sample
+128.0 bits -- query error: 116.0, combination: 177.8, pow: 12.0
+170.7 bits -- (x1) prox gaps: 170.7, sumcheck: 183.7, pow: 0.0
+177.4 bits -- OOD sample
+128.0 bits -- query error: 116.0, combination: 177.8, pow: 12.0
+172.7 bits -- (x1) prox gaps: 172.7, sumcheck: 183.7, pow: 0.0
+128.0 bits -- query error: 116.0, pow: 12.0
+
+Prover time: 68.4ms
+Proof size: 231.2 KiB
+Verifier time: 4.8ms
+Average hashes: 3.4k
+
+NUM_VARIABLES: 15
+
+=========================================
+Whir (PCS) 🌪️
+Field: Goldilocks3 and MT: Keccak256
+Number of variables: 15, folding factor: ConstantFromSecondRound(4, 1)
+Security level: 128 bits using ProvableList security and 13 bits of PoW
+initial_folding_pow_bits: 0
+Num_queries: 230, rate: 2^-1, pow_bits: 13, ood_samples: 1, folding_pow: 0
+Num_queries: 58, rate: 2^-4, pow_bits: 12, ood_samples: 1, folding_pow: 0
+Num_queries: 58, rate: 2^-4, pow_bits: 12, ood_samples: 1, folding_pow: 0
+Num_queries: 58, rate: 2^-4, pow_bits: 12, ood_samples: 1, folding_pow: 0
+Num_queries: 58, rate: 2^-4, pow_bits: 12, ood_samples: 1, folding_pow: 0
+Num_queries: 58, rate: 2^-4, pow_bits: 12, ood_samples: 1, folding_pow: 0
+Num_queries: 58, rate: 2^-4, pow_bits: 12, ood_samples: 1, folding_pow: 0
+Num_queries: 58, rate: 2^-4, pow_bits: 12, ood_samples: 1, folding_pow: 0
+Num_queries: 58, rate: 2^-4, pow_bits: 12, ood_samples: 1, folding_pow: 0
+Num_queries: 58, rate: 2^-4, pow_bits: 12, ood_samples: 1, folding_pow: 0
+Num_queries: 58, rate: 2^-4, pow_bits: 12, ood_samples: 1, folding_pow: 0
+final_queries: 58, final_rate: 2^-4, final_pow_bits: 12, final_folding_pow_bits: 0
+------------------------------------
+Round by round soundness analysis:
+------------------------------------
+169.4 bits -- OOD commitment
+155.2 bits -- (x4) prox gaps: 155.2, sumcheck: 186.7, pow: 0.0
+167.4 bits -- OOD sample
+128.0 bits -- query error: 115.0, combination: 175.8, pow: 13.0
+152.7 bits -- (x1) prox gaps: 152.7, sumcheck: 183.7, pow: 0.0
+168.4 bits -- OOD sample
+128.0 bits -- query error: 116.0, combination: 177.8, pow: 12.0
+154.7 bits -- (x1) prox gaps: 154.7, sumcheck: 183.7, pow: 0.0
+169.4 bits -- OOD sample
+128.0 bits -- query error: 116.0, combination: 177.8, pow: 12.0
+156.7 bits -- (x1) prox gaps: 156.7, sumcheck: 183.7, pow: 0.0
+170.4 bits -- OOD sample
+128.0 bits -- query error: 116.0, combination: 177.8, pow: 12.0
+158.7 bits -- (x1) prox gaps: 158.7, sumcheck: 183.7, pow: 0.0
+171.4 bits -- OOD sample
+128.0 bits -- query error: 116.0, combination: 177.8, pow: 12.0
+160.7 bits -- (x1) prox gaps: 160.7, sumcheck: 183.7, pow: 0.0
+172.4 bits -- OOD sample
+128.0 bits -- query error: 116.0, combination: 177.8, pow: 12.0
+162.7 bits -- (x1) prox gaps: 162.7, sumcheck: 183.7, pow: 0.0
+173.4 bits -- OOD sample
+128.0 bits -- query error: 116.0, combination: 177.8, pow: 12.0
+164.7 bits -- (x1) prox gaps: 164.7, sumcheck: 183.7, pow: 0.0
+174.4 bits -- OOD sample
+128.0 bits -- query error: 116.0, combination: 177.8, pow: 12.0
+166.7 bits -- (x1) prox gaps: 166.7, sumcheck: 183.7, pow: 0.0
+175.4 bits -- OOD sample
+128.0 bits -- query error: 116.0, combination: 177.8, pow: 12.0
+168.7 bits -- (x1) prox gaps: 168.7, sumcheck: 183.7, pow: 0.0
+176.4 bits -- OOD sample
+128.0 bits -- query error: 116.0, combination: 177.8, pow: 12.0
+170.7 bits -- (x1) prox gaps: 170.7, sumcheck: 183.7, pow: 0.0
+177.4 bits -- OOD sample
+128.0 bits -- query error: 116.0, combination: 177.8, pow: 12.0
+172.7 bits -- (x1) prox gaps: 172.7, sumcheck: 183.7, pow: 0.0
+128.0 bits -- query error: 116.0, pow: 12.0
+
+Prover time: 138.2ms
+Proof size: 262.1 KiB
+Verifier time: 5.6ms
+Average hashes: 4.1k
+
+NUM_VARIABLES: 16
+
+=========================================
+Whir (PCS) 🌪️
+Field: Goldilocks3 and MT: Keccak256
+Number of variables: 16, folding factor: ConstantFromSecondRound(4, 1)
+Security level: 128 bits using ProvableList security and 14 bits of PoW
+initial_folding_pow_bits: 0
+Num_queries: 228, rate: 2^-1, pow_bits: 14, ood_samples: 1, folding_pow: 0
+Num_queries: 57, rate: 2^-4, pow_bits: 14, ood_samples: 1, folding_pow: 0
+Num_queries: 57, rate: 2^-4, pow_bits: 14, ood_samples: 1, folding_pow: 0
+Num_queries: 57, rate: 2^-4, pow_bits: 14, ood_samples: 1, folding_pow: 0
+Num_queries: 57, rate: 2^-4, pow_bits: 14, ood_samples: 1, folding_pow: 0
+Num_queries: 57, rate: 2^-4, pow_bits: 14, ood_samples: 1, folding_pow: 0
+Num_queries: 57, rate: 2^-4, pow_bits: 14, ood_samples: 1, folding_pow: 0
+Num_queries: 57, rate: 2^-4, pow_bits: 14, ood_samples: 1, folding_pow: 0
+Num_queries: 57, rate: 2^-4, pow_bits: 14, ood_samples: 1, folding_pow: 0
+Num_queries: 57, rate: 2^-4, pow_bits: 14, ood_samples: 1, folding_pow: 0
+Num_queries: 57, rate: 2^-4, pow_bits: 14, ood_samples: 1, folding_pow: 0
+Num_queries: 57, rate: 2^-4, pow_bits: 14, ood_samples: 1, folding_pow: 0
+final_queries: 57, final_rate: 2^-4, final_pow_bits: 14, final_folding_pow_bits: 0
+------------------------------------
+Round by round soundness analysis:
+------------------------------------
+168.4 bits -- OOD commitment
+153.2 bits -- (x4) prox gaps: 153.2, sumcheck: 186.7, pow: 0.0
+166.4 bits -- OOD sample
+128.0 bits -- query error: 114.0, combination: 175.8, pow: 14.0
+150.7 bits -- (x1) prox gaps: 150.7, sumcheck: 183.7, pow: 0.0
+167.4 bits -- OOD sample
+128.0 bits -- query error: 114.0, combination: 177.8, pow: 14.0
+152.7 bits -- (x1) prox gaps: 152.7, sumcheck: 183.7, pow: 0.0
+168.4 bits -- OOD sample
+128.0 bits -- query error: 114.0, combination: 177.8, pow: 14.0
+154.7 bits -- (x1) prox gaps: 154.7, sumcheck: 183.7, pow: 0.0
+169.4 bits -- OOD sample
+128.0 bits -- query error: 114.0, combination: 177.8, pow: 14.0
+156.7 bits -- (x1) prox gaps: 156.7, sumcheck: 183.7, pow: 0.0
+170.4 bits -- OOD sample
+128.0 bits -- query error: 114.0, combination: 177.8, pow: 14.0
+158.7 bits -- (x1) prox gaps: 158.7, sumcheck: 183.7, pow: 0.0
+171.4 bits -- OOD sample
+128.0 bits -- query error: 114.0, combination: 177.8, pow: 14.0
+160.7 bits -- (x1) prox gaps: 160.7, sumcheck: 183.7, pow: 0.0
+172.4 bits -- OOD sample
+128.0 bits -- query error: 114.0, combination: 177.8, pow: 14.0
+162.7 bits -- (x1) prox gaps: 162.7, sumcheck: 183.7, pow: 0.0
+173.4 bits -- OOD sample
+128.0 bits -- query error: 114.0, combination: 177.8, pow: 14.0
+164.7 bits -- (x1) prox gaps: 164.7, sumcheck: 183.7, pow: 0.0
+174.4 bits -- OOD sample
+128.0 bits -- query error: 114.0, combination: 177.8, pow: 14.0
+166.7 bits -- (x1) prox gaps: 166.7, sumcheck: 183.7, pow: 0.0
+175.4 bits -- OOD sample
+128.0 bits -- query error: 114.0, combination: 177.8, pow: 14.0
+168.7 bits -- (x1) prox gaps: 168.7, sumcheck: 183.7, pow: 0.0
+176.4 bits -- OOD sample
+128.0 bits -- query error: 114.0, combination: 177.8, pow: 14.0
+170.7 bits -- (x1) prox gaps: 170.7, sumcheck: 183.7, pow: 0.0
+177.4 bits -- OOD sample
+128.0 bits -- query error: 114.0, combination: 177.8, pow: 14.0
+172.7 bits -- (x1) prox gaps: 172.7, sumcheck: 183.7, pow: 0.0
+128.0 bits -- query error: 114.0, pow: 14.0
+
+Prover time: 273.1ms
+Proof size: 287.5 KiB
+Verifier time: 6.2ms
+Average hashes: 4.8k
+
+NUM_VARIABLES: 17
+
+=========================================
+Whir (PCS) 🌪️
+Field: Goldilocks3 and MT: Keccak256
+Number of variables: 17, folding factor: ConstantFromSecondRound(4, 1)
+Security level: 128 bits using ProvableList security and 15 bits of PoW
+initial_folding_pow_bits: 0
+Num_queries: 226, rate: 2^-1, pow_bits: 15, ood_samples: 1, folding_pow: 0
+Num_queries: 57, rate: 2^-4, pow_bits: 14, ood_samples: 1, folding_pow: 0
+Num_queries: 57, rate: 2^-4, pow_bits: 14, ood_samples: 1, folding_pow: 0
+Num_queries: 57, rate: 2^-4, pow_bits: 14, ood_samples: 1, folding_pow: 0
+Num_queries: 57, rate: 2^-4, pow_bits: 14, ood_samples: 1, folding_pow: 0
+Num_queries: 57, rate: 2^-4, pow_bits: 14, ood_samples: 1, folding_pow: 0
+Num_queries: 57, rate: 2^-4, pow_bits: 14, ood_samples: 1, folding_pow: 0
+Num_queries: 57, rate: 2^-4, pow_bits: 14, ood_samples: 1, folding_pow: 0
+Num_queries: 57, rate: 2^-4, pow_bits: 14, ood_samples: 1, folding_pow: 0
+Num_queries: 57, rate: 2^-4, pow_bits: 14, ood_samples: 1, folding_pow: 0
+Num_queries: 57, rate: 2^-4, pow_bits: 14, ood_samples: 1, folding_pow: 0
+Num_queries: 57, rate: 2^-4, pow_bits: 14, ood_samples: 1, folding_pow: 0
+Num_queries: 57, rate: 2^-4, pow_bits: 14, ood_samples: 1, folding_pow: 0
+final_queries: 57, final_rate: 2^-4, final_pow_bits: 14, final_folding_pow_bits: 0
+------------------------------------
+Round by round soundness analysis:
+------------------------------------
+167.4 bits -- OOD commitment
+151.2 bits -- (x4) prox gaps: 151.2, sumcheck: 186.7, pow: 0.0
+165.4 bits -- OOD sample
+128.0 bits -- query error: 113.0, combination: 175.9, pow: 15.0
+148.7 bits -- (x1) prox gaps: 148.7, sumcheck: 183.7, pow: 0.0
+166.4 bits -- OOD sample
+128.0 bits -- query error: 114.0, combination: 177.8, pow: 14.0
+150.7 bits -- (x1) prox gaps: 150.7, sumcheck: 183.7, pow: 0.0
+167.4 bits -- OOD sample
+128.0 bits -- query error: 114.0, combination: 177.8, pow: 14.0
+152.7 bits -- (x1) prox gaps: 152.7, sumcheck: 183.7, pow: 0.0
+168.4 bits -- OOD sample
+128.0 bits -- query error: 114.0, combination: 177.8, pow: 14.0
+154.7 bits -- (x1) prox gaps: 154.7, sumcheck: 183.7, pow: 0.0
+169.4 bits -- OOD sample
+128.0 bits -- query error: 114.0, combination: 177.8, pow: 14.0
+156.7 bits -- (x1) prox gaps: 156.7, sumcheck: 183.7, pow: 0.0
+170.4 bits -- OOD sample
+128.0 bits -- query error: 114.0, combination: 177.8, pow: 14.0
+158.7 bits -- (x1) prox gaps: 158.7, sumcheck: 183.7, pow: 0.0
+171.4 bits -- OOD sample
+128.0 bits -- query error: 114.0, combination: 177.8, pow: 14.0
+160.7 bits -- (x1) prox gaps: 160.7, sumcheck: 183.7, pow: 0.0
+172.4 bits -- OOD sample
+128.0 bits -- query error: 114.0, combination: 177.8, pow: 14.0
+162.7 bits -- (x1) prox gaps: 162.7, sumcheck: 183.7, pow: 0.0
+173.4 bits -- OOD sample
+128.0 bits -- query error: 114.0, combination: 177.8, pow: 14.0
+164.7 bits -- (x1) prox gaps: 164.7, sumcheck: 183.7, pow: 0.0
+174.4 bits -- OOD sample
+128.0 bits -- query error: 114.0, combination: 177.8, pow: 14.0
+166.7 bits -- (x1) prox gaps: 166.7, sumcheck: 183.7, pow: 0.0
+175.4 bits -- OOD sample
+128.0 bits -- query error: 114.0, combination: 177.8, pow: 14.0
+168.7 bits -- (x1) prox gaps: 168.7, sumcheck: 183.7, pow: 0.0
+176.4 bits -- OOD sample
+128.0 bits -- query error: 114.0, combination: 177.8, pow: 14.0
+170.7 bits -- (x1) prox gaps: 170.7, sumcheck: 183.7, pow: 0.0
+177.4 bits -- OOD sample
+128.0 bits -- query error: 114.0, combination: 177.8, pow: 14.0
+172.7 bits -- (x1) prox gaps: 172.7, sumcheck: 183.7, pow: 0.0
+128.0 bits -- query error: 114.0, pow: 14.0
+
+Prover time: 543.5ms
+Proof size: 321.2 KiB
+Verifier time: 7.1ms
+Average hashes: 5.7k
+
+NUM_VARIABLES: 18
+
+=========================================
+Whir (PCS) 🌪️
+Field: Goldilocks3 and MT: Keccak256
+Number of variables: 18, folding factor: ConstantFromSecondRound(4, 1)
+Security level: 128 bits using ProvableList security and 16 bits of PoW
+initial_folding_pow_bits: 0
+Num_queries: 224, rate: 2^-1, pow_bits: 16, ood_samples: 1, folding_pow: 0
+Num_queries: 56, rate: 2^-4, pow_bits: 16, ood_samples: 1, folding_pow: 0
+Num_queries: 56, rate: 2^-4, pow_bits: 16, ood_samples: 1, folding_pow: 0
+Num_queries: 56, rate: 2^-4, pow_bits: 16, ood_samples: 1, folding_pow: 0
+Num_queries: 56, rate: 2^-4, pow_bits: 16, ood_samples: 1, folding_pow: 0
+Num_queries: 56, rate: 2^-4, pow_bits: 16, ood_samples: 1, folding_pow: 0
+Num_queries: 56, rate: 2^-4, pow_bits: 16, ood_samples: 1, folding_pow: 0
+Num_queries: 56, rate: 2^-4, pow_bits: 16, ood_samples: 1, folding_pow: 0
+Num_queries: 56, rate: 2^-4, pow_bits: 16, ood_samples: 1, folding_pow: 0
+Num_queries: 56, rate: 2^-4, pow_bits: 16, ood_samples: 1, folding_pow: 0
+Num_queries: 56, rate: 2^-4, pow_bits: 16, ood_samples: 1, folding_pow: 0
+Num_queries: 56, rate: 2^-4, pow_bits: 16, ood_samples: 1, folding_pow: 0
+Num_queries: 56, rate: 2^-4, pow_bits: 16, ood_samples: 1, folding_pow: 0
+Num_queries: 56, rate: 2^-4, pow_bits: 16, ood_samples: 1, folding_pow: 0
+final_queries: 56, final_rate: 2^-4, final_pow_bits: 16, final_folding_pow_bits: 0
+------------------------------------
+Round by round soundness analysis:
+------------------------------------
+166.4 bits -- OOD commitment
+149.2 bits -- (x4) prox gaps: 149.2, sumcheck: 186.7, pow: 0.0
+164.4 bits -- OOD sample
+128.0 bits -- query error: 112.0, combination: 175.9, pow: 16.0
+146.7 bits -- (x1) prox gaps: 146.7, sumcheck: 183.7, pow: 0.0
+165.4 bits -- OOD sample
+128.0 bits -- query error: 112.0, combination: 177.8, pow: 16.0
+148.7 bits -- (x1) prox gaps: 148.7, sumcheck: 183.7, pow: 0.0
+166.4 bits -- OOD sample
+128.0 bits -- query error: 112.0, combination: 177.8, pow: 16.0
+150.7 bits -- (x1) prox gaps: 150.7, sumcheck: 183.7, pow: 0.0
+167.4 bits -- OOD sample
+128.0 bits -- query error: 112.0, combination: 177.8, pow: 16.0
+152.7 bits -- (x1) prox gaps: 152.7, sumcheck: 183.7, pow: 0.0
+168.4 bits -- OOD sample
+128.0 bits -- query error: 112.0, combination: 177.8, pow: 16.0
+154.7 bits -- (x1) prox gaps: 154.7, sumcheck: 183.7, pow: 0.0
+169.4 bits -- OOD sample
+128.0 bits -- query error: 112.0, combination: 177.8, pow: 16.0
+156.7 bits -- (x1) prox gaps: 156.7, sumcheck: 183.7, pow: 0.0
+170.4 bits -- OOD sample
+128.0 bits -- query error: 112.0, combination: 177.8, pow: 16.0
+158.7 bits -- (x1) prox gaps: 158.7, sumcheck: 183.7, pow: 0.0
+171.4 bits -- OOD sample
+128.0 bits -- query error: 112.0, combination: 177.8, pow: 16.0
+160.7 bits -- (x1) prox gaps: 160.7, sumcheck: 183.7, pow: 0.0
+172.4 bits -- OOD sample
+128.0 bits -- query error: 112.0, combination: 177.8, pow: 16.0
+162.7 bits -- (x1) prox gaps: 162.7, sumcheck: 183.7, pow: 0.0
+173.4 bits -- OOD sample
+128.0 bits -- query error: 112.0, combination: 177.8, pow: 16.0
+164.7 bits -- (x1) prox gaps: 164.7, sumcheck: 183.7, pow: 0.0
+174.4 bits -- OOD sample
+128.0 bits -- query error: 112.0, combination: 177.8, pow: 16.0
+166.7 bits -- (x1) prox gaps: 166.7, sumcheck: 183.7, pow: 0.0
+175.4 bits -- OOD sample
+128.0 bits -- query error: 112.0, combination: 177.8, pow: 16.0
+168.7 bits -- (x1) prox gaps: 168.7, sumcheck: 183.7, pow: 0.0
+176.4 bits -- OOD sample
+128.0 bits -- query error: 112.0, combination: 177.8, pow: 16.0
+170.7 bits -- (x1) prox gaps: 170.7, sumcheck: 183.7, pow: 0.0
+177.4 bits -- OOD sample
+128.0 bits -- query error: 112.0, combination: 177.8, pow: 16.0
+172.7 bits -- (x1) prox gaps: 172.7, sumcheck: 183.7, pow: 0.0
+128.0 bits -- query error: 112.0, pow: 16.0
+
+Prover time: 1.1s
+Proof size: 349.3 KiB
+Verifier time: 8.0ms
+Average hashes: 6.5k
+
+NUM_VARIABLES: 19
+
+=========================================
+Whir (PCS) 🌪️
+Field: Goldilocks3 and MT: Keccak256
+Number of variables: 19, folding factor: ConstantFromSecondRound(4, 1)
+Security level: 128 bits using ProvableList security and 17 bits of PoW
+initial_folding_pow_bits: 0
+Num_queries: 222, rate: 2^-1, pow_bits: 17, ood_samples: 1, folding_pow: 0
+Num_queries: 56, rate: 2^-4, pow_bits: 16, ood_samples: 1, folding_pow: 0
+Num_queries: 56, rate: 2^-4, pow_bits: 16, ood_samples: 1, folding_pow: 0
+Num_queries: 56, rate: 2^-4, pow_bits: 16, ood_samples: 1, folding_pow: 0
+Num_queries: 56, rate: 2^-4, pow_bits: 16, ood_samples: 1, folding_pow: 0
+Num_queries: 56, rate: 2^-4, pow_bits: 16, ood_samples: 1, folding_pow: 0
+Num_queries: 56, rate: 2^-4, pow_bits: 16, ood_samples: 1, folding_pow: 0
+Num_queries: 56, rate: 2^-4, pow_bits: 16, ood_samples: 1, folding_pow: 0
+Num_queries: 56, rate: 2^-4, pow_bits: 16, ood_samples: 1, folding_pow: 0
+Num_queries: 56, rate: 2^-4, pow_bits: 16, ood_samples: 1, folding_pow: 0
+Num_queries: 56, rate: 2^-4, pow_bits: 16, ood_samples: 1, folding_pow: 0
+Num_queries: 56, rate: 2^-4, pow_bits: 16, ood_samples: 1, folding_pow: 0
+Num_queries: 56, rate: 2^-4, pow_bits: 16, ood_samples: 1, folding_pow: 0
+Num_queries: 56, rate: 2^-4, pow_bits: 16, ood_samples: 1, folding_pow: 0
+Num_queries: 56, rate: 2^-4, pow_bits: 16, ood_samples: 1, folding_pow: 0
+final_queries: 56, final_rate: 2^-4, final_pow_bits: 16, final_folding_pow_bits: 0
+------------------------------------
+Round by round soundness analysis:
+------------------------------------
+165.4 bits -- OOD commitment
+147.2 bits -- (x4) prox gaps: 147.2, sumcheck: 186.7, pow: 0.0
+163.4 bits -- OOD sample
+128.0 bits -- query error: 111.0, combination: 175.9, pow: 17.0
+144.7 bits -- (x1) prox gaps: 144.7, sumcheck: 183.7, pow: 0.0
+164.4 bits -- OOD sample
+128.0 bits -- query error: 112.0, combination: 177.8, pow: 16.0
+146.7 bits -- (x1) prox gaps: 146.7, sumcheck: 183.7, pow: 0.0
+165.4 bits -- OOD sample
+128.0 bits -- query error: 112.0, combination: 177.8, pow: 16.0
+148.7 bits -- (x1) prox gaps: 148.7, sumcheck: 183.7, pow: 0.0
+166.4 bits -- OOD sample
+128.0 bits -- query error: 112.0, combination: 177.8, pow: 16.0
+150.7 bits -- (x1) prox gaps: 150.7, sumcheck: 183.7, pow: 0.0
+167.4 bits -- OOD sample
+128.0 bits -- query error: 112.0, combination: 177.8, pow: 16.0
+152.7 bits -- (x1) prox gaps: 152.7, sumcheck: 183.7, pow: 0.0
+168.4 bits -- OOD sample
+128.0 bits -- query error: 112.0, combination: 177.8, pow: 16.0
+154.7 bits -- (x1) prox gaps: 154.7, sumcheck: 183.7, pow: 0.0
+169.4 bits -- OOD sample
+128.0 bits -- query error: 112.0, combination: 177.8, pow: 16.0
+156.7 bits -- (x1) prox gaps: 156.7, sumcheck: 183.7, pow: 0.0
+170.4 bits -- OOD sample
+128.0 bits -- query error: 112.0, combination: 177.8, pow: 16.0
+158.7 bits -- (x1) prox gaps: 158.7, sumcheck: 183.7, pow: 0.0
+171.4 bits -- OOD sample
+128.0 bits -- query error: 112.0, combination: 177.8, pow: 16.0
+160.7 bits -- (x1) prox gaps: 160.7, sumcheck: 183.7, pow: 0.0
+172.4 bits -- OOD sample
+128.0 bits -- query error: 112.0, combination: 177.8, pow: 16.0
+162.7 bits -- (x1) prox gaps: 162.7, sumcheck: 183.7, pow: 0.0
+173.4 bits -- OOD sample
+128.0 bits -- query error: 112.0, combination: 177.8, pow: 16.0
+164.7 bits -- (x1) prox gaps: 164.7, sumcheck: 183.7, pow: 0.0
+174.4 bits -- OOD sample
+128.0 bits -- query error: 112.0, combination: 177.8, pow: 16.0
+166.7 bits -- (x1) prox gaps: 166.7, sumcheck: 183.7, pow: 0.0
+175.4 bits -- OOD sample
+128.0 bits -- query error: 112.0, combination: 177.8, pow: 16.0
+168.7 bits -- (x1) prox gaps: 168.7, sumcheck: 183.7, pow: 0.0
+176.4 bits -- OOD sample
+128.0 bits -- query error: 112.0, combination: 177.8, pow: 16.0
+170.7 bits -- (x1) prox gaps: 170.7, sumcheck: 183.7, pow: 0.0
+177.4 bits -- OOD sample
+128.0 bits -- query error: 112.0, combination: 177.8, pow: 16.0
+172.7 bits -- (x1) prox gaps: 172.7, sumcheck: 183.7, pow: 0.0
+128.0 bits -- query error: 112.0, pow: 16.0
+
+Prover time: 2.2s
+Proof size: 384.4 KiB
+Verifier time: 9.0ms
+Average hashes: 7.5k
+
+NUM_VARIABLES: 20
+
+=========================================
+Whir (PCS) 🌪️
+Field: Goldilocks3 and MT: Keccak256
+Number of variables: 20, folding factor: ConstantFromSecondRound(4, 1)
+Security level: 128 bits using ProvableList security and 18 bits of PoW
+initial_folding_pow_bits: 0
+Num_queries: 220, rate: 2^-1, pow_bits: 18, ood_samples: 1, folding_pow: 0
+Num_queries: 55, rate: 2^-4, pow_bits: 18, ood_samples: 1, folding_pow: 0
+Num_queries: 55, rate: 2^-4, pow_bits: 18, ood_samples: 1, folding_pow: 0
+Num_queries: 55, rate: 2^-4, pow_bits: 18, ood_samples: 1, folding_pow: 0
+Num_queries: 55, rate: 2^-4, pow_bits: 18, ood_samples: 1, folding_pow: 0
+Num_queries: 55, rate: 2^-4, pow_bits: 18, ood_samples: 1, folding_pow: 0
+Num_queries: 55, rate: 2^-4, pow_bits: 18, ood_samples: 1, folding_pow: 0
+Num_queries: 55, rate: 2^-4, pow_bits: 18, ood_samples: 1, folding_pow: 0
+Num_queries: 55, rate: 2^-4, pow_bits: 18, ood_samples: 1, folding_pow: 0
+Num_queries: 55, rate: 2^-4, pow_bits: 18, ood_samples: 1, folding_pow: 0
+Num_queries: 55, rate: 2^-4, pow_bits: 18, ood_samples: 1, folding_pow: 0
+Num_queries: 55, rate: 2^-4, pow_bits: 18, ood_samples: 1, folding_pow: 0
+Num_queries: 55, rate: 2^-4, pow_bits: 18, ood_samples: 1, folding_pow: 0
+Num_queries: 55, rate: 2^-4, pow_bits: 18, ood_samples: 1, folding_pow: 0
+Num_queries: 55, rate: 2^-4, pow_bits: 18, ood_samples: 1, folding_pow: 0
+Num_queries: 55, rate: 2^-4, pow_bits: 18, ood_samples: 1, folding_pow: 0
+final_queries: 55, final_rate: 2^-4, final_pow_bits: 18, final_folding_pow_bits: 0
+------------------------------------
+Round by round soundness analysis:
+------------------------------------
+164.4 bits -- OOD commitment
+145.2 bits -- (x4) prox gaps: 145.2, sumcheck: 186.7, pow: 0.0
+162.4 bits -- OOD sample
+128.0 bits -- query error: 110.0, combination: 175.9, pow: 18.0
+142.7 bits -- (x1) prox gaps: 142.7, sumcheck: 183.7, pow: 0.0
+163.4 bits -- OOD sample
+128.0 bits -- query error: 110.0, combination: 177.9, pow: 18.0
+144.7 bits -- (x1) prox gaps: 144.7, sumcheck: 183.7, pow: 0.0
+164.4 bits -- OOD sample
+128.0 bits -- query error: 110.0, combination: 177.9, pow: 18.0
+146.7 bits -- (x1) prox gaps: 146.7, sumcheck: 183.7, pow: 0.0
+165.4 bits -- OOD sample
+128.0 bits -- query error: 110.0, combination: 177.9, pow: 18.0
+148.7 bits -- (x1) prox gaps: 148.7, sumcheck: 183.7, pow: 0.0
+166.4 bits -- OOD sample
+128.0 bits -- query error: 110.0, combination: 177.9, pow: 18.0
+150.7 bits -- (x1) prox gaps: 150.7, sumcheck: 183.7, pow: 0.0
+167.4 bits -- OOD sample
+128.0 bits -- query error: 110.0, combination: 177.9, pow: 18.0
+152.7 bits -- (x1) prox gaps: 152.7, sumcheck: 183.7, pow: 0.0
+168.4 bits -- OOD sample
+128.0 bits -- query error: 110.0, combination: 177.9, pow: 18.0
+154.7 bits -- (x1) prox gaps: 154.7, sumcheck: 183.7, pow: 0.0
+169.4 bits -- OOD sample
+128.0 bits -- query error: 110.0, combination: 177.9, pow: 18.0
+156.7 bits -- (x1) prox gaps: 156.7, sumcheck: 183.7, pow: 0.0
+170.4 bits -- OOD sample
+128.0 bits -- query error: 110.0, combination: 177.9, pow: 18.0
+158.7 bits -- (x1) prox gaps: 158.7, sumcheck: 183.7, pow: 0.0
+171.4 bits -- OOD sample
+128.0 bits -- query error: 110.0, combination: 177.9, pow: 18.0
+160.7 bits -- (x1) prox gaps: 160.7, sumcheck: 183.7, pow: 0.0
+172.4 bits -- OOD sample
+128.0 bits -- query error: 110.0, combination: 177.9, pow: 18.0
+162.7 bits -- (x1) prox gaps: 162.7, sumcheck: 183.7, pow: 0.0
+173.4 bits -- OOD sample
+128.0 bits -- query error: 110.0, combination: 177.9, pow: 18.0
+164.7 bits -- (x1) prox gaps: 164.7, sumcheck: 183.7, pow: 0.0
+174.4 bits -- OOD sample
+128.0 bits -- query error: 110.0, combination: 177.9, pow: 18.0
+166.7 bits -- (x1) prox gaps: 166.7, sumcheck: 183.7, pow: 0.0
+175.4 bits -- OOD sample
+128.0 bits -- query error: 110.0, combination: 177.9, pow: 18.0
+168.7 bits -- (x1) prox gaps: 168.7, sumcheck: 183.7, pow: 0.0
+176.4 bits -- OOD sample
+128.0 bits -- query error: 110.0, combination: 177.9, pow: 18.0
+170.7 bits -- (x1) prox gaps: 170.7, sumcheck: 183.7, pow: 0.0
+177.4 bits -- OOD sample
+128.0 bits -- query error: 110.0, combination: 177.9, pow: 18.0
+172.7 bits -- (x1) prox gaps: 172.7, sumcheck: 183.7, pow: 0.0
+128.0 bits -- query error: 110.0, pow: 18.0
+
+Prover time: 4.5s
+Proof size: 413.3 KiB
+Verifier time: 10.0ms
+Average hashes: 8.4k
+
+NUM_VARIABLES: 21
+
+=========================================
+Whir (PCS) 🌪️
+Field: Goldilocks3 and MT: Keccak256
+Number of variables: 21, folding factor: ConstantFromSecondRound(4, 1)
+Security level: 128 bits using ProvableList security and 19 bits of PoW
+initial_folding_pow_bits: 0
+Num_queries: 218, rate: 2^-1, pow_bits: 19, ood_samples: 1, folding_pow: 0
+Num_queries: 55, rate: 2^-4, pow_bits: 18, ood_samples: 1, folding_pow: 0
+Num_queries: 55, rate: 2^-4, pow_bits: 18, ood_samples: 1, folding_pow: 0
+Num_queries: 55, rate: 2^-4, pow_bits: 18, ood_samples: 1, folding_pow: 0
+Num_queries: 55, rate: 2^-4, pow_bits: 18, ood_samples: 1, folding_pow: 0
+Num_queries: 55, rate: 2^-4, pow_bits: 18, ood_samples: 1, folding_pow: 0
+Num_queries: 55, rate: 2^-4, pow_bits: 18, ood_samples: 1, folding_pow: 0
+Num_queries: 55, rate: 2^-4, pow_bits: 18, ood_samples: 1, folding_pow: 0
+Num_queries: 55, rate: 2^-4, pow_bits: 18, ood_samples: 1, folding_pow: 0
+Num_queries: 55, rate: 2^-4, pow_bits: 18, ood_samples: 1, folding_pow: 0
+Num_queries: 55, rate: 2^-4, pow_bits: 18, ood_samples: 1, folding_pow: 0
+Num_queries: 55, rate: 2^-4, pow_bits: 18, ood_samples: 1, folding_pow: 0
+Num_queries: 55, rate: 2^-4, pow_bits: 18, ood_samples: 1, folding_pow: 0
+Num_queries: 55, rate: 2^-4, pow_bits: 18, ood_samples: 1, folding_pow: 0
+Num_queries: 55, rate: 2^-4, pow_bits: 18, ood_samples: 1, folding_pow: 0
+Num_queries: 55, rate: 2^-4, pow_bits: 18, ood_samples: 1, folding_pow: 0
+Num_queries: 55, rate: 2^-4, pow_bits: 18, ood_samples: 1, folding_pow: 0
+final_queries: 55, final_rate: 2^-4, final_pow_bits: 18, final_folding_pow_bits: 0
+------------------------------------
+Round by round soundness analysis:
+------------------------------------
+163.4 bits -- OOD commitment
+143.2 bits -- (x4) prox gaps: 143.2, sumcheck: 186.7, pow: 0.0
+161.4 bits -- OOD sample
+128.0 bits -- query error: 109.0, combination: 175.9, pow: 19.0
+140.7 bits -- (x1) prox gaps: 140.7, sumcheck: 183.7, pow: 0.0
+162.4 bits -- OOD sample
+128.0 bits -- query error: 110.0, combination: 177.9, pow: 18.0
+142.7 bits -- (x1) prox gaps: 142.7, sumcheck: 183.7, pow: 0.0
+163.4 bits -- OOD sample
+128.0 bits -- query error: 110.0, combination: 177.9, pow: 18.0
+144.7 bits -- (x1) prox gaps: 144.7, sumcheck: 183.7, pow: 0.0
+164.4 bits -- OOD sample
+128.0 bits -- query error: 110.0, combination: 177.9, pow: 18.0
+146.7 bits -- (x1) prox gaps: 146.7, sumcheck: 183.7, pow: 0.0
+165.4 bits -- OOD sample
+128.0 bits -- query error: 110.0, combination: 177.9, pow: 18.0
+148.7 bits -- (x1) prox gaps: 148.7, sumcheck: 183.7, pow: 0.0
+166.4 bits -- OOD sample
+128.0 bits -- query error: 110.0, combination: 177.9, pow: 18.0
+150.7 bits -- (x1) prox gaps: 150.7, sumcheck: 183.7, pow: 0.0
+167.4 bits -- OOD sample
+128.0 bits -- query error: 110.0, combination: 177.9, pow: 18.0
+152.7 bits -- (x1) prox gaps: 152.7, sumcheck: 183.7, pow: 0.0
+168.4 bits -- OOD sample
+128.0 bits -- query error: 110.0, combination: 177.9, pow: 18.0
+154.7 bits -- (x1) prox gaps: 154.7, sumcheck: 183.7, pow: 0.0
+169.4 bits -- OOD sample
+128.0 bits -- query error: 110.0, combination: 177.9, pow: 18.0
+156.7 bits -- (x1) prox gaps: 156.7, sumcheck: 183.7, pow: 0.0
+170.4 bits -- OOD sample
+128.0 bits -- query error: 110.0, combination: 177.9, pow: 18.0
+158.7 bits -- (x1) prox gaps: 158.7, sumcheck: 183.7, pow: 0.0
+171.4 bits -- OOD sample
+128.0 bits -- query error: 110.0, combination: 177.9, pow: 18.0
+160.7 bits -- (x1) prox gaps: 160.7, sumcheck: 183.7, pow: 0.0
+172.4 bits -- OOD sample
+128.0 bits -- query error: 110.0, combination: 177.9, pow: 18.0
+162.7 bits -- (x1) prox gaps: 162.7, sumcheck: 183.7, pow: 0.0
+173.4 bits -- OOD sample
+128.0 bits -- query error: 110.0, combination: 177.9, pow: 18.0
+164.7 bits -- (x1) prox gaps: 164.7, sumcheck: 183.7, pow: 0.0
+174.4 bits -- OOD sample
+128.0 bits -- query error: 110.0, combination: 177.9, pow: 18.0
+166.7 bits -- (x1) prox gaps: 166.7, sumcheck: 183.7, pow: 0.0
+175.4 bits -- OOD sample
+128.0 bits -- query error: 110.0, combination: 177.9, pow: 18.0
+168.7 bits -- (x1) prox gaps: 168.7, sumcheck: 183.7, pow: 0.0
+176.4 bits -- OOD sample
+128.0 bits -- query error: 110.0, combination: 177.9, pow: 18.0
+170.7 bits -- (x1) prox gaps: 170.7, sumcheck: 183.7, pow: 0.0
+177.4 bits -- OOD sample
+128.0 bits -- query error: 110.0, combination: 177.9, pow: 18.0
+172.7 bits -- (x1) prox gaps: 172.7, sumcheck: 183.7, pow: 0.0
+128.0 bits -- query error: 110.0, pow: 18.0
+
+Prover time: 9.4s
+Proof size: 449.2 KiB
+Verifier time: 11.0ms
+Average hashes: 9.4k
+
+NUM_VARIABLES: 22
+
+=========================================
+Whir (PCS) 🌪️
+Field: Goldilocks3 and MT: Keccak256
+Number of variables: 22, folding factor: ConstantFromSecondRound(4, 1)
+Security level: 128 bits using ProvableList security and 20 bits of PoW
+initial_folding_pow_bits: 0
+Num_queries: 216, rate: 2^-1, pow_bits: 20, ood_samples: 1, folding_pow: 0
+Num_queries: 54, rate: 2^-4, pow_bits: 20, ood_samples: 1, folding_pow: 0
+Num_queries: 54, rate: 2^-4, pow_bits: 20, ood_samples: 1, folding_pow: 0
+Num_queries: 54, rate: 2^-4, pow_bits: 20, ood_samples: 1, folding_pow: 0
+Num_queries: 54, rate: 2^-4, pow_bits: 20, ood_samples: 1, folding_pow: 0
+Num_queries: 54, rate: 2^-4, pow_bits: 20, ood_samples: 1, folding_pow: 0
+Num_queries: 54, rate: 2^-4, pow_bits: 20, ood_samples: 1, folding_pow: 0
+Num_queries: 54, rate: 2^-4, pow_bits: 20, ood_samples: 1, folding_pow: 0
+Num_queries: 54, rate: 2^-4, pow_bits: 20, ood_samples: 1, folding_pow: 0
+Num_queries: 54, rate: 2^-4, pow_bits: 20, ood_samples: 1, folding_pow: 0
+Num_queries: 54, rate: 2^-4, pow_bits: 20, ood_samples: 1, folding_pow: 0
+Num_queries: 54, rate: 2^-4, pow_bits: 20, ood_samples: 1, folding_pow: 0
+Num_queries: 54, rate: 2^-4, pow_bits: 20, ood_samples: 1, folding_pow: 0
+Num_queries: 54, rate: 2^-4, pow_bits: 20, ood_samples: 1, folding_pow: 0
+Num_queries: 54, rate: 2^-4, pow_bits: 20, ood_samples: 1, folding_pow: 0
+Num_queries: 54, rate: 2^-4, pow_bits: 20, ood_samples: 1, folding_pow: 0
+Num_queries: 54, rate: 2^-4, pow_bits: 20, ood_samples: 1, folding_pow: 0
+Num_queries: 54, rate: 2^-4, pow_bits: 20, ood_samples: 1, folding_pow: 0
+final_queries: 54, final_rate: 2^-4, final_pow_bits: 20, final_folding_pow_bits: 0
+------------------------------------
+Round by round soundness analysis:
+------------------------------------
+162.4 bits -- OOD commitment
+141.2 bits -- (x4) prox gaps: 141.2, sumcheck: 186.7, pow: 0.0
+160.4 bits -- OOD sample
+128.0 bits -- query error: 108.0, combination: 175.9, pow: 20.0
+138.7 bits -- (x1) prox gaps: 138.7, sumcheck: 183.7, pow: 0.0
+161.4 bits -- OOD sample
+128.0 bits -- query error: 108.0, combination: 177.9, pow: 20.0
+140.7 bits -- (x1) prox gaps: 140.7, sumcheck: 183.7, pow: 0.0
+162.4 bits -- OOD sample
+128.0 bits -- query error: 108.0, combination: 177.9, pow: 20.0
+142.7 bits -- (x1) prox gaps: 142.7, sumcheck: 183.7, pow: 0.0
+163.4 bits -- OOD sample
+128.0 bits -- query error: 108.0, combination: 177.9, pow: 20.0
+144.7 bits -- (x1) prox gaps: 144.7, sumcheck: 183.7, pow: 0.0
+164.4 bits -- OOD sample
+128.0 bits -- query error: 108.0, combination: 177.9, pow: 20.0
+146.7 bits -- (x1) prox gaps: 146.7, sumcheck: 183.7, pow: 0.0
+165.4 bits -- OOD sample
+128.0 bits -- query error: 108.0, combination: 177.9, pow: 20.0
+148.7 bits -- (x1) prox gaps: 148.7, sumcheck: 183.7, pow: 0.0
+166.4 bits -- OOD sample
+128.0 bits -- query error: 108.0, combination: 177.9, pow: 20.0
+150.7 bits -- (x1) prox gaps: 150.7, sumcheck: 183.7, pow: 0.0
+167.4 bits -- OOD sample
+128.0 bits -- query error: 108.0, combination: 177.9, pow: 20.0
+152.7 bits -- (x1) prox gaps: 152.7, sumcheck: 183.7, pow: 0.0
+168.4 bits -- OOD sample
+128.0 bits -- query error: 108.0, combination: 177.9, pow: 20.0
+154.7 bits -- (x1) prox gaps: 154.7, sumcheck: 183.7, pow: 0.0
+169.4 bits -- OOD sample
+128.0 bits -- query error: 108.0, combination: 177.9, pow: 20.0
+156.7 bits -- (x1) prox gaps: 156.7, sumcheck: 183.7, pow: 0.0
+170.4 bits -- OOD sample
+128.0 bits -- query error: 108.0, combination: 177.9, pow: 20.0
+158.7 bits -- (x1) prox gaps: 158.7, sumcheck: 183.7, pow: 0.0
+171.4 bits -- OOD sample
+128.0 bits -- query error: 108.0, combination: 177.9, pow: 20.0
+160.7 bits -- (x1) prox gaps: 160.7, sumcheck: 183.7, pow: 0.0
+172.4 bits -- OOD sample
+128.0 bits -- query error: 108.0, combination: 177.9, pow: 20.0
+162.7 bits -- (x1) prox gaps: 162.7, sumcheck: 183.7, pow: 0.0
+173.4 bits -- OOD sample
+128.0 bits -- query error: 108.0, combination: 177.9, pow: 20.0
+164.7 bits -- (x1) prox gaps: 164.7, sumcheck: 183.7, pow: 0.0
+174.4 bits -- OOD sample
+128.0 bits -- query error: 108.0, combination: 177.9, pow: 20.0
+166.7 bits -- (x1) prox gaps: 166.7, sumcheck: 183.7, pow: 0.0
+175.4 bits -- OOD sample
+128.0 bits -- query error: 108.0, combination: 177.9, pow: 20.0
+168.7 bits -- (x1) prox gaps: 168.7, sumcheck: 183.7, pow: 0.0
+176.4 bits -- OOD sample
+128.0 bits -- query error: 108.0, combination: 177.9, pow: 20.0
+170.7 bits -- (x1) prox gaps: 170.7, sumcheck: 183.7, pow: 0.0
+177.4 bits -- OOD sample
+128.0 bits -- query error: 108.0, combination: 177.9, pow: 20.0
+172.7 bits -- (x1) prox gaps: 172.7, sumcheck: 183.7, pow: 0.0
+128.0 bits -- query error: 108.0, pow: 20.0
+
+Prover time: 19.3s
+Proof size: 485.7 KiB
+Verifier time: 12.2ms
+Average hashes: 10.5k
+
+NUM_VARIABLES: 23
+
+=========================================
+Whir (PCS) 🌪️
+Field: Goldilocks3 and MT: Keccak256
+Number of variables: 23, folding factor: ConstantFromSecondRound(4, 1)
+Security level: 128 bits using ProvableList security and 21 bits of PoW
+initial_folding_pow_bits: 0
+Num_queries: 214, rate: 2^-1, pow_bits: 21, ood_samples: 1, folding_pow: 0
+Num_queries: 54, rate: 2^-4, pow_bits: 20, ood_samples: 1, folding_pow: 0
+Num_queries: 54, rate: 2^-4, pow_bits: 20, ood_samples: 1, folding_pow: 0
+Num_queries: 54, rate: 2^-4, pow_bits: 20, ood_samples: 1, folding_pow: 0
+Num_queries: 54, rate: 2^-4, pow_bits: 20, ood_samples: 1, folding_pow: 0
+Num_queries: 54, rate: 2^-4, pow_bits: 20, ood_samples: 1, folding_pow: 0
+Num_queries: 54, rate: 2^-4, pow_bits: 20, ood_samples: 1, folding_pow: 0
+Num_queries: 54, rate: 2^-4, pow_bits: 20, ood_samples: 1, folding_pow: 0
+Num_queries: 54, rate: 2^-4, pow_bits: 20, ood_samples: 1, folding_pow: 0
+Num_queries: 54, rate: 2^-4, pow_bits: 20, ood_samples: 1, folding_pow: 0
+Num_queries: 54, rate: 2^-4, pow_bits: 20, ood_samples: 1, folding_pow: 0
+Num_queries: 54, rate: 2^-4, pow_bits: 20, ood_samples: 1, folding_pow: 0
+Num_queries: 54, rate: 2^-4, pow_bits: 20, ood_samples: 1, folding_pow: 0
+Num_queries: 54, rate: 2^-4, pow_bits: 20, ood_samples: 1, folding_pow: 0
+Num_queries: 54, rate: 2^-4, pow_bits: 20, ood_samples: 1, folding_pow: 0
+Num_queries: 54, rate: 2^-4, pow_bits: 20, ood_samples: 1, folding_pow: 0
+Num_queries: 54, rate: 2^-4, pow_bits: 20, ood_samples: 1, folding_pow: 0
+Num_queries: 54, rate: 2^-4, pow_bits: 20, ood_samples: 1, folding_pow: 0
+Num_queries: 54, rate: 2^-4, pow_bits: 20, ood_samples: 1, folding_pow: 0
+final_queries: 54, final_rate: 2^-4, final_pow_bits: 20, final_folding_pow_bits: 0
+------------------------------------
+Round by round soundness analysis:
+------------------------------------
+161.4 bits -- OOD commitment
+139.2 bits -- (x4) prox gaps: 139.2, sumcheck: 186.7, pow: 0.0
+159.4 bits -- OOD sample
+128.0 bits -- query error: 107.0, combination: 175.9, pow: 21.0
+136.7 bits -- (x1) prox gaps: 136.7, sumcheck: 183.7, pow: 0.0
+160.4 bits -- OOD sample
+128.0 bits -- query error: 108.0, combination: 177.9, pow: 20.0
+138.7 bits -- (x1) prox gaps: 138.7, sumcheck: 183.7, pow: 0.0
+161.4 bits -- OOD sample
+128.0 bits -- query error: 108.0, combination: 177.9, pow: 20.0
+140.7 bits -- (x1) prox gaps: 140.7, sumcheck: 183.7, pow: 0.0
+162.4 bits -- OOD sample
+128.0 bits -- query error: 108.0, combination: 177.9, pow: 20.0
+142.7 bits -- (x1) prox gaps: 142.7, sumcheck: 183.7, pow: 0.0
+163.4 bits -- OOD sample
+128.0 bits -- query error: 108.0, combination: 177.9, pow: 20.0
+144.7 bits -- (x1) prox gaps: 144.7, sumcheck: 183.7, pow: 0.0
+164.4 bits -- OOD sample
+128.0 bits -- query error: 108.0, combination: 177.9, pow: 20.0
+146.7 bits -- (x1) prox gaps: 146.7, sumcheck: 183.7, pow: 0.0
+165.4 bits -- OOD sample
+128.0 bits -- query error: 108.0, combination: 177.9, pow: 20.0
+148.7 bits -- (x1) prox gaps: 148.7, sumcheck: 183.7, pow: 0.0
+166.4 bits -- OOD sample
+128.0 bits -- query error: 108.0, combination: 177.9, pow: 20.0
+150.7 bits -- (x1) prox gaps: 150.7, sumcheck: 183.7, pow: 0.0
+167.4 bits -- OOD sample
+128.0 bits -- query error: 108.0, combination: 177.9, pow: 20.0
+152.7 bits -- (x1) prox gaps: 152.7, sumcheck: 183.7, pow: 0.0
+168.4 bits -- OOD sample
+128.0 bits -- query error: 108.0, combination: 177.9, pow: 20.0
+154.7 bits -- (x1) prox gaps: 154.7, sumcheck: 183.7, pow: 0.0
+169.4 bits -- OOD sample
+128.0 bits -- query error: 108.0, combination: 177.9, pow: 20.0
+156.7 bits -- (x1) prox gaps: 156.7, sumcheck: 183.7, pow: 0.0
+170.4 bits -- OOD sample
+128.0 bits -- query error: 108.0, combination: 177.9, pow: 20.0
+158.7 bits -- (x1) prox gaps: 158.7, sumcheck: 183.7, pow: 0.0
+171.4 bits -- OOD sample
+128.0 bits -- query error: 108.0, combination: 177.9, pow: 20.0
+160.7 bits -- (x1) prox gaps: 160.7, sumcheck: 183.7, pow: 0.0
+172.4 bits -- OOD sample
+128.0 bits -- query error: 108.0, combination: 177.9, pow: 20.0
+162.7 bits -- (x1) prox gaps: 162.7, sumcheck: 183.7, pow: 0.0
+173.4 bits -- OOD sample
+128.0 bits -- query error: 108.0, combination: 177.9, pow: 20.0
+164.7 bits -- (x1) prox gaps: 164.7, sumcheck: 183.7, pow: 0.0
+174.4 bits -- OOD sample
+128.0 bits -- query error: 108.0, combination: 177.9, pow: 20.0
+166.7 bits -- (x1) prox gaps: 166.7, sumcheck: 183.7, pow: 0.0
+175.4 bits -- OOD sample
+128.0 bits -- query error: 108.0, combination: 177.9, pow: 20.0
+168.7 bits -- (x1) prox gaps: 168.7, sumcheck: 183.7, pow: 0.0
+176.4 bits -- OOD sample
+128.0 bits -- query error: 108.0, combination: 177.9, pow: 20.0
+170.7 bits -- (x1) prox gaps: 170.7, sumcheck: 183.7, pow: 0.0
+177.4 bits -- OOD sample
+128.0 bits -- query error: 108.0, combination: 177.9, pow: 20.0
+172.7 bits -- (x1) prox gaps: 172.7, sumcheck: 183.7, pow: 0.0
+128.0 bits -- query error: 108.0, pow: 20.0
+
+Prover time: 39.9s
+Proof size: 519.2 KiB
+Verifier time: 13.2ms
+Average hashes: 11.4k
+
+NUM_VARIABLES: 24
+
+=========================================
+Whir (PCS) 🌪️
+Field: Goldilocks3 and MT: Keccak256
+Number of variables: 24, folding factor: ConstantFromSecondRound(4, 1)
+Security level: 128 bits using ProvableList security and 22 bits of PoW
+initial_folding_pow_bits: 0
+Num_queries: 212, rate: 2^-1, pow_bits: 22, ood_samples: 1, folding_pow: 0
+Num_queries: 53, rate: 2^-4, pow_bits: 22, ood_samples: 1, folding_pow: 0
+Num_queries: 53, rate: 2^-4, pow_bits: 22, ood_samples: 1, folding_pow: 0
+Num_queries: 53, rate: 2^-4, pow_bits: 22, ood_samples: 1, folding_pow: 0
+Num_queries: 53, rate: 2^-4, pow_bits: 22, ood_samples: 1, folding_pow: 0
+Num_queries: 53, rate: 2^-4, pow_bits: 22, ood_samples: 1, folding_pow: 0
+Num_queries: 53, rate: 2^-4, pow_bits: 22, ood_samples: 1, folding_pow: 0
+Num_queries: 53, rate: 2^-4, pow_bits: 22, ood_samples: 1, folding_pow: 0
+Num_queries: 53, rate: 2^-4, pow_bits: 22, ood_samples: 1, folding_pow: 0
+Num_queries: 53, rate: 2^-4, pow_bits: 22, ood_samples: 1, folding_pow: 0
+Num_queries: 53, rate: 2^-4, pow_bits: 22, ood_samples: 1, folding_pow: 0
+Num_queries: 53, rate: 2^-4, pow_bits: 22, ood_samples: 1, folding_pow: 0
+Num_queries: 53, rate: 2^-4, pow_bits: 22, ood_samples: 1, folding_pow: 0
+Num_queries: 53, rate: 2^-4, pow_bits: 22, ood_samples: 1, folding_pow: 0
+Num_queries: 53, rate: 2^-4, pow_bits: 22, ood_samples: 1, folding_pow: 0
+Num_queries: 53, rate: 2^-4, pow_bits: 22, ood_samples: 1, folding_pow: 0
+Num_queries: 53, rate: 2^-4, pow_bits: 22, ood_samples: 1, folding_pow: 0
+Num_queries: 53, rate: 2^-4, pow_bits: 22, ood_samples: 1, folding_pow: 0
+Num_queries: 53, rate: 2^-4, pow_bits: 22, ood_samples: 1, folding_pow: 0
+Num_queries: 53, rate: 2^-4, pow_bits: 22, ood_samples: 1, folding_pow: 0
+final_queries: 53, final_rate: 2^-4, final_pow_bits: 22, final_folding_pow_bits: 0
+------------------------------------
+Round by round soundness analysis:
+------------------------------------
+160.4 bits -- OOD commitment
+137.2 bits -- (x4) prox gaps: 137.2, sumcheck: 186.7, pow: 0.0
+158.4 bits -- OOD sample
+128.0 bits -- query error: 106.0, combination: 175.9, pow: 22.0
+134.7 bits -- (x1) prox gaps: 134.7, sumcheck: 183.7, pow: 0.0
+159.4 bits -- OOD sample
+128.0 bits -- query error: 106.0, combination: 177.9, pow: 22.0
+136.7 bits -- (x1) prox gaps: 136.7, sumcheck: 183.7, pow: 0.0
+160.4 bits -- OOD sample
+128.0 bits -- query error: 106.0, combination: 177.9, pow: 22.0
+138.7 bits -- (x1) prox gaps: 138.7, sumcheck: 183.7, pow: 0.0
+161.4 bits -- OOD sample
+128.0 bits -- query error: 106.0, combination: 177.9, pow: 22.0
+140.7 bits -- (x1) prox gaps: 140.7, sumcheck: 183.7, pow: 0.0
+162.4 bits -- OOD sample
+128.0 bits -- query error: 106.0, combination: 177.9, pow: 22.0
+142.7 bits -- (x1) prox gaps: 142.7, sumcheck: 183.7, pow: 0.0
+163.4 bits -- OOD sample
+128.0 bits -- query error: 106.0, combination: 177.9, pow: 22.0
+144.7 bits -- (x1) prox gaps: 144.7, sumcheck: 183.7, pow: 0.0
+164.4 bits -- OOD sample
+128.0 bits -- query error: 106.0, combination: 177.9, pow: 22.0
+146.7 bits -- (x1) prox gaps: 146.7, sumcheck: 183.7, pow: 0.0
+165.4 bits -- OOD sample
+128.0 bits -- query error: 106.0, combination: 177.9, pow: 22.0
+148.7 bits -- (x1) prox gaps: 148.7, sumcheck: 183.7, pow: 0.0
+166.4 bits -- OOD sample
+128.0 bits -- query error: 106.0, combination: 177.9, pow: 22.0
+150.7 bits -- (x1) prox gaps: 150.7, sumcheck: 183.7, pow: 0.0
+167.4 bits -- OOD sample
+128.0 bits -- query error: 106.0, combination: 177.9, pow: 22.0
+152.7 bits -- (x1) prox gaps: 152.7, sumcheck: 183.7, pow: 0.0
+168.4 bits -- OOD sample
+128.0 bits -- query error: 106.0, combination: 177.9, pow: 22.0
+154.7 bits -- (x1) prox gaps: 154.7, sumcheck: 183.7, pow: 0.0
+169.4 bits -- OOD sample
+128.0 bits -- query error: 106.0, combination: 177.9, pow: 22.0
+156.7 bits -- (x1) prox gaps: 156.7, sumcheck: 183.7, pow: 0.0
+170.4 bits -- OOD sample
+128.0 bits -- query error: 106.0, combination: 177.9, pow: 22.0
+158.7 bits -- (x1) prox gaps: 158.7, sumcheck: 183.7, pow: 0.0
+171.4 bits -- OOD sample
+128.0 bits -- query error: 106.0, combination: 177.9, pow: 22.0
+160.7 bits -- (x1) prox gaps: 160.7, sumcheck: 183.7, pow: 0.0
+172.4 bits -- OOD sample
+128.0 bits -- query error: 106.0, combination: 177.9, pow: 22.0
+162.7 bits -- (x1) prox gaps: 162.7, sumcheck: 183.7, pow: 0.0
+173.4 bits -- OOD sample
+128.0 bits -- query error: 106.0, combination: 177.9, pow: 22.0
+164.7 bits -- (x1) prox gaps: 164.7, sumcheck: 183.7, pow: 0.0
+174.4 bits -- OOD sample
+128.0 bits -- query error: 106.0, combination: 177.9, pow: 22.0
+166.7 bits -- (x1) prox gaps: 166.7, sumcheck: 183.7, pow: 0.0
+175.4 bits -- OOD sample
+128.0 bits -- query error: 106.0, combination: 177.9, pow: 22.0
+168.7 bits -- (x1) prox gaps: 168.7, sumcheck: 183.7, pow: 0.0
+176.4 bits -- OOD sample
+128.0 bits -- query error: 106.0, combination: 177.9, pow: 22.0
+170.7 bits -- (x1) prox gaps: 170.7, sumcheck: 183.7, pow: 0.0
+177.4 bits -- OOD sample
+128.0 bits -- query error: 106.0, combination: 177.9, pow: 22.0
+172.7 bits -- (x1) prox gaps: 172.7, sumcheck: 183.7, pow: 0.0
+128.0 bits -- query error: 106.0, pow: 22.0
+
+Prover time: 82.3s
+Proof size: 558.8 KiB
+Verifier time: 14.5ms
+Average hashes: 12.6k
+
+NUM_VARIABLES: 25
+
+=========================================
+Whir (PCS) 🌪️
+Field: Goldilocks3 and MT: Keccak256
+Number of variables: 25, folding factor: ConstantFromSecondRound(4, 1)
+Security level: 128 bits using ProvableList security and 23 bits of PoW
+initial_folding_pow_bits: 0
+Num_queries: 210, rate: 2^-1, pow_bits: 23, ood_samples: 1, folding_pow: 0
+Num_queries: 53, rate: 2^-4, pow_bits: 22, ood_samples: 1, folding_pow: 0
+Num_queries: 53, rate: 2^-4, pow_bits: 22, ood_samples: 1, folding_pow: 0
+Num_queries: 53, rate: 2^-4, pow_bits: 22, ood_samples: 1, folding_pow: 0
+Num_queries: 53, rate: 2^-4, pow_bits: 22, ood_samples: 1, folding_pow: 0
+Num_queries: 53, rate: 2^-4, pow_bits: 22, ood_samples: 1, folding_pow: 0
+Num_queries: 53, rate: 2^-4, pow_bits: 22, ood_samples: 1, folding_pow: 0
+Num_queries: 53, rate: 2^-4, pow_bits: 22, ood_samples: 1, folding_pow: 0
+Num_queries: 53, rate: 2^-4, pow_bits: 22, ood_samples: 1, folding_pow: 0
+Num_queries: 53, rate: 2^-4, pow_bits: 22, ood_samples: 1, folding_pow: 0
+Num_queries: 53, rate: 2^-4, pow_bits: 22, ood_samples: 1, folding_pow: 0
+Num_queries: 53, rate: 2^-4, pow_bits: 22, ood_samples: 1, folding_pow: 0
+Num_queries: 53, rate: 2^-4, pow_bits: 22, ood_samples: 1, folding_pow: 0
+Num_queries: 53, rate: 2^-4, pow_bits: 22, ood_samples: 1, folding_pow: 0
+Num_queries: 53, rate: 2^-4, pow_bits: 22, ood_samples: 1, folding_pow: 0
+Num_queries: 53, rate: 2^-4, pow_bits: 22, ood_samples: 1, folding_pow: 0
+Num_queries: 53, rate: 2^-4, pow_bits: 22, ood_samples: 1, folding_pow: 0
+Num_queries: 53, rate: 2^-4, pow_bits: 22, ood_samples: 1, folding_pow: 0
+Num_queries: 53, rate: 2^-4, pow_bits: 22, ood_samples: 1, folding_pow: 0
+Num_queries: 53, rate: 2^-4, pow_bits: 22, ood_samples: 1, folding_pow: 0
+Num_queries: 53, rate: 2^-4, pow_bits: 22, ood_samples: 1, folding_pow: 0
+final_queries: 53, final_rate: 2^-4, final_pow_bits: 22, final_folding_pow_bits: 0
+------------------------------------
+Round by round soundness analysis:
+------------------------------------
+159.4 bits -- OOD commitment
+135.2 bits -- (x4) prox gaps: 135.2, sumcheck: 186.7, pow: 0.0
+157.4 bits -- OOD sample
+128.0 bits -- query error: 105.0, combination: 176.0, pow: 23.0
+132.7 bits -- (x1) prox gaps: 132.7, sumcheck: 183.7, pow: 0.0
+158.4 bits -- OOD sample
+128.0 bits -- query error: 106.0, combination: 177.9, pow: 22.0
+134.7 bits -- (x1) prox gaps: 134.7, sumcheck: 183.7, pow: 0.0
+159.4 bits -- OOD sample
+128.0 bits -- query error: 106.0, combination: 177.9, pow: 22.0
+136.7 bits -- (x1) prox gaps: 136.7, sumcheck: 183.7, pow: 0.0
+160.4 bits -- OOD sample
+128.0 bits -- query error: 106.0, combination: 177.9, pow: 22.0
+138.7 bits -- (x1) prox gaps: 138.7, sumcheck: 183.7, pow: 0.0
+161.4 bits -- OOD sample
+128.0 bits -- query error: 106.0, combination: 177.9, pow: 22.0
+140.7 bits -- (x1) prox gaps: 140.7, sumcheck: 183.7, pow: 0.0
+162.4 bits -- OOD sample
+128.0 bits -- query error: 106.0, combination: 177.9, pow: 22.0
+142.7 bits -- (x1) prox gaps: 142.7, sumcheck: 183.7, pow: 0.0
+163.4 bits -- OOD sample
+128.0 bits -- query error: 106.0, combination: 177.9, pow: 22.0
+144.7 bits -- (x1) prox gaps: 144.7, sumcheck: 183.7, pow: 0.0
+164.4 bits -- OOD sample
+128.0 bits -- query error: 106.0, combination: 177.9, pow: 22.0
+146.7 bits -- (x1) prox gaps: 146.7, sumcheck: 183.7, pow: 0.0
+165.4 bits -- OOD sample
+128.0 bits -- query error: 106.0, combination: 177.9, pow: 22.0
+148.7 bits -- (x1) prox gaps: 148.7, sumcheck: 183.7, pow: 0.0
+166.4 bits -- OOD sample
+128.0 bits -- query error: 106.0, combination: 177.9, pow: 22.0
+150.7 bits -- (x1) prox gaps: 150.7, sumcheck: 183.7, pow: 0.0
+167.4 bits -- OOD sample
+128.0 bits -- query error: 106.0, combination: 177.9, pow: 22.0
+152.7 bits -- (x1) prox gaps: 152.7, sumcheck: 183.7, pow: 0.0
+168.4 bits -- OOD sample
+128.0 bits -- query error: 106.0, combination: 177.9, pow: 22.0
+154.7 bits -- (x1) prox gaps: 154.7, sumcheck: 183.7, pow: 0.0
+169.4 bits -- OOD sample
+128.0 bits -- query error: 106.0, combination: 177.9, pow: 22.0
+156.7 bits -- (x1) prox gaps: 156.7, sumcheck: 183.7, pow: 0.0
+170.4 bits -- OOD sample
+128.0 bits -- query error: 106.0, combination: 177.9, pow: 22.0
+158.7 bits -- (x1) prox gaps: 158.7, sumcheck: 183.7, pow: 0.0
+171.4 bits -- OOD sample
+128.0 bits -- query error: 106.0, combination: 177.9, pow: 22.0
+160.7 bits -- (x1) prox gaps: 160.7, sumcheck: 183.7, pow: 0.0
+172.4 bits -- OOD sample
+128.0 bits -- query error: 106.0, combination: 177.9, pow: 22.0
+162.7 bits -- (x1) prox gaps: 162.7, sumcheck: 183.7, pow: 0.0
+173.4 bits -- OOD sample
+128.0 bits -- query error: 106.0, combination: 177.9, pow: 22.0
+164.7 bits -- (x1) prox gaps: 164.7, sumcheck: 183.7, pow: 0.0
+174.4 bits -- OOD sample
+128.0 bits -- query error: 106.0, combination: 177.9, pow: 22.0
+166.7 bits -- (x1) prox gaps: 166.7, sumcheck: 183.7, pow: 0.0
+175.4 bits -- OOD sample
+128.0 bits -- query error: 106.0, combination: 177.9, pow: 22.0
+168.7 bits -- (x1) prox gaps: 168.7, sumcheck: 183.7, pow: 0.0
+176.4 bits -- OOD sample
+128.0 bits -- query error: 106.0, combination: 177.9, pow: 22.0
+170.7 bits -- (x1) prox gaps: 170.7, sumcheck: 183.7, pow: 0.0
+177.4 bits -- OOD sample
+128.0 bits -- query error: 106.0, combination: 177.9, pow: 22.0
+172.7 bits -- (x1) prox gaps: 172.7, sumcheck: 183.7, pow: 0.0
+128.0 bits -- query error: 106.0, pow: 22.0
+
+Prover time: 168.4s
+Proof size: 599.0 KiB
+Verifier time: 15.8ms
+Average hashes: 13.8k
+
+NUM_VARIABLES: 26
+
+=========================================
+Whir (PCS) 🌪️
+Field: Goldilocks3 and MT: Keccak256
+Number of variables: 26, folding factor: ConstantFromSecondRound(4, 1)
+Security level: 128 bits using ProvableList security and 24 bits of PoW
+initial_folding_pow_bits: 0
+Num_queries: 208, rate: 2^-1, pow_bits: 24, ood_samples: 1, folding_pow: 0
+Num_queries: 52, rate: 2^-4, pow_bits: 24, ood_samples: 1, folding_pow: 0
+Num_queries: 52, rate: 2^-4, pow_bits: 24, ood_samples: 1, folding_pow: 0
+Num_queries: 52, rate: 2^-4, pow_bits: 24, ood_samples: 1, folding_pow: 0
+Num_queries: 52, rate: 2^-4, pow_bits: 24, ood_samples: 1, folding_pow: 0
+Num_queries: 52, rate: 2^-4, pow_bits: 24, ood_samples: 1, folding_pow: 0
+Num_queries: 52, rate: 2^-4, pow_bits: 24, ood_samples: 1, folding_pow: 0
+Num_queries: 52, rate: 2^-4, pow_bits: 24, ood_samples: 1, folding_pow: 0
+Num_queries: 52, rate: 2^-4, pow_bits: 24, ood_samples: 1, folding_pow: 0
+Num_queries: 52, rate: 2^-4, pow_bits: 24, ood_samples: 1, folding_pow: 0
+Num_queries: 52, rate: 2^-4, pow_bits: 24, ood_samples: 1, folding_pow: 0
+Num_queries: 52, rate: 2^-4, pow_bits: 24, ood_samples: 1, folding_pow: 0
+Num_queries: 52, rate: 2^-4, pow_bits: 24, ood_samples: 1, folding_pow: 0
+Num_queries: 52, rate: 2^-4, pow_bits: 24, ood_samples: 1, folding_pow: 0
+Num_queries: 52, rate: 2^-4, pow_bits: 24, ood_samples: 1, folding_pow: 0
+Num_queries: 52, rate: 2^-4, pow_bits: 24, ood_samples: 1, folding_pow: 0
+Num_queries: 52, rate: 2^-4, pow_bits: 24, ood_samples: 1, folding_pow: 0
+Num_queries: 52, rate: 2^-4, pow_bits: 24, ood_samples: 1, folding_pow: 0
+Num_queries: 52, rate: 2^-4, pow_bits: 24, ood_samples: 1, folding_pow: 0
+Num_queries: 52, rate: 2^-4, pow_bits: 24, ood_samples: 1, folding_pow: 0
+Num_queries: 52, rate: 2^-4, pow_bits: 24, ood_samples: 1, folding_pow: 0
+Num_queries: 52, rate: 2^-4, pow_bits: 24, ood_samples: 1, folding_pow: 0
+final_queries: 52, final_rate: 2^-4, final_pow_bits: 24, final_folding_pow_bits: 0
+------------------------------------
+Round by round soundness analysis:
+------------------------------------
+158.4 bits -- OOD commitment
+133.2 bits -- (x4) prox gaps: 133.2, sumcheck: 186.7, pow: 0.0
+156.4 bits -- OOD sample
+128.0 bits -- query error: 104.0, combination: 176.0, pow: 24.0
+130.7 bits -- (x1) prox gaps: 130.7, sumcheck: 183.7, pow: 0.0
+157.4 bits -- OOD sample
+128.0 bits -- query error: 104.0, combination: 178.0, pow: 24.0
+132.7 bits -- (x1) prox gaps: 132.7, sumcheck: 183.7, pow: 0.0
+158.4 bits -- OOD sample
+128.0 bits -- query error: 104.0, combination: 178.0, pow: 24.0
+134.7 bits -- (x1) prox gaps: 134.7, sumcheck: 183.7, pow: 0.0
+159.4 bits -- OOD sample
+128.0 bits -- query error: 104.0, combination: 178.0, pow: 24.0
+136.7 bits -- (x1) prox gaps: 136.7, sumcheck: 183.7, pow: 0.0
+160.4 bits -- OOD sample
+128.0 bits -- query error: 104.0, combination: 178.0, pow: 24.0
+138.7 bits -- (x1) prox gaps: 138.7, sumcheck: 183.7, pow: 0.0
+161.4 bits -- OOD sample
+128.0 bits -- query error: 104.0, combination: 178.0, pow: 24.0
+140.7 bits -- (x1) prox gaps: 140.7, sumcheck: 183.7, pow: 0.0
+162.4 bits -- OOD sample
+128.0 bits -- query error: 104.0, combination: 178.0, pow: 24.0
+142.7 bits -- (x1) prox gaps: 142.7, sumcheck: 183.7, pow: 0.0
+163.4 bits -- OOD sample
+128.0 bits -- query error: 104.0, combination: 178.0, pow: 24.0
+144.7 bits -- (x1) prox gaps: 144.7, sumcheck: 183.7, pow: 0.0
+164.4 bits -- OOD sample
+128.0 bits -- query error: 104.0, combination: 178.0, pow: 24.0
+146.7 bits -- (x1) prox gaps: 146.7, sumcheck: 183.7, pow: 0.0
+165.4 bits -- OOD sample
+128.0 bits -- query error: 104.0, combination: 178.0, pow: 24.0
+148.7 bits -- (x1) prox gaps: 148.7, sumcheck: 183.7, pow: 0.0
+166.4 bits -- OOD sample
+128.0 bits -- query error: 104.0, combination: 178.0, pow: 24.0
+150.7 bits -- (x1) prox gaps: 150.7, sumcheck: 183.7, pow: 0.0
+167.4 bits -- OOD sample
+128.0 bits -- query error: 104.0, combination: 178.0, pow: 24.0
+152.7 bits -- (x1) prox gaps: 152.7, sumcheck: 183.7, pow: 0.0
+168.4 bits -- OOD sample
+128.0 bits -- query error: 104.0, combination: 178.0, pow: 24.0
+154.7 bits -- (x1) prox gaps: 154.7, sumcheck: 183.7, pow: 0.0
+169.4 bits -- OOD sample
+128.0 bits -- query error: 104.0, combination: 178.0, pow: 24.0
+156.7 bits -- (x1) prox gaps: 156.7, sumcheck: 183.7, pow: 0.0
+170.4 bits -- OOD sample
+128.0 bits -- query error: 104.0, combination: 178.0, pow: 24.0
+158.7 bits -- (x1) prox gaps: 158.7, sumcheck: 183.7, pow: 0.0
+171.4 bits -- OOD sample
+128.0 bits -- query error: 104.0, combination: 178.0, pow: 24.0
+160.7 bits -- (x1) prox gaps: 160.7, sumcheck: 183.7, pow: 0.0
+172.4 bits -- OOD sample
+128.0 bits -- query error: 104.0, combination: 178.0, pow: 24.0
+162.7 bits -- (x1) prox gaps: 162.7, sumcheck: 183.7, pow: 0.0
+173.4 bits -- OOD sample
+128.0 bits -- query error: 104.0, combination: 178.0, pow: 24.0
+164.7 bits -- (x1) prox gaps: 164.7, sumcheck: 183.7, pow: 0.0
+174.4 bits -- OOD sample
+128.0 bits -- query error: 104.0, combination: 178.0, pow: 24.0
+166.7 bits -- (x1) prox gaps: 166.7, sumcheck: 183.7, pow: 0.0
+175.4 bits -- OOD sample
+128.0 bits -- query error: 104.0, combination: 178.0, pow: 24.0
+168.7 bits -- (x1) prox gaps: 168.7, sumcheck: 183.7, pow: 0.0
+176.4 bits -- OOD sample
+128.0 bits -- query error: 104.0, combination: 178.0, pow: 24.0
+170.7 bits -- (x1) prox gaps: 170.7, sumcheck: 183.7, pow: 0.0
+177.4 bits -- OOD sample
+128.0 bits -- query error: 104.0, combination: 178.0, pow: 24.0
+172.7 bits -- (x1) prox gaps: 172.7, sumcheck: 183.7, pow: 0.0
+128.0 bits -- query error: 104.0, pow: 24.0
+
+Prover time: 352.1s
+Proof size: 634.5 KiB
+Verifier time: 16.7ms
+Average hashes: 14.9k
+
+NUM_VARIABLES: 27
+
+=========================================
+Whir (PCS) 🌪️
+Field: Goldilocks3 and MT: Keccak256
+Number of variables: 27, folding factor: ConstantFromSecondRound(4, 1)
+Security level: 128 bits using ProvableList security and 25 bits of PoW
+initial_folding_pow_bits: 0
+Num_queries: 206, rate: 2^-1, pow_bits: 25, ood_samples: 1, folding_pow: 0
+Num_queries: 52, rate: 2^-4, pow_bits: 24, ood_samples: 1, folding_pow: 0
+Num_queries: 52, rate: 2^-4, pow_bits: 24, ood_samples: 1, folding_pow: 0
+Num_queries: 52, rate: 2^-4, pow_bits: 24, ood_samples: 1, folding_pow: 0
+Num_queries: 52, rate: 2^-4, pow_bits: 24, ood_samples: 1, folding_pow: 0
+Num_queries: 52, rate: 2^-4, pow_bits: 24, ood_samples: 1, folding_pow: 0
+Num_queries: 52, rate: 2^-4, pow_bits: 24, ood_samples: 1, folding_pow: 0
+Num_queries: 52, rate: 2^-4, pow_bits: 24, ood_samples: 1, folding_pow: 0
+Num_queries: 52, rate: 2^-4, pow_bits: 24, ood_samples: 1, folding_pow: 0
+Num_queries: 52, rate: 2^-4, pow_bits: 24, ood_samples: 1, folding_pow: 0
+Num_queries: 52, rate: 2^-4, pow_bits: 24, ood_samples: 1, folding_pow: 0
+Num_queries: 52, rate: 2^-4, pow_bits: 24, ood_samples: 1, folding_pow: 0
+Num_queries: 52, rate: 2^-4, pow_bits: 24, ood_samples: 1, folding_pow: 0
+Num_queries: 52, rate: 2^-4, pow_bits: 24, ood_samples: 1, folding_pow: 0
+Num_queries: 52, rate: 2^-4, pow_bits: 24, ood_samples: 1, folding_pow: 0
+Num_queries: 52, rate: 2^-4, pow_bits: 24, ood_samples: 1, folding_pow: 0
+Num_queries: 52, rate: 2^-4, pow_bits: 24, ood_samples: 1, folding_pow: 0
+Num_queries: 52, rate: 2^-4, pow_bits: 24, ood_samples: 1, folding_pow: 0
+Num_queries: 52, rate: 2^-4, pow_bits: 24, ood_samples: 1, folding_pow: 0
+Num_queries: 52, rate: 2^-4, pow_bits: 24, ood_samples: 1, folding_pow: 0
+Num_queries: 52, rate: 2^-4, pow_bits: 24, ood_samples: 1, folding_pow: 0
+Num_queries: 52, rate: 2^-4, pow_bits: 24, ood_samples: 1, folding_pow: 0
+Num_queries: 52, rate: 2^-4, pow_bits: 24, ood_samples: 1, folding_pow: 0
+final_queries: 52, final_rate: 2^-4, final_pow_bits: 24, final_folding_pow_bits: 0
+------------------------------------
+Round by round soundness analysis:
+------------------------------------
+157.4 bits -- OOD commitment
+131.2 bits -- (x4) prox gaps: 131.2, sumcheck: 186.7, pow: 0.0
+155.4 bits -- OOD sample
+128.0 bits -- query error: 103.0, combination: 176.0, pow: 25.0
+128.7 bits -- (x1) prox gaps: 128.7, sumcheck: 183.7, pow: 0.0
+156.4 bits -- OOD sample
+128.0 bits -- query error: 104.0, combination: 178.0, pow: 24.0
+130.7 bits -- (x1) prox gaps: 130.7, sumcheck: 183.7, pow: 0.0
+157.4 bits -- OOD sample
+128.0 bits -- query error: 104.0, combination: 178.0, pow: 24.0
+132.7 bits -- (x1) prox gaps: 132.7, sumcheck: 183.7, pow: 0.0
+158.4 bits -- OOD sample
+128.0 bits -- query error: 104.0, combination: 178.0, pow: 24.0
+134.7 bits -- (x1) prox gaps: 134.7, sumcheck: 183.7, pow: 0.0
+159.4 bits -- OOD sample
+128.0 bits -- query error: 104.0, combination: 178.0, pow: 24.0
+136.7 bits -- (x1) prox gaps: 136.7, sumcheck: 183.7, pow: 0.0
+160.4 bits -- OOD sample
+128.0 bits -- query error: 104.0, combination: 178.0, pow: 24.0
+138.7 bits -- (x1) prox gaps: 138.7, sumcheck: 183.7, pow: 0.0
+161.4 bits -- OOD sample
+128.0 bits -- query error: 104.0, combination: 178.0, pow: 24.0
+140.7 bits -- (x1) prox gaps: 140.7, sumcheck: 183.7, pow: 0.0
+162.4 bits -- OOD sample
+128.0 bits -- query error: 104.0, combination: 178.0, pow: 24.0
+142.7 bits -- (x1) prox gaps: 142.7, sumcheck: 183.7, pow: 0.0
+163.4 bits -- OOD sample
+128.0 bits -- query error: 104.0, combination: 178.0, pow: 24.0
+144.7 bits -- (x1) prox gaps: 144.7, sumcheck: 183.7, pow: 0.0
+164.4 bits -- OOD sample
+128.0 bits -- query error: 104.0, combination: 178.0, pow: 24.0
+146.7 bits -- (x1) prox gaps: 146.7, sumcheck: 183.7, pow: 0.0
+165.4 bits -- OOD sample
+128.0 bits -- query error: 104.0, combination: 178.0, pow: 24.0
+148.7 bits -- (x1) prox gaps: 148.7, sumcheck: 183.7, pow: 0.0
+166.4 bits -- OOD sample
+128.0 bits -- query error: 104.0, combination: 178.0, pow: 24.0
+150.7 bits -- (x1) prox gaps: 150.7, sumcheck: 183.7, pow: 0.0
+167.4 bits -- OOD sample
+128.0 bits -- query error: 104.0, combination: 178.0, pow: 24.0
+152.7 bits -- (x1) prox gaps: 152.7, sumcheck: 183.7, pow: 0.0
+168.4 bits -- OOD sample
+128.0 bits -- query error: 104.0, combination: 178.0, pow: 24.0
+154.7 bits -- (x1) prox gaps: 154.7, sumcheck: 183.7, pow: 0.0
+169.4 bits -- OOD sample
+128.0 bits -- query error: 104.0, combination: 178.0, pow: 24.0
+156.7 bits -- (x1) prox gaps: 156.7, sumcheck: 183.7, pow: 0.0
+170.4 bits -- OOD sample
+128.0 bits -- query error: 104.0, combination: 178.0, pow: 24.0
+158.7 bits -- (x1) prox gaps: 158.7, sumcheck: 183.7, pow: 0.0
+171.4 bits -- OOD sample
+128.0 bits -- query error: 104.0, combination: 178.0, pow: 24.0
+160.7 bits -- (x1) prox gaps: 160.7, sumcheck: 183.7, pow: 0.0
+172.4 bits -- OOD sample
+128.0 bits -- query error: 104.0, combination: 178.0, pow: 24.0
+162.7 bits -- (x1) prox gaps: 162.7, sumcheck: 183.7, pow: 0.0
+173.4 bits -- OOD sample
+128.0 bits -- query error: 104.0, combination: 178.0, pow: 24.0
+164.7 bits -- (x1) prox gaps: 164.7, sumcheck: 183.7, pow: 0.0
+174.4 bits -- OOD sample
+128.0 bits -- query error: 104.0, combination: 178.0, pow: 24.0
+166.7 bits -- (x1) prox gaps: 166.7, sumcheck: 183.7, pow: 0.0
+175.4 bits -- OOD sample
+128.0 bits -- query error: 104.0, combination: 178.0, pow: 24.0
+168.7 bits -- (x1) prox gaps: 168.7, sumcheck: 183.7, pow: 0.0
+176.4 bits -- OOD sample
+128.0 bits -- query error: 104.0, combination: 178.0, pow: 24.0
+170.7 bits -- (x1) prox gaps: 170.7, sumcheck: 183.7, pow: 0.0
+177.4 bits -- OOD sample
+128.0 bits -- query error: 104.0, combination: 178.0, pow: 24.0
+172.7 bits -- (x1) prox gaps: 172.7, sumcheck: 183.7, pow: 0.0
+128.0 bits -- query error: 104.0, pow: 24.0
+
+Prover time: 711.6s
+Proof size: 678.9 KiB
+Verifier time: 18.2ms
+Average hashes: 16.2k
+
+NUM_VARIABLES: 28
+
+=========================================
+Whir (PCS) 🌪️
+Field: Goldilocks3 and MT: Keccak256
+Number of variables: 28, folding factor: ConstantFromSecondRound(4, 1)
+Security level: 128 bits using ProvableList security and 26 bits of PoW
+initial_folding_pow_bits: 0
+Num_queries: 204, rate: 2^-1, pow_bits: 26, ood_samples: 1, folding_pow: 1.3219280948873688
+Num_queries: 51, rate: 2^-4, pow_bits: 26, ood_samples: 1, folding_pow: 0
+Num_queries: 51, rate: 2^-4, pow_bits: 26, ood_samples: 1, folding_pow: 0
+Num_queries: 51, rate: 2^-4, pow_bits: 26, ood_samples: 1, folding_pow: 0
+Num_queries: 51, rate: 2^-4, pow_bits: 26, ood_samples: 1, folding_pow: 0
+Num_queries: 51, rate: 2^-4, pow_bits: 26, ood_samples: 1, folding_pow: 0
+Num_queries: 51, rate: 2^-4, pow_bits: 26, ood_samples: 1, folding_pow: 0
+Num_queries: 51, rate: 2^-4, pow_bits: 26, ood_samples: 1, folding_pow: 0
+Num_queries: 51, rate: 2^-4, pow_bits: 26, ood_samples: 1, folding_pow: 0
+Num_queries: 51, rate: 2^-4, pow_bits: 26, ood_samples: 1, folding_pow: 0
+Num_queries: 51, rate: 2^-4, pow_bits: 26, ood_samples: 1, folding_pow: 0
+Num_queries: 51, rate: 2^-4, pow_bits: 26, ood_samples: 1, folding_pow: 0
+Num_queries: 51, rate: 2^-4, pow_bits: 26, ood_samples: 1, folding_pow: 0
+Num_queries: 51, rate: 2^-4, pow_bits: 26, ood_samples: 1, folding_pow: 0
+Num_queries: 51, rate: 2^-4, pow_bits: 26, ood_samples: 1, folding_pow: 0
+Num_queries: 51, rate: 2^-4, pow_bits: 26, ood_samples: 1, folding_pow: 0
+Num_queries: 51, rate: 2^-4, pow_bits: 26, ood_samples: 1, folding_pow: 0
+Num_queries: 51, rate: 2^-4, pow_bits: 26, ood_samples: 1, folding_pow: 0
+Num_queries: 51, rate: 2^-4, pow_bits: 26, ood_samples: 1, folding_pow: 0
+Num_queries: 51, rate: 2^-4, pow_bits: 26, ood_samples: 1, folding_pow: 0
+Num_queries: 51, rate: 2^-4, pow_bits: 26, ood_samples: 1, folding_pow: 0
+Num_queries: 51, rate: 2^-4, pow_bits: 26, ood_samples: 1, folding_pow: 0
+Num_queries: 51, rate: 2^-4, pow_bits: 26, ood_samples: 1, folding_pow: 0
+Num_queries: 51, rate: 2^-4, pow_bits: 26, ood_samples: 1, folding_pow: 0
+final_queries: 51, final_rate: 2^-4, final_pow_bits: 26, final_folding_pow_bits: 0
+------------------------------------
+Round by round soundness analysis:
+------------------------------------
+156.4 bits -- OOD commitment
+129.2 bits -- (x4) prox gaps: 129.2, sumcheck: 186.7, pow: 0.0
+154.4 bits -- OOD sample
+128.0 bits -- query error: 102.0, combination: 176.0, pow: 26.0
+128.0 bits -- (x1) prox gaps: 126.7, sumcheck: 183.7, pow: 1.3
+155.4 bits -- OOD sample
+128.0 bits -- query error: 102.0, combination: 178.0, pow: 26.0
+128.7 bits -- (x1) prox gaps: 128.7, sumcheck: 183.7, pow: 0.0
+156.4 bits -- OOD sample
+128.0 bits -- query error: 102.0, combination: 178.0, pow: 26.0
+130.7 bits -- (x1) prox gaps: 130.7, sumcheck: 183.7, pow: 0.0
+157.4 bits -- OOD sample
+128.0 bits -- query error: 102.0, combination: 178.0, pow: 26.0
+132.7 bits -- (x1) prox gaps: 132.7, sumcheck: 183.7, pow: 0.0
+158.4 bits -- OOD sample
+128.0 bits -- query error: 102.0, combination: 178.0, pow: 26.0
+134.7 bits -- (x1) prox gaps: 134.7, sumcheck: 183.7, pow: 0.0
+159.4 bits -- OOD sample
+128.0 bits -- query error: 102.0, combination: 178.0, pow: 26.0
+136.7 bits -- (x1) prox gaps: 136.7, sumcheck: 183.7, pow: 0.0
+160.4 bits -- OOD sample
+128.0 bits -- query error: 102.0, combination: 178.0, pow: 26.0
+138.7 bits -- (x1) prox gaps: 138.7, sumcheck: 183.7, pow: 0.0
+161.4 bits -- OOD sample
+128.0 bits -- query error: 102.0, combination: 178.0, pow: 26.0
+140.7 bits -- (x1) prox gaps: 140.7, sumcheck: 183.7, pow: 0.0
+162.4 bits -- OOD sample
+128.0 bits -- query error: 102.0, combination: 178.0, pow: 26.0
+142.7 bits -- (x1) prox gaps: 142.7, sumcheck: 183.7, pow: 0.0
+163.4 bits -- OOD sample
+128.0 bits -- query error: 102.0, combination: 178.0, pow: 26.0
+144.7 bits -- (x1) prox gaps: 144.7, sumcheck: 183.7, pow: 0.0
+164.4 bits -- OOD sample
+128.0 bits -- query error: 102.0, combination: 178.0, pow: 26.0
+146.7 bits -- (x1) prox gaps: 146.7, sumcheck: 183.7, pow: 0.0
+165.4 bits -- OOD sample
+128.0 bits -- query error: 102.0, combination: 178.0, pow: 26.0
+148.7 bits -- (x1) prox gaps: 148.7, sumcheck: 183.7, pow: 0.0
+166.4 bits -- OOD sample
+128.0 bits -- query error: 102.0, combination: 178.0, pow: 26.0
+150.7 bits -- (x1) prox gaps: 150.7, sumcheck: 183.7, pow: 0.0
+167.4 bits -- OOD sample
+128.0 bits -- query error: 102.0, combination: 178.0, pow: 26.0
+152.7 bits -- (x1) prox gaps: 152.7, sumcheck: 183.7, pow: 0.0
+168.4 bits -- OOD sample
+128.0 bits -- query error: 102.0, combination: 178.0, pow: 26.0
+154.7 bits -- (x1) prox gaps: 154.7, sumcheck: 183.7, pow: 0.0
+169.4 bits -- OOD sample
+128.0 bits -- query error: 102.0, combination: 178.0, pow: 26.0
+156.7 bits -- (x1) prox gaps: 156.7, sumcheck: 183.7, pow: 0.0
+170.4 bits -- OOD sample
+128.0 bits -- query error: 102.0, combination: 178.0, pow: 26.0
+158.7 bits -- (x1) prox gaps: 158.7, sumcheck: 183.7, pow: 0.0
+171.4 bits -- OOD sample
+128.0 bits -- query error: 102.0, combination: 178.0, pow: 26.0
+160.7 bits -- (x1) prox gaps: 160.7, sumcheck: 183.7, pow: 0.0
+172.4 bits -- OOD sample
+128.0 bits -- query error: 102.0, combination: 178.0, pow: 26.0
+162.7 bits -- (x1) prox gaps: 162.7, sumcheck: 183.7, pow: 0.0
+173.4 bits -- OOD sample
+128.0 bits -- query error: 102.0, combination: 178.0, pow: 26.0
+164.7 bits -- (x1) prox gaps: 164.7, sumcheck: 183.7, pow: 0.0
+174.4 bits -- OOD sample
+128.0 bits -- query error: 102.0, combination: 178.0, pow: 26.0
+166.7 bits -- (x1) prox gaps: 166.7, sumcheck: 183.7, pow: 0.0
+175.4 bits -- OOD sample
+128.0 bits -- query error: 102.0, combination: 178.0, pow: 26.0
+168.7 bits -- (x1) prox gaps: 168.7, sumcheck: 183.7, pow: 0.0
+176.4 bits -- OOD sample
+128.0 bits -- query error: 102.0, combination: 178.0, pow: 26.0
+170.7 bits -- (x1) prox gaps: 170.7, sumcheck: 183.7, pow: 0.0
+177.4 bits -- OOD sample
+128.0 bits -- query error: 102.0, combination: 178.0, pow: 26.0
+172.7 bits -- (x1) prox gaps: 172.7, sumcheck: 183.7, pow: 0.0
+128.0 bits -- query error: 102.0, pow: 26.0
+
+Prover time: 1444.8s
+Proof size: 712.8 KiB
+Verifier time: 18.8ms
+Average hashes: 17.2k
+
+FOLD_ARITY: 2
+
+
+NUM_VARIABLES: 8
+
+=========================================
+Whir (PCS) 🌪️
+Field: Goldilocks3 and MT: Keccak256
+Number of variables: 8, folding factor: ConstantFromSecondRound(4, 2)
+Security level: 128 bits using ProvableList security and 6 bits of PoW
+initial_folding_pow_bits: 0
+Num_queries: 244, rate: 2^-1, pow_bits: 6, ood_samples: 1, folding_pow: 0
+Num_queries: 61, rate: 2^-4, pow_bits: 6, ood_samples: 1, folding_pow: 0
+final_queries: 49, final_rate: 2^-5, final_pow_bits: 5.5, final_folding_pow_bits: 0
+------------------------------------
+Round by round soundness analysis:
+------------------------------------
+176.4 bits -- OOD commitment
+169.2 bits -- (x4) prox gaps: 169.2, sumcheck: 186.7, pow: 0.0
+174.4 bits -- OOD sample
+128.0 bits -- query error: 122.0, combination: 175.7, pow: 6.0
+166.7 bits -- (x2) prox gaps: 166.7, sumcheck: 183.7, pow: 0.0
+174.4 bits -- OOD sample
+128.0 bits -- query error: 122.0, combination: 176.7, pow: 6.0
+167.2 bits -- (x2) prox gaps: 167.2, sumcheck: 182.7, pow: 0.0
+128.0 bits -- query error: 122.5, pow: 5.5
+
+Prover time: 1.7ms
+Proof size: 27.3 KiB
+Verifier time: 414.3µs
+Average hashes: 0.2k
+
+NUM_VARIABLES: 9
+
+=========================================
+Whir (PCS) 🌪️
+Field: Goldilocks3 and MT: Keccak256
+Number of variables: 9, folding factor: ConstantFromSecondRound(4, 2)
+Security level: 128 bits using ProvableList security and 7 bits of PoW
+initial_folding_pow_bits: 0
+Num_queries: 242, rate: 2^-1, pow_bits: 7, ood_samples: 1, folding_pow: 0
+Num_queries: 61, rate: 2^-4, pow_bits: 6, ood_samples: 1, folding_pow: 0
+final_queries: 49, final_rate: 2^-5, final_pow_bits: 5.5, final_folding_pow_bits: 0
+------------------------------------
+Round by round soundness analysis:
+------------------------------------
+175.4 bits -- OOD commitment
+167.2 bits -- (x4) prox gaps: 167.2, sumcheck: 186.7, pow: 0.0
+173.4 bits -- OOD sample
+128.0 bits -- query error: 121.0, combination: 175.8, pow: 7.0
+164.7 bits -- (x2) prox gaps: 164.7, sumcheck: 183.7, pow: 0.0
+173.4 bits -- OOD sample
+128.0 bits -- query error: 122.0, combination: 176.7, pow: 6.0
+165.2 bits -- (x2) prox gaps: 165.2, sumcheck: 182.7, pow: 0.0
+128.0 bits -- query error: 122.5, pow: 5.5
+196.5 bits -- (x1) combination: 191.0, pow: 0.0
+
+Prover time: 2.4ms
+Proof size: 47.0 KiB
+Verifier time: 686.5µs
+Average hashes: 0.4k
+
+NUM_VARIABLES: 10
+
+=========================================
+Whir (PCS) 🌪️
+Field: Goldilocks3 and MT: Keccak256
+Number of variables: 10, folding factor: ConstantFromSecondRound(4, 2)
+Security level: 128 bits using ProvableList security and 8 bits of PoW
+initial_folding_pow_bits: 0
+Num_queries: 240, rate: 2^-1, pow_bits: 8, ood_samples: 1, folding_pow: 0
+Num_queries: 60, rate: 2^-4, pow_bits: 8, ood_samples: 1, folding_pow: 0
+Num_queries: 48, rate: 2^-5, pow_bits: 8, ood_samples: 1, folding_pow: 0
+final_queries: 40, final_rate: 2^-6, final_pow_bits: 8, final_folding_pow_bits: 0
+------------------------------------
+Round by round soundness analysis:
+------------------------------------
+174.4 bits -- OOD commitment
+165.2 bits -- (x4) prox gaps: 165.2, sumcheck: 186.7, pow: 0.0
+172.4 bits -- OOD sample
+128.0 bits -- query error: 120.0, combination: 175.8, pow: 8.0
+162.7 bits -- (x2) prox gaps: 162.7, sumcheck: 183.7, pow: 0.0
+172.4 bits -- OOD sample
+128.0 bits -- query error: 120.0, combination: 176.7, pow: 8.0
+163.2 bits -- (x2) prox gaps: 163.2, sumcheck: 182.7, pow: 0.0
+172.4 bits -- OOD sample
+128.0 bits -- query error: 120.0, combination: 176.1, pow: 8.0
+163.7 bits -- (x2) prox gaps: 163.7, sumcheck: 181.7, pow: 0.0
+128.0 bits -- query error: 120.0, pow: 8.0
+
+Prover time: 4.4ms
+Proof size: 79.9 KiB
+Verifier time: 1.2ms
+Average hashes: 0.6k
+
+NUM_VARIABLES: 11
+
+=========================================
+Whir (PCS) 🌪️
+Field: Goldilocks3 and MT: Keccak256
+Number of variables: 11, folding factor: ConstantFromSecondRound(4, 2)
+Security level: 128 bits using ProvableList security and 9 bits of PoW
+initial_folding_pow_bits: 0
+Num_queries: 238, rate: 2^-1, pow_bits: 9, ood_samples: 1, folding_pow: 0
+Num_queries: 60, rate: 2^-4, pow_bits: 8, ood_samples: 1, folding_pow: 0
+Num_queries: 48, rate: 2^-5, pow_bits: 8, ood_samples: 1, folding_pow: 0
+final_queries: 40, final_rate: 2^-6, final_pow_bits: 8, final_folding_pow_bits: 0
+------------------------------------
+Round by round soundness analysis:
+------------------------------------
+173.4 bits -- OOD commitment
+163.2 bits -- (x4) prox gaps: 163.2, sumcheck: 186.7, pow: 0.0
+171.4 bits -- OOD sample
+128.0 bits -- query error: 119.0, combination: 175.8, pow: 9.0
+160.7 bits -- (x2) prox gaps: 160.7, sumcheck: 183.7, pow: 0.0
+171.4 bits -- OOD sample
+128.0 bits -- query error: 120.0, combination: 176.7, pow: 8.0
+161.2 bits -- (x2) prox gaps: 161.2, sumcheck: 182.7, pow: 0.0
+171.4 bits -- OOD sample
+128.0 bits -- query error: 120.0, combination: 176.1, pow: 8.0
+161.7 bits -- (x2) prox gaps: 161.7, sumcheck: 181.7, pow: 0.0
+128.0 bits -- query error: 120.0, pow: 8.0
+199.0 bits -- (x1) combination: 191.0, pow: 0.0
+
+Prover time: 7.1ms
+Proof size: 108.5 KiB
+Verifier time: 1.7ms
+Average hashes: 0.9k
+
+NUM_VARIABLES: 12
+
+=========================================
+Whir (PCS) 🌪️
+Field: Goldilocks3 and MT: Keccak256
+Number of variables: 12, folding factor: ConstantFromSecondRound(4, 2)
+Security level: 128 bits using ProvableList security and 10 bits of PoW
+initial_folding_pow_bits: 0
+Num_queries: 236, rate: 2^-1, pow_bits: 10, ood_samples: 1, folding_pow: 0
+Num_queries: 59, rate: 2^-4, pow_bits: 10, ood_samples: 1, folding_pow: 0
+Num_queries: 48, rate: 2^-5, pow_bits: 8, ood_samples: 1, folding_pow: 0
+Num_queries: 40, rate: 2^-6, pow_bits: 8, ood_samples: 1, folding_pow: 0
+final_queries: 34, final_rate: 2^-7, final_pow_bits: 9, final_folding_pow_bits: 0
+------------------------------------
+Round by round soundness analysis:
+------------------------------------
+172.4 bits -- OOD commitment
+161.2 bits -- (x4) prox gaps: 161.2, sumcheck: 186.7, pow: 0.0
+170.4 bits -- OOD sample
+128.0 bits -- query error: 118.0, combination: 175.8, pow: 10.0
+158.7 bits -- (x2) prox gaps: 158.7, sumcheck: 183.7, pow: 0.0
+170.4 bits -- OOD sample
+128.0 bits -- query error: 118.0, combination: 176.8, pow: 10.0
+159.2 bits -- (x2) prox gaps: 159.2, sumcheck: 182.7, pow: 0.0
+170.4 bits -- OOD sample
+128.0 bits -- query error: 120.0, combination: 176.1, pow: 8.0
+159.7 bits -- (x2) prox gaps: 159.7, sumcheck: 181.7, pow: 0.0
+170.4 bits -- OOD sample
+128.0 bits -- query error: 120.0, combination: 175.3, pow: 8.0
+160.2 bits -- (x2) prox gaps: 160.2, sumcheck: 180.7, pow: 0.0
+128.0 bits -- query error: 119.0, pow: 9.0
+
+Prover time: 13.3ms
+Proof size: 140.4 KiB
+Verifier time: 2.4ms
+Average hashes: 1.4k
+
+NUM_VARIABLES: 13
+
+=========================================
+Whir (PCS) 🌪️
+Field: Goldilocks3 and MT: Keccak256
+Number of variables: 13, folding factor: ConstantFromSecondRound(4, 2)
+Security level: 128 bits using ProvableList security and 11 bits of PoW
+initial_folding_pow_bits: 0
+Num_queries: 234, rate: 2^-1, pow_bits: 11, ood_samples: 1, folding_pow: 0
+Num_queries: 59, rate: 2^-4, pow_bits: 10, ood_samples: 1, folding_pow: 0
+Num_queries: 47, rate: 2^-5, pow_bits: 10.5, ood_samples: 1, folding_pow: 0
+Num_queries: 39, rate: 2^-6, pow_bits: 11, ood_samples: 1, folding_pow: 0
+final_queries: 34, final_rate: 2^-7, final_pow_bits: 9, final_folding_pow_bits: 0
+------------------------------------
+Round by round soundness analysis:
+------------------------------------
+171.4 bits -- OOD commitment
+159.2 bits -- (x4) prox gaps: 159.2, sumcheck: 186.7, pow: 0.0
+169.4 bits -- OOD sample
+128.0 bits -- query error: 117.0, combination: 175.8, pow: 11.0
+156.7 bits -- (x2) prox gaps: 156.7, sumcheck: 183.7, pow: 0.0
+169.4 bits -- OOD sample
+128.0 bits -- query error: 118.0, combination: 176.8, pow: 10.0
+157.2 bits -- (x2) prox gaps: 157.2, sumcheck: 182.7, pow: 0.0
+169.4 bits -- OOD sample
+128.0 bits -- query error: 117.5, combination: 176.1, pow: 10.5
+157.7 bits -- (x2) prox gaps: 157.7, sumcheck: 181.7, pow: 0.0
+169.4 bits -- OOD sample
+128.0 bits -- query error: 117.0, combination: 175.4, pow: 11.0
+158.2 bits -- (x2) prox gaps: 158.2, sumcheck: 180.7, pow: 0.0
+128.0 bits -- query error: 119.0, pow: 9.0
+200.0 bits -- (x1) combination: 191.0, pow: 0.0
+
+Prover time: 25.9ms
+Proof size: 162.8 KiB
+Verifier time: 2.9ms
+Average hashes: 1.7k
+
+NUM_VARIABLES: 14
+
+=========================================
+Whir (PCS) 🌪️
+Field: Goldilocks3 and MT: Keccak256
+Number of variables: 14, folding factor: ConstantFromSecondRound(4, 2)
+Security level: 128 bits using ProvableList security and 12 bits of PoW
+initial_folding_pow_bits: 0
+Num_queries: 232, rate: 2^-1, pow_bits: 12, ood_samples: 1, folding_pow: 0
+Num_queries: 58, rate: 2^-4, pow_bits: 12, ood_samples: 1, folding_pow: 0
+Num_queries: 47, rate: 2^-5, pow_bits: 10.5, ood_samples: 1, folding_pow: 0
+Num_queries: 39, rate: 2^-6, pow_bits: 11, ood_samples: 1, folding_pow: 0
+Num_queries: 34, rate: 2^-7, pow_bits: 9, ood_samples: 1, folding_pow: 0
+final_queries: 29, final_rate: 2^-8, final_pow_bits: 12, final_folding_pow_bits: 0
+------------------------------------
+Round by round soundness analysis:
+------------------------------------
+170.4 bits -- OOD commitment
+157.2 bits -- (x4) prox gaps: 157.2, sumcheck: 186.7, pow: 0.0
+168.4 bits -- OOD sample
+128.0 bits -- query error: 116.0, combination: 175.8, pow: 12.0
+154.7 bits -- (x2) prox gaps: 154.7, sumcheck: 183.7, pow: 0.0
+168.4 bits -- OOD sample
+128.0 bits -- query error: 116.0, combination: 176.8, pow: 12.0
+155.2 bits -- (x2) prox gaps: 155.2, sumcheck: 182.7, pow: 0.0
+168.4 bits -- OOD sample
+128.0 bits -- query error: 117.5, combination: 176.1, pow: 10.5
+155.7 bits -- (x2) prox gaps: 155.7, sumcheck: 181.7, pow: 0.0
+168.4 bits -- OOD sample
+128.0 bits -- query error: 117.0, combination: 175.4, pow: 11.0
+156.2 bits -- (x2) prox gaps: 156.2, sumcheck: 180.7, pow: 0.0
+168.4 bits -- OOD sample
+128.0 bits -- query error: 119.0, combination: 174.5, pow: 9.0
+156.7 bits -- (x2) prox gaps: 156.7, sumcheck: 179.7, pow: 0.0
+128.0 bits -- query error: 116.0, pow: 12.0
+
+Prover time: 51.3ms
+Proof size: 185.8 KiB
+Verifier time: 3.4ms
+Average hashes: 2.3k
+
+NUM_VARIABLES: 15
+
+=========================================
+Whir (PCS) 🌪️
+Field: Goldilocks3 and MT: Keccak256
+Number of variables: 15, folding factor: ConstantFromSecondRound(4, 2)
+Security level: 128 bits using ProvableList security and 13 bits of PoW
+initial_folding_pow_bits: 0
+Num_queries: 230, rate: 2^-1, pow_bits: 13, ood_samples: 1, folding_pow: 0
+Num_queries: 58, rate: 2^-4, pow_bits: 12, ood_samples: 1, folding_pow: 0
+Num_queries: 46, rate: 2^-5, pow_bits: 13, ood_samples: 1, folding_pow: 0
+Num_queries: 39, rate: 2^-6, pow_bits: 11, ood_samples: 1, folding_pow: 0
+Num_queries: 33, rate: 2^-7, pow_bits: 12.5, ood_samples: 1, folding_pow: 0
+final_queries: 29, final_rate: 2^-8, final_pow_bits: 12, final_folding_pow_bits: 0
+------------------------------------
+Round by round soundness analysis:
+------------------------------------
+169.4 bits -- OOD commitment
+155.2 bits -- (x4) prox gaps: 155.2, sumcheck: 186.7, pow: 0.0
+167.4 bits -- OOD sample
+128.0 bits -- query error: 115.0, combination: 175.8, pow: 13.0
+152.7 bits -- (x2) prox gaps: 152.7, sumcheck: 183.7, pow: 0.0
+167.4 bits -- OOD sample
+128.0 bits -- query error: 116.0, combination: 176.8, pow: 12.0
+153.2 bits -- (x2) prox gaps: 153.2, sumcheck: 182.7, pow: 0.0
+167.4 bits -- OOD sample
+128.0 bits -- query error: 115.0, combination: 176.1, pow: 13.0
+153.7 bits -- (x2) prox gaps: 153.7, sumcheck: 181.7, pow: 0.0
+167.4 bits -- OOD sample
+128.0 bits -- query error: 117.0, combination: 175.4, pow: 11.0
+154.2 bits -- (x2) prox gaps: 154.2, sumcheck: 180.7, pow: 0.0
+167.4 bits -- OOD sample
+128.0 bits -- query error: 115.5, combination: 174.6, pow: 12.5
+154.7 bits -- (x2) prox gaps: 154.7, sumcheck: 179.7, pow: 0.0
+128.0 bits -- query error: 116.0, pow: 12.0
+203.0 bits -- (x1) combination: 191.0, pow: 0.0
+
+Prover time: 102.7ms
+Proof size: 198.7 KiB
+Verifier time: 4.0ms
+Average hashes: 2.6k
+
+NUM_VARIABLES: 16
+
+=========================================
+Whir (PCS) 🌪️
+Field: Goldilocks3 and MT: Keccak256
+Number of variables: 16, folding factor: ConstantFromSecondRound(4, 2)
+Security level: 128 bits using ProvableList security and 14 bits of PoW
+initial_folding_pow_bits: 0
+Num_queries: 228, rate: 2^-1, pow_bits: 14, ood_samples: 1, folding_pow: 0
+Num_queries: 57, rate: 2^-4, pow_bits: 14, ood_samples: 1, folding_pow: 0
+Num_queries: 46, rate: 2^-5, pow_bits: 13, ood_samples: 1, folding_pow: 0
+Num_queries: 38, rate: 2^-6, pow_bits: 14, ood_samples: 1, folding_pow: 0
+Num_queries: 33, rate: 2^-7, pow_bits: 12.5, ood_samples: 1, folding_pow: 0
+Num_queries: 29, rate: 2^-8, pow_bits: 12, ood_samples: 1, folding_pow: 0
+final_queries: 26, final_rate: 2^-9, final_pow_bits: 11, final_folding_pow_bits: 0
+------------------------------------
+Round by round soundness analysis:
+------------------------------------
+168.4 bits -- OOD commitment
+153.2 bits -- (x4) prox gaps: 153.2, sumcheck: 186.7, pow: 0.0
+166.4 bits -- OOD sample
+128.0 bits -- query error: 114.0, combination: 175.8, pow: 14.0
+150.7 bits -- (x2) prox gaps: 150.7, sumcheck: 183.7, pow: 0.0
+166.4 bits -- OOD sample
+128.0 bits -- query error: 114.0, combination: 176.8, pow: 14.0
+151.2 bits -- (x2) prox gaps: 151.2, sumcheck: 182.7, pow: 0.0
+166.4 bits -- OOD sample
+128.0 bits -- query error: 115.0, combination: 176.1, pow: 13.0
+151.7 bits -- (x2) prox gaps: 151.7, sumcheck: 181.7, pow: 0.0
+166.4 bits -- OOD sample
+128.0 bits -- query error: 114.0, combination: 175.4, pow: 14.0
+152.2 bits -- (x2) prox gaps: 152.2, sumcheck: 180.7, pow: 0.0
+166.4 bits -- OOD sample
+128.0 bits -- query error: 115.5, combination: 174.6, pow: 12.5
+152.7 bits -- (x2) prox gaps: 152.7, sumcheck: 179.7, pow: 0.0
+166.4 bits -- OOD sample
+128.0 bits -- query error: 116.0, combination: 173.8, pow: 12.0
+153.2 bits -- (x2) prox gaps: 153.2, sumcheck: 178.7, pow: 0.0
+128.0 bits -- query error: 117.0, pow: 11.0
+
+Prover time: 205.2ms
+Proof size: 212.7 KiB
+Verifier time: 4.3ms
+Average hashes: 3.2k
+
+NUM_VARIABLES: 17
+
+=========================================
+Whir (PCS) 🌪️
+Field: Goldilocks3 and MT: Keccak256
+Number of variables: 17, folding factor: ConstantFromSecondRound(4, 2)
+Security level: 128 bits using ProvableList security and 15 bits of PoW
+initial_folding_pow_bits: 0
+Num_queries: 226, rate: 2^-1, pow_bits: 15, ood_samples: 1, folding_pow: 0
+Num_queries: 57, rate: 2^-4, pow_bits: 14, ood_samples: 1, folding_pow: 0
+Num_queries: 46, rate: 2^-5, pow_bits: 13, ood_samples: 1, folding_pow: 0
+Num_queries: 38, rate: 2^-6, pow_bits: 14, ood_samples: 1, folding_pow: 0
+Num_queries: 33, rate: 2^-7, pow_bits: 12.5, ood_samples: 1, folding_pow: 0
+Num_queries: 29, rate: 2^-8, pow_bits: 12, ood_samples: 1, folding_pow: 0
+final_queries: 26, final_rate: 2^-9, final_pow_bits: 11, final_folding_pow_bits: 0
+------------------------------------
+Round by round soundness analysis:
+------------------------------------
+167.4 bits -- OOD commitment
+151.2 bits -- (x4) prox gaps: 151.2, sumcheck: 186.7, pow: 0.0
+165.4 bits -- OOD sample
+128.0 bits -- query error: 113.0, combination: 175.9, pow: 15.0
+148.7 bits -- (x2) prox gaps: 148.7, sumcheck: 183.7, pow: 0.0
+165.4 bits -- OOD sample
+128.0 bits -- query error: 114.0, combination: 176.8, pow: 14.0
+149.2 bits -- (x2) prox gaps: 149.2, sumcheck: 182.7, pow: 0.0
+165.4 bits -- OOD sample
+128.0 bits -- query error: 115.0, combination: 176.1, pow: 13.0
+149.7 bits -- (x2) prox gaps: 149.7, sumcheck: 181.7, pow: 0.0
+165.4 bits -- OOD sample
+128.0 bits -- query error: 114.0, combination: 175.4, pow: 14.0
+150.2 bits -- (x2) prox gaps: 150.2, sumcheck: 180.7, pow: 0.0
+165.4 bits -- OOD sample
+128.0 bits -- query error: 115.5, combination: 174.6, pow: 12.5
+150.7 bits -- (x2) prox gaps: 150.7, sumcheck: 179.7, pow: 0.0
+165.4 bits -- OOD sample
+128.0 bits -- query error: 116.0, combination: 173.8, pow: 12.0
+151.2 bits -- (x2) prox gaps: 151.2, sumcheck: 178.7, pow: 0.0
+128.0 bits -- query error: 117.0, pow: 11.0
+202.0 bits -- (x1) combination: 191.0, pow: 0.0
+
+Prover time: 416.9ms
+Proof size: 235.7 KiB
+Verifier time: 4.8ms
+Average hashes: 3.6k
+
+NUM_VARIABLES: 18
+
+=========================================
+Whir (PCS) 🌪️
+Field: Goldilocks3 and MT: Keccak256
+Number of variables: 18, folding factor: ConstantFromSecondRound(4, 2)
+Security level: 128 bits using ProvableList security and 16 bits of PoW
+initial_folding_pow_bits: 0
+Num_queries: 224, rate: 2^-1, pow_bits: 16, ood_samples: 1, folding_pow: 0
+Num_queries: 56, rate: 2^-4, pow_bits: 16, ood_samples: 1, folding_pow: 0
+Num_queries: 45, rate: 2^-5, pow_bits: 15.5, ood_samples: 1, folding_pow: 0
+Num_queries: 38, rate: 2^-6, pow_bits: 14, ood_samples: 1, folding_pow: 0
+Num_queries: 32, rate: 2^-7, pow_bits: 16, ood_samples: 1, folding_pow: 0
+Num_queries: 28, rate: 2^-8, pow_bits: 16, ood_samples: 1, folding_pow: 0
+Num_queries: 25, rate: 2^-9, pow_bits: 15.5, ood_samples: 1, folding_pow: 0
+final_queries: 23, final_rate: 2^-10, final_pow_bits: 13, final_folding_pow_bits: 0
+------------------------------------
+Round by round soundness analysis:
+------------------------------------
+166.4 bits -- OOD commitment
+149.2 bits -- (x4) prox gaps: 149.2, sumcheck: 186.7, pow: 0.0
+164.4 bits -- OOD sample
+128.0 bits -- query error: 112.0, combination: 175.9, pow: 16.0
+146.7 bits -- (x2) prox gaps: 146.7, sumcheck: 183.7, pow: 0.0
+164.4 bits -- OOD sample
+128.0 bits -- query error: 112.0, combination: 176.8, pow: 16.0
+147.2 bits -- (x2) prox gaps: 147.2, sumcheck: 182.7, pow: 0.0
+164.4 bits -- OOD sample
+128.0 bits -- query error: 112.5, combination: 176.2, pow: 15.5
+147.7 bits -- (x2) prox gaps: 147.7, sumcheck: 181.7, pow: 0.0
+164.4 bits -- OOD sample
+128.0 bits -- query error: 114.0, combination: 175.4, pow: 14.0
+148.2 bits -- (x2) prox gaps: 148.2, sumcheck: 180.7, pow: 0.0
+164.4 bits -- OOD sample
+128.0 bits -- query error: 112.0, combination: 174.6, pow: 16.0
+148.7 bits -- (x2) prox gaps: 148.7, sumcheck: 179.7, pow: 0.0
+164.4 bits -- OOD sample
+128.0 bits -- query error: 112.0, combination: 173.8, pow: 16.0
+149.2 bits -- (x2) prox gaps: 149.2, sumcheck: 178.7, pow: 0.0
+164.4 bits -- OOD sample
+128.0 bits -- query error: 112.5, combination: 173.0, pow: 15.5
+149.7 bits -- (x2) prox gaps: 149.7, sumcheck: 177.7, pow: 0.0
+128.0 bits -- query error: 115.0, pow: 13.0
+
+Prover time: 845.8ms
+Proof size: 250.7 KiB
+Verifier time: 5.3ms
+Average hashes: 4.2k
+
+NUM_VARIABLES: 19
+
+=========================================
+Whir (PCS) 🌪️
+Field: Goldilocks3 and MT: Keccak256
+Number of variables: 19, folding factor: ConstantFromSecondRound(4, 2)
+Security level: 128 bits using ProvableList security and 17 bits of PoW
+initial_folding_pow_bits: 0
+Num_queries: 222, rate: 2^-1, pow_bits: 17, ood_samples: 1, folding_pow: 0
+Num_queries: 56, rate: 2^-4, pow_bits: 16, ood_samples: 1, folding_pow: 0
+Num_queries: 45, rate: 2^-5, pow_bits: 15.5, ood_samples: 1, folding_pow: 0
+Num_queries: 37, rate: 2^-6, pow_bits: 17, ood_samples: 1, folding_pow: 0
+Num_queries: 32, rate: 2^-7, pow_bits: 16, ood_samples: 1, folding_pow: 0
+Num_queries: 28, rate: 2^-8, pow_bits: 16, ood_samples: 1, folding_pow: 0
+Num_queries: 25, rate: 2^-9, pow_bits: 15.5, ood_samples: 1, folding_pow: 0
+final_queries: 23, final_rate: 2^-10, final_pow_bits: 13, final_folding_pow_bits: 0
+------------------------------------
+Round by round soundness analysis:
+------------------------------------
+165.4 bits -- OOD commitment
+147.2 bits -- (x4) prox gaps: 147.2, sumcheck: 186.7, pow: 0.0
+163.4 bits -- OOD sample
+128.0 bits -- query error: 111.0, combination: 175.9, pow: 17.0
+144.7 bits -- (x2) prox gaps: 144.7, sumcheck: 183.7, pow: 0.0
+163.4 bits -- OOD sample
+128.0 bits -- query error: 112.0, combination: 176.8, pow: 16.0
+145.2 bits -- (x2) prox gaps: 145.2, sumcheck: 182.7, pow: 0.0
+163.4 bits -- OOD sample
+128.0 bits -- query error: 112.5, combination: 176.2, pow: 15.5
+145.7 bits -- (x2) prox gaps: 145.7, sumcheck: 181.7, pow: 0.0
+163.4 bits -- OOD sample
+128.0 bits -- query error: 111.0, combination: 175.4, pow: 17.0
+146.2 bits -- (x2) prox gaps: 146.2, sumcheck: 180.7, pow: 0.0
+163.4 bits -- OOD sample
+128.0 bits -- query error: 112.0, combination: 174.6, pow: 16.0
+146.7 bits -- (x2) prox gaps: 146.7, sumcheck: 179.7, pow: 0.0
+163.4 bits -- OOD sample
+128.0 bits -- query error: 112.0, combination: 173.8, pow: 16.0
+147.2 bits -- (x2) prox gaps: 147.2, sumcheck: 178.7, pow: 0.0
+163.4 bits -- OOD sample
+128.0 bits -- query error: 112.5, combination: 173.0, pow: 15.5
+147.7 bits -- (x2) prox gaps: 147.7, sumcheck: 177.7, pow: 0.0
+128.0 bits -- query error: 115.0, pow: 13.0
+204.0 bits -- (x1) combination: 191.0, pow: 0.0
+
+Prover time: 1.7s
+Proof size: 267.4 KiB
+Verifier time: 5.9ms
+Average hashes: 4.6k
+
+NUM_VARIABLES: 20
+
+=========================================
+Whir (PCS) 🌪️
+Field: Goldilocks3 and MT: Keccak256
+Number of variables: 20, folding factor: ConstantFromSecondRound(4, 2)
+Security level: 128 bits using ProvableList security and 18 bits of PoW
+initial_folding_pow_bits: 0
+Num_queries: 220, rate: 2^-1, pow_bits: 18, ood_samples: 1, folding_pow: 0
+Num_queries: 55, rate: 2^-4, pow_bits: 18, ood_samples: 1, folding_pow: 0
+Num_queries: 44, rate: 2^-5, pow_bits: 18, ood_samples: 1, folding_pow: 0
+Num_queries: 37, rate: 2^-6, pow_bits: 17, ood_samples: 1, folding_pow: 0
+Num_queries: 32, rate: 2^-7, pow_bits: 16, ood_samples: 1, folding_pow: 0
+Num_queries: 28, rate: 2^-8, pow_bits: 16, ood_samples: 1, folding_pow: 0
+Num_queries: 25, rate: 2^-9, pow_bits: 15.5, ood_samples: 1, folding_pow: 0
+Num_queries: 22, rate: 2^-10, pow_bits: 18, ood_samples: 1, folding_pow: 0
+final_queries: 20, final_rate: 2^-11, final_pow_bits: 18, final_folding_pow_bits: 0
+------------------------------------
+Round by round soundness analysis:
+------------------------------------
+164.4 bits -- OOD commitment
+145.2 bits -- (x4) prox gaps: 145.2, sumcheck: 186.7, pow: 0.0
+162.4 bits -- OOD sample
+128.0 bits -- query error: 110.0, combination: 175.9, pow: 18.0
+142.7 bits -- (x2) prox gaps: 142.7, sumcheck: 183.7, pow: 0.0
+162.4 bits -- OOD sample
+128.0 bits -- query error: 110.0, combination: 176.9, pow: 18.0
+143.2 bits -- (x2) prox gaps: 143.2, sumcheck: 182.7, pow: 0.0
+162.4 bits -- OOD sample
+128.0 bits -- query error: 110.0, combination: 176.2, pow: 18.0
+143.7 bits -- (x2) prox gaps: 143.7, sumcheck: 181.7, pow: 0.0
+162.4 bits -- OOD sample
+128.0 bits -- query error: 111.0, combination: 175.4, pow: 17.0
+144.2 bits -- (x2) prox gaps: 144.2, sumcheck: 180.7, pow: 0.0
+162.4 bits -- OOD sample
+128.0 bits -- query error: 112.0, combination: 174.6, pow: 16.0
+144.7 bits -- (x2) prox gaps: 144.7, sumcheck: 179.7, pow: 0.0
+162.4 bits -- OOD sample
+128.0 bits -- query error: 112.0, combination: 173.8, pow: 16.0
+145.2 bits -- (x2) prox gaps: 145.2, sumcheck: 178.7, pow: 0.0
+162.4 bits -- OOD sample
+128.0 bits -- query error: 112.5, combination: 173.0, pow: 15.5
+145.7 bits -- (x2) prox gaps: 145.7, sumcheck: 177.7, pow: 0.0
+162.4 bits -- OOD sample
+128.0 bits -- query error: 110.0, combination: 172.2, pow: 18.0
+146.2 bits -- (x2) prox gaps: 146.2, sumcheck: 176.7, pow: 0.0
+128.0 bits -- query error: 110.0, pow: 18.0
+
+Prover time: 3.5s
+Proof size: 284.3 KiB
+Verifier time: 6.4ms
+Average hashes: 5.2k
+
+NUM_VARIABLES: 21
+
+=========================================
+Whir (PCS) 🌪️
+Field: Goldilocks3 and MT: Keccak256
+Number of variables: 21, folding factor: ConstantFromSecondRound(4, 2)
+Security level: 128 bits using ProvableList security and 19 bits of PoW
+initial_folding_pow_bits: 0
+Num_queries: 218, rate: 2^-1, pow_bits: 19, ood_samples: 1, folding_pow: 0
+Num_queries: 55, rate: 2^-4, pow_bits: 18, ood_samples: 1, folding_pow: 0
+Num_queries: 44, rate: 2^-5, pow_bits: 18, ood_samples: 1, folding_pow: 0
+Num_queries: 37, rate: 2^-6, pow_bits: 17, ood_samples: 1, folding_pow: 0
+Num_queries: 32, rate: 2^-7, pow_bits: 16, ood_samples: 1, folding_pow: 0
+Num_queries: 28, rate: 2^-8, pow_bits: 16, ood_samples: 1, folding_pow: 0
+Num_queries: 25, rate: 2^-9, pow_bits: 15.5, ood_samples: 1, folding_pow: 0
+Num_queries: 22, rate: 2^-10, pow_bits: 18, ood_samples: 1, folding_pow: 0
+final_queries: 20, final_rate: 2^-11, final_pow_bits: 18, final_folding_pow_bits: 0
+------------------------------------
+Round by round soundness analysis:
+------------------------------------
+163.4 bits -- OOD commitment
+143.2 bits -- (x4) prox gaps: 143.2, sumcheck: 186.7, pow: 0.0
+161.4 bits -- OOD sample
+128.0 bits -- query error: 109.0, combination: 175.9, pow: 19.0
+140.7 bits -- (x2) prox gaps: 140.7, sumcheck: 183.7, pow: 0.0
+161.4 bits -- OOD sample
+128.0 bits -- query error: 110.0, combination: 176.9, pow: 18.0
+141.2 bits -- (x2) prox gaps: 141.2, sumcheck: 182.7, pow: 0.0
+161.4 bits -- OOD sample
+128.0 bits -- query error: 110.0, combination: 176.2, pow: 18.0
+141.7 bits -- (x2) prox gaps: 141.7, sumcheck: 181.7, pow: 0.0
+161.4 bits -- OOD sample
+128.0 bits -- query error: 111.0, combination: 175.4, pow: 17.0
+142.2 bits -- (x2) prox gaps: 142.2, sumcheck: 180.7, pow: 0.0
+161.4 bits -- OOD sample
+128.0 bits -- query error: 112.0, combination: 174.6, pow: 16.0
+142.7 bits -- (x2) prox gaps: 142.7, sumcheck: 179.7, pow: 0.0
+161.4 bits -- OOD sample
+128.0 bits -- query error: 112.0, combination: 173.8, pow: 16.0
+143.2 bits -- (x2) prox gaps: 143.2, sumcheck: 178.7, pow: 0.0
+161.4 bits -- OOD sample
+128.0 bits -- query error: 112.5, combination: 173.0, pow: 15.5
+143.7 bits -- (x2) prox gaps: 143.7, sumcheck: 177.7, pow: 0.0
+161.4 bits -- OOD sample
+128.0 bits -- query error: 110.0, combination: 172.2, pow: 18.0
+144.2 bits -- (x2) prox gaps: 144.2, sumcheck: 176.7, pow: 0.0
+128.0 bits -- query error: 110.0, pow: 18.0
+209.0 bits -- (x1) combination: 191.0, pow: 0.0
+
+Prover time: 7.3s
+Proof size: 300.9 KiB
+Verifier time: 6.8ms
+Average hashes: 5.7k
+
+NUM_VARIABLES: 22
+
+=========================================
+Whir (PCS) 🌪️
+Field: Goldilocks3 and MT: Keccak256
+Number of variables: 22, folding factor: ConstantFromSecondRound(4, 2)
+Security level: 128 bits using ProvableList security and 20 bits of PoW
+initial_folding_pow_bits: 0
+Num_queries: 216, rate: 2^-1, pow_bits: 20, ood_samples: 1, folding_pow: 0
+Num_queries: 54, rate: 2^-4, pow_bits: 20, ood_samples: 1, folding_pow: 0
+Num_queries: 44, rate: 2^-5, pow_bits: 18, ood_samples: 1, folding_pow: 0
+Num_queries: 36, rate: 2^-6, pow_bits: 20, ood_samples: 1, folding_pow: 0
+Num_queries: 31, rate: 2^-7, pow_bits: 19.5, ood_samples: 1, folding_pow: 0
+Num_queries: 27, rate: 2^-8, pow_bits: 20, ood_samples: 1, folding_pow: 0
+Num_queries: 24, rate: 2^-9, pow_bits: 20, ood_samples: 1, folding_pow: 0
+Num_queries: 22, rate: 2^-10, pow_bits: 18, ood_samples: 1, folding_pow: 0
+Num_queries: 20, rate: 2^-11, pow_bits: 18, ood_samples: 1, folding_pow: 0
+final_queries: 18, final_rate: 2^-12, final_pow_bits: 20, final_folding_pow_bits: 0
+------------------------------------
+Round by round soundness analysis:
+------------------------------------
+162.4 bits -- OOD commitment
+141.2 bits -- (x4) prox gaps: 141.2, sumcheck: 186.7, pow: 0.0
+160.4 bits -- OOD sample
+128.0 bits -- query error: 108.0, combination: 175.9, pow: 20.0
+138.7 bits -- (x2) prox gaps: 138.7, sumcheck: 183.7, pow: 0.0
+160.4 bits -- OOD sample
+128.0 bits -- query error: 108.0, combination: 176.9, pow: 20.0
+139.2 bits -- (x2) prox gaps: 139.2, sumcheck: 182.7, pow: 0.0
+160.4 bits -- OOD sample
+128.0 bits -- query error: 110.0, combination: 176.2, pow: 18.0
+139.7 bits -- (x2) prox gaps: 139.7, sumcheck: 181.7, pow: 0.0
+160.4 bits -- OOD sample
+128.0 bits -- query error: 108.0, combination: 175.5, pow: 20.0
+140.2 bits -- (x2) prox gaps: 140.2, sumcheck: 180.7, pow: 0.0
+160.4 bits -- OOD sample
+128.0 bits -- query error: 108.5, combination: 174.7, pow: 19.5
+140.7 bits -- (x2) prox gaps: 140.7, sumcheck: 179.7, pow: 0.0
+160.4 bits -- OOD sample
+128.0 bits -- query error: 108.0, combination: 173.9, pow: 20.0
+141.2 bits -- (x2) prox gaps: 141.2, sumcheck: 178.7, pow: 0.0
+160.4 bits -- OOD sample
+128.0 bits -- query error: 108.0, combination: 173.0, pow: 20.0
+141.7 bits -- (x2) prox gaps: 141.7, sumcheck: 177.7, pow: 0.0
+160.4 bits -- OOD sample
+128.0 bits -- query error: 110.0, combination: 172.2, pow: 18.0
+142.2 bits -- (x2) prox gaps: 142.2, sumcheck: 176.7, pow: 0.0
+160.4 bits -- OOD sample
+128.0 bits -- query error: 110.0, combination: 171.3, pow: 18.0
+142.7 bits -- (x2) prox gaps: 142.7, sumcheck: 175.7, pow: 0.0
+128.0 bits -- query error: 108.0, pow: 20.0
+
+Prover time: 14.9s
+Proof size: 316.5 KiB
+Verifier time: 7.4ms
+Average hashes: 6.3k
+
+NUM_VARIABLES: 23
+
+=========================================
+Whir (PCS) 🌪️
+Field: Goldilocks3 and MT: Keccak256
+Number of variables: 23, folding factor: ConstantFromSecondRound(4, 2)
+Security level: 128 bits using ProvableList security and 21 bits of PoW
+initial_folding_pow_bits: 0
+Num_queries: 214, rate: 2^-1, pow_bits: 21, ood_samples: 1, folding_pow: 0
+Num_queries: 54, rate: 2^-4, pow_bits: 20, ood_samples: 1, folding_pow: 0
+Num_queries: 43, rate: 2^-5, pow_bits: 20.5, ood_samples: 1, folding_pow: 0
+Num_queries: 36, rate: 2^-6, pow_bits: 20, ood_samples: 1, folding_pow: 0
+Num_queries: 31, rate: 2^-7, pow_bits: 19.5, ood_samples: 1, folding_pow: 0
+Num_queries: 27, rate: 2^-8, pow_bits: 20, ood_samples: 1, folding_pow: 0
+Num_queries: 24, rate: 2^-9, pow_bits: 20, ood_samples: 1, folding_pow: 0
+Num_queries: 22, rate: 2^-10, pow_bits: 18, ood_samples: 1, folding_pow: 0
+Num_queries: 20, rate: 2^-11, pow_bits: 18, ood_samples: 1, folding_pow: 0
+final_queries: 18, final_rate: 2^-12, final_pow_bits: 20, final_folding_pow_bits: 0
+------------------------------------
+Round by round soundness analysis:
+------------------------------------
+161.4 bits -- OOD commitment
+139.2 bits -- (x4) prox gaps: 139.2, sumcheck: 186.7, pow: 0.0
+159.4 bits -- OOD sample
+128.0 bits -- query error: 107.0, combination: 175.9, pow: 21.0
+136.7 bits -- (x2) prox gaps: 136.7, sumcheck: 183.7, pow: 0.0
+159.4 bits -- OOD sample
+128.0 bits -- query error: 108.0, combination: 176.9, pow: 20.0
+137.2 bits -- (x2) prox gaps: 137.2, sumcheck: 182.7, pow: 0.0
+159.4 bits -- OOD sample
+128.0 bits -- query error: 107.5, combination: 176.2, pow: 20.5
+137.7 bits -- (x2) prox gaps: 137.7, sumcheck: 181.7, pow: 0.0
+159.4 bits -- OOD sample
+128.0 bits -- query error: 108.0, combination: 175.5, pow: 20.0
+138.2 bits -- (x2) prox gaps: 138.2, sumcheck: 180.7, pow: 0.0
+159.4 bits -- OOD sample
+128.0 bits -- query error: 108.5, combination: 174.7, pow: 19.5
+138.7 bits -- (x2) prox gaps: 138.7, sumcheck: 179.7, pow: 0.0
+159.4 bits -- OOD sample
+128.0 bits -- query error: 108.0, combination: 173.9, pow: 20.0
+139.2 bits -- (x2) prox gaps: 139.2, sumcheck: 178.7, pow: 0.0
+159.4 bits -- OOD sample
+128.0 bits -- query error: 108.0, combination: 173.0, pow: 20.0
+139.7 bits -- (x2) prox gaps: 139.7, sumcheck: 177.7, pow: 0.0
+159.4 bits -- OOD sample
+128.0 bits -- query error: 110.0, combination: 172.2, pow: 18.0
+140.2 bits -- (x2) prox gaps: 140.2, sumcheck: 176.7, pow: 0.0
+159.4 bits -- OOD sample
+128.0 bits -- query error: 110.0, combination: 171.3, pow: 18.0
+140.7 bits -- (x2) prox gaps: 140.7, sumcheck: 175.7, pow: 0.0
+128.0 bits -- query error: 108.0, pow: 20.0
+211.0 bits -- (x1) combination: 191.0, pow: 0.0
+
+Prover time: 31.4s
+Proof size: 334.1 KiB
+Verifier time: 7.9ms
+Average hashes: 6.7k
+
+NUM_VARIABLES: 24
+
+=========================================
+Whir (PCS) 🌪️
+Field: Goldilocks3 and MT: Keccak256
+Number of variables: 24, folding factor: ConstantFromSecondRound(4, 2)
+Security level: 128 bits using ProvableList security and 22 bits of PoW
+initial_folding_pow_bits: 0
+Num_queries: 212, rate: 2^-1, pow_bits: 22, ood_samples: 1, folding_pow: 0
+Num_queries: 53, rate: 2^-4, pow_bits: 22, ood_samples: 1, folding_pow: 0
+Num_queries: 43, rate: 2^-5, pow_bits: 20.5, ood_samples: 1, folding_pow: 0
+Num_queries: 36, rate: 2^-6, pow_bits: 20, ood_samples: 1, folding_pow: 0
+Num_queries: 31, rate: 2^-7, pow_bits: 19.5, ood_samples: 1, folding_pow: 0
+Num_queries: 27, rate: 2^-8, pow_bits: 20, ood_samples: 1, folding_pow: 0
+Num_queries: 24, rate: 2^-9, pow_bits: 20, ood_samples: 1, folding_pow: 0
+Num_queries: 22, rate: 2^-10, pow_bits: 18, ood_samples: 1, folding_pow: 0
+Num_queries: 20, rate: 2^-11, pow_bits: 18, ood_samples: 1, folding_pow: 0
+Num_queries: 18, rate: 2^-12, pow_bits: 20, ood_samples: 1, folding_pow: 0
+final_queries: 17, final_rate: 2^-13, final_pow_bits: 17.5, final_folding_pow_bits: 0
+------------------------------------
+Round by round soundness analysis:
+------------------------------------
+160.4 bits -- OOD commitment
+137.2 bits -- (x4) prox gaps: 137.2, sumcheck: 186.7, pow: 0.0
+158.4 bits -- OOD sample
+128.0 bits -- query error: 106.0, combination: 175.9, pow: 22.0
+134.7 bits -- (x2) prox gaps: 134.7, sumcheck: 183.7, pow: 0.0
+158.4 bits -- OOD sample
+128.0 bits -- query error: 106.0, combination: 176.9, pow: 22.0
+135.2 bits -- (x2) prox gaps: 135.2, sumcheck: 182.7, pow: 0.0
+158.4 bits -- OOD sample
+128.0 bits -- query error: 107.5, combination: 176.2, pow: 20.5
+135.7 bits -- (x2) prox gaps: 135.7, sumcheck: 181.7, pow: 0.0
+158.4 bits -- OOD sample
+128.0 bits -- query error: 108.0, combination: 175.5, pow: 20.0
+136.2 bits -- (x2) prox gaps: 136.2, sumcheck: 180.7, pow: 0.0
+158.4 bits -- OOD sample
+128.0 bits -- query error: 108.5, combination: 174.7, pow: 19.5
+136.7 bits -- (x2) prox gaps: 136.7, sumcheck: 179.7, pow: 0.0
+158.4 bits -- OOD sample
+128.0 bits -- query error: 108.0, combination: 173.9, pow: 20.0
+137.2 bits -- (x2) prox gaps: 137.2, sumcheck: 178.7, pow: 0.0
+158.4 bits -- OOD sample
+128.0 bits -- query error: 108.0, combination: 173.0, pow: 20.0
+137.7 bits -- (x2) prox gaps: 137.7, sumcheck: 177.7, pow: 0.0
+158.4 bits -- OOD sample
+128.0 bits -- query error: 110.0, combination: 172.2, pow: 18.0
+138.2 bits -- (x2) prox gaps: 138.2, sumcheck: 176.7, pow: 0.0
+158.4 bits -- OOD sample
+128.0 bits -- query error: 110.0, combination: 171.3, pow: 18.0
+138.7 bits -- (x2) prox gaps: 138.7, sumcheck: 175.7, pow: 0.0
+158.4 bits -- OOD sample
+128.0 bits -- query error: 108.0, combination: 170.4, pow: 20.0
+139.2 bits -- (x2) prox gaps: 139.2, sumcheck: 174.7, pow: 0.0
+128.0 bits -- query error: 110.5, pow: 17.5
+
+Prover time: 64.2s
+Proof size: 349.9 KiB
+Verifier time: 8.6ms
+Average hashes: 7.3k
+
+NUM_VARIABLES: 25
+
+=========================================
+Whir (PCS) 🌪️
+Field: Goldilocks3 and MT: Keccak256
+Number of variables: 25, folding factor: ConstantFromSecondRound(4, 2)
+Security level: 128 bits using ProvableList security and 23 bits of PoW
+initial_folding_pow_bits: 0
+Num_queries: 210, rate: 2^-1, pow_bits: 23, ood_samples: 1, folding_pow: 0
+Num_queries: 53, rate: 2^-4, pow_bits: 22, ood_samples: 1, folding_pow: 0
+Num_queries: 42, rate: 2^-5, pow_bits: 23, ood_samples: 1, folding_pow: 0
+Num_queries: 35, rate: 2^-6, pow_bits: 23, ood_samples: 1, folding_pow: 0
+Num_queries: 30, rate: 2^-7, pow_bits: 23, ood_samples: 1, folding_pow: 0
+Num_queries: 27, rate: 2^-8, pow_bits: 20, ood_samples: 1, folding_pow: 0
+Num_queries: 24, rate: 2^-9, pow_bits: 20, ood_samples: 1, folding_pow: 0
+Num_queries: 21, rate: 2^-10, pow_bits: 23, ood_samples: 1, folding_pow: 0
+Num_queries: 20, rate: 2^-11, pow_bits: 18, ood_samples: 1, folding_pow: 0
+Num_queries: 18, rate: 2^-12, pow_bits: 20, ood_samples: 1, folding_pow: 0
+final_queries: 17, final_rate: 2^-13, final_pow_bits: 17.5, final_folding_pow_bits: 0
+------------------------------------
+Round by round soundness analysis:
+------------------------------------
+159.4 bits -- OOD commitment
+135.2 bits -- (x4) prox gaps: 135.2, sumcheck: 186.7, pow: 0.0
+157.4 bits -- OOD sample
+128.0 bits -- query error: 105.0, combination: 176.0, pow: 23.0
+132.7 bits -- (x2) prox gaps: 132.7, sumcheck: 183.7, pow: 0.0
+157.4 bits -- OOD sample
+128.0 bits -- query error: 106.0, combination: 176.9, pow: 22.0
+133.2 bits -- (x2) prox gaps: 133.2, sumcheck: 182.7, pow: 0.0
+157.4 bits -- OOD sample
+128.0 bits -- query error: 105.0, combination: 176.3, pow: 23.0
+133.7 bits -- (x2) prox gaps: 133.7, sumcheck: 181.7, pow: 0.0
+157.4 bits -- OOD sample
+128.0 bits -- query error: 105.0, combination: 175.5, pow: 23.0
+134.2 bits -- (x2) prox gaps: 134.2, sumcheck: 180.7, pow: 0.0
+157.4 bits -- OOD sample
+128.0 bits -- query error: 105.0, combination: 174.7, pow: 23.0
+134.7 bits -- (x2) prox gaps: 134.7, sumcheck: 179.7, pow: 0.0
+157.4 bits -- OOD sample
+128.0 bits -- query error: 108.0, combination: 173.9, pow: 20.0
+135.2 bits -- (x2) prox gaps: 135.2, sumcheck: 178.7, pow: 0.0
+157.4 bits -- OOD sample
+128.0 bits -- query error: 108.0, combination: 173.0, pow: 20.0
+135.7 bits -- (x2) prox gaps: 135.7, sumcheck: 177.7, pow: 0.0
+157.4 bits -- OOD sample
+128.0 bits -- query error: 105.0, combination: 172.2, pow: 23.0
+136.2 bits -- (x2) prox gaps: 136.2, sumcheck: 176.7, pow: 0.0
+157.4 bits -- OOD sample
+128.0 bits -- query error: 110.0, combination: 171.3, pow: 18.0
+136.7 bits -- (x2) prox gaps: 136.7, sumcheck: 175.7, pow: 0.0
+157.4 bits -- OOD sample
+128.0 bits -- query error: 108.0, combination: 170.4, pow: 20.0
+137.2 bits -- (x2) prox gaps: 137.2, sumcheck: 174.7, pow: 0.0
+128.0 bits -- query error: 110.5, pow: 17.5
+208.5 bits -- (x1) combination: 191.0, pow: 0.0
+
+Prover time: 132.8s
+Proof size: 366.0 KiB
+Verifier time: 8.8ms
+Average hashes: 7.8k
+
+NUM_VARIABLES: 26
+
+=========================================
+Whir (PCS) 🌪️
+Field: Goldilocks3 and MT: Keccak256
+Number of variables: 26, folding factor: ConstantFromSecondRound(4, 2)
+Security level: 128 bits using ProvableList security and 24 bits of PoW
+initial_folding_pow_bits: 0
+Num_queries: 208, rate: 2^-1, pow_bits: 24, ood_samples: 1, folding_pow: 0
+Num_queries: 52, rate: 2^-4, pow_bits: 24, ood_samples: 1, folding_pow: 0
+Num_queries: 42, rate: 2^-5, pow_bits: 23, ood_samples: 1, folding_pow: 0
+Num_queries: 35, rate: 2^-6, pow_bits: 23, ood_samples: 1, folding_pow: 0
+Num_queries: 30, rate: 2^-7, pow_bits: 23, ood_samples: 1, folding_pow: 0
+Num_queries: 26, rate: 2^-8, pow_bits: 24, ood_samples: 1, folding_pow: 0
+Num_queries: 24, rate: 2^-9, pow_bits: 20, ood_samples: 1, folding_pow: 0
+Num_queries: 21, rate: 2^-10, pow_bits: 23, ood_samples: 1, folding_pow: 0
+Num_queries: 19, rate: 2^-11, pow_bits: 23.5, ood_samples: 1, folding_pow: 0
+Num_queries: 18, rate: 2^-12, pow_bits: 20, ood_samples: 1, folding_pow: 0
+Num_queries: 16, rate: 2^-13, pow_bits: 24, ood_samples: 1, folding_pow: 0
+final_queries: 15, final_rate: 2^-14, final_pow_bits: 23, final_folding_pow_bits: 0
+------------------------------------
+Round by round soundness analysis:
+------------------------------------
+158.4 bits -- OOD commitment
+133.2 bits -- (x4) prox gaps: 133.2, sumcheck: 186.7, pow: 0.0
+156.4 bits -- OOD sample
+128.0 bits -- query error: 104.0, combination: 176.0, pow: 24.0
+130.7 bits -- (x2) prox gaps: 130.7, sumcheck: 183.7, pow: 0.0
+156.4 bits -- OOD sample
+128.0 bits -- query error: 104.0, combination: 177.0, pow: 24.0
+131.2 bits -- (x2) prox gaps: 131.2, sumcheck: 182.7, pow: 0.0
+156.4 bits -- OOD sample
+128.0 bits -- query error: 105.0, combination: 176.3, pow: 23.0
+131.7 bits -- (x2) prox gaps: 131.7, sumcheck: 181.7, pow: 0.0
+156.4 bits -- OOD sample
+128.0 bits -- query error: 105.0, combination: 175.5, pow: 23.0
+132.2 bits -- (x2) prox gaps: 132.2, sumcheck: 180.7, pow: 0.0
+156.4 bits -- OOD sample
+128.0 bits -- query error: 105.0, combination: 174.7, pow: 23.0
+132.7 bits -- (x2) prox gaps: 132.7, sumcheck: 179.7, pow: 0.0
+156.4 bits -- OOD sample
+128.0 bits -- query error: 104.0, combination: 173.9, pow: 24.0
+133.2 bits -- (x2) prox gaps: 133.2, sumcheck: 178.7, pow: 0.0
+156.4 bits -- OOD sample
+128.0 bits -- query error: 108.0, combination: 173.0, pow: 20.0
+133.7 bits -- (x2) prox gaps: 133.7, sumcheck: 177.7, pow: 0.0
+156.4 bits -- OOD sample
+128.0 bits -- query error: 105.0, combination: 172.2, pow: 23.0
+134.2 bits -- (x2) prox gaps: 134.2, sumcheck: 176.7, pow: 0.0
+156.4 bits -- OOD sample
+128.0 bits -- query error: 104.5, combination: 171.4, pow: 23.5
+134.7 bits -- (x2) prox gaps: 134.7, sumcheck: 175.7, pow: 0.0
+156.4 bits -- OOD sample
+128.0 bits -- query error: 108.0, combination: 170.4, pow: 20.0
+135.2 bits -- (x2) prox gaps: 135.2, sumcheck: 174.7, pow: 0.0
+156.4 bits -- OOD sample
+128.0 bits -- query error: 104.0, combination: 169.6, pow: 24.0
+135.7 bits -- (x2) prox gaps: 135.7, sumcheck: 173.7, pow: 0.0
+128.0 bits -- query error: 105.0, pow: 23.0
+
+Prover time: 274.9s
+Proof size: 380.2 KiB
+Verifier time: 9.4ms
+Average hashes: 8.3k
+
+NUM_VARIABLES: 27
+
+=========================================
+Whir (PCS) 🌪️
+Field: Goldilocks3 and MT: Keccak256
+Number of variables: 27, folding factor: ConstantFromSecondRound(4, 2)
+Security level: 128 bits using ProvableList security and 25 bits of PoW
+initial_folding_pow_bits: 0
+Num_queries: 206, rate: 2^-1, pow_bits: 25, ood_samples: 1, folding_pow: 0
+Num_queries: 52, rate: 2^-4, pow_bits: 24, ood_samples: 1, folding_pow: 0
+Num_queries: 42, rate: 2^-5, pow_bits: 23, ood_samples: 1, folding_pow: 0
+Num_queries: 35, rate: 2^-6, pow_bits: 23, ood_samples: 1, folding_pow: 0
+Num_queries: 30, rate: 2^-7, pow_bits: 23, ood_samples: 1, folding_pow: 0
+Num_queries: 26, rate: 2^-8, pow_bits: 24, ood_samples: 1, folding_pow: 0
+Num_queries: 23, rate: 2^-9, pow_bits: 24.5, ood_samples: 1, folding_pow: 0
+Num_queries: 21, rate: 2^-10, pow_bits: 23, ood_samples: 1, folding_pow: 0
+Num_queries: 19, rate: 2^-11, pow_bits: 23.5, ood_samples: 1, folding_pow: 0
+Num_queries: 18, rate: 2^-12, pow_bits: 20, ood_samples: 1, folding_pow: 0
+Num_queries: 16, rate: 2^-13, pow_bits: 24, ood_samples: 1, folding_pow: 0
+final_queries: 15, final_rate: 2^-14, final_pow_bits: 23, final_folding_pow_bits: 0
+------------------------------------
+Round by round soundness analysis:
+------------------------------------
+157.4 bits -- OOD commitment
+131.2 bits -- (x4) prox gaps: 131.2, sumcheck: 186.7, pow: 0.0
+155.4 bits -- OOD sample
+128.0 bits -- query error: 103.0, combination: 176.0, pow: 25.0
+128.7 bits -- (x2) prox gaps: 128.7, sumcheck: 183.7, pow: 0.0
+155.4 bits -- OOD sample
+128.0 bits -- query error: 104.0, combination: 177.0, pow: 24.0
+129.2 bits -- (x2) prox gaps: 129.2, sumcheck: 182.7, pow: 0.0
+155.4 bits -- OOD sample
+128.0 bits -- query error: 105.0, combination: 176.3, pow: 23.0
+129.7 bits -- (x2) prox gaps: 129.7, sumcheck: 181.7, pow: 0.0
+155.4 bits -- OOD sample
+128.0 bits -- query error: 105.0, combination: 175.5, pow: 23.0
+130.2 bits -- (x2) prox gaps: 130.2, sumcheck: 180.7, pow: 0.0
+155.4 bits -- OOD sample
+128.0 bits -- query error: 105.0, combination: 174.7, pow: 23.0
+130.7 bits -- (x2) prox gaps: 130.7, sumcheck: 179.7, pow: 0.0
+155.4 bits -- OOD sample
+128.0 bits -- query error: 104.0, combination: 173.9, pow: 24.0
+131.2 bits -- (x2) prox gaps: 131.2, sumcheck: 178.7, pow: 0.0
+155.4 bits -- OOD sample
+128.0 bits -- query error: 103.5, combination: 173.1, pow: 24.5
+131.7 bits -- (x2) prox gaps: 131.7, sumcheck: 177.7, pow: 0.0
+155.4 bits -- OOD sample
+128.0 bits -- query error: 105.0, combination: 172.2, pow: 23.0
+132.2 bits -- (x2) prox gaps: 132.2, sumcheck: 176.7, pow: 0.0
+155.4 bits -- OOD sample
+128.0 bits -- query error: 104.5, combination: 171.4, pow: 23.5
+132.7 bits -- (x2) prox gaps: 132.7, sumcheck: 175.7, pow: 0.0
+155.4 bits -- OOD sample
+128.0 bits -- query error: 108.0, combination: 170.4, pow: 20.0
+133.2 bits -- (x2) prox gaps: 133.2, sumcheck: 174.7, pow: 0.0
+155.4 bits -- OOD sample
+128.0 bits -- query error: 104.0, combination: 169.6, pow: 24.0
+133.7 bits -- (x2) prox gaps: 133.7, sumcheck: 173.7, pow: 0.0
+128.0 bits -- query error: 105.0, pow: 23.0
+214.0 bits -- (x1) combination: 191.0, pow: 0.0
+
+Prover time: 577.8s
+Proof size: 397.2 KiB
+Verifier time: 9.9ms
+Average hashes: 8.8k
+
+NUM_VARIABLES: 28
+
+=========================================
+Whir (PCS) 🌪️
+Field: Goldilocks3 and MT: Keccak256
+Number of variables: 28, folding factor: ConstantFromSecondRound(4, 2)
+Security level: 128 bits using ProvableList security and 26 bits of PoW
+initial_folding_pow_bits: 0
+Num_queries: 204, rate: 2^-1, pow_bits: 26, ood_samples: 1, folding_pow: 1.3219280948873688
+Num_queries: 51, rate: 2^-4, pow_bits: 26, ood_samples: 1, folding_pow: 0.8219280948873688
+Num_queries: 41, rate: 2^-5, pow_bits: 25.5, ood_samples: 1, folding_pow: 0.32192809488736884
+Num_queries: 34, rate: 2^-6, pow_bits: 26, ood_samples: 1, folding_pow: 0
+Num_queries: 30, rate: 2^-7, pow_bits: 23, ood_samples: 1, folding_pow: 0
+Num_queries: 26, rate: 2^-8, pow_bits: 24, ood_samples: 1, folding_pow: 0
+Num_queries: 23, rate: 2^-9, pow_bits: 24.5, ood_samples: 1, folding_pow: 0
+Num_queries: 21, rate: 2^-10, pow_bits: 23, ood_samples: 1, folding_pow: 0
+Num_queries: 19, rate: 2^-11, pow_bits: 23.5, ood_samples: 1, folding_pow: 0
+Num_queries: 17, rate: 2^-12, pow_bits: 26, ood_samples: 1, folding_pow: 0
+Num_queries: 16, rate: 2^-13, pow_bits: 24, ood_samples: 1, folding_pow: 0
+Num_queries: 15, rate: 2^-14, pow_bits: 23, ood_samples: 1, folding_pow: 0
+final_queries: 14, final_rate: 2^-15, final_pow_bits: 23, final_folding_pow_bits: 0
+------------------------------------
+Round by round soundness analysis:
+------------------------------------
+156.4 bits -- OOD commitment
+129.2 bits -- (x4) prox gaps: 129.2, sumcheck: 186.7, pow: 0.0
+154.4 bits -- OOD sample
+128.0 bits -- query error: 102.0, combination: 176.0, pow: 26.0
+128.0 bits -- (x2) prox gaps: 126.7, sumcheck: 183.7, pow: 1.3
+154.4 bits -- OOD sample
+128.0 bits -- query error: 102.0, combination: 177.0, pow: 26.0
+128.0 bits -- (x2) prox gaps: 127.2, sumcheck: 182.7, pow: 0.8
+154.4 bits -- OOD sample
+128.0 bits -- query error: 102.5, combination: 176.3, pow: 25.5
+128.0 bits -- (x2) prox gaps: 127.7, sumcheck: 181.7, pow: 0.3
+154.4 bits -- OOD sample
+128.0 bits -- query error: 102.0, combination: 175.5, pow: 26.0
+128.2 bits -- (x2) prox gaps: 128.2, sumcheck: 180.7, pow: 0.0
+154.4 bits -- OOD sample
+128.0 bits -- query error: 105.0, combination: 174.7, pow: 23.0
+128.7 bits -- (x2) prox gaps: 128.7, sumcheck: 179.7, pow: 0.0
+154.4 bits -- OOD sample
+128.0 bits -- query error: 104.0, combination: 173.9, pow: 24.0
+129.2 bits -- (x2) prox gaps: 129.2, sumcheck: 178.7, pow: 0.0
+154.4 bits -- OOD sample
+128.0 bits -- query error: 103.5, combination: 173.1, pow: 24.5
+129.7 bits -- (x2) prox gaps: 129.7, sumcheck: 177.7, pow: 0.0
+154.4 bits -- OOD sample
+128.0 bits -- query error: 105.0, combination: 172.2, pow: 23.0
+130.2 bits -- (x2) prox gaps: 130.2, sumcheck: 176.7, pow: 0.0
+154.4 bits -- OOD sample
+128.0 bits -- query error: 104.5, combination: 171.4, pow: 23.5
+130.7 bits -- (x2) prox gaps: 130.7, sumcheck: 175.7, pow: 0.0
+154.4 bits -- OOD sample
+128.0 bits -- query error: 102.0, combination: 170.5, pow: 26.0
+131.2 bits -- (x2) prox gaps: 131.2, sumcheck: 174.7, pow: 0.0
+154.4 bits -- OOD sample
+128.0 bits -- query error: 104.0, combination: 169.6, pow: 24.0
+131.7 bits -- (x2) prox gaps: 131.7, sumcheck: 173.7, pow: 0.0
+154.4 bits -- OOD sample
+128.0 bits -- query error: 105.0, combination: 168.7, pow: 23.0
+132.2 bits -- (x2) prox gaps: 132.2, sumcheck: 172.7, pow: 0.0
+128.0 bits -- query error: 105.0, pow: 23.0
+
+Prover time: 1164.9s
+Proof size: 412.5 KiB
+Verifier time: 10.5ms
+Average hashes: 9.4k
+
+FOLD_ARITY: 3
+
+
+NUM_VARIABLES: 8
+
+=========================================
+Whir (PCS) 🌪️
+Field: Goldilocks3 and MT: Keccak256
+Number of variables: 8, folding factor: ConstantFromSecondRound(4, 3)
+Security level: 128 bits using ProvableList security and 6 bits of PoW
+initial_folding_pow_bits: 0
+Num_queries: 244, rate: 2^-1, pow_bits: 6, ood_samples: 1, folding_pow: 0
+final_queries: 61, final_rate: 2^-4, final_pow_bits: 6, final_folding_pow_bits: 0
+------------------------------------
+Round by round soundness analysis:
+------------------------------------
+176.4 bits -- OOD commitment
+169.2 bits -- (x4) prox gaps: 169.2, sumcheck: 186.7, pow: 0.0
+174.4 bits -- OOD sample
+128.0 bits -- query error: 122.0, combination: 175.7, pow: 6.0
+166.7 bits -- (x3) prox gaps: 166.7, sumcheck: 183.7, pow: 0.0
+128.0 bits -- query error: 122.0, pow: 6.0
+197.0 bits -- (x1) combination: 191.0, pow: 0.0
+
+Prover time: 1.5ms
+Proof size: 23.4 KiB
+Verifier time: 311.2µs
+Average hashes: 0.1k
+
+NUM_VARIABLES: 9
+
+=========================================
+Whir (PCS) 🌪️
+Field: Goldilocks3 and MT: Keccak256
+Number of variables: 9, folding factor: ConstantFromSecondRound(4, 3)
+Security level: 128 bits using ProvableList security and 7 bits of PoW
+initial_folding_pow_bits: 0
+Num_queries: 242, rate: 2^-1, pow_bits: 7, ood_samples: 1, folding_pow: 0
+final_queries: 61, final_rate: 2^-4, final_pow_bits: 6, final_folding_pow_bits: 0
+------------------------------------
+Round by round soundness analysis:
+------------------------------------
+175.4 bits -- OOD commitment
+167.2 bits -- (x4) prox gaps: 167.2, sumcheck: 186.7, pow: 0.0
+173.4 bits -- OOD sample
+128.0 bits -- query error: 121.0, combination: 175.8, pow: 7.0
+164.7 bits -- (x3) prox gaps: 164.7, sumcheck: 183.7, pow: 0.0
+128.0 bits -- query error: 122.0, pow: 6.0
+197.0 bits -- (x2) combination: 191.0, pow: 0.0
+
+Prover time: 2.0ms
+Proof size: 40.9 KiB
+Verifier time: 533.2µs
+Average hashes: 0.2k
+
+NUM_VARIABLES: 10
+
+=========================================
+Whir (PCS) 🌪️
+Field: Goldilocks3 and MT: Keccak256
+Number of variables: 10, folding factor: ConstantFromSecondRound(4, 3)
+Security level: 128 bits using ProvableList security and 8 bits of PoW
+initial_folding_pow_bits: 0
+Num_queries: 240, rate: 2^-1, pow_bits: 8, ood_samples: 1, folding_pow: 0
+Num_queries: 60, rate: 2^-4, pow_bits: 8, ood_samples: 1, folding_pow: 0
+final_queries: 40, final_rate: 2^-6, final_pow_bits: 8, final_folding_pow_bits: 0
+------------------------------------
+Round by round soundness analysis:
+------------------------------------
+174.4 bits -- OOD commitment
+165.2 bits -- (x4) prox gaps: 165.2, sumcheck: 186.7, pow: 0.0
+172.4 bits -- OOD sample
+128.0 bits -- query error: 120.0, combination: 175.8, pow: 8.0
+162.7 bits -- (x3) prox gaps: 162.7, sumcheck: 183.7, pow: 0.0
+171.4 bits -- OOD sample
+128.0 bits -- query error: 120.0, combination: 175.7, pow: 8.0
+161.7 bits -- (x3) prox gaps: 161.7, sumcheck: 181.7, pow: 0.0
+128.0 bits -- query error: 120.0, pow: 8.0
+
+Prover time: 3.9ms
+Proof size: 75.5 KiB
+Verifier time: 1.0ms
+Average hashes: 0.5k
+
+NUM_VARIABLES: 11
+
+=========================================
+Whir (PCS) 🌪️
+Field: Goldilocks3 and MT: Keccak256
+Number of variables: 11, folding factor: ConstantFromSecondRound(4, 3)
+Security level: 128 bits using ProvableList security and 9 bits of PoW
+initial_folding_pow_bits: 0
+Num_queries: 238, rate: 2^-1, pow_bits: 9, ood_samples: 1, folding_pow: 0
+Num_queries: 60, rate: 2^-4, pow_bits: 8, ood_samples: 1, folding_pow: 0
+final_queries: 40, final_rate: 2^-6, final_pow_bits: 8, final_folding_pow_bits: 0
+------------------------------------
+Round by round soundness analysis:
+------------------------------------
+173.4 bits -- OOD commitment
+163.2 bits -- (x4) prox gaps: 163.2, sumcheck: 186.7, pow: 0.0
+171.4 bits -- OOD sample
+128.0 bits -- query error: 119.0, combination: 175.8, pow: 9.0
+160.7 bits -- (x3) prox gaps: 160.7, sumcheck: 183.7, pow: 0.0
+170.4 bits -- OOD sample
+128.0 bits -- query error: 120.0, combination: 175.7, pow: 8.0
+159.7 bits -- (x3) prox gaps: 159.7, sumcheck: 181.7, pow: 0.0
+128.0 bits -- query error: 120.0, pow: 8.0
+199.0 bits -- (x1) combination: 191.0, pow: 0.0
+
+Prover time: 6.2ms
+Proof size: 106.2 KiB
+Verifier time: 1.6ms
+Average hashes: 0.7k
+
+NUM_VARIABLES: 12
+
+=========================================
+Whir (PCS) 🌪️
+Field: Goldilocks3 and MT: Keccak256
+Number of variables: 12, folding factor: ConstantFromSecondRound(4, 3)
+Security level: 128 bits using ProvableList security and 10 bits of PoW
+initial_folding_pow_bits: 0
+Num_queries: 236, rate: 2^-1, pow_bits: 10, ood_samples: 1, folding_pow: 0
+Num_queries: 59, rate: 2^-4, pow_bits: 10, ood_samples: 1, folding_pow: 0
+final_queries: 40, final_rate: 2^-6, final_pow_bits: 8, final_folding_pow_bits: 0
+------------------------------------
+Round by round soundness analysis:
+------------------------------------
+172.4 bits -- OOD commitment
+161.2 bits -- (x4) prox gaps: 161.2, sumcheck: 186.7, pow: 0.0
+170.4 bits -- OOD sample
+128.0 bits -- query error: 118.0, combination: 175.8, pow: 10.0
+158.7 bits -- (x3) prox gaps: 158.7, sumcheck: 183.7, pow: 0.0
+169.4 bits -- OOD sample
+128.0 bits -- query error: 118.0, combination: 175.8, pow: 10.0
+157.7 bits -- (x3) prox gaps: 157.7, sumcheck: 181.7, pow: 0.0
+128.0 bits -- query error: 120.0, pow: 8.0
+199.0 bits -- (x2) combination: 191.0, pow: 0.0
+
+Prover time: 10.9ms
+Proof size: 128.7 KiB
+Verifier time: 2.0ms
+Average hashes: 1.0k
+
+NUM_VARIABLES: 13
+
+=========================================
+Whir (PCS) 🌪️
+Field: Goldilocks3 and MT: Keccak256
+Number of variables: 13, folding factor: ConstantFromSecondRound(4, 3)
+Security level: 128 bits using ProvableList security and 11 bits of PoW
+initial_folding_pow_bits: 0
+Num_queries: 234, rate: 2^-1, pow_bits: 11, ood_samples: 1, folding_pow: 0
+Num_queries: 59, rate: 2^-4, pow_bits: 10, ood_samples: 1, folding_pow: 0
+Num_queries: 39, rate: 2^-6, pow_bits: 11, ood_samples: 1, folding_pow: 0
+final_queries: 30, final_rate: 2^-8, final_pow_bits: 8, final_folding_pow_bits: 0
+------------------------------------
+Round by round soundness analysis:
+------------------------------------
+171.4 bits -- OOD commitment
+159.2 bits -- (x4) prox gaps: 159.2, sumcheck: 186.7, pow: 0.0
+169.4 bits -- OOD sample
+128.0 bits -- query error: 117.0, combination: 175.8, pow: 11.0
+156.7 bits -- (x3) prox gaps: 156.7, sumcheck: 183.7, pow: 0.0
+168.4 bits -- OOD sample
+128.0 bits -- query error: 118.0, combination: 175.8, pow: 10.0
+155.7 bits -- (x3) prox gaps: 155.7, sumcheck: 181.7, pow: 0.0
+167.4 bits -- OOD sample
+128.0 bits -- query error: 117.0, combination: 174.4, pow: 11.0
+154.7 bits -- (x3) prox gaps: 154.7, sumcheck: 179.7, pow: 0.0
+128.0 bits -- query error: 120.0, pow: 8.0
+
+Prover time: 22.4ms
+Proof size: 154.4 KiB
+Verifier time: 2.5ms
+Average hashes: 1.4k
+
+NUM_VARIABLES: 14
+
+=========================================
+Whir (PCS) 🌪️
+Field: Goldilocks3 and MT: Keccak256
+Number of variables: 14, folding factor: ConstantFromSecondRound(4, 3)
+Security level: 128 bits using ProvableList security and 12 bits of PoW
+initial_folding_pow_bits: 0
+Num_queries: 232, rate: 2^-1, pow_bits: 12, ood_samples: 1, folding_pow: 0
+Num_queries: 58, rate: 2^-4, pow_bits: 12, ood_samples: 1, folding_pow: 0
+Num_queries: 39, rate: 2^-6, pow_bits: 11, ood_samples: 1, folding_pow: 0
+final_queries: 29, final_rate: 2^-8, final_pow_bits: 12, final_folding_pow_bits: 0
+------------------------------------
+Round by round soundness analysis:
+------------------------------------
+170.4 bits -- OOD commitment
+157.2 bits -- (x4) prox gaps: 157.2, sumcheck: 186.7, pow: 0.0
+168.4 bits -- OOD sample
+128.0 bits -- query error: 116.0, combination: 175.8, pow: 12.0
+154.7 bits -- (x3) prox gaps: 154.7, sumcheck: 183.7, pow: 0.0
+167.4 bits -- OOD sample
+128.0 bits -- query error: 116.0, combination: 175.8, pow: 12.0
+153.7 bits -- (x3) prox gaps: 153.7, sumcheck: 181.7, pow: 0.0
+166.4 bits -- OOD sample
+128.0 bits -- query error: 117.0, combination: 174.4, pow: 11.0
+152.7 bits -- (x3) prox gaps: 152.7, sumcheck: 179.7, pow: 0.0
+128.0 bits -- query error: 116.0, pow: 12.0
+203.0 bits -- (x1) combination: 191.0, pow: 0.0
+
+Prover time: 44.1ms
+Proof size: 169.8 KiB
+Verifier time: 3.0ms
+Average hashes: 1.7k
+
+NUM_VARIABLES: 15
+
+=========================================
+Whir (PCS) 🌪️
+Field: Goldilocks3 and MT: Keccak256
+Number of variables: 15, folding factor: ConstantFromSecondRound(4, 3)
+Security level: 128 bits using ProvableList security and 13 bits of PoW
+initial_folding_pow_bits: 0
+Num_queries: 230, rate: 2^-1, pow_bits: 13, ood_samples: 1, folding_pow: 0
+Num_queries: 58, rate: 2^-4, pow_bits: 12, ood_samples: 1, folding_pow: 0
+Num_queries: 39, rate: 2^-6, pow_bits: 11, ood_samples: 1, folding_pow: 0
+final_queries: 29, final_rate: 2^-8, final_pow_bits: 12, final_folding_pow_bits: 0
+------------------------------------
+Round by round soundness analysis:
+------------------------------------
+169.4 bits -- OOD commitment
+155.2 bits -- (x4) prox gaps: 155.2, sumcheck: 186.7, pow: 0.0
+167.4 bits -- OOD sample
+128.0 bits -- query error: 115.0, combination: 175.8, pow: 13.0
+152.7 bits -- (x3) prox gaps: 152.7, sumcheck: 183.7, pow: 0.0
+166.4 bits -- OOD sample
+128.0 bits -- query error: 116.0, combination: 175.8, pow: 12.0
+151.7 bits -- (x3) prox gaps: 151.7, sumcheck: 181.7, pow: 0.0
+165.4 bits -- OOD sample
+128.0 bits -- query error: 117.0, combination: 174.4, pow: 11.0
+150.7 bits -- (x3) prox gaps: 150.7, sumcheck: 179.7, pow: 0.0
+128.0 bits -- query error: 116.0, pow: 12.0
+203.0 bits -- (x2) combination: 191.0, pow: 0.0
+
+Prover time: 88.9ms
+Proof size: 183.8 KiB
+Verifier time: 3.3ms
+Average hashes: 2.1k
+
+NUM_VARIABLES: 16
+
+=========================================
+Whir (PCS) 🌪️
+Field: Goldilocks3 and MT: Keccak256
+Number of variables: 16, folding factor: ConstantFromSecondRound(4, 3)
+Security level: 128 bits using ProvableList security and 14 bits of PoW
+initial_folding_pow_bits: 0
+Num_queries: 228, rate: 2^-1, pow_bits: 14, ood_samples: 1, folding_pow: 0
+Num_queries: 57, rate: 2^-4, pow_bits: 14, ood_samples: 1, folding_pow: 0
+Num_queries: 38, rate: 2^-6, pow_bits: 14, ood_samples: 1, folding_pow: 0
+Num_queries: 29, rate: 2^-8, pow_bits: 12, ood_samples: 1, folding_pow: 0
+final_queries: 23, final_rate: 2^-10, final_pow_bits: 13, final_folding_pow_bits: 0
+------------------------------------
+Round by round soundness analysis:
+------------------------------------
+168.4 bits -- OOD commitment
+153.2 bits -- (x4) prox gaps: 153.2, sumcheck: 186.7, pow: 0.0
+166.4 bits -- OOD sample
+128.0 bits -- query error: 114.0, combination: 175.8, pow: 14.0
+150.7 bits -- (x3) prox gaps: 150.7, sumcheck: 183.7, pow: 0.0
+165.4 bits -- OOD sample
+128.0 bits -- query error: 114.0, combination: 175.8, pow: 14.0
+149.7 bits -- (x3) prox gaps: 149.7, sumcheck: 181.7, pow: 0.0
+164.4 bits -- OOD sample
+128.0 bits -- query error: 114.0, combination: 174.4, pow: 14.0
+148.7 bits -- (x3) prox gaps: 148.7, sumcheck: 179.7, pow: 0.0
+163.4 bits -- OOD sample
+128.0 bits -- query error: 116.0, combination: 172.8, pow: 12.0
+147.7 bits -- (x3) prox gaps: 147.7, sumcheck: 177.7, pow: 0.0
+128.0 bits -- query error: 115.0, pow: 13.0
+
+Prover time: 182.9ms
+Proof size: 200.7 KiB
+Verifier time: 3.9ms
+Average hashes: 2.6k
+
+NUM_VARIABLES: 17
+
+=========================================
+Whir (PCS) 🌪️
+Field: Goldilocks3 and MT: Keccak256
+Number of variables: 17, folding factor: ConstantFromSecondRound(4, 3)
+Security level: 128 bits using ProvableList security and 15 bits of PoW
+initial_folding_pow_bits: 0
+Num_queries: 226, rate: 2^-1, pow_bits: 15, ood_samples: 1, folding_pow: 0
+Num_queries: 57, rate: 2^-4, pow_bits: 14, ood_samples: 1, folding_pow: 0
+Num_queries: 38, rate: 2^-6, pow_bits: 14, ood_samples: 1, folding_pow: 0
+Num_queries: 29, rate: 2^-8, pow_bits: 12, ood_samples: 1, folding_pow: 0
+final_queries: 23, final_rate: 2^-10, final_pow_bits: 13, final_folding_pow_bits: 0
+------------------------------------
+Round by round soundness analysis:
+------------------------------------
+167.4 bits -- OOD commitment
+151.2 bits -- (x4) prox gaps: 151.2, sumcheck: 186.7, pow: 0.0
+165.4 bits -- OOD sample
+128.0 bits -- query error: 113.0, combination: 175.9, pow: 15.0
+148.7 bits -- (x3) prox gaps: 148.7, sumcheck: 183.7, pow: 0.0
+164.4 bits -- OOD sample
+128.0 bits -- query error: 114.0, combination: 175.8, pow: 14.0
+147.7 bits -- (x3) prox gaps: 147.7, sumcheck: 181.7, pow: 0.0
+163.4 bits -- OOD sample
+128.0 bits -- query error: 114.0, combination: 174.4, pow: 14.0
+146.7 bits -- (x3) prox gaps: 146.7, sumcheck: 179.7, pow: 0.0
+162.4 bits -- OOD sample
+128.0 bits -- query error: 116.0, combination: 172.8, pow: 12.0
+145.7 bits -- (x3) prox gaps: 145.7, sumcheck: 177.7, pow: 0.0
+128.0 bits -- query error: 115.0, pow: 13.0
+204.0 bits -- (x1) combination: 191.0, pow: 0.0
+
+Prover time: 366.3ms
+Proof size: 217.1 KiB
+Verifier time: 4.1ms
+Average hashes: 2.9k
+
+NUM_VARIABLES: 18
+
+=========================================
+Whir (PCS) 🌪️
+Field: Goldilocks3 and MT: Keccak256
+Number of variables: 18, folding factor: ConstantFromSecondRound(4, 3)
+Security level: 128 bits using ProvableList security and 16 bits of PoW
+initial_folding_pow_bits: 0
+Num_queries: 224, rate: 2^-1, pow_bits: 16, ood_samples: 1, folding_pow: 0
+Num_queries: 56, rate: 2^-4, pow_bits: 16, ood_samples: 1, folding_pow: 0
+Num_queries: 38, rate: 2^-6, pow_bits: 14, ood_samples: 1, folding_pow: 0
+Num_queries: 28, rate: 2^-8, pow_bits: 16, ood_samples: 1, folding_pow: 0
+final_queries: 23, final_rate: 2^-10, final_pow_bits: 13, final_folding_pow_bits: 0
+------------------------------------
+Round by round soundness analysis:
+------------------------------------
+166.4 bits -- OOD commitment
+149.2 bits -- (x4) prox gaps: 149.2, sumcheck: 186.7, pow: 0.0
+164.4 bits -- OOD sample
+128.0 bits -- query error: 112.0, combination: 175.9, pow: 16.0
+146.7 bits -- (x3) prox gaps: 146.7, sumcheck: 183.7, pow: 0.0
+163.4 bits -- OOD sample
+128.0 bits -- query error: 112.0, combination: 175.8, pow: 16.0
+145.7 bits -- (x3) prox gaps: 145.7, sumcheck: 181.7, pow: 0.0
+162.4 bits -- OOD sample
+128.0 bits -- query error: 114.0, combination: 174.4, pow: 14.0
+144.7 bits -- (x3) prox gaps: 144.7, sumcheck: 179.7, pow: 0.0
+161.4 bits -- OOD sample
+128.0 bits -- query error: 112.0, combination: 172.8, pow: 16.0
+143.7 bits -- (x3) prox gaps: 143.7, sumcheck: 177.7, pow: 0.0
+128.0 bits -- query error: 115.0, pow: 13.0
+204.0 bits -- (x2) combination: 191.0, pow: 0.0
+
+Prover time: 752.7ms
+Proof size: 227.3 KiB
+Verifier time: 4.5ms
+Average hashes: 3.3k
+
+NUM_VARIABLES: 19
+
+=========================================
+Whir (PCS) 🌪️
+Field: Goldilocks3 and MT: Keccak256
+Number of variables: 19, folding factor: ConstantFromSecondRound(4, 3)
+Security level: 128 bits using ProvableList security and 17 bits of PoW
+initial_folding_pow_bits: 0
+Num_queries: 222, rate: 2^-1, pow_bits: 17, ood_samples: 1, folding_pow: 0
+Num_queries: 56, rate: 2^-4, pow_bits: 16, ood_samples: 1, folding_pow: 0
+Num_queries: 37, rate: 2^-6, pow_bits: 17, ood_samples: 1, folding_pow: 0
+Num_queries: 28, rate: 2^-8, pow_bits: 16, ood_samples: 1, folding_pow: 0
+Num_queries: 23, rate: 2^-10, pow_bits: 13, ood_samples: 1, folding_pow: 0
+final_queries: 19, final_rate: 2^-12, final_pow_bits: 14, final_folding_pow_bits: 0
+------------------------------------
+Round by round soundness analysis:
+------------------------------------
+165.4 bits -- OOD commitment
+147.2 bits -- (x4) prox gaps: 147.2, sumcheck: 186.7, pow: 0.0
+163.4 bits -- OOD sample
+128.0 bits -- query error: 111.0, combination: 175.9, pow: 17.0
+144.7 bits -- (x3) prox gaps: 144.7, sumcheck: 183.7, pow: 0.0
+162.4 bits -- OOD sample
+128.0 bits -- query error: 112.0, combination: 175.8, pow: 16.0
+143.7 bits -- (x3) prox gaps: 143.7, sumcheck: 181.7, pow: 0.0
+161.4 bits -- OOD sample
+128.0 bits -- query error: 111.0, combination: 174.4, pow: 17.0
+142.7 bits -- (x3) prox gaps: 142.7, sumcheck: 179.7, pow: 0.0
+160.4 bits -- OOD sample
+128.0 bits -- query error: 112.0, combination: 172.8, pow: 16.0
+141.7 bits -- (x3) prox gaps: 141.7, sumcheck: 177.7, pow: 0.0
+159.4 bits -- OOD sample
+128.0 bits -- query error: 115.0, combination: 171.1, pow: 13.0
+140.7 bits -- (x3) prox gaps: 140.7, sumcheck: 175.7, pow: 0.0
+128.0 bits -- query error: 114.0, pow: 14.0
+
+Prover time: 1.5s
+Proof size: 241.6 KiB
+Verifier time: 5.1ms
+Average hashes: 3.8k
+
+NUM_VARIABLES: 20
+
+=========================================
+Whir (PCS) 🌪️
+Field: Goldilocks3 and MT: Keccak256
+Number of variables: 20, folding factor: ConstantFromSecondRound(4, 3)
+Security level: 128 bits using ProvableList security and 18 bits of PoW
+initial_folding_pow_bits: 0
+Num_queries: 220, rate: 2^-1, pow_bits: 18, ood_samples: 1, folding_pow: 0
+Num_queries: 55, rate: 2^-4, pow_bits: 18, ood_samples: 1, folding_pow: 0
+Num_queries: 37, rate: 2^-6, pow_bits: 17, ood_samples: 1, folding_pow: 0
+Num_queries: 28, rate: 2^-8, pow_bits: 16, ood_samples: 1, folding_pow: 0
+Num_queries: 22, rate: 2^-10, pow_bits: 18, ood_samples: 1, folding_pow: 0
+final_queries: 19, final_rate: 2^-12, final_pow_bits: 14, final_folding_pow_bits: 0
+------------------------------------
+Round by round soundness analysis:
+------------------------------------
+164.4 bits -- OOD commitment
+145.2 bits -- (x4) prox gaps: 145.2, sumcheck: 186.7, pow: 0.0
+162.4 bits -- OOD sample
+128.0 bits -- query error: 110.0, combination: 175.9, pow: 18.0
+142.7 bits -- (x3) prox gaps: 142.7, sumcheck: 183.7, pow: 0.0
+161.4 bits -- OOD sample
+128.0 bits -- query error: 110.0, combination: 175.9, pow: 18.0
+141.7 bits -- (x3) prox gaps: 141.7, sumcheck: 181.7, pow: 0.0
+160.4 bits -- OOD sample
+128.0 bits -- query error: 111.0, combination: 174.4, pow: 17.0
+140.7 bits -- (x3) prox gaps: 140.7, sumcheck: 179.7, pow: 0.0
+159.4 bits -- OOD sample
+128.0 bits -- query error: 112.0, combination: 172.8, pow: 16.0
+139.7 bits -- (x3) prox gaps: 139.7, sumcheck: 177.7, pow: 0.0
+158.4 bits -- OOD sample
+128.0 bits -- query error: 110.0, combination: 171.2, pow: 18.0
+138.7 bits -- (x3) prox gaps: 138.7, sumcheck: 175.7, pow: 0.0
+128.0 bits -- query error: 114.0, pow: 14.0
+205.0 bits -- (x1) combination: 191.0, pow: 0.0
+
+Prover time: 3.1s
+Proof size: 255.5 KiB
+Verifier time: 5.4ms
+Average hashes: 4.1k
+
+NUM_VARIABLES: 21
+
+=========================================
+Whir (PCS) 🌪️
+Field: Goldilocks3 and MT: Keccak256
+Number of variables: 21, folding factor: ConstantFromSecondRound(4, 3)
+Security level: 128 bits using ProvableList security and 19 bits of PoW
+initial_folding_pow_bits: 0
+Num_queries: 218, rate: 2^-1, pow_bits: 19, ood_samples: 1, folding_pow: 0
+Num_queries: 55, rate: 2^-4, pow_bits: 18, ood_samples: 1, folding_pow: 0
+Num_queries: 37, rate: 2^-6, pow_bits: 17, ood_samples: 1, folding_pow: 0
+Num_queries: 28, rate: 2^-8, pow_bits: 16, ood_samples: 1, folding_pow: 0
+Num_queries: 22, rate: 2^-10, pow_bits: 18, ood_samples: 1, folding_pow: 0
+final_queries: 19, final_rate: 2^-12, final_pow_bits: 14, final_folding_pow_bits: 0
+------------------------------------
+Round by round soundness analysis:
+------------------------------------
+163.4 bits -- OOD commitment
+143.2 bits -- (x4) prox gaps: 143.2, sumcheck: 186.7, pow: 0.0
+161.4 bits -- OOD sample
+128.0 bits -- query error: 109.0, combination: 175.9, pow: 19.0
+140.7 bits -- (x3) prox gaps: 140.7, sumcheck: 183.7, pow: 0.0
+160.4 bits -- OOD sample
+128.0 bits -- query error: 110.0, combination: 175.9, pow: 18.0
+139.7 bits -- (x3) prox gaps: 139.7, sumcheck: 181.7, pow: 0.0
+159.4 bits -- OOD sample
+128.0 bits -- query error: 111.0, combination: 174.4, pow: 17.0
+138.7 bits -- (x3) prox gaps: 138.7, sumcheck: 179.7, pow: 0.0
+158.4 bits -- OOD sample
+128.0 bits -- query error: 112.0, combination: 172.8, pow: 16.0
+137.7 bits -- (x3) prox gaps: 137.7, sumcheck: 177.7, pow: 0.0
+157.4 bits -- OOD sample
+128.0 bits -- query error: 110.0, combination: 171.2, pow: 18.0
+136.7 bits -- (x3) prox gaps: 136.7, sumcheck: 175.7, pow: 0.0
+128.0 bits -- query error: 114.0, pow: 14.0
+205.0 bits -- (x2) combination: 191.0, pow: 0.0
+
+Prover time: 6.4s
+Proof size: 264.6 KiB
+Verifier time: 5.7ms
+Average hashes: 4.4k
+
+NUM_VARIABLES: 22
+
+=========================================
+Whir (PCS) 🌪️
+Field: Goldilocks3 and MT: Keccak256
+Number of variables: 22, folding factor: ConstantFromSecondRound(4, 3)
+Security level: 128 bits using ProvableList security and 20 bits of PoW
+initial_folding_pow_bits: 0
+Num_queries: 216, rate: 2^-1, pow_bits: 20, ood_samples: 1, folding_pow: 0
+Num_queries: 54, rate: 2^-4, pow_bits: 20, ood_samples: 1, folding_pow: 0
+Num_queries: 36, rate: 2^-6, pow_bits: 20, ood_samples: 1, folding_pow: 0
+Num_queries: 27, rate: 2^-8, pow_bits: 20, ood_samples: 1, folding_pow: 0
+Num_queries: 22, rate: 2^-10, pow_bits: 18, ood_samples: 1, folding_pow: 0
+Num_queries: 18, rate: 2^-12, pow_bits: 20, ood_samples: 1, folding_pow: 0
+final_queries: 16, final_rate: 2^-14, final_pow_bits: 16, final_folding_pow_bits: 0
+------------------------------------
+Round by round soundness analysis:
+------------------------------------
+162.4 bits -- OOD commitment
+141.2 bits -- (x4) prox gaps: 141.2, sumcheck: 186.7, pow: 0.0
+160.4 bits -- OOD sample
+128.0 bits -- query error: 108.0, combination: 175.9, pow: 20.0
+138.7 bits -- (x3) prox gaps: 138.7, sumcheck: 183.7, pow: 0.0
+159.4 bits -- OOD sample
+128.0 bits -- query error: 108.0, combination: 175.9, pow: 20.0
+137.7 bits -- (x3) prox gaps: 137.7, sumcheck: 181.7, pow: 0.0
+158.4 bits -- OOD sample
+128.0 bits -- query error: 108.0, combination: 174.5, pow: 20.0
+136.7 bits -- (x3) prox gaps: 136.7, sumcheck: 179.7, pow: 0.0
+157.4 bits -- OOD sample
+128.0 bits -- query error: 108.0, combination: 172.9, pow: 20.0
+135.7 bits -- (x3) prox gaps: 135.7, sumcheck: 177.7, pow: 0.0
+156.4 bits -- OOD sample
+128.0 bits -- query error: 110.0, combination: 171.2, pow: 18.0
+134.7 bits -- (x3) prox gaps: 134.7, sumcheck: 175.7, pow: 0.0
+155.4 bits -- OOD sample
+128.0 bits -- query error: 108.0, combination: 169.4, pow: 20.0
+133.7 bits -- (x3) prox gaps: 133.7, sumcheck: 173.7, pow: 0.0
+128.0 bits -- query error: 112.0, pow: 16.0
+
+Prover time: 13.2s
+Proof size: 280.0 KiB
+Verifier time: 6.4ms
+Average hashes: 5.0k
+
+NUM_VARIABLES: 23
+
+=========================================
+Whir (PCS) 🌪️
+Field: Goldilocks3 and MT: Keccak256
+Number of variables: 23, folding factor: ConstantFromSecondRound(4, 3)
+Security level: 128 bits using ProvableList security and 21 bits of PoW
+initial_folding_pow_bits: 0
+Num_queries: 214, rate: 2^-1, pow_bits: 21, ood_samples: 1, folding_pow: 0
+Num_queries: 54, rate: 2^-4, pow_bits: 20, ood_samples: 1, folding_pow: 0
+Num_queries: 36, rate: 2^-6, pow_bits: 20, ood_samples: 1, folding_pow: 0
+Num_queries: 27, rate: 2^-8, pow_bits: 20, ood_samples: 1, folding_pow: 0
+Num_queries: 22, rate: 2^-10, pow_bits: 18, ood_samples: 1, folding_pow: 0
+Num_queries: 18, rate: 2^-12, pow_bits: 20, ood_samples: 1, folding_pow: 0
+final_queries: 16, final_rate: 2^-14, final_pow_bits: 16, final_folding_pow_bits: 0
+------------------------------------
+Round by round soundness analysis:
+------------------------------------
+161.4 bits -- OOD commitment
+139.2 bits -- (x4) prox gaps: 139.2, sumcheck: 186.7, pow: 0.0
+159.4 bits -- OOD sample
+128.0 bits -- query error: 107.0, combination: 175.9, pow: 21.0
+136.7 bits -- (x3) prox gaps: 136.7, sumcheck: 183.7, pow: 0.0
+158.4 bits -- OOD sample
+128.0 bits -- query error: 108.0, combination: 175.9, pow: 20.0
+135.7 bits -- (x3) prox gaps: 135.7, sumcheck: 181.7, pow: 0.0
+157.4 bits -- OOD sample
+128.0 bits -- query error: 108.0, combination: 174.5, pow: 20.0
+134.7 bits -- (x3) prox gaps: 134.7, sumcheck: 179.7, pow: 0.0
+156.4 bits -- OOD sample
+128.0 bits -- query error: 108.0, combination: 172.9, pow: 20.0
+133.7 bits -- (x3) prox gaps: 133.7, sumcheck: 177.7, pow: 0.0
+155.4 bits -- OOD sample
+128.0 bits -- query error: 110.0, combination: 171.2, pow: 18.0
+132.7 bits -- (x3) prox gaps: 132.7, sumcheck: 175.7, pow: 0.0
+154.4 bits -- OOD sample
+128.0 bits -- query error: 108.0, combination: 169.4, pow: 20.0
+131.7 bits -- (x3) prox gaps: 131.7, sumcheck: 173.7, pow: 0.0
+128.0 bits -- query error: 112.0, pow: 16.0
+207.0 bits -- (x1) combination: 191.0, pow: 0.0
+
+Prover time: 27.5s
+Proof size: 294.5 KiB
+Verifier time: 6.6ms
+Average hashes: 5.4k
+
+NUM_VARIABLES: 24
+
+=========================================
+Whir (PCS) 🌪️
+Field: Goldilocks3 and MT: Keccak256
+Number of variables: 24, folding factor: ConstantFromSecondRound(4, 3)
+Security level: 128 bits using ProvableList security and 22 bits of PoW
+initial_folding_pow_bits: 0
+Num_queries: 212, rate: 2^-1, pow_bits: 22, ood_samples: 1, folding_pow: 0
+Num_queries: 53, rate: 2^-4, pow_bits: 22, ood_samples: 1, folding_pow: 0
+Num_queries: 36, rate: 2^-6, pow_bits: 20, ood_samples: 1, folding_pow: 0
+Num_queries: 27, rate: 2^-8, pow_bits: 20, ood_samples: 1, folding_pow: 0
+Num_queries: 22, rate: 2^-10, pow_bits: 18, ood_samples: 1, folding_pow: 0
+Num_queries: 18, rate: 2^-12, pow_bits: 20, ood_samples: 1, folding_pow: 0
+final_queries: 16, final_rate: 2^-14, final_pow_bits: 16, final_folding_pow_bits: 0
+------------------------------------
+Round by round soundness analysis:
+------------------------------------
+160.4 bits -- OOD commitment
+137.2 bits -- (x4) prox gaps: 137.2, sumcheck: 186.7, pow: 0.0
+158.4 bits -- OOD sample
+128.0 bits -- query error: 106.0, combination: 175.9, pow: 22.0
+134.7 bits -- (x3) prox gaps: 134.7, sumcheck: 183.7, pow: 0.0
+157.4 bits -- OOD sample
+128.0 bits -- query error: 106.0, combination: 175.9, pow: 22.0
+133.7 bits -- (x3) prox gaps: 133.7, sumcheck: 181.7, pow: 0.0
+156.4 bits -- OOD sample
+128.0 bits -- query error: 108.0, combination: 174.5, pow: 20.0
+132.7 bits -- (x3) prox gaps: 132.7, sumcheck: 179.7, pow: 0.0
+155.4 bits -- OOD sample
+128.0 bits -- query error: 108.0, combination: 172.9, pow: 20.0
+131.7 bits -- (x3) prox gaps: 131.7, sumcheck: 177.7, pow: 0.0
+154.4 bits -- OOD sample
+128.0 bits -- query error: 110.0, combination: 171.2, pow: 18.0
+130.7 bits -- (x3) prox gaps: 130.7, sumcheck: 175.7, pow: 0.0
+153.4 bits -- OOD sample
+128.0 bits -- query error: 108.0, combination: 169.4, pow: 20.0
+129.7 bits -- (x3) prox gaps: 129.7, sumcheck: 173.7, pow: 0.0
+128.0 bits -- query error: 112.0, pow: 16.0
+207.0 bits -- (x2) combination: 191.0, pow: 0.0
+
+Prover time: 57.2s
+Proof size: 303.7 KiB
+Verifier time: 7.0ms
+Average hashes: 5.7k
+
+NUM_VARIABLES: 25
+
+=========================================
+Whir (PCS) 🌪️
+Field: Goldilocks3 and MT: Keccak256
+Number of variables: 25, folding factor: ConstantFromSecondRound(4, 3)
+Security level: 128 bits using ProvableList security and 23 bits of PoW
+initial_folding_pow_bits: 0
+Num_queries: 210, rate: 2^-1, pow_bits: 23, ood_samples: 1, folding_pow: 0
+Num_queries: 53, rate: 2^-4, pow_bits: 22, ood_samples: 1, folding_pow: 0
+Num_queries: 35, rate: 2^-6, pow_bits: 23, ood_samples: 1, folding_pow: 0
+Num_queries: 27, rate: 2^-8, pow_bits: 20, ood_samples: 1, folding_pow: 0
+Num_queries: 21, rate: 2^-10, pow_bits: 23, ood_samples: 1, folding_pow: 0
+Num_queries: 18, rate: 2^-12, pow_bits: 20, ood_samples: 1, folding_pow: 0.32192809488736884
+Num_queries: 15, rate: 2^-14, pow_bits: 23, ood_samples: 1, folding_pow: 1.3219280948873688
+final_queries: 14, final_rate: 2^-16, final_pow_bits: 16, final_folding_pow_bits: 0
+------------------------------------
+Round by round soundness analysis:
+------------------------------------
+159.4 bits -- OOD commitment
+135.2 bits -- (x4) prox gaps: 135.2, sumcheck: 186.7, pow: 0.0
+157.4 bits -- OOD sample
+128.0 bits -- query error: 105.0, combination: 176.0, pow: 23.0
+132.7 bits -- (x3) prox gaps: 132.7, sumcheck: 183.7, pow: 0.0
+156.4 bits -- OOD sample
+128.0 bits -- query error: 106.0, combination: 175.9, pow: 22.0
+131.7 bits -- (x3) prox gaps: 131.7, sumcheck: 181.7, pow: 0.0
+155.4 bits -- OOD sample
+128.0 bits -- query error: 105.0, combination: 174.5, pow: 23.0
+130.7 bits -- (x3) prox gaps: 130.7, sumcheck: 179.7, pow: 0.0
+154.4 bits -- OOD sample
+128.0 bits -- query error: 108.0, combination: 172.9, pow: 20.0
+129.7 bits -- (x3) prox gaps: 129.7, sumcheck: 177.7, pow: 0.0
+153.4 bits -- OOD sample
+128.0 bits -- query error: 105.0, combination: 171.2, pow: 23.0
+128.7 bits -- (x3) prox gaps: 128.7, sumcheck: 175.7, pow: 0.0
+152.4 bits -- OOD sample
+128.0 bits -- query error: 108.0, combination: 169.4, pow: 20.0
+128.0 bits -- (x3) prox gaps: 127.7, sumcheck: 173.7, pow: 0.3
+151.4 bits -- OOD sample
+128.0 bits -- query error: 105.0, combination: 167.7, pow: 23.0
+128.0 bits -- (x3) prox gaps: 126.7, sumcheck: 171.7, pow: 1.3
+128.0 bits -- query error: 112.0, pow: 16.0
+
+Prover time: 118.5s
+Proof size: 315.6 KiB
+Verifier time: 7.4ms
+Average hashes: 6.2k
+
+NUM_VARIABLES: 26
+
+=========================================
+Whir (PCS) 🌪️
+Field: Goldilocks3 and MT: Keccak256
+Number of variables: 26, folding factor: ConstantFromSecondRound(4, 3)
+Security level: 128 bits using ProvableList security and 24 bits of PoW
+initial_folding_pow_bits: 0
+Num_queries: 208, rate: 2^-1, pow_bits: 24, ood_samples: 1, folding_pow: 0
+Num_queries: 52, rate: 2^-4, pow_bits: 24, ood_samples: 1, folding_pow: 0
+Num_queries: 35, rate: 2^-6, pow_bits: 23, ood_samples: 1, folding_pow: 0
+Num_queries: 26, rate: 2^-8, pow_bits: 24, ood_samples: 1, folding_pow: 0.32192809488736884
+Num_queries: 21, rate: 2^-10, pow_bits: 23, ood_samples: 1, folding_pow: 1.3219280948873688
+Num_queries: 18, rate: 2^-12, pow_bits: 20, ood_samples: 1, folding_pow: 2.321928094887369
+Num_queries: 15, rate: 2^-14, pow_bits: 23, ood_samples: 1, folding_pow: 3.321928094887369
+final_queries: 13, final_rate: 2^-16, final_pow_bits: 24, final_folding_pow_bits: 0
+------------------------------------
+Round by round soundness analysis:
+------------------------------------
+158.4 bits -- OOD commitment
+133.2 bits -- (x4) prox gaps: 133.2, sumcheck: 186.7, pow: 0.0
+156.4 bits -- OOD sample
+128.0 bits -- query error: 104.0, combination: 176.0, pow: 24.0
+130.7 bits -- (x3) prox gaps: 130.7, sumcheck: 183.7, pow: 0.0
+155.4 bits -- OOD sample
+128.0 bits -- query error: 104.0, combination: 176.0, pow: 24.0
+129.7 bits -- (x3) prox gaps: 129.7, sumcheck: 181.7, pow: 0.0
+154.4 bits -- OOD sample
+128.0 bits -- query error: 105.0, combination: 174.5, pow: 23.0
+128.7 bits -- (x3) prox gaps: 128.7, sumcheck: 179.7, pow: 0.0
+153.4 bits -- OOD sample
+128.0 bits -- query error: 104.0, combination: 172.9, pow: 24.0
+128.0 bits -- (x3) prox gaps: 127.7, sumcheck: 177.7, pow: 0.3
+152.4 bits -- OOD sample
+128.0 bits -- query error: 105.0, combination: 171.2, pow: 23.0
+128.0 bits -- (x3) prox gaps: 126.7, sumcheck: 175.7, pow: 1.3
+151.4 bits -- OOD sample
+128.0 bits -- query error: 108.0, combination: 169.4, pow: 20.0
+128.0 bits -- (x3) prox gaps: 125.7, sumcheck: 173.7, pow: 2.3
+150.4 bits -- OOD sample
+128.0 bits -- query error: 105.0, combination: 167.7, pow: 23.0
+128.0 bits -- (x3) prox gaps: 124.7, sumcheck: 171.7, pow: 3.3
+128.0 bits -- query error: 104.0, pow: 24.0
+215.0 bits -- (x1) combination: 191.0, pow: 0.0
+
+Prover time: 247.8s
+Proof size: 330.3 KiB
+Verifier time: 7.8ms
+Average hashes: 6.5k
+
+NUM_VARIABLES: 27
+
+=========================================
+Whir (PCS) 🌪️
+Field: Goldilocks3 and MT: Keccak256
+Number of variables: 27, folding factor: ConstantFromSecondRound(4, 3)
+Security level: 128 bits using ProvableList security and 25 bits of PoW
+initial_folding_pow_bits: 0
+Num_queries: 206, rate: 2^-1, pow_bits: 25, ood_samples: 1, folding_pow: 0
+Num_queries: 52, rate: 2^-4, pow_bits: 24, ood_samples: 1, folding_pow: 0.32192809488736884
+Num_queries: 35, rate: 2^-6, pow_bits: 23, ood_samples: 1, folding_pow: 1.3219280948873688
+Num_queries: 26, rate: 2^-8, pow_bits: 24, ood_samples: 1, folding_pow: 2.321928094887369
+Num_queries: 21, rate: 2^-10, pow_bits: 23, ood_samples: 1, folding_pow: 3.321928094887369
+Num_queries: 18, rate: 2^-12, pow_bits: 20, ood_samples: 1, folding_pow: 4.321928094887369
+Num_queries: 15, rate: 2^-14, pow_bits: 23, ood_samples: 1, folding_pow: 5.321928094887369
+final_queries: 13, final_rate: 2^-16, final_pow_bits: 24, final_folding_pow_bits: 0
+------------------------------------
+Round by round soundness analysis:
+------------------------------------
+157.4 bits -- OOD commitment
+131.2 bits -- (x4) prox gaps: 131.2, sumcheck: 186.7, pow: 0.0
+155.4 bits -- OOD sample
+128.0 bits -- query error: 103.0, combination: 176.0, pow: 25.0
+128.7 bits -- (x3) prox gaps: 128.7, sumcheck: 183.7, pow: 0.0
+154.4 bits -- OOD sample
+128.0 bits -- query error: 104.0, combination: 176.0, pow: 24.0
+128.0 bits -- (x3) prox gaps: 127.7, sumcheck: 181.7, pow: 0.3
+153.4 bits -- OOD sample
+128.0 bits -- query error: 105.0, combination: 174.5, pow: 23.0
+128.0 bits -- (x3) prox gaps: 126.7, sumcheck: 179.7, pow: 1.3
+152.4 bits -- OOD sample
+128.0 bits -- query error: 104.0, combination: 172.9, pow: 24.0
+128.0 bits -- (x3) prox gaps: 125.7, sumcheck: 177.7, pow: 2.3
+151.4 bits -- OOD sample
+128.0 bits -- query error: 105.0, combination: 171.2, pow: 23.0
+128.0 bits -- (x3) prox gaps: 124.7, sumcheck: 175.7, pow: 3.3
+150.4 bits -- OOD sample
+128.0 bits -- query error: 108.0, combination: 169.4, pow: 20.0
+128.0 bits -- (x3) prox gaps: 123.7, sumcheck: 173.7, pow: 4.3
+149.4 bits -- OOD sample
+128.0 bits -- query error: 105.0, combination: 167.7, pow: 23.0
+128.0 bits -- (x3) prox gaps: 122.7, sumcheck: 171.7, pow: 5.3
+128.0 bits -- query error: 104.0, pow: 24.0
+215.0 bits -- (x2) combination: 191.0, pow: 0.0
+
+Prover time: 509.3s
+Proof size: 340.6 KiB
+Verifier time: 8.1ms
+Average hashes: 6.9k
+
+NUM_VARIABLES: 28
+
+=========================================
+Whir (PCS) 🌪️
+Field: Goldilocks3 and MT: Keccak256
+Number of variables: 28, folding factor: ConstantFromSecondRound(4, 3)
+Security level: 128 bits using ProvableList security and 26 bits of PoW
+initial_folding_pow_bits: 0
+Num_queries: 204, rate: 2^-1, pow_bits: 26, ood_samples: 1, folding_pow: 1.3219280948873688
+Num_queries: 51, rate: 2^-4, pow_bits: 26, ood_samples: 1, folding_pow: 2.321928094887369
+Num_queries: 34, rate: 2^-6, pow_bits: 26, ood_samples: 1, folding_pow: 3.321928094887369
+Num_queries: 26, rate: 2^-8, pow_bits: 24, ood_samples: 1, folding_pow: 4.321928094887369
+Num_queries: 21, rate: 2^-10, pow_bits: 23, ood_samples: 1, folding_pow: 5.321928094887369
+Num_queries: 17, rate: 2^-12, pow_bits: 26, ood_samples: 1, folding_pow: 6.321928094887369
+Num_queries: 15, rate: 2^-14, pow_bits: 23, ood_samples: 1, folding_pow: 7.321928094887369
+Num_queries: 13, rate: 2^-16, pow_bits: 24, ood_samples: 1, folding_pow: 8.321928094887369
+final_queries: 12, final_rate: 2^-18, final_pow_bits: 20, final_folding_pow_bits: 0
+------------------------------------
+Round by round soundness analysis:
+------------------------------------
+156.4 bits -- OOD commitment
+129.2 bits -- (x4) prox gaps: 129.2, sumcheck: 186.7, pow: 0.0
+154.4 bits -- OOD sample
+128.0 bits -- query error: 102.0, combination: 176.0, pow: 26.0
+128.0 bits -- (x3) prox gaps: 126.7, sumcheck: 183.7, pow: 1.3
+153.4 bits -- OOD sample
+128.0 bits -- query error: 102.0, combination: 176.0, pow: 26.0
+128.0 bits -- (x3) prox gaps: 125.7, sumcheck: 181.7, pow: 2.3
+152.4 bits -- OOD sample
+128.0 bits -- query error: 102.0, combination: 174.5, pow: 26.0
+128.0 bits -- (x3) prox gaps: 124.7, sumcheck: 179.7, pow: 3.3
+151.4 bits -- OOD sample
+128.0 bits -- query error: 104.0, combination: 172.9, pow: 24.0
+128.0 bits -- (x3) prox gaps: 123.7, sumcheck: 177.7, pow: 4.3
+150.4 bits -- OOD sample
+128.0 bits -- query error: 105.0, combination: 171.2, pow: 23.0
+128.0 bits -- (x3) prox gaps: 122.7, sumcheck: 175.7, pow: 5.3
+149.4 bits -- OOD sample
+128.0 bits -- query error: 102.0, combination: 169.5, pow: 26.0
+128.0 bits -- (x3) prox gaps: 121.7, sumcheck: 173.7, pow: 6.3
+148.4 bits -- OOD sample
+128.0 bits -- query error: 105.0, combination: 167.7, pow: 23.0
+128.0 bits -- (x3) prox gaps: 120.7, sumcheck: 171.7, pow: 7.3
+147.4 bits -- OOD sample
+128.0 bits -- query error: 104.0, combination: 165.9, pow: 24.0
+128.0 bits -- (x3) prox gaps: 119.7, sumcheck: 169.7, pow: 8.3
+128.0 bits -- query error: 108.0, pow: 20.0
+
+Prover time: 1089.6s
+Proof size: 351.1 KiB
+Verifier time: 8.7ms
+Average hashes: 7.3k
+
+FOLD_ARITY: 4
+
+
+NUM_VARIABLES: 8
+
+=========================================
+Whir (PCS) 🌪️
+Field: Goldilocks3 and MT: Keccak256
+Number of variables: 8, folding factor: ConstantFromSecondRound(4, 4)
+Security level: 128 bits using ProvableList security and 6 bits of PoW
+initial_folding_pow_bits: 0
+Num_queries: 244, rate: 2^-1, pow_bits: 6, ood_samples: 1, folding_pow: 0
+final_queries: 61, final_rate: 2^-4, final_pow_bits: 6, final_folding_pow_bits: 0
+------------------------------------
+Round by round soundness analysis:
+------------------------------------
+176.4 bits -- OOD commitment
+169.2 bits -- (x4) prox gaps: 169.2, sumcheck: 186.7, pow: 0.0
+174.4 bits -- OOD sample
+128.0 bits -- query error: 122.0, combination: 175.7, pow: 6.0
+166.7 bits -- (x4) prox gaps: 166.7, sumcheck: 183.7, pow: 0.0
+128.0 bits -- query error: 122.0, pow: 6.0
+
+Prover time: 1.5ms
+Proof size: 22.4 KiB
+Verifier time: 281.7µs
+Average hashes: 0.1k
+
+NUM_VARIABLES: 9
+
+=========================================
+Whir (PCS) 🌪️
+Field: Goldilocks3 and MT: Keccak256
+Number of variables: 9, folding factor: ConstantFromSecondRound(4, 4)
+Security level: 128 bits using ProvableList security and 7 bits of PoW
+initial_folding_pow_bits: 0
+Num_queries: 242, rate: 2^-1, pow_bits: 7, ood_samples: 1, folding_pow: 0
+final_queries: 61, final_rate: 2^-4, final_pow_bits: 6, final_folding_pow_bits: 0
+------------------------------------
+Round by round soundness analysis:
+------------------------------------
+175.4 bits -- OOD commitment
+167.2 bits -- (x4) prox gaps: 167.2, sumcheck: 186.7, pow: 0.0
+173.4 bits -- OOD sample
+128.0 bits -- query error: 121.0, combination: 175.8, pow: 7.0
+164.7 bits -- (x4) prox gaps: 164.7, sumcheck: 183.7, pow: 0.0
+128.0 bits -- query error: 122.0, pow: 6.0
+197.0 bits -- (x1) combination: 191.0, pow: 0.0
+
+Prover time: 1.8ms
+Proof size: 42.3 KiB
+Verifier time: 511.9µs
+Average hashes: 0.2k
+
+NUM_VARIABLES: 10
+
+=========================================
+Whir (PCS) 🌪️
+Field: Goldilocks3 and MT: Keccak256
+Number of variables: 10, folding factor: ConstantFromSecondRound(4, 4)
+Security level: 128 bits using ProvableList security and 8 bits of PoW
+initial_folding_pow_bits: 0
+Num_queries: 240, rate: 2^-1, pow_bits: 8, ood_samples: 1, folding_pow: 0
+final_queries: 60, final_rate: 2^-4, final_pow_bits: 8, final_folding_pow_bits: 0
+------------------------------------
+Round by round soundness analysis:
+------------------------------------
+174.4 bits -- OOD commitment
+165.2 bits -- (x4) prox gaps: 165.2, sumcheck: 186.7, pow: 0.0
+172.4 bits -- OOD sample
+128.0 bits -- query error: 120.0, combination: 175.8, pow: 8.0
+162.7 bits -- (x4) prox gaps: 162.7, sumcheck: 183.7, pow: 0.0
+128.0 bits -- query error: 120.0, pow: 8.0
+199.0 bits -- (x2) combination: 191.0, pow: 0.0
+
+Prover time: 3.3ms
+Proof size: 68.8 KiB
+Verifier time: 853.8µs
+Average hashes: 0.3k
+
+NUM_VARIABLES: 11
+
+=========================================
+Whir (PCS) 🌪️
+Field: Goldilocks3 and MT: Keccak256
+Number of variables: 11, folding factor: ConstantFromSecondRound(4, 4)
+Security level: 128 bits using ProvableList security and 9 bits of PoW
+initial_folding_pow_bits: 0
+Num_queries: 238, rate: 2^-1, pow_bits: 9, ood_samples: 1, folding_pow: 0
+final_queries: 60, final_rate: 2^-4, final_pow_bits: 8, final_folding_pow_bits: 0
+------------------------------------
+Round by round soundness analysis:
+------------------------------------
+173.4 bits -- OOD commitment
+163.2 bits -- (x4) prox gaps: 163.2, sumcheck: 186.7, pow: 0.0
+171.4 bits -- OOD sample
+128.0 bits -- query error: 119.0, combination: 175.8, pow: 9.0
+160.7 bits -- (x4) prox gaps: 160.7, sumcheck: 183.7, pow: 0.0
+128.0 bits -- query error: 120.0, pow: 8.0
+199.0 bits -- (x3) combination: 191.0, pow: 0.0
+
+Prover time: 5.4ms
+Proof size: 101.2 KiB
+Verifier time: 1.4ms
+Average hashes: 0.5k
+
+NUM_VARIABLES: 12
+
+=========================================
+Whir (PCS) 🌪️
+Field: Goldilocks3 and MT: Keccak256
+Number of variables: 12, folding factor: ConstantFromSecondRound(4, 4)
+Security level: 128 bits using ProvableList security and 10 bits of PoW
+initial_folding_pow_bits: 0
+Num_queries: 236, rate: 2^-1, pow_bits: 10, ood_samples: 1, folding_pow: 0
+Num_queries: 59, rate: 2^-4, pow_bits: 10, ood_samples: 1, folding_pow: 0
+final_queries: 34, final_rate: 2^-7, final_pow_bits: 9, final_folding_pow_bits: 0
+------------------------------------
+Round by round soundness analysis:
+------------------------------------
+172.4 bits -- OOD commitment
+161.2 bits -- (x4) prox gaps: 161.2, sumcheck: 186.7, pow: 0.0
+170.4 bits -- OOD sample
+128.0 bits -- query error: 118.0, combination: 175.8, pow: 10.0
+158.7 bits -- (x4) prox gaps: 158.7, sumcheck: 183.7, pow: 0.0
+168.4 bits -- OOD sample
+128.0 bits -- query error: 118.0, combination: 174.8, pow: 10.0
+156.2 bits -- (x4) prox gaps: 156.2, sumcheck: 180.7, pow: 0.0
+128.0 bits -- query error: 119.0, pow: 9.0
+
+Prover time: 10.3ms
+Proof size: 135.2 KiB
+Verifier time: 2.0ms
+Average hashes: 0.9k
+
+NUM_VARIABLES: 13
+
+=========================================
+Whir (PCS) 🌪️
+Field: Goldilocks3 and MT: Keccak256
+Number of variables: 13, folding factor: ConstantFromSecondRound(4, 4)
+Security level: 128 bits using ProvableList security and 11 bits of PoW
+initial_folding_pow_bits: 0
+Num_queries: 234, rate: 2^-1, pow_bits: 11, ood_samples: 1, folding_pow: 0
+Num_queries: 59, rate: 2^-4, pow_bits: 10, ood_samples: 1, folding_pow: 0
+final_queries: 34, final_rate: 2^-7, final_pow_bits: 9, final_folding_pow_bits: 0
+------------------------------------
+Round by round soundness analysis:
+------------------------------------
+171.4 bits -- OOD commitment
+159.2 bits -- (x4) prox gaps: 159.2, sumcheck: 186.7, pow: 0.0
+169.4 bits -- OOD sample
+128.0 bits -- query error: 117.0, combination: 175.8, pow: 11.0
+156.7 bits -- (x4) prox gaps: 156.7, sumcheck: 183.7, pow: 0.0
+167.4 bits -- OOD sample
+128.0 bits -- query error: 118.0, combination: 174.8, pow: 10.0
+154.2 bits -- (x4) prox gaps: 154.2, sumcheck: 180.7, pow: 0.0
+128.0 bits -- query error: 119.0, pow: 9.0
+200.0 bits -- (x1) combination: 191.0, pow: 0.0
+
+Prover time: 20.3ms
+Proof size: 160.2 KiB
+Verifier time: 2.4ms
+Average hashes: 1.2k
+
+NUM_VARIABLES: 14
+
+=========================================
+Whir (PCS) 🌪️
+Field: Goldilocks3 and MT: Keccak256
+Number of variables: 14, folding factor: ConstantFromSecondRound(4, 4)
+Security level: 128 bits using ProvableList security and 12 bits of PoW
+initial_folding_pow_bits: 0
+Num_queries: 232, rate: 2^-1, pow_bits: 12, ood_samples: 1, folding_pow: 0
+Num_queries: 58, rate: 2^-4, pow_bits: 12, ood_samples: 1, folding_pow: 0
+final_queries: 34, final_rate: 2^-7, final_pow_bits: 9, final_folding_pow_bits: 0
+------------------------------------
+Round by round soundness analysis:
+------------------------------------
+170.4 bits -- OOD commitment
+157.2 bits -- (x4) prox gaps: 157.2, sumcheck: 186.7, pow: 0.0
+168.4 bits -- OOD sample
+128.0 bits -- query error: 116.0, combination: 175.8, pow: 12.0
+154.7 bits -- (x4) prox gaps: 154.7, sumcheck: 183.7, pow: 0.0
+166.4 bits -- OOD sample
+128.0 bits -- query error: 116.0, combination: 174.8, pow: 12.0
+152.2 bits -- (x4) prox gaps: 152.2, sumcheck: 180.7, pow: 0.0
+128.0 bits -- query error: 119.0, pow: 9.0
+200.0 bits -- (x2) combination: 191.0, pow: 0.0
+
+Prover time: 38.9ms
+Proof size: 167.4 KiB
+Verifier time: 2.7ms
+Average hashes: 1.5k
+
+NUM_VARIABLES: 15
+
+=========================================
+Whir (PCS) 🌪️
+Field: Goldilocks3 and MT: Keccak256
+Number of variables: 15, folding factor: ConstantFromSecondRound(4, 4)
+Security level: 128 bits using ProvableList security and 13 bits of PoW
+initial_folding_pow_bits: 0
+Num_queries: 230, rate: 2^-1, pow_bits: 13, ood_samples: 1, folding_pow: 0
+Num_queries: 58, rate: 2^-4, pow_bits: 12, ood_samples: 1, folding_pow: 0
+final_queries: 33, final_rate: 2^-7, final_pow_bits: 12.5, final_folding_pow_bits: 0
+------------------------------------
+Round by round soundness analysis:
+------------------------------------
+169.4 bits -- OOD commitment
+155.2 bits -- (x4) prox gaps: 155.2, sumcheck: 186.7, pow: 0.0
+167.4 bits -- OOD sample
+128.0 bits -- query error: 115.0, combination: 175.8, pow: 13.0
+152.7 bits -- (x4) prox gaps: 152.7, sumcheck: 183.7, pow: 0.0
+165.4 bits -- OOD sample
+128.0 bits -- query error: 116.0, combination: 174.8, pow: 12.0
+150.2 bits -- (x4) prox gaps: 150.2, sumcheck: 180.7, pow: 0.0
+128.0 bits -- query error: 115.5, pow: 12.5
+203.5 bits -- (x3) combination: 191.0, pow: 0.0
+
+Prover time: 78.9ms
+Proof size: 187.3 KiB
+Verifier time: 3.1ms
+Average hashes: 1.8k
+
+NUM_VARIABLES: 16
+
+=========================================
+Whir (PCS) 🌪️
+Field: Goldilocks3 and MT: Keccak256
+Number of variables: 16, folding factor: ConstantFromSecondRound(4, 4)
+Security level: 128 bits using ProvableList security and 14 bits of PoW
+initial_folding_pow_bits: 0
+Num_queries: 228, rate: 2^-1, pow_bits: 14, ood_samples: 1, folding_pow: 0
+Num_queries: 57, rate: 2^-4, pow_bits: 14, ood_samples: 1, folding_pow: 0
+Num_queries: 33, rate: 2^-7, pow_bits: 12.5, ood_samples: 1, folding_pow: 0
+final_queries: 23, final_rate: 2^-10, final_pow_bits: 13, final_folding_pow_bits: 0
+------------------------------------
+Round by round soundness analysis:
+------------------------------------
+168.4 bits -- OOD commitment
+153.2 bits -- (x4) prox gaps: 153.2, sumcheck: 186.7, pow: 0.0
+166.4 bits -- OOD sample
+128.0 bits -- query error: 114.0, combination: 175.8, pow: 14.0
+150.7 bits -- (x4) prox gaps: 150.7, sumcheck: 183.7, pow: 0.0
+164.4 bits -- OOD sample
+128.0 bits -- query error: 114.0, combination: 174.8, pow: 14.0
+148.2 bits -- (x4) prox gaps: 148.2, sumcheck: 180.7, pow: 0.0
+162.4 bits -- OOD sample
+128.0 bits -- query error: 115.5, combination: 172.6, pow: 12.5
+145.7 bits -- (x4) prox gaps: 145.7, sumcheck: 177.7, pow: 0.0
+128.0 bits -- query error: 115.0, pow: 13.0
+
+Prover time: 162.7ms
+Proof size: 204.3 KiB
+Verifier time: 3.6ms
+Average hashes: 2.2k
+
+NUM_VARIABLES: 17
+
+=========================================
+Whir (PCS) 🌪️
+Field: Goldilocks3 and MT: Keccak256
+Number of variables: 17, folding factor: ConstantFromSecondRound(4, 4)
+Security level: 128 bits using ProvableList security and 15 bits of PoW
+initial_folding_pow_bits: 0
+Num_queries: 226, rate: 2^-1, pow_bits: 15, ood_samples: 1, folding_pow: 0
+Num_queries: 57, rate: 2^-4, pow_bits: 14, ood_samples: 1, folding_pow: 0
+Num_queries: 33, rate: 2^-7, pow_bits: 12.5, ood_samples: 1, folding_pow: 0
+final_queries: 23, final_rate: 2^-10, final_pow_bits: 13, final_folding_pow_bits: 0
+------------------------------------
+Round by round soundness analysis:
+------------------------------------
+167.4 bits -- OOD commitment
+151.2 bits -- (x4) prox gaps: 151.2, sumcheck: 186.7, pow: 0.0
+165.4 bits -- OOD sample
+128.0 bits -- query error: 113.0, combination: 175.9, pow: 15.0
+148.7 bits -- (x4) prox gaps: 148.7, sumcheck: 183.7, pow: 0.0
+163.4 bits -- OOD sample
+128.0 bits -- query error: 114.0, combination: 174.8, pow: 14.0
+146.2 bits -- (x4) prox gaps: 146.2, sumcheck: 180.7, pow: 0.0
+161.4 bits -- OOD sample
+128.0 bits -- query error: 115.5, combination: 172.6, pow: 12.5
+143.7 bits -- (x4) prox gaps: 143.7, sumcheck: 177.7, pow: 0.0
+128.0 bits -- query error: 115.0, pow: 13.0
+204.0 bits -- (x1) combination: 191.0, pow: 0.0
+
+Prover time: 326.7ms
+Proof size: 218.0 KiB
+Verifier time: 4.0ms
+Average hashes: 2.5k
+
+NUM_VARIABLES: 18
+
+=========================================
+Whir (PCS) 🌪️
+Field: Goldilocks3 and MT: Keccak256
+Number of variables: 18, folding factor: ConstantFromSecondRound(4, 4)
+Security level: 128 bits using ProvableList security and 16 bits of PoW
+initial_folding_pow_bits: 0
+Num_queries: 224, rate: 2^-1, pow_bits: 16, ood_samples: 1, folding_pow: 0
+Num_queries: 56, rate: 2^-4, pow_bits: 16, ood_samples: 1, folding_pow: 0
+Num_queries: 32, rate: 2^-7, pow_bits: 16, ood_samples: 1, folding_pow: 0
+final_queries: 23, final_rate: 2^-10, final_pow_bits: 13, final_folding_pow_bits: 0
+------------------------------------
+Round by round soundness analysis:
+------------------------------------
+166.4 bits -- OOD commitment
+149.2 bits -- (x4) prox gaps: 149.2, sumcheck: 186.7, pow: 0.0
+164.4 bits -- OOD sample
+128.0 bits -- query error: 112.0, combination: 175.9, pow: 16.0
+146.7 bits -- (x4) prox gaps: 146.7, sumcheck: 183.7, pow: 0.0
+162.4 bits -- OOD sample
+128.0 bits -- query error: 112.0, combination: 174.8, pow: 16.0
+144.2 bits -- (x4) prox gaps: 144.2, sumcheck: 180.7, pow: 0.0
+160.4 bits -- OOD sample
+128.0 bits -- query error: 112.0, combination: 172.6, pow: 16.0
+141.7 bits -- (x4) prox gaps: 141.7, sumcheck: 177.7, pow: 0.0
+128.0 bits -- query error: 115.0, pow: 13.0
+204.0 bits -- (x2) combination: 191.0, pow: 0.0
+
+Prover time: 666.4ms
+Proof size: 226.4 KiB
+Verifier time: 4.3ms
+Average hashes: 2.9k
+
+NUM_VARIABLES: 19
+
+=========================================
+Whir (PCS) 🌪️
+Field: Goldilocks3 and MT: Keccak256
+Number of variables: 19, folding factor: ConstantFromSecondRound(4, 4)
+Security level: 128 bits using ProvableList security and 17 bits of PoW
+initial_folding_pow_bits: 0
+Num_queries: 222, rate: 2^-1, pow_bits: 17, ood_samples: 1, folding_pow: 0
+Num_queries: 56, rate: 2^-4, pow_bits: 16, ood_samples: 1, folding_pow: 0
+Num_queries: 32, rate: 2^-7, pow_bits: 16, ood_samples: 1, folding_pow: 0
+final_queries: 23, final_rate: 2^-10, final_pow_bits: 13, final_folding_pow_bits: 0
+------------------------------------
+Round by round soundness analysis:
+------------------------------------
+165.4 bits -- OOD commitment
+147.2 bits -- (x4) prox gaps: 147.2, sumcheck: 186.7, pow: 0.0
+163.4 bits -- OOD sample
+128.0 bits -- query error: 111.0, combination: 175.9, pow: 17.0
+144.7 bits -- (x4) prox gaps: 144.7, sumcheck: 183.7, pow: 0.0
+161.4 bits -- OOD sample
+128.0 bits -- query error: 112.0, combination: 174.8, pow: 16.0
+142.2 bits -- (x4) prox gaps: 142.2, sumcheck: 180.7, pow: 0.0
+159.4 bits -- OOD sample
+128.0 bits -- query error: 112.0, combination: 172.6, pow: 16.0
+139.7 bits -- (x4) prox gaps: 139.7, sumcheck: 177.7, pow: 0.0
+128.0 bits -- query error: 115.0, pow: 13.0
+204.0 bits -- (x3) combination: 191.0, pow: 0.0
+
+Prover time: 1.4s
+Proof size: 237.1 KiB
+Verifier time: 4.6ms
+Average hashes: 3.2k
+
+NUM_VARIABLES: 20
+
+=========================================
+Whir (PCS) 🌪️
+Field: Goldilocks3 and MT: Keccak256
+Number of variables: 20, folding factor: ConstantFromSecondRound(4, 4)
+Security level: 128 bits using ProvableList security and 18 bits of PoW
+initial_folding_pow_bits: 0
+Num_queries: 220, rate: 2^-1, pow_bits: 18, ood_samples: 1, folding_pow: 0
+Num_queries: 55, rate: 2^-4, pow_bits: 18, ood_samples: 1, folding_pow: 0
+Num_queries: 32, rate: 2^-7, pow_bits: 16, ood_samples: 1, folding_pow: 0
+Num_queries: 22, rate: 2^-10, pow_bits: 18, ood_samples: 1, folding_pow: 0
+final_queries: 17, final_rate: 2^-13, final_pow_bits: 17.5, final_folding_pow_bits: 0
+------------------------------------
+Round by round soundness analysis:
+------------------------------------
+164.4 bits -- OOD commitment
+145.2 bits -- (x4) prox gaps: 145.2, sumcheck: 186.7, pow: 0.0
+162.4 bits -- OOD sample
+128.0 bits -- query error: 110.0, combination: 175.9, pow: 18.0
+142.7 bits -- (x4) prox gaps: 142.7, sumcheck: 183.7, pow: 0.0
+160.4 bits -- OOD sample
+128.0 bits -- query error: 110.0, combination: 174.9, pow: 18.0
+140.2 bits -- (x4) prox gaps: 140.2, sumcheck: 180.7, pow: 0.0
+158.4 bits -- OOD sample
+128.0 bits -- query error: 112.0, combination: 172.6, pow: 16.0
+137.7 bits -- (x4) prox gaps: 137.7, sumcheck: 177.7, pow: 0.0
+156.4 bits -- OOD sample
+128.0 bits -- query error: 110.0, combination: 170.2, pow: 18.0
+135.2 bits -- (x4) prox gaps: 135.2, sumcheck: 174.7, pow: 0.0
+128.0 bits -- query error: 110.5, pow: 17.5
+
+Prover time: 2.8s
+Proof size: 250.7 KiB
+Verifier time: 5.0ms
+Average hashes: 3.6k
+
+NUM_VARIABLES: 21
+
+=========================================
+Whir (PCS) 🌪️
+Field: Goldilocks3 and MT: Keccak256
+Number of variables: 21, folding factor: ConstantFromSecondRound(4, 4)
+Security level: 128 bits using ProvableList security and 19 bits of PoW
+initial_folding_pow_bits: 0
+Num_queries: 218, rate: 2^-1, pow_bits: 19, ood_samples: 1, folding_pow: 0
+Num_queries: 55, rate: 2^-4, pow_bits: 18, ood_samples: 1, folding_pow: 0
+Num_queries: 32, rate: 2^-7, pow_bits: 16, ood_samples: 1, folding_pow: 0
+Num_queries: 22, rate: 2^-10, pow_bits: 18, ood_samples: 1, folding_pow: 0
+final_queries: 17, final_rate: 2^-13, final_pow_bits: 17.5, final_folding_pow_bits: 0
+------------------------------------
+Round by round soundness analysis:
+------------------------------------
+163.4 bits -- OOD commitment
+143.2 bits -- (x4) prox gaps: 143.2, sumcheck: 186.7, pow: 0.0
+161.4 bits -- OOD sample
+128.0 bits -- query error: 109.0, combination: 175.9, pow: 19.0
+140.7 bits -- (x4) prox gaps: 140.7, sumcheck: 183.7, pow: 0.0
+159.4 bits -- OOD sample
+128.0 bits -- query error: 110.0, combination: 174.9, pow: 18.0
+138.2 bits -- (x4) prox gaps: 138.2, sumcheck: 180.7, pow: 0.0
+157.4 bits -- OOD sample
+128.0 bits -- query error: 112.0, combination: 172.6, pow: 16.0
+135.7 bits -- (x4) prox gaps: 135.7, sumcheck: 177.7, pow: 0.0
+155.4 bits -- OOD sample
+128.0 bits -- query error: 110.0, combination: 170.2, pow: 18.0
+133.2 bits -- (x4) prox gaps: 133.2, sumcheck: 174.7, pow: 0.0
+128.0 bits -- query error: 110.5, pow: 17.5
+208.5 bits -- (x1) combination: 191.0, pow: 0.0
+
+Prover time: 5.8s
+Proof size: 266.3 KiB
+Verifier time: 5.4ms
+Average hashes: 4.0k
+
+NUM_VARIABLES: 22
+
+=========================================
+Whir (PCS) 🌪️
+Field: Goldilocks3 and MT: Keccak256
+Number of variables: 22, folding factor: ConstantFromSecondRound(4, 4)
+Security level: 128 bits using ProvableList security and 20 bits of PoW
+initial_folding_pow_bits: 0
+Num_queries: 216, rate: 2^-1, pow_bits: 20, ood_samples: 1, folding_pow: 0
+Num_queries: 54, rate: 2^-4, pow_bits: 20, ood_samples: 1, folding_pow: 0
+Num_queries: 31, rate: 2^-7, pow_bits: 19.5, ood_samples: 1, folding_pow: 0
+Num_queries: 22, rate: 2^-10, pow_bits: 18, ood_samples: 1, folding_pow: 0
+final_queries: 17, final_rate: 2^-13, final_pow_bits: 17.5, final_folding_pow_bits: 0
+------------------------------------
+Round by round soundness analysis:
+------------------------------------
+162.4 bits -- OOD commitment
+141.2 bits -- (x4) prox gaps: 141.2, sumcheck: 186.7, pow: 0.0
+160.4 bits -- OOD sample
+128.0 bits -- query error: 108.0, combination: 175.9, pow: 20.0
+138.7 bits -- (x4) prox gaps: 138.7, sumcheck: 183.7, pow: 0.0
+158.4 bits -- OOD sample
+128.0 bits -- query error: 108.0, combination: 174.9, pow: 20.0
+136.2 bits -- (x4) prox gaps: 136.2, sumcheck: 180.7, pow: 0.0
+156.4 bits -- OOD sample
+128.0 bits -- query error: 108.5, combination: 172.7, pow: 19.5
+133.7 bits -- (x4) prox gaps: 133.7, sumcheck: 177.7, pow: 0.0
+154.4 bits -- OOD sample
+128.0 bits -- query error: 110.0, combination: 170.2, pow: 18.0
+131.2 bits -- (x4) prox gaps: 131.2, sumcheck: 174.7, pow: 0.0
+128.0 bits -- query error: 110.5, pow: 17.5
+208.5 bits -- (x2) combination: 191.0, pow: 0.0
+
+Prover time: 11.8s
+Proof size: 273.4 KiB
+Verifier time: 5.6ms
+Average hashes: 4.3k
+
+NUM_VARIABLES: 23
+
+=========================================
+Whir (PCS) 🌪️
+Field: Goldilocks3 and MT: Keccak256
+Number of variables: 23, folding factor: ConstantFromSecondRound(4, 4)
+Security level: 128 bits using ProvableList security and 21 bits of PoW
+initial_folding_pow_bits: 0
+Num_queries: 214, rate: 2^-1, pow_bits: 21, ood_samples: 1, folding_pow: 0
+Num_queries: 54, rate: 2^-4, pow_bits: 20, ood_samples: 1, folding_pow: 0
+Num_queries: 31, rate: 2^-7, pow_bits: 19.5, ood_samples: 1, folding_pow: 0
+Num_queries: 22, rate: 2^-10, pow_bits: 18, ood_samples: 1, folding_pow: 0
+final_queries: 17, final_rate: 2^-13, final_pow_bits: 17.5, final_folding_pow_bits: 0
+------------------------------------
+Round by round soundness analysis:
+------------------------------------
+161.4 bits -- OOD commitment
+139.2 bits -- (x4) prox gaps: 139.2, sumcheck: 186.7, pow: 0.0
+159.4 bits -- OOD sample
+128.0 bits -- query error: 107.0, combination: 175.9, pow: 21.0
+136.7 bits -- (x4) prox gaps: 136.7, sumcheck: 183.7, pow: 0.0
+157.4 bits -- OOD sample
+128.0 bits -- query error: 108.0, combination: 174.9, pow: 20.0
+134.2 bits -- (x4) prox gaps: 134.2, sumcheck: 180.7, pow: 0.0
+155.4 bits -- OOD sample
+128.0 bits -- query error: 108.5, combination: 172.7, pow: 19.5
+131.7 bits -- (x4) prox gaps: 131.7, sumcheck: 177.7, pow: 0.0
+153.4 bits -- OOD sample
+128.0 bits -- query error: 110.0, combination: 170.2, pow: 18.0
+129.2 bits -- (x4) prox gaps: 129.2, sumcheck: 174.7, pow: 0.0
+128.0 bits -- query error: 110.5, pow: 17.5
+208.5 bits -- (x3) combination: 191.0, pow: 0.0
+
+Prover time: 24.7s
+Proof size: 283.0 KiB
+Verifier time: 6.0ms
+Average hashes: 4.6k
+
+NUM_VARIABLES: 24
+
+=========================================
+Whir (PCS) 🌪️
+Field: Goldilocks3 and MT: Keccak256
+Number of variables: 24, folding factor: ConstantFromSecondRound(4, 4)
+Security level: 128 bits using ProvableList security and 22 bits of PoW
+initial_folding_pow_bits: 0
+Num_queries: 212, rate: 2^-1, pow_bits: 22, ood_samples: 1, folding_pow: 0
+Num_queries: 53, rate: 2^-4, pow_bits: 22, ood_samples: 1, folding_pow: 0
+Num_queries: 31, rate: 2^-7, pow_bits: 19.5, ood_samples: 1, folding_pow: 0
+Num_queries: 22, rate: 2^-10, pow_bits: 18, ood_samples: 1, folding_pow: 0.8219280948873688
+Num_queries: 17, rate: 2^-13, pow_bits: 17.5, ood_samples: 1, folding_pow: 3.321928094887369
+final_queries: 14, final_rate: 2^-16, final_pow_bits: 16, final_folding_pow_bits: 0
+------------------------------------
+Round by round soundness analysis:
+------------------------------------
+160.4 bits -- OOD commitment
+137.2 bits -- (x4) prox gaps: 137.2, sumcheck: 186.7, pow: 0.0
+158.4 bits -- OOD sample
+128.0 bits -- query error: 106.0, combination: 175.9, pow: 22.0
+134.7 bits -- (x4) prox gaps: 134.7, sumcheck: 183.7, pow: 0.0
+156.4 bits -- OOD sample
+128.0 bits -- query error: 106.0, combination: 174.9, pow: 22.0
+132.2 bits -- (x4) prox gaps: 132.2, sumcheck: 180.7, pow: 0.0
+154.4 bits -- OOD sample
+128.0 bits -- query error: 108.5, combination: 172.7, pow: 19.5
+129.7 bits -- (x4) prox gaps: 129.7, sumcheck: 177.7, pow: 0.0
+152.4 bits -- OOD sample
+128.0 bits -- query error: 110.0, combination: 170.2, pow: 18.0
+128.0 bits -- (x4) prox gaps: 127.2, sumcheck: 174.7, pow: 0.8
+150.4 bits -- OOD sample
+128.0 bits -- query error: 110.5, combination: 167.5, pow: 17.5
+128.0 bits -- (x4) prox gaps: 124.7, sumcheck: 171.7, pow: 3.3
+128.0 bits -- query error: 112.0, pow: 16.0
+
+Prover time: 51.2s
+Proof size: 297.6 KiB
+Verifier time: 6.5ms
+Average hashes: 5.1k
+
+NUM_VARIABLES: 25
+
+=========================================
+Whir (PCS) 🌪️
+Field: Goldilocks3 and MT: Keccak256
+Number of variables: 25, folding factor: ConstantFromSecondRound(4, 4)
+Security level: 128 bits using ProvableList security and 23 bits of PoW
+initial_folding_pow_bits: 0
+Num_queries: 210, rate: 2^-1, pow_bits: 23, ood_samples: 1, folding_pow: 0
+Num_queries: 53, rate: 2^-4, pow_bits: 22, ood_samples: 1, folding_pow: 0
+Num_queries: 30, rate: 2^-7, pow_bits: 23, ood_samples: 1, folding_pow: 0.32192809488736884
+Num_queries: 21, rate: 2^-10, pow_bits: 23, ood_samples: 1, folding_pow: 2.821928094887369
+Num_queries: 17, rate: 2^-13, pow_bits: 17.5, ood_samples: 1, folding_pow: 5.321928094887369
+final_queries: 14, final_rate: 2^-16, final_pow_bits: 16, final_folding_pow_bits: 0
+------------------------------------
+Round by round soundness analysis:
+------------------------------------
+159.4 bits -- OOD commitment
+135.2 bits -- (x4) prox gaps: 135.2, sumcheck: 186.7, pow: 0.0
+157.4 bits -- OOD sample
+128.0 bits -- query error: 105.0, combination: 176.0, pow: 23.0
+132.7 bits -- (x4) prox gaps: 132.7, sumcheck: 183.7, pow: 0.0
+155.4 bits -- OOD sample
+128.0 bits -- query error: 106.0, combination: 174.9, pow: 22.0
+130.2 bits -- (x4) prox gaps: 130.2, sumcheck: 180.7, pow: 0.0
+153.4 bits -- OOD sample
+128.0 bits -- query error: 105.0, combination: 172.7, pow: 23.0
+128.0 bits -- (x4) prox gaps: 127.7, sumcheck: 177.7, pow: 0.3
+151.4 bits -- OOD sample
+128.0 bits -- query error: 105.0, combination: 170.2, pow: 23.0
+128.0 bits -- (x4) prox gaps: 125.2, sumcheck: 174.7, pow: 2.8
+149.4 bits -- OOD sample
+128.0 bits -- query error: 110.5, combination: 167.5, pow: 17.5
+128.0 bits -- (x4) prox gaps: 122.7, sumcheck: 171.7, pow: 5.3
+128.0 bits -- query error: 112.0, pow: 16.0
+207.0 bits -- (x1) combination: 191.0, pow: 0.0
+
+Prover time: 108.5s
+Proof size: 310.5 KiB
+Verifier time: 6.6ms
+Average hashes: 5.4k
+
+NUM_VARIABLES: 26
+
+=========================================
+Whir (PCS) 🌪️
+Field: Goldilocks3 and MT: Keccak256
+Number of variables: 26, folding factor: ConstantFromSecondRound(4, 4)
+Security level: 128 bits using ProvableList security and 24 bits of PoW
+initial_folding_pow_bits: 0
+Num_queries: 208, rate: 2^-1, pow_bits: 24, ood_samples: 1, folding_pow: 0
+Num_queries: 52, rate: 2^-4, pow_bits: 24, ood_samples: 1, folding_pow: 0
+Num_queries: 30, rate: 2^-7, pow_bits: 23, ood_samples: 1, folding_pow: 2.321928094887369
+Num_queries: 21, rate: 2^-10, pow_bits: 23, ood_samples: 1, folding_pow: 4.821928094887369
+Num_queries: 16, rate: 2^-13, pow_bits: 24, ood_samples: 1, folding_pow: 7.321928094887369
+final_queries: 13, final_rate: 2^-16, final_pow_bits: 24, final_folding_pow_bits: 0
+------------------------------------
+Round by round soundness analysis:
+------------------------------------
+158.4 bits -- OOD commitment
+133.2 bits -- (x4) prox gaps: 133.2, sumcheck: 186.7, pow: 0.0
+156.4 bits -- OOD sample
+128.0 bits -- query error: 104.0, combination: 176.0, pow: 24.0
+130.7 bits -- (x4) prox gaps: 130.7, sumcheck: 183.7, pow: 0.0
+154.4 bits -- OOD sample
+128.0 bits -- query error: 104.0, combination: 175.0, pow: 24.0
+128.2 bits -- (x4) prox gaps: 128.2, sumcheck: 180.7, pow: 0.0
+152.4 bits -- OOD sample
+128.0 bits -- query error: 105.0, combination: 172.7, pow: 23.0
+128.0 bits -- (x4) prox gaps: 125.7, sumcheck: 177.7, pow: 2.3
+150.4 bits -- OOD sample
+128.0 bits -- query error: 105.0, combination: 170.2, pow: 23.0
+128.0 bits -- (x4) prox gaps: 123.2, sumcheck: 174.7, pow: 4.8
+148.4 bits -- OOD sample
+128.0 bits -- query error: 104.0, combination: 167.6, pow: 24.0
+128.0 bits -- (x4) prox gaps: 120.7, sumcheck: 171.7, pow: 7.3
+128.0 bits -- query error: 104.0, pow: 24.0
+215.0 bits -- (x2) combination: 191.0, pow: 0.0
+
+Prover time: 224.1s
+Proof size: 317.9 KiB
+Verifier time: 7.0ms
+Average hashes: 5.7k
+
+NUM_VARIABLES: 27
+
+=========================================
+Whir (PCS) 🌪️
+Field: Goldilocks3 and MT: Keccak256
+Number of variables: 27, folding factor: ConstantFromSecondRound(4, 4)
+Security level: 128 bits using ProvableList security and 25 bits of PoW
+initial_folding_pow_bits: 0
+Num_queries: 206, rate: 2^-1, pow_bits: 25, ood_samples: 1, folding_pow: 0
+Num_queries: 52, rate: 2^-4, pow_bits: 24, ood_samples: 1, folding_pow: 1.8219280948873688
+Num_queries: 30, rate: 2^-7, pow_bits: 23, ood_samples: 1, folding_pow: 4.321928094887369
+Num_queries: 21, rate: 2^-10, pow_bits: 23, ood_samples: 1, folding_pow: 6.821928094887369
+Num_queries: 16, rate: 2^-13, pow_bits: 24, ood_samples: 1, folding_pow: 9.321928094887369
+final_queries: 13, final_rate: 2^-16, final_pow_bits: 24, final_folding_pow_bits: 0
+------------------------------------
+Round by round soundness analysis:
+------------------------------------
+157.4 bits -- OOD commitment
+131.2 bits -- (x4) prox gaps: 131.2, sumcheck: 186.7, pow: 0.0
+155.4 bits -- OOD sample
+128.0 bits -- query error: 103.0, combination: 176.0, pow: 25.0
+128.7 bits -- (x4) prox gaps: 128.7, sumcheck: 183.7, pow: 0.0
+153.4 bits -- OOD sample
+128.0 bits -- query error: 104.0, combination: 175.0, pow: 24.0
+128.0 bits -- (x4) prox gaps: 126.2, sumcheck: 180.7, pow: 1.8
+151.4 bits -- OOD sample
+128.0 bits -- query error: 105.0, combination: 172.7, pow: 23.0
+128.0 bits -- (x4) prox gaps: 123.7, sumcheck: 177.7, pow: 4.3
+149.4 bits -- OOD sample
+128.0 bits -- query error: 105.0, combination: 170.2, pow: 23.0
+128.0 bits -- (x4) prox gaps: 121.2, sumcheck: 174.7, pow: 6.8
+147.4 bits -- OOD sample
+128.0 bits -- query error: 104.0, combination: 167.6, pow: 24.0
+128.0 bits -- (x4) prox gaps: 118.7, sumcheck: 171.7, pow: 9.3
+128.0 bits -- query error: 104.0, pow: 24.0
+215.0 bits -- (x3) combination: 191.0, pow: 0.0
+
+Prover time: 465.3s
+Proof size: 324.9 KiB
+Verifier time: 7.3ms
+Average hashes: 5.9k
+
+NUM_VARIABLES: 28
+
+=========================================
+Whir (PCS) 🌪️
+Field: Goldilocks3 and MT: Keccak256
+Number of variables: 28, folding factor: ConstantFromSecondRound(4, 4)
+Security level: 128 bits using ProvableList security and 26 bits of PoW
+initial_folding_pow_bits: 0
+Num_queries: 204, rate: 2^-1, pow_bits: 26, ood_samples: 1, folding_pow: 1.3219280948873688
+Num_queries: 51, rate: 2^-4, pow_bits: 26, ood_samples: 1, folding_pow: 3.821928094887369
+Num_queries: 30, rate: 2^-7, pow_bits: 23, ood_samples: 1, folding_pow: 6.321928094887369
+Num_queries: 21, rate: 2^-10, pow_bits: 23, ood_samples: 1, folding_pow: 8.821928094887369
+Num_queries: 16, rate: 2^-13, pow_bits: 24, ood_samples: 1, folding_pow: 11.321928094887369
+Num_queries: 13, rate: 2^-16, pow_bits: 24, ood_samples: 1, folding_pow: 13.821928094887369
+final_queries: 11, final_rate: 2^-19, final_pow_bits: 23.5, final_folding_pow_bits: 0
+------------------------------------
+Round by round soundness analysis:
+------------------------------------
+156.4 bits -- OOD commitment
+129.2 bits -- (x4) prox gaps: 129.2, sumcheck: 186.7, pow: 0.0
+154.4 bits -- OOD sample
+128.0 bits -- query error: 102.0, combination: 176.0, pow: 26.0
+128.0 bits -- (x4) prox gaps: 126.7, sumcheck: 183.7, pow: 1.3
+152.4 bits -- OOD sample
+128.0 bits -- query error: 102.0, combination: 175.0, pow: 26.0
+128.0 bits -- (x4) prox gaps: 124.2, sumcheck: 180.7, pow: 3.8
+150.4 bits -- OOD sample
+128.0 bits -- query error: 105.0, combination: 172.7, pow: 23.0
+128.0 bits -- (x4) prox gaps: 121.7, sumcheck: 177.7, pow: 6.3
+148.4 bits -- OOD sample
+128.0 bits -- query error: 105.0, combination: 170.2, pow: 23.0
+128.0 bits -- (x4) prox gaps: 119.2, sumcheck: 174.7, pow: 8.8
+146.4 bits -- OOD sample
+128.0 bits -- query error: 104.0, combination: 167.6, pow: 24.0
+128.0 bits -- (x4) prox gaps: 116.7, sumcheck: 171.7, pow: 11.3
+144.4 bits -- OOD sample
+128.0 bits -- query error: 104.0, combination: 164.9, pow: 24.0
+128.0 bits -- (x4) prox gaps: 114.2, sumcheck: 168.7, pow: 13.8
+128.0 bits -- query error: 104.5, pow: 23.5
+
+Prover time: 974.1s
+Proof size: 338.9 KiB
+Verifier time: 7.9ms
+Average hashes: 6.4k
