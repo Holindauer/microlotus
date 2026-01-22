@@ -43,7 +43,6 @@ impl<F: Field> SumcheckProver<F> for BivariateMLECheckProver<F> {
         let n_half = cur_len >> 1;
 
         let two = F::ONE + F::ONE;
-        const MIN_PARALLEL_SIZE: usize = 1 << 12;
 
         let (g_at_0, g_at_1, g_at_alpha) = match self.fold_direction {
             FoldDirection::HighToLow => {
