@@ -305,7 +305,6 @@ mod tests {
     const NUM_FRI_QUERIES: usize = 10;
     const UNPACKED_LOG_N: usize = 12;
     const INV_LOG_RATE: usize = 2;
-    const RFC_SEED: u64 = 0;
 
     // large and small field types
     type MT = MerkleTreeKeccak;
