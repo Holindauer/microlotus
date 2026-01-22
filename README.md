@@ -106,3 +106,9 @@ The scripts directory contains shell scripts for running automated benchmarks on
 There are also Criterion benchmarks for various utilities.
 
     cargo bench
+
+# Project Status
+
+- Microlotus is an academic prototype, it should not be used in production.
+
+- Microlotus is currently optimized for single threaded asymptotic performance. Minimal multithreading is supported, however, parallelism is not fully taken advantage of.
