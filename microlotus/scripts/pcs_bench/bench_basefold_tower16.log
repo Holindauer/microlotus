@@ -1,0 +1,33 @@
+nohup: ignoring input
+   Compiling microlotus v0.1.0 (/home/ubuntu/microlotus/microlotus)
+warning: unused import: `extension_field::ExtensionField`
+ --> examples/pcs/basefold.rs:6:44
+  |
+6 |     field::{fermat::Fp257, tower::Tower16, extension_field::ExtensionField, field::Field},
+  |                                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: `microlotus` (example "basefold") generated 1 warning (run `cargo fix --example "basefold" -p microlotus` to apply 1 suggestion)
+    Finished `release` profile [optimized] target(s) in 0.66s
+
+basefold
+
+{"bench":"basefold","log_n":8,"inv_log_rate":1,"num_fri_queries":100,"oracle_skip_arity":1,"proof_bytes":99158,"commit":"1.222514ms","prove":"2.905465ms","verify":"11.448902ms"}
+{"bench":"basefold","log_n":9,"inv_log_rate":1,"num_fri_queries":100,"oracle_skip_arity":1,"proof_bytes":128296,"commit":"2.504801ms","prove":"4.586785ms","verify":"14.079453ms"}
+{"bench":"basefold","log_n":10,"inv_log_rate":1,"num_fri_queries":100,"oracle_skip_arity":1,"proof_bytes":170330,"commit":"5.213305ms","prove":"7.677221ms","verify":"16.614088ms"}
+{"bench":"basefold","log_n":11,"inv_log_rate":1,"num_fri_queries":100,"oracle_skip_arity":1,"proof_bytes":216332,"commit":"10.907818ms","prove":"13.631006ms","verify":"19.510044ms"}
+{"bench":"basefold","log_n":12,"inv_log_rate":1,"num_fri_queries":100,"oracle_skip_arity":1,"proof_bytes":275014,"commit":"22.831706ms","prove":"25.114866ms","verify":"22.738533ms"}
+{"bench":"basefold","log_n":13,"inv_log_rate":1,"num_fri_queries":100,"oracle_skip_arity":1,"proof_bytes":326648,"commit":"47.512454ms","prove":"47.760395ms","verify":"26.179024ms"}
+{"bench":"basefold","log_n":14,"inv_log_rate":1,"num_fri_queries":100,"oracle_skip_arity":1,"proof_bytes":397874,"commit":"99.589184ms","prove":"94.08573ms","verify":"30.083794ms"}
+{"bench":"basefold","log_n":15,"inv_log_rate":1,"num_fri_queries":100,"oracle_skip_arity":1,"proof_bytes":478612,"commit":"205.618146ms","prove":"180.197712ms","verify":"34.065569ms"}
+{"bench":"basefold","log_n":16,"inv_log_rate":1,"num_fri_queries":100,"oracle_skip_arity":1,"proof_bytes":552590,"commit":"426.479143ms","prove":"355.377908ms","verify":"38.076334ms"}
+{"bench":"basefold","log_n":17,"inv_log_rate":1,"num_fri_queries":100,"oracle_skip_arity":1,"proof_bytes":639680,"commit":"884.113994ms","prove":"706.434291ms","verify":"42.881241ms"}
+{"bench":"basefold","log_n":18,"inv_log_rate":1,"num_fri_queries":100,"oracle_skip_arity":1,"proof_bytes":738010,"commit":"1.827355628s","prove":"1.406480719s","verify":"47.676789ms"}
+{"bench":"basefold","log_n":19,"inv_log_rate":1,"num_fri_queries":100,"oracle_skip_arity":1,"proof_bytes":834332,"commit":"3.776618844s","prove":"2.803778534s","verify":"52.510395ms"}
+{"bench":"basefold","log_n":20,"inv_log_rate":1,"num_fri_queries":100,"oracle_skip_arity":1,"proof_bytes":956726,"commit":"7.827408437s","prove":"5.651689584s","verify":"57.596822ms"}
+{"bench":"basefold","log_n":21,"inv_log_rate":1,"num_fri_queries":100,"oracle_skip_arity":1,"proof_bytes":1074016,"commit":"16.092442865s","prove":"11.213387135s","verify":"63.550832ms"}
+{"bench":"basefold","log_n":22,"inv_log_rate":1,"num_fri_queries":100,"oracle_skip_arity":1,"proof_bytes":1189946,"commit":"33.274609312s","prove":"22.434525912s","verify":"69.495833ms"}
+{"bench":"basefold","log_n":23,"inv_log_rate":1,"num_fri_queries":100,"oracle_skip_arity":1,"proof_bytes":1332524,"commit":"68.339351831s","prove":"44.932556665s","verify":"75.950648ms"}
+{"bench":"basefold","log_n":24,"inv_log_rate":1,"num_fri_queries":100,"oracle_skip_arity":1,"proof_bytes":1471942,"commit":"140.446032966s","prove":"89.665757199s","verify":"82.170214ms"}
+{"bench":"basefold","log_n":25,"inv_log_rate":1,"num_fri_queries":100,"oracle_skip_arity":1,"proof_bytes":1619072,"commit":"288.609263778s","prove":"179.202038846s","verify":"88.707749ms"}
