@@ -21,6 +21,16 @@ ark-ff = { version = "0.5", features = ["std"] }
 profile = []
 parallel = []
 
+[profile.release]
+lto = "fat" 
+codegen-units = 1
+panic = "abort"
+opt-level = 3
+debug = 0
+strip = "symbols"
+rpath = false
+overflow-checks = false
+
 [dev-dependencies]
 criterion = { version = "0.5", features = ["csv_output"] }
 
