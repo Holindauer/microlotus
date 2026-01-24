@@ -7,7 +7,6 @@ pub mod goldilocks;
 pub mod goldilocks_cubic;
 pub mod extension_field;
 pub mod univariate_extension;
-
 pub mod odd_prime_tower;
 
 pub use baby_bear::BabyBearField;
