@@ -24,9 +24,9 @@ struct Args {
 }
 
 // large and small field types
-// type L = GoldilocksCubic;
+type L = GoldilocksCubic;
 // type L = TrinomialTower16<Fp257>;
-type L = OddPrimeTower16<Fp257>;
+// type L = OddPrimeTower16<Fp257>;
 
 fn main() {
     let args = Args::parse();
