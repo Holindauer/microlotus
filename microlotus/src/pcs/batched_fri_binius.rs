@@ -285,7 +285,7 @@ mod tests {
     use super::*;
     use rand::{rngs::StdRng, SeedableRng};
     use crate::{
-        field::{extension_field::ExtensionField, fermat::{Fp257, Fp65537}, trinomial_tower::{TrinomialTower16, TrinomialTower8}},
+        field::{extension_field::ExtensionField, fermat::{Fp257, Fp65537}, trinomial_tower::{TrinomialTower16, TrinomialTower8}, odd_prime_tower::OddPrimeTower16},
         core::{utils::{inner_product, tensor_expand}, test_utils::{random_mles, check_proof_save_load_consistency, random_eval_point}},
         iopp::{merkle_tree::MerkleTreeKeccak, fri::DEFAULT_ORACLE_SKIP},
         pcs::ring_switching::lift_unpacked_mle_coeffs,
@@ -362,13 +362,15 @@ mod tests {
         assert_eq!(verified_eval_point, *eval_point.clone());
     }
     
-    #[test] fn test_batched_fri_binius_tower16_fp257_valid() { run_batched_fri_binius_prove_verify::<Fp257, TrinomialTower16<Fp257>>(true); }
-    #[test] fn test_batched_fri_binius_tower16_fp65537_valid() { run_batched_fri_binius_prove_verify::<Fp65537, TrinomialTower16<Fp65537>>(true); }
-    #[test] fn test_batched_fri_binius_tower8_fp257_valid() { run_batched_fri_binius_prove_verify::<Fp257, TrinomialTower8<Fp257>>(true); }
-    #[test] fn test_batched_fri_binius_tower8_fp65537_valid() { run_batched_fri_binius_prove_verify::<Fp65537, TrinomialTower8<Fp65537>>(true); }
+    #[test] fn test_batched_fri_binius_trinomial_tower16_fp257_valid() { run_batched_fri_binius_prove_verify::<Fp257, TrinomialTower16<Fp257>>(true); }
+    #[test] fn test_batched_fri_binius_trinomial_tower16_fp65537_valid() { run_batched_fri_binius_prove_verify::<Fp65537, TrinomialTower16<Fp65537>>(true); }
+    #[test] fn test_batched_fri_binius_trinomial_tower8_fp257_valid() { run_batched_fri_binius_prove_verify::<Fp257, TrinomialTower8<Fp257>>(true); }
+    #[test] fn test_batched_fri_binius_trinomial_tower8_fp65537_valid() { run_batched_fri_binius_prove_verify::<Fp65537, TrinomialTower8<Fp65537>>(true); }
+    #[test] fn test_batched_fri_binius_odd_prime_tower16_fp257_valid() { run_batched_fri_binius_prove_verify::<Fp257, OddPrimeTower16<Fp257>>(true); }
 
-    #[test] #[should_panic] fn test_batched_fri_binius_tower16_fp257_invalid() { run_batched_fri_binius_prove_verify::<Fp257, TrinomialTower16<Fp257>>(false); }
-    #[test] #[should_panic] fn test_batched_fri_binius_tower16_fp65537_invalid() { run_batched_fri_binius_prove_verify::<Fp65537, TrinomialTower16<Fp65537>>(false); }
-    #[test] #[should_panic] fn test_batched_fri_binius_tower8_fp257_invalid() { run_batched_fri_binius_prove_verify::<Fp257, TrinomialTower8<Fp257>>(false); }
-    #[test] #[should_panic] fn test_batched_fri_binius_tower8_fp65537_invalid() { run_batched_fri_binius_prove_verify::<Fp65537, TrinomialTower8<Fp65537>>(false); }
+    #[test] #[should_panic] fn test_batched_fri_binius_trinomial_tower16_fp257_invalid() { run_batched_fri_binius_prove_verify::<Fp257, TrinomialTower16<Fp257>>(false); }
+    #[test] #[should_panic] fn test_batched_fri_binius_trinomial_tower16_fp65537_invalid() { run_batched_fri_binius_prove_verify::<Fp65537, TrinomialTower16<Fp65537>>(false); }
+    #[test] #[should_panic] fn test_batched_fri_binius_trinomial_tower8_fp257_invalid() { run_batched_fri_binius_prove_verify::<Fp257, TrinomialTower8<Fp257>>(false); }
+    #[test] #[should_panic] fn test_batched_fri_binius_trinomial_tower8_fp65537_invalid() { run_batched_fri_binius_prove_verify::<Fp65537, TrinomialTower8<Fp65537>>(false); }
+    #[test] #[should_panic] fn test_batched_fri_binius_odd_prime_tower16_fp257_invalid() { run_batched_fri_binius_prove_verify::<Fp257, OddPrimeTower16<Fp257>>(false); }
 }

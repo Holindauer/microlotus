@@ -224,7 +224,7 @@ where
 mod tests {
     use super::*;
     use crate::{
-        field::{fermat::{Fp257, Fp65537}, trinomial_tower::{TrinomialTower16, TrinomialTower8}},   
+        field::{fermat::{Fp257, Fp65537}, trinomial_tower::{TrinomialTower16, TrinomialTower8}, odd_prime_tower::OddPrimeTower16},   
         snark::{preprocessor::{preprocess_circuit_basefold, PreprocessedCircuit}, speedy_spartan::PCSBatchingStrategy},
         compiler::circuit::{example_circuit_log_k_valid, example_circuit_log_k_invalid},
         iopp::{merkle_tree::MerkleTreeKeccak, fri::DEFAULT_ORACLE_SKIP, rfc_prebuilt_table::RandomFoldableCode},
@@ -289,78 +289,98 @@ mod tests {
             &preprocessed_circuit, &mut loaded_transcript, &params).unwrap();
     }
 
-    /// tower16, fp257, multi open, valid circuit, d=1,2,4
-    #[test] fn test_speedy_spartan_d1_basefold_multi_open_tower16_fp257_valid() { run_snark::<Fp257, TrinomialTower16<Fp257>>(LOG_N_GATES, VALID, 1, MULTI_OPEN); }
-    #[test] fn test_speedy_spartan_d2_basefold_multi_open_tower16_fp257_valid() { run_snark::<Fp257, TrinomialTower16<Fp257>>(LOG_N_GATES, VALID, 2, MULTI_OPEN); }
-    #[test] fn test_speedy_spartan_d4_basefold_multi_open_tower16_fp257_valid() { run_snark::<Fp257, TrinomialTower16<Fp257>>(LOG_N_GATES, VALID, 4, MULTI_OPEN); }
+    /// trinomial tower16, fp257, multi open, valid circuit, d=1,2,4
+    #[test] fn test_speedy_spartan_d1_basefold_multi_open_trinomial_tower16_fp257_valid() { run_snark::<Fp257, TrinomialTower16<Fp257>>(LOG_N_GATES, VALID, 1, MULTI_OPEN); }
+    #[test] fn test_speedy_spartan_d2_basefold_multi_open_trinomial_tower16_fp257_valid() { run_snark::<Fp257, TrinomialTower16<Fp257>>(LOG_N_GATES, VALID, 2, MULTI_OPEN); }
+    #[test] fn test_speedy_spartan_d4_basefold_multi_open_trinomial_tower16_fp257_valid() { run_snark::<Fp257, TrinomialTower16<Fp257>>(LOG_N_GATES, VALID, 4, MULTI_OPEN); }
+
+    /// odd primetower16, fp257, multi open, valid circuit, d=1,2,4
+    #[test] fn test_speedy_spartan_d1_basefold_multi_open_odd_prime_tower16_fp257_valid() { run_snark::<Fp257, OddPrimeTower16<Fp257>>(LOG_N_GATES, VALID, 1, MULTI_OPEN); }
+    #[test] fn test_speedy_spartan_d2_basefold_multi_open_odd_prime_tower16_fp257_valid() { run_snark::<Fp257, OddPrimeTower16<Fp257>>(LOG_N_GATES, VALID, 2, MULTI_OPEN); }
+    #[test] fn test_speedy_spartan_d4_basefold_multi_open_odd_prime_tower16_fp257_valid() { run_snark::<Fp257, OddPrimeTower16<Fp257>>(LOG_N_GATES, VALID, 4, MULTI_OPEN); }
 
     /// tower16, fp65537, multi open, valid circuit, d=1,2,4
-    #[test] fn test_speedy_spartan_d1_basefold_multi_open_tower16_fp65537_valid() { run_snark::<Fp65537, TrinomialTower16<Fp65537>>(LOG_N_GATES, VALID, 1, MULTI_OPEN); }
-    #[test] fn test_speedy_spartan_d2_basefold_multi_open_tower16_fp65537_valid() { run_snark::<Fp65537, TrinomialTower16<Fp65537>>(LOG_N_GATES, VALID, 2, MULTI_OPEN); }
-    #[test] fn test_speedy_spartan_d4_basefold_multi_open_tower16_fp65537_valid() { run_snark::<Fp65537, TrinomialTower16<Fp65537>>(LOG_N_GATES, VALID, 4, MULTI_OPEN); }
+    #[test] fn test_speedy_spartan_d1_basefold_multi_open_trinomial_tower16_fp65537_valid() { run_snark::<Fp65537, TrinomialTower16<Fp65537>>(LOG_N_GATES, VALID, 1, MULTI_OPEN); }
+    #[test] fn test_speedy_spartan_d2_basefold_multi_open_trinomial_tower16_fp65537_valid() { run_snark::<Fp65537, TrinomialTower16<Fp65537>>(LOG_N_GATES, VALID, 2, MULTI_OPEN); }
+    #[test] fn test_speedy_spartan_d4_basefold_multi_open_trinomial_tower16_fp65537_valid() { run_snark::<Fp65537, TrinomialTower16<Fp65537>>(LOG_N_GATES, VALID, 4, MULTI_OPEN); }
 
     /// tower8, fp257, multi open, valid circuit, d=1,2,4
-    #[test] fn test_speedy_spartan_d1_basefold_multi_open_tower8_fp257_valid() { run_snark::<Fp257, TrinomialTower8<Fp257>>(LOG_N_GATES, VALID, 1, MULTI_OPEN); }
-    #[test] fn test_speedy_spartan_d2_basefold_multi_open_tower8_fp257_valid() { run_snark::<Fp257, TrinomialTower8<Fp257>>(LOG_N_GATES, VALID, 2, MULTI_OPEN); }
-    #[test] fn test_speedy_spartan_d4_basefold_multi_open_tower8_fp257_valid() { run_snark::<Fp257, TrinomialTower8<Fp257>>(LOG_N_GATES, VALID, 4, MULTI_OPEN); }
+    #[test] fn test_speedy_spartan_d1_basefold_multi_open_trinomial_tower8_fp257_valid() { run_snark::<Fp257, TrinomialTower8<Fp257>>(LOG_N_GATES, VALID, 1, MULTI_OPEN); }
+    #[test] fn test_speedy_spartan_d2_basefold_multi_open_trinomial_tower8_fp257_valid() { run_snark::<Fp257, TrinomialTower8<Fp257>>(LOG_N_GATES, VALID, 2, MULTI_OPEN); }
+    #[test] fn test_speedy_spartan_d4_basefold_multi_open_trinomial_tower8_fp257_valid() { run_snark::<Fp257, TrinomialTower8<Fp257>>(LOG_N_GATES, VALID, 4, MULTI_OPEN); }
 
     /// tower8, fp65537, multi open, valid circuit, d=1,2,4
-    #[test] fn test_speedy_spartan_d1_basefold_multi_open_tower8_fp65537_valid() { run_snark::<Fp65537, TrinomialTower8<Fp65537>>(LOG_N_GATES, VALID, 1, MULTI_OPEN); }
-    #[test] fn test_speedy_spartan_d2_basefold_multi_open_tower8_fp65537_valid() { run_snark::<Fp65537, TrinomialTower8<Fp65537>>(LOG_N_GATES, VALID, 2, MULTI_OPEN); }
-    #[test] fn test_speedy_spartan_d4_basefold_multi_open_tower8_fp65537_valid() { run_snark::<Fp65537, TrinomialTower8<Fp65537>>(LOG_N_GATES, VALID, 4, MULTI_OPEN); }
+    #[test] fn test_speedy_spartan_d1_basefold_multi_open_trinomial_tower8_fp65537_valid() { run_snark::<Fp65537, TrinomialTower8<Fp65537>>(LOG_N_GATES, VALID, 1, MULTI_OPEN); }
+    #[test] fn test_speedy_spartan_d2_basefold_multi_open_trinomial_tower8_fp65537_valid() { run_snark::<Fp65537, TrinomialTower8<Fp65537>>(LOG_N_GATES, VALID, 2, MULTI_OPEN); }
+    #[test] fn test_speedy_spartan_d4_basefold_multi_open_trinomial_tower8_fp65537_valid() { run_snark::<Fp65537, TrinomialTower8<Fp65537>>(LOG_N_GATES, VALID, 4, MULTI_OPEN); }
     
     /// tower16, fp257, multi open, invalid circuit, d=1,2,4
-    #[test] #[should_panic] fn test_speedy_spartan_d1_basefold_multi_open_tower16_fp257_invalid() { run_snark::<Fp257, TrinomialTower16<Fp257>>(LOG_N_GATES, INVALID, 1, MULTI_OPEN); }
-    #[test] #[should_panic] fn test_speedy_spartan_d2_basefold_multi_open_tower16_fp257_invalid() { run_snark::<Fp257, TrinomialTower16<Fp257>>(LOG_N_GATES, INVALID, 2, MULTI_OPEN); }
-    #[test] #[should_panic] fn test_speedy_spartan_d4_basefold_multi_open_tower16_fp257_invalid() { run_snark::<Fp257, TrinomialTower16<Fp257>>(LOG_N_GATES, INVALID, 4, MULTI_OPEN); }
+    #[test] #[should_panic] fn test_speedy_spartan_d1_basefold_multi_open_trinomial_tower16_fp257_invalid() { run_snark::<Fp257, TrinomialTower16<Fp257>>(LOG_N_GATES, INVALID, 1, MULTI_OPEN); }
+    #[test] #[should_panic] fn test_speedy_spartan_d2_basefold_multi_open_trinomial_tower16_fp257_invalid() { run_snark::<Fp257, TrinomialTower16<Fp257>>(LOG_N_GATES, INVALID, 2, MULTI_OPEN); }
+    #[test] #[should_panic] fn test_speedy_spartan_d4_basefold_multi_open_trinomial_tower16_fp257_invalid() { run_snark::<Fp257, TrinomialTower16<Fp257>>(LOG_N_GATES, INVALID, 4, MULTI_OPEN); }
+
+    /// odd prime tower16, fp257, multi open, invalid circuit, d=1,2,4
+    #[test] #[should_panic] fn test_speedy_spartan_d1_basefold_multi_open_odd_prime_tower16_fp257_invalid() { run_snark::<Fp257, OddPrimeTower16<Fp257>>(LOG_N_GATES, INVALID, 1, MULTI_OPEN); }
+    #[test] #[should_panic] fn test_speedy_spartan_d2_basefold_multi_open_odd_prime_tower16_fp257_invalid() { run_snark::<Fp257, OddPrimeTower16<Fp257>>(LOG_N_GATES, INVALID, 2, MULTI_OPEN); }
+    #[test] #[should_panic] fn test_speedy_spartan_d4_basefold_multi_open_odd_prime_tower16_fp257_invalid() { run_snark::<Fp257, OddPrimeTower16<Fp257>>(LOG_N_GATES, INVALID, 4, MULTI_OPEN); }
 
     /// tower8, fp257, multi open, invalid circuit, d=1,2,4
-    #[test] #[should_panic] fn test_speedy_spartan_d1_basefold_multi_open_tower8_fp257_invalid() { run_snark::<Fp257, TrinomialTower8<Fp257>>(LOG_N_GATES, INVALID, 1, MULTI_OPEN); }
-    #[test] #[should_panic] fn test_speedy_spartan_d2_basefold_multi_open_tower8_fp257_invalid() { run_snark::<Fp257, TrinomialTower8<Fp257>>(LOG_N_GATES, INVALID, 2, MULTI_OPEN); }
-    #[test] #[should_panic] fn test_speedy_spartan_d4_basefold_multi_open_tower8_fp257_invalid() { run_snark::<Fp257, TrinomialTower8<Fp257>>(LOG_N_GATES, INVALID, 4, MULTI_OPEN); }
+    #[test] #[should_panic] fn test_speedy_spartan_d1_basefold_multi_open_trinomial_tower8_fp257_invalid() { run_snark::<Fp257, TrinomialTower8<Fp257>>(LOG_N_GATES, INVALID, 1, MULTI_OPEN); }
+    #[test] #[should_panic] fn test_speedy_spartan_d2_basefold_multi_open_trinomial_tower8_fp257_invalid() { run_snark::<Fp257, TrinomialTower8<Fp257>>(LOG_N_GATES, INVALID, 2, MULTI_OPEN); }
+    #[test] #[should_panic] fn test_speedy_spartan_d4_basefold_multi_open_trinomial_tower8_fp257_invalid() { run_snark::<Fp257, TrinomialTower8<Fp257>>(LOG_N_GATES, INVALID, 4, MULTI_OPEN); }
 
     /// tower8, fp65537, multi open, invalid circuit, d=1,2,4
-    #[test] #[should_panic] fn test_speedy_spartan_d1_basefold_multi_open_tower8_fp65537_invalid() { run_snark::<Fp65537, TrinomialTower8<Fp65537>>(LOG_N_GATES, INVALID, 1, MULTI_OPEN); }
-    #[test] #[should_panic] fn test_speedy_spartan_d2_basefold_multi_open_tower8_fp65537_invalid() { run_snark::<Fp65537, TrinomialTower8<Fp65537>>(LOG_N_GATES, INVALID, 2, MULTI_OPEN); }
-    #[test] #[should_panic] fn test_speedy_spartan_d4_basefold_multi_open_tower8_fp65537_invalid() { run_snark::<Fp65537, TrinomialTower8<Fp65537>>(LOG_N_GATES, INVALID, 4, MULTI_OPEN); }
+    #[test] #[should_panic] fn test_speedy_spartan_d1_basefold_multi_open_trinomial_tower8_fp65537_invalid() { run_snark::<Fp65537, TrinomialTower8<Fp65537>>(LOG_N_GATES, INVALID, 1, MULTI_OPEN); }
+    #[test] #[should_panic] fn test_speedy_spartan_d2_basefold_multi_open_trinomial_tower8_fp65537_invalid() { run_snark::<Fp65537, TrinomialTower8<Fp65537>>(LOG_N_GATES, INVALID, 2, MULTI_OPEN); }
+    #[test] #[should_panic] fn test_speedy_spartan_d4_basefold_multi_open_trinomial_tower8_fp65537_invalid() { run_snark::<Fp65537, TrinomialTower8<Fp65537>>(LOG_N_GATES, INVALID, 4, MULTI_OPEN); }
 
-    /// tower16, fp257, batch open, valid circuit, d=1,2,4
-    #[test] fn test_speedy_spartan_d1_basefold_batch_open_tower16_fp257_valid() { run_snark::<Fp257, TrinomialTower16<Fp257>>(LOG_N_GATES, VALID, 1, BATCH_OPEN); }
-    #[test] fn test_speedy_spartan_d2_basefold_batch_open_tower16_fp257_valid() { run_snark::<Fp257, TrinomialTower16<Fp257>>(LOG_N_GATES, VALID, 2, BATCH_OPEN); }
-    #[test] fn test_speedy_spartan_d4_basefold_batch_open_tower16_fp257_valid() { run_snark::<Fp257, TrinomialTower16<Fp257>>(LOG_N_GATES, VALID, 4, BATCH_OPEN); }
+    /// trinomial tower16, fp257, batch open, valid circuit, d=1,2,4
+    #[test] fn test_speedy_spartan_d1_basefold_batch_open_trinomial_tower16_fp257_valid() { run_snark::<Fp257, TrinomialTower16<Fp257>>(LOG_N_GATES, VALID, 1, BATCH_OPEN); }
+    #[test] fn test_speedy_spartan_d2_basefold_batch_open_trinomial_tower16_fp257_valid() { run_snark::<Fp257, TrinomialTower16<Fp257>>(LOG_N_GATES, VALID, 2, BATCH_OPEN); }
+    #[test] fn test_speedy_spartan_d4_basefold_batch_open_trinomial_tower16_fp257_valid() { run_snark::<Fp257, TrinomialTower16<Fp257>>(LOG_N_GATES, VALID, 4, BATCH_OPEN); }
+
+    /// odd prime tower16, fp257, batch open, valid circuit, d=1,2,4
+    #[test] fn test_speedy_spartan_d1_basefold_batch_open_odd_prime_tower16_fp257_valid() { run_snark::<Fp257, OddPrimeTower16<Fp257>>(LOG_N_GATES, VALID, 1, BATCH_OPEN); }
+    #[test] fn test_speedy_spartan_d2_basefold_batch_open_odd_prime_tower16_fp257_valid() { run_snark::<Fp257, OddPrimeTower16<Fp257>>(LOG_N_GATES, VALID, 2, BATCH_OPEN); }
+    #[test] fn test_speedy_spartan_d4_basefold_batch_open_odd_prime_tower16_fp257_valid() { run_snark::<Fp257, OddPrimeTower16<Fp257>>(LOG_N_GATES, VALID, 4, BATCH_OPEN); }
 
     /// tower16, fp65537, batch open, valid circuit, d=1,2,4
-    #[test] fn test_speedy_spartan_d1_basefold_batch_open_tower16_fp65537_valid() { run_snark::<Fp65537, TrinomialTower16<Fp65537>>(LOG_N_GATES, VALID, 1, BATCH_OPEN); }
-    #[test] fn test_speedy_spartan_d2_basefold_batch_open_tower16_fp65537_valid() { run_snark::<Fp65537, TrinomialTower16<Fp65537>>(LOG_N_GATES, VALID, 2, BATCH_OPEN); }
-    #[test] fn test_speedy_spartan_d4_basefold_batch_open_tower16_fp65537_valid() { run_snark::<Fp65537, TrinomialTower16<Fp65537>>(LOG_N_GATES, VALID, 4, BATCH_OPEN); }
+    #[test] fn test_speedy_spartan_d1_basefold_batch_open_trinomial_tower16_fp65537_valid() { run_snark::<Fp65537, TrinomialTower16<Fp65537>>(LOG_N_GATES, VALID, 1, BATCH_OPEN); }
+    #[test] fn test_speedy_spartan_d2_basefold_batch_open_trinomial_tower16_fp65537_valid() { run_snark::<Fp65537, TrinomialTower16<Fp65537>>(LOG_N_GATES, VALID, 2, BATCH_OPEN); }
+    #[test] fn test_speedy_spartan_d4_basefold_batch_open_trinomial_tower16_fp65537_valid() { run_snark::<Fp65537, TrinomialTower16<Fp65537>>(LOG_N_GATES, VALID, 4, BATCH_OPEN); }
 
     /// tower8, fp257, batch open, valid circuit, d=1,2,4
-    #[test] fn test_speedy_spartan_d1_basefold_batch_open_tower8_fp257_valid() { run_snark::<Fp257, TrinomialTower8<Fp257>>(LOG_N_GATES, VALID, 1, BATCH_OPEN); }
-    #[test] fn test_speedy_spartan_d2_basefold_batch_open_tower8_fp257_valid() { run_snark::<Fp257, TrinomialTower8<Fp257>>(LOG_N_GATES, VALID, 2, BATCH_OPEN); }
-    #[test] fn test_speedy_spartan_d4_basefold_batch_open_tower8_fp257_valid() { run_snark::<Fp257, TrinomialTower8<Fp257>>(LOG_N_GATES, VALID, 4, BATCH_OPEN); }
+    #[test] fn test_speedy_spartan_d1_basefold_batch_open_trinomial_tower8_fp257_valid() { run_snark::<Fp257, TrinomialTower8<Fp257>>(LOG_N_GATES, VALID, 1, BATCH_OPEN); }
+    #[test] fn test_speedy_spartan_d2_basefold_batch_open_trinomial_tower8_fp257_valid() { run_snark::<Fp257, TrinomialTower8<Fp257>>(LOG_N_GATES, VALID, 2, BATCH_OPEN); }
+    #[test] fn test_speedy_spartan_d4_basefold_batch_open_trinomial_tower8_fp257_valid() { run_snark::<Fp257, TrinomialTower8<Fp257>>(LOG_N_GATES, VALID, 4, BATCH_OPEN); }
 
     /// tower8, fp257, batch open, valid circuit, d=1,2,4
-    #[test] fn test_speedy_spartan_d1_basefold_batch_open_tower8_fp65537_valid() { run_snark::<Fp65537, TrinomialTower8<Fp65537>>(LOG_N_GATES, VALID, 1, BATCH_OPEN); }
-    #[test] fn test_speedy_spartan_d2_basefold_batch_open_tower8_fp65537_valid() { run_snark::<Fp65537, TrinomialTower8<Fp65537>>(LOG_N_GATES, VALID, 2, BATCH_OPEN); }
-    #[test] fn test_speedy_spartan_d4_basefold_batch_open_tower8_fp65537_valid() { run_snark::<Fp65537, TrinomialTower8<Fp65537>>(LOG_N_GATES, VALID, 4, BATCH_OPEN); }
+    #[test] fn test_speedy_spartan_d1_basefold_batch_open_trinomial_tower8_fp65537_valid() { run_snark::<Fp65537, TrinomialTower8<Fp65537>>(LOG_N_GATES, VALID, 1, BATCH_OPEN); }
+    #[test] fn test_speedy_spartan_d2_basefold_batch_open_trinomial_tower8_fp65537_valid() { run_snark::<Fp65537, TrinomialTower8<Fp65537>>(LOG_N_GATES, VALID, 2, BATCH_OPEN); }
+    #[test] fn test_speedy_spartan_d4_basefold_batch_open_trinomial_tower8_fp65537_valid() { run_snark::<Fp65537, TrinomialTower8<Fp65537>>(LOG_N_GATES, VALID, 4, BATCH_OPEN); }
 
-    /// tower16, fp257, batch open, invalid circuit, d=1,2,4
-    #[test] #[should_panic] fn test_speedy_spartan_d1_basefold_batch_open_tower16_fp257_invalid() { run_snark::<Fp257, TrinomialTower16<Fp257>>(LOG_N_GATES, INVALID, 1, BATCH_OPEN); }
-    #[test] #[should_panic] fn test_speedy_spartan_d2_basefold_batch_open_tower16_fp257_invalid() { run_snark::<Fp257, TrinomialTower16<Fp257>>(LOG_N_GATES, INVALID, 2, BATCH_OPEN); }
-    #[test] #[should_panic] fn test_speedy_spartan_d4_basefold_batch_open_tower16_fp257_invalid() { run_snark::<Fp257, TrinomialTower16<Fp257>>(LOG_N_GATES, INVALID, 4, BATCH_OPEN); }
+    /// trinomial tower16, fp257, batch open, invalid circuit, d=1,2,4
+    #[test] #[should_panic] fn test_speedy_spartan_d1_basefold_batch_open_trinomial_tower16_fp257_invalid() { run_snark::<Fp257, TrinomialTower16<Fp257>>(LOG_N_GATES, INVALID, 1, BATCH_OPEN); }
+    #[test] #[should_panic] fn test_speedy_spartan_d2_basefold_batch_open_trinomial_tower16_fp257_invalid() { run_snark::<Fp257, TrinomialTower16<Fp257>>(LOG_N_GATES, INVALID, 2, BATCH_OPEN); }
+    #[test] #[should_panic] fn test_speedy_spartan_d4_basefold_batch_open_trinomial_tower16_fp257_invalid() { run_snark::<Fp257, TrinomialTower16<Fp257>>(LOG_N_GATES, INVALID, 4, BATCH_OPEN); }
+
+    /// odd prime tower16, fp257, batch open, invalid circuit, d=1,2,4
+    #[test] #[should_panic] fn test_speedy_spartan_d1_basefold_batch_open_odd_prime_tower16_fp257_invalid() { run_snark::<Fp257, OddPrimeTower16<Fp257>>(LOG_N_GATES, INVALID, 1, BATCH_OPEN); }
+    #[test] #[should_panic] fn test_speedy_spartan_d2_basefold_batch_open_odd_prime_tower16_fp257_invalid() { run_snark::<Fp257, OddPrimeTower16<Fp257>>(LOG_N_GATES, INVALID, 2, BATCH_OPEN); }
+    #[test] #[should_panic] fn test_speedy_spartan_d4_basefold_batch_open_odd_prime_tower16_fp257_invalid() { run_snark::<Fp257, OddPrimeTower16<Fp257>>(LOG_N_GATES, INVALID, 4, BATCH_OPEN); }
 
     /// tower16, fp65537, batch open, invalid circuit, d=1,2,4
-    #[test] #[should_panic] fn test_speedy_spartan_d1_basefold_batch_open_tower16_fp65537_invalid() { run_snark::<Fp65537, TrinomialTower16<Fp65537>>(LOG_N_GATES, INVALID, 1, BATCH_OPEN); }
-    #[test] #[should_panic] fn test_speedy_spartan_d2_basefold_batch_open_tower16_fp65537_invalid() { run_snark::<Fp65537, TrinomialTower16<Fp65537>>(LOG_N_GATES, INVALID, 2, BATCH_OPEN); }
-    #[test] #[should_panic] fn test_speedy_spartan_d4_basefold_batch_open_tower16_fp65537_invalid() { run_snark::<Fp65537, TrinomialTower16<Fp65537>>(LOG_N_GATES, INVALID, 4, BATCH_OPEN); }
+    #[test] #[should_panic] fn test_speedy_spartan_d1_basefold_batch_open_trinomial_tower16_fp65537_invalid() { run_snark::<Fp65537, TrinomialTower16<Fp65537>>(LOG_N_GATES, INVALID, 1, BATCH_OPEN); }
+    #[test] #[should_panic] fn test_speedy_spartan_d2_basefold_batch_open_trinomial_tower16_fp65537_invalid() { run_snark::<Fp65537, TrinomialTower16<Fp65537>>(LOG_N_GATES, INVALID, 2, BATCH_OPEN); }
+    #[test] #[should_panic] fn test_speedy_spartan_d4_basefold_batch_open_trinomial_tower16_fp65537_invalid() { run_snark::<Fp65537, TrinomialTower16<Fp65537>>(LOG_N_GATES, INVALID, 4, BATCH_OPEN); }
 
     /// tower8, fp257, batch open, invalid circuit, d=1,2,4
-    #[test] #[should_panic] fn test_speedy_spartan_d1_basefold_batch_open_tower8_fp257_invalid() { run_snark::<Fp257, TrinomialTower8<Fp257>>(LOG_N_GATES, INVALID, 1, BATCH_OPEN); }
-    #[test] #[should_panic] fn test_speedy_spartan_d2_basefold_batch_open_tower8_fp257_invalid() { run_snark::<Fp257, TrinomialTower8<Fp257>>(LOG_N_GATES, INVALID, 2, BATCH_OPEN); }
-    #[test] #[should_panic] fn test_speedy_spartan_d4_basefold_batch_open_tower8_fp257_invalid() { run_snark::<Fp257, TrinomialTower8<Fp257>>(LOG_N_GATES, INVALID, 4, BATCH_OPEN); }
+    #[test] #[should_panic] fn test_speedy_spartan_d1_basefold_batch_open_trinomial_tower8_fp257_invalid() { run_snark::<Fp257, TrinomialTower8<Fp257>>(LOG_N_GATES, INVALID, 1, BATCH_OPEN); }
+    #[test] #[should_panic] fn test_speedy_spartan_d2_basefold_batch_open_trinomial_tower8_fp257_invalid() { run_snark::<Fp257, TrinomialTower8<Fp257>>(LOG_N_GATES, INVALID, 2, BATCH_OPEN); }
+    #[test] #[should_panic] fn test_speedy_spartan_d4_basefold_batch_open_trinomial_tower8_fp257_invalid() { run_snark::<Fp257, TrinomialTower8<Fp257>>(LOG_N_GATES, INVALID, 4, BATCH_OPEN); }
 
     /// tower8, fp65537, batch open, invalid circuit, d=1,2,4
-    #[test] #[should_panic] fn test_speedy_spartan_d1_basefold_batch_open_tower8_fp65537_invalid() { run_snark::<Fp65537, TrinomialTower8<Fp65537>>(LOG_N_GATES, INVALID, 1, BATCH_OPEN); }
-    #[test] #[should_panic] fn test_speedy_spartan_d2_basefold_batch_open_tower8_fp65537_invalid() { run_snark::<Fp65537, TrinomialTower8<Fp65537>>(LOG_N_GATES, INVALID, 2, BATCH_OPEN); }
-    #[test] #[should_panic] fn test_speedy_spartan_d4_basefold_batch_open_tower8_fp65537_invalid() { run_snark::<Fp65537, TrinomialTower8<Fp65537>>(LOG_N_GATES, INVALID, 4, BATCH_OPEN); }
+    #[test] #[should_panic] fn test_speedy_spartan_d1_basefold_batch_open_trinomial_tower8_fp65537_invalid() { run_snark::<Fp65537, TrinomialTower8<Fp65537>>(LOG_N_GATES, INVALID, 1, BATCH_OPEN); }
+    #[test] #[should_panic] fn test_speedy_spartan_d2_basefold_batch_open_trinomial_tower8_fp65537_invalid() { run_snark::<Fp65537, TrinomialTower8<Fp65537>>(LOG_N_GATES, INVALID, 2, BATCH_OPEN); }
+    #[test] #[should_panic] fn test_speedy_spartan_d4_basefold_batch_open_trinomial_tower8_fp65537_invalid() { run_snark::<Fp65537, TrinomialTower8<Fp65537>>(LOG_N_GATES, INVALID, 4, BATCH_OPEN); }
 }
