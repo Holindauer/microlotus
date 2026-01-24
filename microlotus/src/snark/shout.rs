@@ -387,7 +387,7 @@ mod tests {
     use super::*;
     use rand::{rngs::StdRng, SeedableRng, Rng};
     use crate::{
-        field::{fermat::Fp257, tower::Tower16, field::Field},
+        field::{fermat::Fp257, trinomial_tower::TrinomialTower16, field::Field},
         compiler::circuit::{example_circuit_log_k_valid},
         core::utils::{fold_mle_low_to_high, d_dim_one_hot_matrix, flatten_matrix, tensor_expand, inner_product},
         snark::speedy_spartan::{r_address_chunks_lsb},
@@ -395,7 +395,7 @@ mod tests {
     };
 
     type F = Fp257;
-    type K = Tower16<Fp257>;
+    type K = TrinomialTower16<Fp257>;
 
 
     fn run_shout_prefix_suffix_table_non_interactive(d: usize) {

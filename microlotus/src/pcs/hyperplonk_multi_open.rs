@@ -516,7 +516,7 @@ where
 mod tests {
     use super::*;
     use crate::{
-        field::{fermat::Fp257, tower::Tower16, field::Field},
+        field::{fermat::Fp257, trinomial_tower::TrinomialTower16, field::Field},
         core::{test_utils::random_mle, utils::{tensor_expand, inner_product}},
         iopp::{merkle_tree::MerkleTreeKeccak, fri::DEFAULT_ORACLE_SKIP},
         pcs::{batched_basefold::BatchedBasefold, batched_fri_binius::BatchedFRIBinius, pcs::BatchedPCSProver, ring_switching::{pack_mle, lift_unpacked_mle_coeffs}},
@@ -532,7 +532,7 @@ mod tests {
     const NUM_FRI_QUERIES: usize = 10;
 
     type F = Fp257;
-    type K = Tower16<F>;
+    type K = TrinomialTower16<F>;
     type MT = MerkleTreeKeccak;
 
     // multi open input setup

@@ -228,14 +228,14 @@ fn extract_p_q_from_univariate_encoded<K: Field>(
 mod tests {
     use super::*;
     use crate::{
-        field::{fermat::Fp257, tower::Tower16, field::Field},
+        field::{fermat::Fp257, trinomial_tower::TrinomialTower16, field::Field},
         core::{utils::{fold_mle_low_to_high, fold_mle_high_to_low}, test_utils::random_mle},
         iopp::merkle_tree::MerkleTreeKeccak,
     };
     use rand::{rngs::StdRng, SeedableRng};
 
     type F = Fp257;
-    type K = Tower16<F>;
+    type K = TrinomialTower16<F>;
     type MT = MerkleTreeKeccak;
 
     const N_VARS: usize = 12;

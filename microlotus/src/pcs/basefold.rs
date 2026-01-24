@@ -233,7 +233,7 @@ pub fn verify_basefold_non_interactive_proof<F: Field>(
 mod tests {
     use super::*;
     use crate::{
-        field::{baby_bear::BabyBearField, tower::{Tower16, Tower8}, fermat::{Fp257, Fp65537}},
+        field::{baby_bear::BabyBearField, trinomial_tower::{TrinomialTower16, TrinomialTower8}, fermat::{Fp257, Fp65537}},
         core::{utils::{inner_product, tensor_expand, eq_r_eval}, test_utils::{random_mle, check_proof_save_load_consistency, random_eval_point}},
         iopp::{merkle_tree::MerkleTreeKeccak, fri::DEFAULT_ORACLE_SKIP},
     };
@@ -300,15 +300,15 @@ mod tests {
     #[test] fn test_basefold_baby_bear_valid() { basefold_prove_verify::<BabyBearField>(true); }
     #[test] fn test_basefold_fp257_valid() { basefold_prove_verify::<Fp257>(true); }
     #[test] fn test_basefold_fp65537_valid() { basefold_prove_verify::<Fp65537>(true); }
-    #[test] fn test_basefold_tower16_fp257_valid() { basefold_prove_verify::<Tower16<Fp257>>(true); }
-    #[test] fn test_basefold_tower16_fp65537_valid() { basefold_prove_verify::<Tower16<Fp65537>>(true); }
-    #[test] fn test_basefold_tower8_fp257_valid() { basefold_prove_verify::<Tower8<Fp257>>(true); }
-    #[test] fn test_basefold_tower8_fp65537_valid() { basefold_prove_verify::<Tower8<Fp65537>>(true); }
+    #[test] fn test_basefold_tower16_fp257_valid() { basefold_prove_verify::<TrinomialTower16<Fp257>>(true); }
+    #[test] fn test_basefold_tower16_fp65537_valid() { basefold_prove_verify::<TrinomialTower16<Fp65537>>(true); }
+    #[test] fn test_basefold_tower8_fp257_valid() { basefold_prove_verify::<TrinomialTower8<Fp257>>(true); }
+    #[test] fn test_basefold_tower8_fp65537_valid() { basefold_prove_verify::<TrinomialTower8<Fp65537>>(true); }
     #[test] #[should_panic] fn test_basefold_baby_bear_invalid() { basefold_prove_verify::<BabyBearField>(false); }
     #[test] #[should_panic] fn test_basefold_fp257_invalid() { basefold_prove_verify::<Fp257>(false); }
     #[test] #[should_panic] fn test_basefold_fp65537_invalid() { basefold_prove_verify::<Fp65537>(false); }
-    #[test] #[should_panic] fn test_basefold_tower16_fp257_invalid() { basefold_prove_verify::<Tower16<Fp257>>(false); }
-    #[test] #[should_panic] fn test_basefold_tower16_fp65537_invalid() { basefold_prove_verify::<Tower16<Fp65537>>(false); }
-    #[test] #[should_panic] fn test_basefold_tower8_fp257_invalid() { basefold_prove_verify::<Tower8<Fp257>>(false); }
-    #[test] #[should_panic] fn test_basefold_tower8_fp65537_invalid() { basefold_prove_verify::<Tower8<Fp65537>>(false); }
+    #[test] #[should_panic] fn test_basefold_tower16_fp257_invalid() { basefold_prove_verify::<TrinomialTower16<Fp257>>(false); }
+    #[test] #[should_panic] fn test_basefold_tower16_fp65537_invalid() { basefold_prove_verify::<TrinomialTower16<Fp65537>>(false); }
+    #[test] #[should_panic] fn test_basefold_tower8_fp257_invalid() { basefold_prove_verify::<TrinomialTower8<Fp257>>(false); }
+    #[test] #[should_panic] fn test_basefold_tower8_fp65537_invalid() { basefold_prove_verify::<TrinomialTower8<Fp65537>>(false); }
 }

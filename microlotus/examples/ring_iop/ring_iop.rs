@@ -1,5 +1,5 @@
 use microlotus::{
-    field::{field::Field, fermat::Fp257, tower::Tower16, extension_field::ExtensionField, univariate_extension::UnivariateExtension},
+    field::{field::Field, fermat::Fp257, trinomial_tower::TrinomialTower16, extension_field::ExtensionField, univariate_extension::UnivariateExtension},
     ring_iop::{ring_ops::{f_circulant_matrix, circulant_matrix_ring_mul}, ring_mul_sumcheck::RingMulSumcheck},
     core::{transcript::ProverTranscript, utils::{tensor_expand, inner_product},}
 };
@@ -94,7 +94,7 @@ fn main() {
 
     match args.extension_field.as_str() {
         "univariate" => run::<Fp257, UnivariateExtension<Fp257>>(args),
-        "tower" => run::<Fp257, Tower16<Fp257>>(args),
+        "tower" => run::<Fp257, TrinomialTower16<Fp257>>(args),
         _ => panic!("Invalid extension field"),
     }
 }
