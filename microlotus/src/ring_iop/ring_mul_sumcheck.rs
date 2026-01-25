@@ -114,13 +114,13 @@ mod tests {
     use super::*;
     use rand::{rngs::StdRng, SeedableRng};
     use crate::{
-        field::{fermat::Fp257, trinomial_tower::TrinomialTower16},
+        field::{fermat::Fp257, odd_prime_tower::OddPrimeTower16},
         core::utils::{tensor_expand, inner_product}, ring_iop::ntt::N,
         ring_iop::ring_ops::{circulant_matrix_ring_mul, f_circulant_matrix, ring_mul_negacyclic_ntt},
     };
 
     type F = Fp257;
-    type K = TrinomialTower16<F>;
+    type K = OddPrimeTower16<F>;
 
     fn run_ring_mul_iop(valid_claim: bool) {
         let mut rng = StdRng::seed_from_u64(0u64);
