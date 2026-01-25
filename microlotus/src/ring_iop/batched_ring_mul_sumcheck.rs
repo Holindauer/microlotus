@@ -13,29 +13,90 @@ use crate::{
 use std::marker::PhantomData;
 
 pub struct BatchedRingMulSumcheck<F: Field, K: ExtensionField<F>> { 
-    // log_n: usize,
-    // sumcheck_prover: BivariateMLECheckProver<K>,
+    aggregate_claim: K,
+    sumcheck_provers: Vec<BivariateMLECheckProver<K>>,
     _phantom: PhantomData<(F, K)>,
 }
 
 impl <F: Field, K: ExtensionField<F>> BatchedRingMulSumcheck<F, K> {
+
+    /// Setup 
+    /// 
+    /// for each i, a_i * b_i = c_i  (ring elements)
     pub fn new(
-        binary_input: Vec<Vec<F>>,
-        fixed_multipliers: Vec<Vec<F>>,
+        a_vec: Vec<Vec<F>>,
+        b_vec: Vec<Vec<F>>,
+        c_vec: Vec<Vec<F>>,
         transcript: &mut ProverTranscript<K>
     ) -> Self {
+        let m = a_vec.len();
+        let n = a_vec[0].len();
+        let log_n = n.ilog2() as usize;
 
+        // verifier challenge
+        let alpha = transcript.sample_field_vector(log_n);
+        let eq_alpha = tensor_expand(&alpha);
 
-
-
-
+        // compute -1 circulant matrix of each ring elm in a_vec
+        let mut e_As = Vec::with_capacity(m);
+        for i in 0..m {
+            let a_i_neg_one_circulant_mat: Vec<Vec<F>> = f_circulant_matrix(&a_vec[i], -F::ONE);
         
-        Self { _phantom: PhantomData }
+            // e_A = Z_{-1}(a).T * [eq(i, alpha)]_{i \in \{0,1\}^v}
+            let mut e_A = vec![K::ZERO; n];
+            for row in 0..n {
+                for col in 0..n {
+                    e_A[row] += K::lift(a_i_neg_one_circulant_mat[col][row]) * eq_alpha[col];
+                }
+            }
+            e_As.push(e_A);
+        }
+
+        // sample batching scalars for the sumcheck of m ring muls
+        let batching_scalars = transcript.sample_field_vector(m);
+
+        // lift b, c coefficients to K
+        let mut lifted_b_vec = Vec::with_capacity(m);
+        let mut lifted_c_vec = Vec::with_capacity(m);
+        for i in 0..m {
+            lifted_b_vec.push(b_vec[i].iter().map(|&b_i| K::lift(b_i)).collect::<Vec<K>>());
+            lifted_c_vec.push(c_vec[i].iter().map(|&c_i| K::lift(c_i)).collect::<Vec<K>>());
+        }
+
+        // compute individual claims
+        let mut unaggreagated_claims = Vec::with_capacity(m);
+        for i in 0..m {
+            unaggreagated_claims.push(inner_product(&lifted_c_vec[i], &eq_alpha));
+        }
+
+        // compute aggregate claim for the batched sumcheck
+        let mut aggregate_claim = K::ZERO;
+        for i in 0..m {
+            aggregate_claim += batching_scalars[i] * unaggreagated_claims[i];
+        }
+
+        // sumcheck provers for each ring mul
+        let mut sumcheck_provers = Vec::with_capacity(m);
+        for i in 0..m {
+            sumcheck_provers.push(
+                BivariateMLECheckProver::new(
+                    e_As[i].clone(), 
+                    lifted_b_vec[i].clone(), 
+                    unaggreagated_claims[i], 
+                    FoldDirection::LowToHigh
+                )
+            );
+        }
+
+        Self { 
+            aggregate_claim, 
+            sumcheck_provers,
+            _phantom: PhantomData 
+        }
     }
+
+    
 }
-
-
-
 
 
 #[cfg(test)]
@@ -88,6 +149,35 @@ mod tests {
     }
 
     #[test]
+    fn test_batched_ring_mul() {
+        let mut rng = StdRng::seed_from_u64(0u64);
+
+        let binary_input = binary_input(&mut rng);
+        let fixed_multipliers = fixed_multipliers(&mut rng);
+
+        // true individual ring muls 
+        let mut ring_products = Vec::with_capacity(SWIFFT_M);
+        for i in 0..SWIFFT_M {
+            ring_products.push(
+                circulant_matrix_ring_mul(&binary_input[i], &fixed_multipliers[i])
+            );
+        }
+
+
+
+
+
+
+        let mut transcript = ProverTranscript::<K>::new();
+        let mut batched_sumcheck_prover = BatchedRingMulSumcheck::new(
+            binary_input,
+            fixed_multipliers,
+            ring_products,
+            &mut transcript
+        );
+    }
+
+    #[test]
     fn test_batched_algebra() {
         let mut rng = StdRng::seed_from_u64(0u64);
 
@@ -124,7 +214,7 @@ mod tests {
         }
 
         // sample batching scalars for the sumcheck of m ring muls
-        let mut batching_scalars = (0..SWIFFT_M).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
+        let batching_scalars = (0..SWIFFT_M).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
 
         // true individual ring product evals
         let mut individual_product_claims = Vec::with_capacity(SWIFFT_M);
