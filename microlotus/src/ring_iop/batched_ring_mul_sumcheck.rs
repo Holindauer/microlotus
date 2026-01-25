@@ -15,6 +15,9 @@ use std::marker::PhantomData;
 pub struct BatchedRingMulSumcheck<F: Field, K: ExtensionField<F>> { 
     aggregate_claim: K,
     sumcheck_provers: Vec<BivariateMLECheckProver<K>>,
+    batching_scalars: Vec<K>,
+    log_n: usize,
+    m: usize,
     _phantom: PhantomData<(F, K)>,
 }
 
@@ -63,15 +66,11 @@ impl <F: Field, K: ExtensionField<F>> BatchedRingMulSumcheck<F, K> {
             lifted_c_vec.push(c_vec[i].iter().map(|&c_i| K::lift(c_i)).collect::<Vec<K>>());
         }
 
-        // compute individual claims
+        // compute aggregate and unaggreagated claims
+        let mut aggregate_claim = K::ZERO;
         let mut unaggreagated_claims = Vec::with_capacity(m);
         for i in 0..m {
             unaggreagated_claims.push(inner_product(&lifted_c_vec[i], &eq_alpha));
-        }
-
-        // compute aggregate claim for the batched sumcheck
-        let mut aggregate_claim = K::ZERO;
-        for i in 0..m {
             aggregate_claim += batching_scalars[i] * unaggreagated_claims[i];
         }
 
@@ -91,11 +90,58 @@ impl <F: Field, K: ExtensionField<F>> BatchedRingMulSumcheck<F, K> {
         Self { 
             aggregate_claim, 
             sumcheck_provers,
+            batching_scalars,
+            log_n,
+            m,
             _phantom: PhantomData 
         }
     }
 
-    
+    pub fn prove(
+        mut self, 
+        transcript: &mut ProverTranscript<K>
+    ) -> Result<(), Error> {
+
+        let mut aggregate_claim = self.aggregate_claim;
+
+        let mut folding_challenges = Vec::with_capacity(self.log_n);
+        for round in 0..self.log_n {
+
+            // compute round msg
+            let mut aggregate_round_msg = vec![K::ZERO; 3];
+            for i in 0..self.m {
+                let round_msg_i = self.sumcheck_provers[i].execute().unwrap();
+                aggregate_round_msg[0] += self.batching_scalars[i] * round_msg_i[0];
+                aggregate_round_msg[1] += self.batching_scalars[i] * round_msg_i[1];
+                aggregate_round_msg[2] += self.batching_scalars[i] * round_msg_i[2];
+            }
+
+            // write aggr round msg to transcript
+            transcript.write_field_vec(&aggregate_round_msg);
+
+            // sample folding challenge
+            folding_challenges.push(transcript.sample_field_elm());
+
+            // compute next round claim
+            aggregate_claim = check_round_msg_consistency_quadratic(
+                &aggregate_round_msg, 
+                aggregate_claim, 
+                folding_challenges[round]
+            );
+
+            // fold each mle
+            for i in 0..self.m {
+                self.sumcheck_provers[i].fold(folding_challenges[round]).unwrap();
+            }
+        }
+
+        Ok(())
+    }
+
+
+    pub fn verify() {
+        
+    }
 }
 
 
@@ -163,11 +209,7 @@ mod tests {
             );
         }
 
-
-
-
-
-
+        // setup sumcheck 
         let mut transcript = ProverTranscript::<K>::new();
         let mut batched_sumcheck_prover = BatchedRingMulSumcheck::new(
             binary_input,
