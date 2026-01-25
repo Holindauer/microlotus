@@ -93,7 +93,7 @@ impl <F: Field, K: ExtensionField<F>> BatchedRingMulSumcheck<F, K> {
         }
     }
 
-    pub fn prove(mut self, transcript: &mut ProverTranscript<K>) -> Result<(), Error> {
+    pub fn prove(mut self, transcript: &mut ProverTranscript<K>) -> Result<(K, Vec<Vec<K>>, Vec<K>), Error> {
         let mut aggregate_claim = self.aggregate_claim;
 
         let mut folding_challenges = Vec::with_capacity(self.log_n);
@@ -127,15 +127,24 @@ impl <F: Field, K: ExtensionField<F>> BatchedRingMulSumcheck<F, K> {
             }
         }
 
+
+        let mut fully_folded_mles = Vec::with_capacity(self.m);
+
         // after all rounds:
         let mut final_claim = K::ZERO;
-        for (i, prover) in self.sumcheck_provers.into_iter().enumerate() {
-            let final_msg = prover.finalize()?;
+        for (i, mut prover) in self.sumcheck_provers.into_iter().enumerate() {
+            let mle = prover.mle.clone();             
+            let final_msg = prover.finalize()?;   
+        
             final_claim += self.batching_scalars[i] * final_msg[0] * final_msg[1];
+            fully_folded_mles.push(final_msg);
         }
+
+
         debug_assert_eq!(final_claim, aggregate_claim);
 
-        Ok(())
+
+        Ok((final_claim, fully_folded_mles, folding_challenges))
     }
 
     // requires eval claim reduction to be checked afterwards...
@@ -234,7 +243,8 @@ mod tests {
             &mut transcript
         );
 
-        batched_sumcheck_prover.prove(&mut transcript).unwrap();
+       let (final_claim, fully_folded_mles, folding_challenges) = 
+            batched_sumcheck_prover.prove(&mut transcript).unwrap();
 
         let mut verifier_transcript = transcript.to_verifier();
 

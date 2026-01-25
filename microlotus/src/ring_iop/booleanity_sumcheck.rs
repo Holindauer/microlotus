@@ -12,6 +12,7 @@ use crate::{
 };
 
 // Sumcheck for \sum f(x) (f(x) - 1) = 0
+// This impl is mostly here for testing, the main purpose is for use in the swifft sumcheck
 pub struct BooleanitySumcheck<F: Field> { 
     pub mle: Vec<F>,
     pub fold_direction: FoldDirection,
@@ -44,7 +45,7 @@ impl<F: Field> SumcheckProver<F> for BooleanitySumcheck<F> {
     }
 }
 
-fn booleanity_sumcheck_round_msg<F: Field>(mle: &[F], fold_direction: FoldDirection) -> Result<Vec<F>, Error> {
+pub fn booleanity_sumcheck_round_msg<F: Field>(mle: &[F], fold_direction: FoldDirection) -> Result<Vec<F>, Error> {
     let cur_len = mle.len();
         let n_half = cur_len >> 1;
 
