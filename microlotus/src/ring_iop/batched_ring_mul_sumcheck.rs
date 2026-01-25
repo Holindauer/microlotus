@@ -22,9 +22,6 @@ pub struct BatchedRingMulSumcheck<F: Field, K: ExtensionField<F>> {
 }
 
 impl <F: Field, K: ExtensionField<F>> BatchedRingMulSumcheck<F, K> {
-
-    /// Setup 
-    /// 
     /// for each i, a_i * b_i = c_i  (ring elements)
     pub fn new(
         a_vec: Vec<Vec<F>>,
@@ -74,18 +71,17 @@ impl <F: Field, K: ExtensionField<F>> BatchedRingMulSumcheck<F, K> {
             aggregate_claim += batching_scalars[i] * unaggreagated_claims[i];
         }
 
+        transcript.write_field_elm(aggregate_claim);
+
         // sumcheck provers for each ring mul
-        let mut sumcheck_provers = Vec::with_capacity(m);
-        for i in 0..m {
-            sumcheck_provers.push(
-                BivariateMLECheckProver::new(
-                    e_As[i].clone(), 
-                    lifted_b_vec[i].clone(), 
-                    unaggreagated_claims[i], 
-                    FoldDirection::LowToHigh
-                )
-            );
-        }
+        let sumcheck_provers: Vec<BivariateMLECheckProver<K>> = e_As
+            .into_iter()
+            .zip(lifted_b_vec.into_iter())
+            .zip(unaggreagated_claims.into_iter())
+            .map(|((e_A, b_lifted), claim)| {
+                BivariateMLECheckProver::new(e_A, b_lifted, claim, FoldDirection::LowToHigh)
+            })
+            .collect();
 
         Self { 
             aggregate_claim, 
@@ -97,11 +93,7 @@ impl <F: Field, K: ExtensionField<F>> BatchedRingMulSumcheck<F, K> {
         }
     }
 
-    pub fn prove(
-        mut self, 
-        transcript: &mut ProverTranscript<K>
-    ) -> Result<(), Error> {
-
+    pub fn prove(mut self, transcript: &mut ProverTranscript<K>) -> Result<(), Error> {
         let mut aggregate_claim = self.aggregate_claim;
 
         let mut folding_challenges = Vec::with_capacity(self.log_n);
@@ -135,12 +127,36 @@ impl <F: Field, K: ExtensionField<F>> BatchedRingMulSumcheck<F, K> {
             }
         }
 
+        // after all rounds:
+        let mut final_claim = K::ZERO;
+        for (i, prover) in self.sumcheck_provers.into_iter().enumerate() {
+            let final_msg = prover.finalize()?;
+            final_claim += self.batching_scalars[i] * final_msg[0] * final_msg[1];
+        }
+        debug_assert_eq!(final_claim, aggregate_claim);
+
         Ok(())
     }
 
+    // requires eval claim reduction to be checked afterwards...
+    pub fn verify(log_n: usize, m: usize, transcript: &mut VerifierTranscript<K>) -> Result<(K, Vec<K>, Vec<K>), Error> {
 
-    pub fn verify() {
-        
+        // read verifier challenges
+        let alpha = transcript.sample_field_vector(log_n);
+        let batching_scalars = transcript.sample_field_vector(m);
+        let mut aggregate_claim = transcript.read_field_elm();
+
+        // check sumcheck
+        let mut folding_challenges = Vec::with_capacity(log_n);
+        for round in 0..log_n {
+            let aggregate_round_msg = transcript.read_field_vec();
+            folding_challenges.push(transcript.sample_field_elm());
+
+            // check round msg consistency
+            aggregate_claim = check_round_msg_consistency_quadratic(&aggregate_round_msg, aggregate_claim, folding_challenges[round]);
+        }
+
+        Ok((aggregate_claim, alpha, folding_challenges))
     }
 }
 
@@ -212,11 +228,18 @@ mod tests {
         // setup sumcheck 
         let mut transcript = ProverTranscript::<K>::new();
         let mut batched_sumcheck_prover = BatchedRingMulSumcheck::new(
-            binary_input,
-            fixed_multipliers,
-            ring_products,
+            binary_input.clone(),
+            fixed_multipliers.clone(),
+            ring_products.clone(),
             &mut transcript
         );
+
+        batched_sumcheck_prover.prove(&mut transcript).unwrap();
+
+        let mut verifier_transcript = transcript.to_verifier();
+
+        let (aggregate_claim, alpha, folding_challenges) = 
+            BatchedRingMulSumcheck::verify(SWIFFT_LOG_N, SWIFFT_M, &mut verifier_transcript).unwrap();
     }
 
     #[test]
@@ -322,8 +345,6 @@ mod tests {
         for i in 0..SWIFFT_M {
             final_claim += batching_scalars[i] * final_msgs[i][0] * final_msgs[i][1];
         }
-
-
 
         assert_eq!(final_claim, claim, "final product check failed");
     }
