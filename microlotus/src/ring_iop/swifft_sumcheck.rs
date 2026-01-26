@@ -474,8 +474,6 @@ impl <F: Field, K: ExtensionField<F>> SWIFFTCheck<F, K> {
         Ok(())
     }
 
-
-
     pub fn verify(
         transcript: &mut VerifierTranscript<K>,
         log_n: usize, 
@@ -634,9 +632,6 @@ impl <F: Field, K: ExtensionField<F>> SWIFFTCheck<F, K> {
             first_sumcheck_batched_claim
         );
 
-        
-
-
         let eq_beta = tensor_expand(&beta);
         let eq_alpha = tensor_expand(&alpha);
         let eq_gamma = tensor_expand(&gamma);
@@ -673,14 +668,12 @@ impl <F: Field, K: ExtensionField<F>> SWIFFTCheck<F, K> {
             first_sumcheck_intial_claim_reconstructed_from_openings += 
                 batching_scalars_ring_mul[i] * 
                 verified_output_eval_claims[i];
-
         }
 
         assert_eq!(
             first_sumcheck_intial_claim_reconstructed_from_openings, 
             initial_first_sumcheck_batched_claim
         );
-
 
         // check the initial claim of the second sumcheck matches the 
         // claimed e_A(beta) s 
@@ -695,8 +688,6 @@ impl <F: Field, K: ExtensionField<F>> SWIFFTCheck<F, K> {
             second_batched_sumcheck_initial_claim
         );
         
-        
-
         Ok(())
     }
 
