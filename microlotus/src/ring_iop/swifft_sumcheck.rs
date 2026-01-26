@@ -15,9 +15,11 @@ use crate::{
         ring_switching::{pack_mle, lift_unpacked_mle_coeffs}
     },
     iopp::{rfc_prebuilt_table::RandomFoldableCode, merkle_tree::MerkleTreeKeccak},
+    profile,
 };
 use std::marker::PhantomData;
 use rand::{rngs::StdRng, SeedableRng};
+use std::time::Instant;
 
 const SWIFFT_LOG_N: usize = 6;
 const SWIFFT_LOG_M: usize = 4;
@@ -56,6 +58,8 @@ impl <F: Field, K: ExtensionField<F>> SWIFFTCheck<F, K> {
         oracle_skip_arity: usize,
         inv_log_rate: usize,
     ) -> Self {
+        profile!("SWIFFTCheck::commit");
+
         let m = input.len();
         let n = input[0].len();
         let log_n = n.ilog2() as usize;
@@ -71,10 +75,13 @@ impl <F: Field, K: ExtensionField<F>> SWIFFTCheck<F, K> {
         let eq_alpha = tensor_expand(&alpha);
 
         // compute -1 circulant matrix of each ring elm in a_vec
+        let time_start = Instant::now();
         let mut e_As = Vec::with_capacity(m);
         for i in 0..m {
             e_As.push(Self::compute_e_A(&fixed_multipliers[i], &eq_alpha));
         }
+        let time_end = Instant::now();
+        println!("Time taken to compute e_As: {:?}", time_end.duration_since(time_start));
 
         // sample batching scalars for both the m ring mul sumchecks and m booleanity checks
         let batching_scalars_ring_mul = transcript.sample_field_vector(m);
@@ -128,6 +135,7 @@ impl <F: Field, K: ExtensionField<F>> SWIFFTCheck<F, K> {
     }
 
     pub fn prove(mut self, encoding_scheme: &RandomFoldableCode<K>, transcript: &mut ProverTranscript<K>) -> Result<(Vec<Vec<K>>, Vec<K>), Error> {
+        profile!("SWIFFTCheck::prove");
 
         let (final_claim, fully_folded_mles, folding_challenges) = 
             self.prove_sumcheck(transcript)?;
@@ -156,6 +164,7 @@ impl <F: Field, K: ExtensionField<F>> SWIFFTCheck<F, K> {
 
         fully_folded_mles: Vec<Vec<K>>,  // ! This should not be passed in! Remove once possible
     ) -> Result<(), Error> {
+        profile!("SWIFFTCheck::verify");
 
         // read batched commit 
         let (unaggregated_poly_commitments, aggregate_commitment, pcs_batching_scalars) = 
@@ -224,6 +233,7 @@ impl <F: Field, K: ExtensionField<F>> SWIFFTCheck<F, K> {
         encoding_scheme: &RandomFoldableCode<K>,
         transcript: &mut ProverTranscript<K>
     ) -> Result<(), Error> {
+        profile!("SWIFFTCheck::prove_openings");
 
         // gather eval claims for the binary input mles (// ! this is a bit inneficient, there is a better api)
         let mut eval_claims_binary_input = Vec::with_capacity(SWIFFT_M);
@@ -239,6 +249,9 @@ impl <F: Field, K: ExtensionField<F>> SWIFFTCheck<F, K> {
     }
 
     pub fn prove_sumcheck(&mut self, transcript: &mut ProverTranscript<K>) -> Result<(K, Vec<Vec<K>>, Vec<K>), Error> {
+        profile!("SWIFFTCheck::prove_sumcheck");
+        
+
         let mut aggregate_claim = self.aggregate_sumcheck_claim;
 
         let mut folding_challenges = Vec::with_capacity(self.log_n);
@@ -308,6 +321,8 @@ impl <F: Field, K: ExtensionField<F>> SWIFFTCheck<F, K> {
 
     // e_A = Z_{-1}(a).T * [eq(i, alpha)]_{i \in \{0,1\}^v}
     fn compute_e_A(a: &[F], eq_alpha: &[K]) -> Vec<K> {
+        profile!("SWIFFTCheck::compute_e_A");
+
         let e_A_neg_one_circulant_mat: Vec<Vec<F>> = f_circulant_matrix(a, -F::ONE);
        
         let mut e_A = vec![K::ZERO; a.len()];
