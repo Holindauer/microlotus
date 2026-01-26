@@ -37,59 +37,7 @@ impl<F: Field> BivariateMLECheckProver<F> {
 impl<F: Field> SumcheckProver<F> for BivariateMLECheckProver<F> {
     
     fn execute(&mut self) -> Result<Vec<F>, Error> {
-        profile!("BivariateMLECheckProver::execute");
-        
-        let cur_len = self.mle.len();
-        let n_half = cur_len >> 1;
-
-        let two = F::ONE + F::ONE;
-
-        let (g_at_0, g_at_1, g_at_alpha) = match self.fold_direction {
-            FoldDirection::HighToLow => {
-                let (mut g_at_0, mut g_at_1, mut g_at_alpha) = (F::ZERO, F::ZERO, F::ZERO);
-                for i in 0..n_half {
-                    let a_lo = self.mle[i];
-                    let a_hi = self.mle[n_half + i];
-                    let b_lo = self.transparent_mle[i];
-                    let b_hi = self.transparent_mle[n_half + i];
-
-                    let da = a_hi - a_lo;
-                    let db = b_hi - b_lo;
-
-                    g_at_0 += a_lo * b_lo;
-                    g_at_1 += a_hi * b_hi;
-
-                    let a_alpha = a_lo + two * da;
-                    let b_alpha = b_lo + two * db;
-                    g_at_alpha += a_alpha * b_alpha;
-                }
-
-                (g_at_0, g_at_1, g_at_alpha)
-            }
-            FoldDirection::LowToHigh => {
-                let (mut g_at_0, mut g_at_1, mut g_at_alpha) = (F::ZERO, F::ZERO, F::ZERO);
-                for i in 0..n_half {                    
-                    let a_lo = self.mle[i << 1];
-                    let a_hi = self.mle[(i << 1) | 1];
-                    let b_lo = self.transparent_mle[i << 1];
-                    let b_hi = self.transparent_mle[(i << 1) | 1];
-
-                    let da = a_hi - a_lo;
-                    let db = b_hi - b_lo;
-
-                    g_at_0 += a_lo * b_lo;
-                    g_at_1 += a_hi * b_hi;
-
-                    let a_alpha = a_lo + two * da;
-                    let b_alpha = b_lo + two * db;
-                    g_at_alpha += a_alpha * b_alpha;
-                }
-
-                (g_at_0, g_at_1, g_at_alpha)
-            }
-        };
-
-        Ok(vec![g_at_0, g_at_1, g_at_alpha])
+        round_msg_deg_2(&self.mle, &self.transparent_mle, self.fold_direction)
     }
     
     fn fold(&mut self, challenge: F) -> Result<(), Error> {
@@ -118,6 +66,64 @@ impl<F: Field> SumcheckProver<F> for BivariateMLECheckProver<F> {
 
         Ok(vec![self.mle[0], self.transparent_mle[0]])
     }
+}
+
+// \sum a*b
+#[inline(always)]
+pub fn round_msg_deg_2<F: Field>(a: &[F], b: &[F], fold_direction: FoldDirection) -> Result<Vec<F>, Error> {
+    profile!("round_msg_deg_2");
+        
+    let cur_len = a.len();
+    let n_half = cur_len >> 1;
+
+    let two = F::ONE + F::ONE;
+
+    let (g_at_0, g_at_1, g_at_alpha) = match fold_direction {
+        FoldDirection::HighToLow => {
+            let (mut g_at_0, mut g_at_1, mut g_at_alpha) = (F::ZERO, F::ZERO, F::ZERO);
+            for i in 0..n_half {
+                let a_lo = a[i];
+                let a_hi = a[n_half + i];
+                let b_lo = b[i];
+                let b_hi = b[n_half + i];
+
+                let da = a_hi - a_lo;
+                let db = b_hi - b_lo;
+
+                g_at_0 += a_lo * b_lo;
+                g_at_1 += a_hi * b_hi;
+
+                let a_alpha = a_lo + two * da;
+                let b_alpha = b_lo + two * db;
+                g_at_alpha += a_alpha * b_alpha;
+            }
+
+            (g_at_0, g_at_1, g_at_alpha)
+        }
+        FoldDirection::LowToHigh => {
+            let (mut g_at_0, mut g_at_1, mut g_at_alpha) = (F::ZERO, F::ZERO, F::ZERO);
+            for i in 0..n_half {                    
+                let a_lo = a[i << 1];
+                let a_hi = a[(i << 1) | 1];
+                let b_lo = b[i << 1];
+                let b_hi = b[(i << 1) | 1];
+
+                let da = a_hi - a_lo;
+                let db = b_hi - b_lo;
+
+                g_at_0 += a_lo * b_lo;
+                g_at_1 += a_hi * b_hi;
+
+                let a_alpha = a_lo + two * da;
+                let b_alpha = b_lo + two * db;
+                g_at_alpha += a_alpha * b_alpha;
+            }
+
+            (g_at_0, g_at_1, g_at_alpha)
+        }
+    };
+
+    Ok(vec![g_at_0, g_at_1, g_at_alpha])
 }
 
 #[cfg(test)]

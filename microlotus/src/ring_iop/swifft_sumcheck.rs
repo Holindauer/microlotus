@@ -2,7 +2,7 @@ use crate::{
     field::{field::Field, extension_field::ExtensionField, fermat::Fp257, odd_prime_tower::OddPrimeTower16},
     sumcheck::{
         sumcheck::{SumcheckProver, FoldDirection, check_round_msg_consistency_quadratic},
-        bivariate_mlecheck::BivariateMLECheckProver,
+        bivariate_mlecheck::{BivariateMLECheckProver, round_msg_deg_2},
     },
     ring_iop::{ring_ops::f_circulant_matrix, booleanity_sumcheck::booleanity_sumcheck_round_msg},
     core::{
@@ -19,7 +19,6 @@ use crate::{
 };
 use std::marker::PhantomData;
 use rand::{rngs::StdRng, SeedableRng};
-use std::time::Instant;
 
 const SWIFFT_LOG_N: usize = 6;
 const SWIFFT_LOG_M: usize = 4;
@@ -52,7 +51,7 @@ pub struct SWIFFTCheck<F: Field, K: ExtensionField<F>> {
 
 impl <F: Field, K: ExtensionField<F>> SWIFFTCheck<F, K> {
     /// Commits to each of the m swifft input, output, and multiplier mles (m of each)
-    /// ! should thhis be called commit with all the other stuff that happens inside?
+    /// ! should this be called commit with all the other stuff that happens inside?
     pub fn commit(
         swifft_input: Vec<Vec<F>>,
         swifft_fixed_multipliers: Vec<Vec<F>>,
@@ -317,7 +316,7 @@ impl <F: Field, K: ExtensionField<F>> SWIFFTCheck<F, K> {
         for round in 0..self.log_n {
             let mut batched_round_msg = vec![K::ZERO; 3];
             for i in 0..self.m {
-                let second_sumcheck_round_msg = Self::round_msg_sumcheck_2(
+                let second_sumcheck_round_msg = round_msg_deg_2(
                     &d, 
                     &lifted_multipliers[i], 
                     FoldDirection::LowToHigh
@@ -385,63 +384,6 @@ impl <F: Field, K: ExtensionField<F>> SWIFFTCheck<F, K> {
             beta,
             gamma
         ))
-    }
-
-    fn round_msg_sumcheck_2(d: &[K], multipliers: &[K], fold_direction: FoldDirection) -> Result<Vec<K>, Error> {
-        profile!("SWIFFTCheck::round_msg_sumcheck_2");
-        
-        let cur_len = d.len();
-        let n_half = cur_len >> 1;
-
-        let two = K::ONE + K::ONE;
-
-        let (g_at_0, g_at_1, g_at_alpha) = match fold_direction {
-            FoldDirection::HighToLow => {
-                let (mut g_at_0, mut g_at_1, mut g_at_alpha) = (K::ZERO, K::ZERO, K::ZERO);
-                for i in 0..n_half {
-                    let d_lo = d[i];
-                    let d_hi = d[n_half + i];
-                    
-                    let multiplier_lo = multipliers[i];
-                    let multiplier_hi = multipliers[n_half + i];
-
-                    let da = d_hi - d_lo;
-                    let db = multiplier_hi - multiplier_lo;
-
-                    g_at_0 += d_lo * multiplier_lo;
-                    g_at_1 += d_hi * multiplier_hi;
-
-                    let d_alpha = d_lo + two * da;
-                    let multiplier_alpha = multiplier_lo + two * db;
-                    g_at_alpha += d_alpha * multiplier_alpha;
-                }
-
-                (g_at_0, g_at_1, g_at_alpha)
-            }
-            FoldDirection::LowToHigh => {
-                let (mut g_at_0, mut g_at_1, mut g_at_alpha) = (K::ZERO, K::ZERO, K::ZERO);
-                for i in 0..n_half {            
-                    let d_lo = d[i << 1];
-                    let d_hi = d[(i << 1) | 1];
-                    let multiplier_lo = multipliers[i << 1];
-                    let multiplier_hi = multipliers[(i << 1) | 1];
-
-                    let da = d_hi - d_lo;
-                    let db = multiplier_hi - multiplier_lo;
-
-                    g_at_0 += d_lo * multiplier_lo;
-                    g_at_1 += d_hi * multiplier_hi;
-
-                    let d_alpha = d_lo + two * da;
-                    let multiplier_alpha = multiplier_lo + two * db;
-                    g_at_alpha += d_alpha * multiplier_alpha;
-                }
-
-                (g_at_0, g_at_1, g_at_alpha)
-            }
-        };
-
-        Ok(vec![g_at_0, g_at_1, g_at_alpha])
     }
     
     pub fn prove_openings(
