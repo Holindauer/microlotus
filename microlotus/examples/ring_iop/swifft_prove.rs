@@ -64,6 +64,9 @@ fn main() {
     let verify_start = Instant::now();
     let mut verifier_transcript = transcript.to_verifier();
 
+    let proof_bytes = verifier_transcript.n_bytes();
+    let proof_kib = proof_bytes / 1024;
+
     SWIFFTCheck::verify(
         &mut verifier_transcript,
         SWIFFT_LOG_N, 
@@ -77,7 +80,7 @@ fn main() {
     let verify_time = verify_start.elapsed();
   
     println!(
-        r#"{{"bench: "prove_swifft", commit":"{:?}","prove":"{:?}","verify":"{:?}"}}"#, 
-        commit_time, prove_time, verify_time,
+        r#"{{"bench: "prove_swifft", commit":"{:?}","prove":"{:?}","verify":"{:?}","proof_kib":{}}}"#, 
+        commit_time, prove_time, verify_time, proof_kib,
     );
 }
