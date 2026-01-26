@@ -22,7 +22,12 @@ pub struct RingMulSumcheck<F: Field,K: ExtensionField<F>> {
 impl<F: Field, K: ExtensionField<F>> RingMulSumcheck<F, K> {
     /// a, b, c are ring elements 
     /// c = ab
-    pub fn new(a: Vec<F>, b: Vec<F>,c: Vec<F>, transcript: &mut ProverTranscript<K>) -> Self {
+    pub fn new(
+        a: Vec<F>, 
+        b: Vec<F>,
+        c: Vec<F>, 
+        transcript: &mut ProverTranscript<K>
+    ) -> Self {
         debug_assert_eq!(a.len(), b.len());
 
         let n = a.len();
@@ -64,7 +69,7 @@ impl<F: Field, K: ExtensionField<F>> RingMulSumcheck<F, K> {
 
     pub fn prove(mut self, transcript: &mut ProverTranscript<K>) -> Result<ProverTranscript<K>, Error> {
         let mut claim = self.sumcheck_prover.claim;
-        let mut folding_challenges = Vec::with_capacity(self.log_n);
+        let mut beta = Vec::with_capacity(self.log_n);
 
         for round in 0..self.log_n {
             // round msg
@@ -72,19 +77,35 @@ impl<F: Field, K: ExtensionField<F>> RingMulSumcheck<F, K> {
             transcript.write_field_vec(&g);
 
             // sample folding challenge
-            folding_challenges.push(transcript.sample_field_elm());
+            beta.push(transcript.sample_field_elm());
 
             // compute next round claim
-            claim = check_round_msg_consistency_quadratic(&g, claim, folding_challenges[round]);
+            claim = check_round_msg_consistency_quadratic(&g, claim, beta[round]);
 
             // fold
-            self.sumcheck_prover.fold(folding_challenges[round]).unwrap();
+            self.sumcheck_prover.fold(beta[round]).unwrap();
         }
 
         // final sumcheck check
         let final_msg = self.sumcheck_prover.finalize().unwrap();
         let final_claim = final_msg[0] * final_msg[1];
         debug_assert_eq!(final_claim, claim, "final product check failed");
+
+
+
+        // // construct d
+        // let eq_beta = tensor_expand(&beta);
+        // let eq_beta_neg_one_circulant_matrix: Vec<Vec<F>> = f_circulant_matrix(&eq_beta, -F::ONE);
+
+        // // d = Z_{-1}(eq_beta)^T * eq_alpha
+        // let mut d = vec![F::ZERO; n];
+        // for row in 0..n {
+        //     for col in 0..n {
+        //         d[row] += eq_beta_neg_one_circulant_matrix[col][row] * eq_alpha[col]; // transpose
+        //     }
+        // }
+
+
 
         Ok(transcript.clone())
     }
@@ -193,8 +214,6 @@ mod tests {
         assert_eq!(a_times_b, c_by_ntt);
     }
 
-
-
     #[test]
     fn test_ring_mul_iop_algebra() {
         let mut rng = StdRng::seed_from_u64(0u64);
@@ -275,7 +294,6 @@ mod tests {
         // folding challenges for the second sumcheck
         let gamma = (0..log_n).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
 
-        // run ring mul sumcheck
         for round in 0..log_n {
             let g = second_sumcheck_prover.execute().unwrap();
             claim_2 = check_round_msg_consistency_quadratic(&g, claim_2, gamma[round]);
