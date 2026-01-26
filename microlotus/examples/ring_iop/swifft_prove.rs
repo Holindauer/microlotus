@@ -28,6 +28,9 @@ type MT = MerkleTreeKeccak;
 fn main() {
     let mut rng = StdRng::seed_from_u64(0u64);
 
+    #[cfg(feature = "profile")]
+    let _guard = tracing_profile::init_tracing().unwrap();
+
     let fixed_multipliers = fixed_multipliers(&mut rng);
     let binary_input = binary_input(&mut rng);
 
@@ -44,47 +47,37 @@ fn main() {
     let commit_start = Instant::now();
     let swifft_check = SWIFFTCheck::commit(
         binary_input,
-        output,
         fixed_multipliers,
-        &mut transcript, 
-        &encoding_scheme,
+        output,
+        INV_LOG_RATE,
         NUM_FRI_QUERIES,
         ORACLE_SKIP_ARITY,
-        INV_LOG_RATE
+        &encoding_scheme,
+        &mut transcript, 
     );
-
     let commit_time = commit_start.elapsed();
 
-
     let prove_start = Instant::now();
-
-    let (fully_folded_mles, folding_challenges) = 
-        swifft_check.prove(&encoding_scheme, &mut transcript).unwrap();
-
+    swifft_check.prove(&encoding_scheme, &mut transcript).unwrap();
     let prove_time = prove_start.elapsed();
 
+    let verify_start = Instant::now();
     let mut verifier_transcript = transcript.to_verifier();
 
-
-    let verify_start = Instant::now();
     SWIFFTCheck::verify(
+        &mut verifier_transcript,
         SWIFFT_LOG_N, 
         SWIFFT_M, 
-        &mut verifier_transcript, 
         &encoding_scheme, 
         INV_LOG_RATE, 
         ORACLE_SKIP_ARITY, 
         NUM_FRI_QUERIES,
-
-
-
-        fully_folded_mles, // ! REMOVE // ! This 100% should not be here, but is included for now while I figure out how to open e_A
     ).unwrap();
 
     let verify_time = verify_start.elapsed();
-
+  
     println!(
-        r#"{{"commit":"{:?}","prove":"{:?}","verify":"{:?}"}}"#, 
+        r#"{{"bench: "prove_swifft", commit":"{:?}","prove":"{:?}","verify":"{:?}"}}"#, 
         commit_time, prove_time, verify_time,
     );
 }
