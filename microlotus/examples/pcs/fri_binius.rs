@@ -2,7 +2,7 @@ use clap::Parser;
 use rand::{SeedableRng, rngs::StdRng};
 use std::time::Instant;
 use microlotus::{
-    field::{fermat::Fp257, trinomial_tower::TrinomialTower16, odd_prime_tower::OddPrimeTower16, extension_field::ExtensionField, field::Field, goldilocks_cubic::GoldilocksCubic},
+    field::{fermat::Fp257, odd_prime_tower::OddPrimeTower16, extension_field::ExtensionField, field::Field},
     pcs::{fri_binius::{FRIBinius, verify_fri_binius_non_interactive}, ring_switching::{unpack_mle, lift_unpacked_mle_coeffs}, pcs::PCSProver},
     core::{transcript::ProverTranscript, utils::{inner_product, tensor_expand}, test_utils::random_mle},
     iopp::{rfc_prebuilt_table::RandomFoldableCode, merkle_tree::MerkleTreeKeccak},
@@ -24,10 +24,7 @@ struct Args {
 }
 
 type F = Fp257;
-
-// type K = TrinomialTower16<F>;
 type K = OddPrimeTower16<F>;
-
 type MT = MerkleTreeKeccak;
 
 fn main() {

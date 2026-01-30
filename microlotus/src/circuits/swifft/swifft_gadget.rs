@@ -137,7 +137,7 @@ mod tests {
     // builds swifft circuit on the given inputs, returns circuit satisfiability
     fn build_swifft_gadget(input: Vec<F>, fixed_multipliers: Vec<F>) {
         let mut c = CircuitDAG::<F, K>::new();
-        let swifft_hash_output_wires = SWIFFTGadget::new(&mut c, input, fixed_multipliers, N, M, OMEGA_N, OMEGA_2N);
+        let _swifft_hash_output_wires = SWIFFTGadget::new(&mut c, input, fixed_multipliers, N, M, OMEGA_N, OMEGA_2N);
         println!("n gates: {:?}", c.nodes.len());
     }
 
@@ -148,7 +148,7 @@ mod tests {
         // inputs
         let boolean_input: Vec<F> = (0..(N * M)).map(|i| if i % 2 == 0 { F::ONE } else { F::ZERO } ).collect();
         let fixed_multipliers = fixed_multipliers(&mut rng);
-        let output = swifft(&boolean_input, &fixed_multipliers);
+        let _output = swifft(&boolean_input, &fixed_multipliers);
 
         build_swifft_gadget(boolean_input, fixed_multipliers);
     }
@@ -160,7 +160,7 @@ mod tests {
         // inputs
         let fixed_multipliers = fixed_multipliers(&mut rng);
         let boolean_input: Vec<F> = (0..(N * M)).map(|i| if i % 2 == 0 { F::ONE } else { F::ZERO } ).collect();
-        let invalid_output: Vec<F> = (0..N).map(|_| F::random(&mut rng)).collect();
+        let _invalid_output: Vec<F> = (0..N).map(|_| F::random(&mut rng)).collect();
 
         build_swifft_gadget(boolean_input, fixed_multipliers);
     }
@@ -175,7 +175,7 @@ mod tests {
         let true_boolean_input: Vec<F> = (0..(N * M)).map(|i| if i % 2 == 0 { F::ONE } else { F::ZERO } ).collect();
         let false_boolean_input: Vec<F> = (0..(N * M)).map(|i| if i % 2 == 0 { F::ZERO } else { F::ONE } ).collect();
 
-        let valid_output: Vec<F> = swifft(&true_boolean_input, &fixed_multipliers);
+        let _valid_output: Vec<F> = swifft(&true_boolean_input, &fixed_multipliers);
 
         // assert!(!swifft_circuit_satisfiability_check(false_boolean_input, valid_output, fixed_multipliers));
         build_swifft_gadget(false_boolean_input, fixed_multipliers);
@@ -188,7 +188,7 @@ mod tests {
         // inputs
         let fixed_multipliers = fixed_multipliers(&mut rng);
         let non_bool_input: Vec<F> = (0..(N * M)).map(|_| F::random(&mut rng)).collect();
-        let output = swifft(&non_bool_input, &fixed_multipliers);
+        let _output = swifft(&non_bool_input, &fixed_multipliers);
 
         // assert!(!swifft_circuit_satisfiability_check(non_bool_input, output, fixed_multipliers));
         build_swifft_gadget(non_bool_input, fixed_multipliers);

@@ -1,14 +1,6 @@
 use crate::{
-    field::{field::Field, extension_field::ExtensionField},
-    sumcheck::{
-        sumcheck::{SumcheckProver, FoldDirection, check_round_msg_consistency_quadratic},
-        bivariate_mlecheck::BivariateMLECheckProver,
-    },
-    ring_iop::ring_ops::f_circulant_matrix,
-    core::{
-        transcript::{ProverTranscript, VerifierTranscript}, utils::Error,
-        utils::{tensor_expand, inner_product, fold_mle_high_to_low, fold_mle_low_to_high},
-    }
+    field::field::Field, sumcheck::sumcheck::{SumcheckProver, FoldDirection},
+    core::utils::{Error,fold_mle_high_to_low, fold_mle_low_to_high}
 };
 
 // Sumcheck for \sum f(x) (f(x) - 1) = 0
@@ -93,13 +85,11 @@ mod tests {
     use super::*;
     use rand::{rngs::StdRng, SeedableRng};
     use crate::{
-        field::{fermat::Fp257, odd_prime_tower::OddPrimeTower16, field::Field},
-        core::utils::{tensor_expand, inner_product},
-        ring_iop::ring_ops::{circulant_matrix_ring_mul, f_circulant_matrix, ring_mul_negacyclic_ntt},
+        field::{fermat::Fp257, field::Field}, core::utils::{tensor_expand, inner_product}, 
+        sumcheck::sumcheck::check_round_msg_consistency_quadratic
     };
 
     type F = Fp257;
-    type K = OddPrimeTower16<F>;
 
     // drives the sumcheck interactive protocol, returning the final round message
     fn drive_booleanity_sumcheck_interactive(prover: BooleanitySumcheck<F>, n_vars: usize, challenges: &[F]) -> F {
@@ -130,7 +120,6 @@ mod tests {
         let boolean_mle = (0..n).map(|i| if i % 2 == 0 { F::ONE } else { F::ZERO }).collect::<Vec<F>>();
 
         // setup sumcheck prover
-        let mut transcript = ProverTranscript::<F>::new();
         let booleanity_sumcheck: BooleanitySumcheck<F> = BooleanitySumcheck::new(boolean_mle.clone(), FoldDirection::HighToLow);
 
         let folding_challenges = (0..log_n).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
@@ -158,7 +147,6 @@ mod tests {
         let boolean_mle = (0..n).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
 
         // setup sumcheck prover
-        let mut transcript = ProverTranscript::<F>::new();
         let booleanity_sumcheck: BooleanitySumcheck<F> = BooleanitySumcheck::new(boolean_mle.clone(), FoldDirection::HighToLow);
 
         let folding_challenges = (0..log_n).map(|_| F::random(&mut rng)).collect::<Vec<F>>();

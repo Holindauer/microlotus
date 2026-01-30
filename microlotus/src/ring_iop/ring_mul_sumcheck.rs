@@ -1,16 +1,16 @@
-use crate::{
-    field::{field::Field, extension_field::ExtensionField},
-    sumcheck::{
-        sumcheck::{SumcheckProver, FoldDirection, check_round_msg_consistency_quadratic},
-        bivariate_mlecheck::BivariateMLECheckProver,
-    },
-    ring_iop::ring_ops::f_circulant_matrix,
-    core::{
-        transcript::{ProverTranscript, VerifierTranscript}, utils::Error,
-        utils::{tensor_expand, inner_product},
-    }
-};
-use std::marker::PhantomData;
+// use crate::{
+//     field::{field::Field, extension_field::ExtensionField},
+//     sumcheck::{
+//         sumcheck::{SumcheckProver, FoldDirection, check_round_msg_consistency_quadratic},
+//         bivariate_mlecheck::BivariateMLECheckProver,
+//     },
+//     ring_iop::ring_ops::f_circulant_matrix,
+//     core::{
+//         transcript::{ProverTranscript, VerifierTranscript}, utils::Error,
+//         utils::{tensor_expand, inner_product},
+//     }
+// };
+// use std::marker::PhantomData;
 
 // pub struct RingMulSumcheck<F: Field,K: ExtensionField<F>> { 
 //     log_n: usize,
@@ -132,16 +132,16 @@ use std::marker::PhantomData;
 #[cfg(test)]
 #[allow(non_snake_case)]
 mod tests {
-    use super::*;
     use rand::{rngs::StdRng, SeedableRng};
     use crate::{
-        field::{fermat::Fp257, odd_prime_tower::OddPrimeTower16},
+        field::{field::Field, fermat::Fp257},
         core::utils::{tensor_expand, inner_product}, ring_iop::ntt::N,
         ring_iop::ring_ops::{circulant_matrix_ring_mul, f_circulant_matrix, ring_mul_negacyclic_ntt},
+        sumcheck::{sumcheck::{SumcheckProver, FoldDirection, check_round_msg_consistency_quadratic}, bivariate_mlecheck::BivariateMLECheckProver},
     };
 
     type F = Fp257;
-    type K = OddPrimeTower16<F>;
+    // type K = OddPrimeTower16<F>;
 
     // fn run_ring_mul_iop(valid_claim: bool) {
     //     let mut rng = StdRng::seed_from_u64(0u64);
