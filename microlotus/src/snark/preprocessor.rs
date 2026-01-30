@@ -101,25 +101,19 @@ where
             }
 
             let all_commits: Vec<(Vec<u8>, Vec<K>, MT)> = {
-                #[cfg(feature = "parallel")] {
-                    BatchedFRI::<K, MT>::encode_and_compute_merkle_root_par(
-                        &addr_M_d, &params.encoding_scheme)
-                }
-                #[cfg(not(feature = "parallel"))] {
-                    addr_M_d.iter().map(|polynomial| {
-                        let codeword = params.encoding_scheme.encode(polynomial);
-                        let mut merkle_tree = MT::new();
-                        let root_bytes = compute_merkle_commitment::<K, MT>(&codeword, &mut merkle_tree).unwrap();
-                        (root_bytes, codeword, merkle_tree)
-                    }).collect()
-                }
+                addr_M_d.iter().map(|polynomial| {
+                    let codeword = params.encoding_scheme.encode(polynomial);
+                    let mut merkle_tree = MT::new();
+                    let root_bytes = compute_merkle_commitment::<K, MT>(&codeword, &mut merkle_tree).unwrap();
+                    (root_bytes, codeword, merkle_tree)
+                }).collect()
             };
 
             // now accept commitments in groups of 3 for each batch
             for i in 0..params.d {
                 let log_n = addr_A_d[0].len().ilog2() as usize;
                 let mut batched_basefold_prover = BatchedBasefold::<K, MT>::new(
-                    log_n, params.inv_log_rate, params.num_fri_queries, params.target_oracle_skip_arity, params.encoding_scheme);
+                    log_n, params.inv_log_rate, params.num_fri_queries, params.target_oracle_skip_arity);
 
                 let mles = vec![
                     addr_M_d[3*i].clone(),
@@ -133,7 +127,7 @@ where
                     all_commits[3*i + 2].clone()
                 ];
 
-                batched_basefold_prover.accept_commitments(&mles, commits_for_i, &mut transcript).unwrap();
+                batched_basefold_prover.accept_commitments(&mles, commits_for_i, &params.encoding_scheme, &mut transcript).unwrap();
                 batched_pcs_provers.push(batched_basefold_prover);
             }
 
@@ -143,7 +137,7 @@ where
 
             let log_n = addr_A_d[0].len().ilog2() as usize;
             let mut multi_open_pcs_prover = BatchedBasefold::<K, MT>::new(
-                log_n, params.inv_log_rate, params.num_fri_queries, params.target_oracle_skip_arity, params.encoding_scheme);
+                log_n, params.inv_log_rate, params.num_fri_queries, params.target_oracle_skip_arity);
 
             // collect all mles
             let mut mles = Vec::with_capacity(params.d * 3);
@@ -156,7 +150,7 @@ where
                 mles.push(vec![K::ZERO; addr_A_d[0].len()]);
             }
 
-            multi_open_pcs_prover.commit(&mles, &mut transcript).unwrap();
+            multi_open_pcs_prover.commit(&mles, &params.encoding_scheme, &mut transcript).unwrap();
 
             (Some(multi_open_pcs_prover), None)
         }
@@ -237,25 +231,19 @@ where
             let mut batched_pcs_provers = Vec::with_capacity(params.d);
 
             let all_commits: Vec<(Vec<u8>, Vec<K>, MT)> = {
-                #[cfg(feature = "parallel")] {
-                    BatchedFRI::<K, MT>::encode_and_compute_merkle_root_par(
-                        &packed_addr_M_d, &params.encoding_scheme)
-                }
-                #[cfg(not(feature = "parallel"))] {
-                    packed_addr_M_d.iter().map(|polynomial| {
-                        let codeword = params.encoding_scheme.encode(polynomial);
-                        let mut merkle_tree = MT::new();
-                        let root_bytes = compute_merkle_commitment::<K, MT>(&codeword, &mut merkle_tree).unwrap();
+                packed_addr_M_d.iter().map(|polynomial| {
+                    let codeword = params.encoding_scheme.encode(polynomial);
+                    let mut merkle_tree = MT::new();
+                    let root_bytes = compute_merkle_commitment::<K, MT>(&codeword, &mut merkle_tree).unwrap();
 
-                        (root_bytes, codeword, merkle_tree)
-                    }).collect()
-                }
+                    (root_bytes, codeword, merkle_tree)
+                }).collect()
             };
 
             // now accept commitments in groups of 3 for each batch
             for i in 0..params.d {
                 let mut batched_pcs_prover = BatchedFRIBinius::<F, K, MT>::new(
-                    unpacked_log_n, params.inv_log_rate, params.num_fri_queries, params.target_oracle_skip_arity, params.encoding_scheme);
+                    unpacked_log_n, params.inv_log_rate, params.num_fri_queries, params.target_oracle_skip_arity);
 
                 // Extract the 3 polynomials for index i
                 let packed_mles = vec![
@@ -271,7 +259,7 @@ where
                     all_commits[3*i + 2].clone()
                 ];
 
-                batched_pcs_prover.accept_commitments(&packed_mles, commits_for_i, &mut transcript).unwrap();
+                batched_pcs_prover.accept_commitments(&packed_mles, commits_for_i, &params.encoding_scheme, &mut transcript).unwrap();
                 batched_pcs_provers.push(batched_pcs_prover);
             }
 
@@ -280,7 +268,7 @@ where
         PCSBatchingStrategy::MultiOpen => {
            
             let mut multi_open_pcs_prover = BatchedFRIBinius::<F, K, MT>::new(
-                unpacked_log_n, params.inv_log_rate, params.num_fri_queries, params.target_oracle_skip_arity, params.encoding_scheme);
+                unpacked_log_n, params.inv_log_rate, params.num_fri_queries, params.target_oracle_skip_arity);
 
             // assemble packed mles
             let mut packed_mles = Vec::with_capacity(params.d * 3);
@@ -294,7 +282,7 @@ where
             }
 
             // commit to packed mles
-            multi_open_pcs_prover.commit(&packed_mles, &mut transcript).unwrap();
+            multi_open_pcs_prover.commit(&packed_mles, &params.encoding_scheme, &mut transcript).unwrap();
 
             (Some(multi_open_pcs_prover), None)
         }

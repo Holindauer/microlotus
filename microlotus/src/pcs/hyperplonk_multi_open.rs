@@ -1,7 +1,7 @@
 use crate::{
     field::{field::Field, extension_field::ExtensionField},
     core::{utils::{tensor_expand, inner_product, Error, eq_r_eval}, transcript::{ProverTranscript, VerifierTranscript}},
-    iopp::{merkle_tree::{MerkleTree, KeccakDigest}, random_foldable_code::RandomFoldableCode},
+    iopp::{rfc_prebuilt_table::RandomFoldableCode, merkle_tree::{MerkleTree, KeccakDigest}},
     sumcheck::{
         sumcheck::{SumcheckProver, FoldDirection, check_round_msg_consistency_quadratic}, 
         bivariate_mlecheck::BivariateMLECheckProver
@@ -154,6 +154,7 @@ where
         multi_open_challenges: Vec<K>,
         polynomials: Vec<Vec<K>>,
         batched_pcs: BatchedPCS,
+        encoding_scheme: &RandomFoldableCode<K>,
         transcript: &mut ProverTranscript<K>
     ) -> Result<(Vec<K>, Vec<K>), Error>;
 
@@ -243,6 +244,7 @@ where
         multi_open_challenges: Vec<K>,
         polynomials: Vec<Vec<K>>,
         batched_pcs: BatchedPCS,
+        encoding_scheme: &RandomFoldableCode<K>,
         transcript: &mut ProverTranscript<K>
     ) -> Result<(Vec<K>, Vec<K>), Error>
     {
@@ -264,7 +266,7 @@ where
     
         let mut batched_pcs = batched_pcs;
         batched_pcs.setup_sumcheck(evals_at_a2.clone(), polynomials, eq_a2.clone());
-        batched_pcs.prove(transcript)?;
+        batched_pcs.prove(&encoding_scheme, transcript)?;
     
         Ok((a2.to_vec(), evals_at_a2))
     }
@@ -394,6 +396,7 @@ where
         multi_open_challenges: Vec<K>,
         packed_polynomials: Vec<Vec<K>>,
         mut batched_pcs: BatchedPCS,
+        encoding_scheme: &RandomFoldableCode<K>,
         transcript: &mut ProverTranscript<K>,
     ) -> Result<(Vec<K>, Vec<K>), Error>
     {
@@ -422,7 +425,7 @@ where
         batched_pcs.set_eval_point(a2.to_vec());
         batched_pcs.set_mles(packed_polynomials);
     
-        batched_pcs.prove(transcript)?;
+        batched_pcs.prove(&encoding_scheme, transcript)?;
     
         Ok((a2.to_vec(), evals_at_a2))
     }
@@ -515,7 +518,7 @@ mod tests {
     use crate::{
         field::{fermat::Fp257, tower::Tower16, field::Field},
         core::{test_utils::random_mle, utils::{tensor_expand, inner_product}},
-        iopp::{merkle_tree::MerkleTreeKeccak, random_foldable_code::RandomFoldableCode, fri::DEFAULT_ORACLE_SKIP},
+        iopp::{merkle_tree::MerkleTreeKeccak, fri::DEFAULT_ORACLE_SKIP},
         pcs::{batched_basefold::BatchedBasefold, batched_fri_binius::BatchedFRIBinius, pcs::BatchedPCSProver, ring_switching::{pack_mle, lift_unpacked_mle_coeffs}},
         field::extension_field::ExtensionField,
     };
@@ -525,7 +528,6 @@ mod tests {
     const NUM_POLYNOMIALS: usize = 1 << LOG_NUM_POLYNOMIALS;
     const LOG_N: usize = 8;
     const N: usize = 1 << LOG_N;
-    const RFC_SEED: u64 = 0;
     const INV_LOG_RATE: usize = 1;
     const NUM_FRI_QUERIES: usize = 10;
 
@@ -561,17 +563,19 @@ mod tests {
         // if the claim is invalid, corrupt an eval claim
         if !valid_proof { eval_claims[0] = eval_claims[0] + K::ONE; }
 
+        let mut rng = StdRng::seed_from_u64(0u64);
+
         // setup
         let mut transcript = ProverTranscript::<K>::new();
         let fold_direction = FoldDirection::HighToLow;
-        let encoding_scheme = RandomFoldableCode::new(INV_LOG_RATE, RFC_SEED);
+        let encoding_scheme = RandomFoldableCode::new(LOG_N, INV_LOG_RATE, &mut rng);
 
         // commit to each polynomial separely w/ batched basefold
         let mut batched_pcs = BatchedBasefold::<K, MT>::new(
-            LOG_N, INV_LOG_RATE, NUM_FRI_QUERIES, DEFAULT_ORACLE_SKIP, encoding_scheme); 
+            LOG_N, INV_LOG_RATE, NUM_FRI_QUERIES, DEFAULT_ORACLE_SKIP); 
 
         // commit to each polynomial using batched fri
-        batched_pcs.commit(&polynomials, &mut transcript).unwrap();
+        batched_pcs.commit(&polynomials, &encoding_scheme, &mut transcript).unwrap();
 
         // setup multi open prover
         let hyperplonk_multi_open = HyperPlonkMultiOpenBasefold::<F, K, MT, BatchedBasefold<K, MT>>::new(
@@ -583,7 +587,7 @@ mod tests {
 
         // prove sumcheck eval reduction
         HyperPlonkMultiOpenBasefold::prove_sumcheck_reduction_openings(
-            multi_open_challenges, polynomials, batched_pcs, &mut transcript,
+            multi_open_challenges, polynomials, batched_pcs, &encoding_scheme, &mut transcript,
         ).unwrap();
 
         let mut verifier_transcript = transcript.to_verifier();
@@ -630,14 +634,16 @@ mod tests {
         // setup
         let mut transcript = ProverTranscript::<K>::new();
         let fold_direction = FoldDirection::HighToLow;
-        let encoding_scheme = RandomFoldableCode::new(INV_LOG_RATE, RFC_SEED);
+
+        let mut rng = StdRng::seed_from_u64(0u64);
+        let encoding_scheme = RandomFoldableCode::new(LOG_N, INV_LOG_RATE, &mut rng);
 
         // commit to each polynomial separely w/ batched basefold
         let mut batched_pcs = BatchedFRIBinius::<F, K, MT>::new(
-            LOG_N, INV_LOG_RATE, NUM_FRI_QUERIES, DEFAULT_ORACLE_SKIP, encoding_scheme);
+            LOG_N, INV_LOG_RATE, NUM_FRI_QUERIES, DEFAULT_ORACLE_SKIP);
 
         // commit to each polynomial using batched fri
-        batched_pcs.commit(&packed_polynomials, &mut transcript).unwrap();
+        batched_pcs.commit(&packed_polynomials, &encoding_scheme, &mut transcript).unwrap();
 
         // setup multi open prover
         let hyperplonk_multi_open = HyperPlonkMultiOpenFRIBinius::<F, K, MT, BatchedFRIBinius<F, K, MT>>::new(
@@ -652,6 +658,7 @@ mod tests {
             multi_open_challenges,
             packed_polynomials,
             batched_pcs,
+            &encoding_scheme,
             &mut transcript,
         ).unwrap();
 

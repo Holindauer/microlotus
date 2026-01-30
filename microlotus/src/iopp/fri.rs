@@ -1,11 +1,11 @@
 use crate::{
     field::field::Field, profile,
     core::{
-        utils::{interpolate2, fold_codeword_high_to_low, serialize_field_elements, Error}, 
+        utils::{serialize_field_elements, Error}, 
         transcript::{ProverTranscript, VerifierTranscript}
     },
     iopp::{
-        random_foldable_code::RandomFoldableCode, 
+        rfc_prebuilt_table::{RandomFoldableCode, interpolate2_with_weight},
         merkle_tree::{MerkleTree, MultiInclusionProof, KeccakDigest, MerkleTreeKeccak}
     },
 };
@@ -13,11 +13,33 @@ use crate::{
 pub const DEFAULT_ORACLE_SKIP: usize = 1;
 
 pub trait FRIProver<F: Field, MT: MerkleTree> {
-    fn commit(&mut self, polynomial: &[F], transcript: &mut ProverTranscript<F>) -> Result<(), Error>;
-    fn accept_commitment(&mut self, commitment: (Vec<u8>, Vec<F>, MT), transcript: &mut ProverTranscript<F>) -> Result<(), Error>;
-    fn fold(&mut self, challenge: F, transcript: &mut ProverTranscript<F>) -> Result<(), Error>;
-    fn prove_queries(&mut self, num_queries: usize, transcript: &mut ProverTranscript<F>) -> Result<(), Error>;
-    fn finalize(&self, transcript: &mut ProverTranscript<F>) -> Result<F, Error>;
+    fn commit(
+        &mut self, polynomial: &[F], 
+        encoding_scheme: &RandomFoldableCode<F>, 
+        transcript: &mut ProverTranscript<F>
+    ) -> Result<(), Error>;
+
+    fn accept_commitment(
+        &mut self, 
+        commitment: (Vec<u8>, Vec<F>, MT), 
+        transcript: &mut ProverTranscript<F>
+    ) -> Result<(), Error>;
+
+    fn fold(
+        &mut self, challenge: F, 
+        encoding_scheme: &RandomFoldableCode<F>, 
+        transcript: &mut ProverTranscript<F>
+    ) -> Result<(), Error>;
+
+    fn prove_queries(&mut self, num_queries: usize, 
+        encoding_scheme: &RandomFoldableCode<F>,
+        transcript: &mut ProverTranscript<F>
+    ) -> Result<(), Error>;
+
+    fn finalize(
+        &self, 
+        transcript: &mut ProverTranscript<F>
+    ) -> Result<F, Error>;
 }
 
 /// FRI prover for polynomials over a field F
@@ -25,7 +47,6 @@ pub trait FRIProver<F: Field, MT: MerkleTree> {
 pub struct FRI<F: Field, MT: MerkleTree> {
     pub log_n: usize,
     pub inv_log_rate: usize,
-    pub encoding_scheme: RandomFoldableCode<F>,
     pub round_codewords: Vec<Vec<F>>,
     pub merkle_trees: Vec<MT>,
     pub round: usize,
@@ -36,12 +57,7 @@ pub struct FRI<F: Field, MT: MerkleTree> {
 }
 
 impl<F: Field, MT: MerkleTree> FRI<F, MT> {
-    pub fn new(
-        log_n: usize,  
-        inv_log_rate: usize,  
-        target_oracle_skip_arity: usize,
-        encoding_scheme: &RandomFoldableCode<F>
-    ) -> Self {
+    pub fn new(log_n: usize,  inv_log_rate: usize,  target_oracle_skip_arity: usize) -> Self {
         profile!("FRI::new");
 
         let oracle_skipping_arities = 
@@ -56,7 +72,6 @@ impl<F: Field, MT: MerkleTree> FRI<F, MT> {
         Self {
             log_n,
             inv_log_rate,
-            encoding_scheme: encoding_scheme.clone(),
             round_codewords: Vec::new(),
             merkle_trees: Vec::new(),
             round: 0,
@@ -95,12 +110,16 @@ pub fn commit_codeword<F: Field, MT: MerkleTree>(
 
 impl<'a, F: Field, MT: MerkleTree> FRIProver<F, MT> for FRI<F, MT> 
 {
-    fn commit(&mut self, polynomial: &[F], transcript: &mut ProverTranscript<F>) -> Result<(), Error> {
+    fn commit(
+        &mut self, polynomial: &[F], 
+        encoding_scheme: &RandomFoldableCode<F>,
+        transcript: &mut ProverTranscript<F>
+    ) -> Result<(), Error> {
         profile!("FRI::commit");
 
         // encode polynomial, save for later folding
         assert!(polynomial.len() == 1 << self.log_n);
-        let round_codeword = self.encoding_scheme.encode(polynomial);
+        let round_codeword = encoding_scheme.encode(polynomial);
 
         // commit to initial codeword 
         let mut merkle_tree = MT::new();
@@ -113,7 +132,11 @@ impl<'a, F: Field, MT: MerkleTree> FRIProver<F, MT> for FRI<F, MT>
         Ok(())
     }
 
-    fn accept_commitment(&mut self, commitment: (Vec<u8>, Vec<F>, MT), transcript: &mut ProverTranscript<F>) -> Result<(), Error> {
+    fn accept_commitment(
+        &mut self, 
+        commitment: (Vec<u8>, Vec<F>, MT), 
+        transcript: &mut ProverTranscript<F>
+    ) -> Result<(), Error> {
         let (root_bytes, codeword, merkle_tree) = commitment;
         
         transcript.write_bytes(&root_bytes);
@@ -123,14 +146,18 @@ impl<'a, F: Field, MT: MerkleTree> FRIProver<F, MT> for FRI<F, MT>
         Ok(())
     }
 
-    fn fold(&mut self, challenge: F, transcript: &mut ProverTranscript<F>) -> Result<(), Error> {
+    fn fold(
+        &mut self, challenge: F, 
+        encoding_scheme: &RandomFoldableCode<F>, 
+        transcript: &mut ProverTranscript<F>
+    ) -> Result<(), Error> {
         profile!("FRI::fold");
 
         self.fold_challenges.push(challenge);
 
         // fold challenge into codeword
         let mut round_codeword = self.round_codewords.last().expect("codeword not found").to_vec();
-        fold_codeword_high_to_low(&mut round_codeword, challenge, &self.encoding_scheme, self.round, self.log_n);
+        fold_codeword_high_to_low(&mut round_codeword, challenge, encoding_scheme, self.round, self.log_n);
         self.round += 1;
 
         // Determine if this round reqires a merkle commitment based on the oracle skipping arities
@@ -156,7 +183,11 @@ impl<'a, F: Field, MT: MerkleTree> FRIProver<F, MT> for FRI<F, MT>
         Ok(())
     }
 
-    fn prove_queries(&mut self, num_queries: usize, transcript: &mut ProverTranscript<F>) -> Result<(), Error> { 
+    fn prove_queries(
+        &mut self, num_queries: usize, 
+        encoding_scheme: &RandomFoldableCode<F>,
+        transcript: &mut ProverTranscript<F>
+    ) -> Result<(), Error> { 
         profile!("FRI::prove_queries");
 
         // initialize multi inclusion proofs for each codeword
@@ -199,8 +230,6 @@ impl<'a, F: Field, MT: MerkleTree> FRIProver<F, MT> for FRI<F, MT>
                 // write Merkle proofs (per index; replace with batched coset proof if available)
                 // merkle_trees[commit_round] is the commitment for the codeword at codeword_idx
                 for &k in &interp_indices {
-                    // ! 
-                    // transcript.write_bytes(&self.merkle_trees[commit_round].inclusion_proof_by_index(k).to_bytes());
                     multi_inclusion_proofs[commit_round].append_proof_by_index(
                         &mut self.merkle_trees[commit_round], k, transcript);
                 }
@@ -213,16 +242,15 @@ impl<'a, F: Field, MT: MerkleTree> FRIProver<F, MT> for FRI<F, MT>
                     arity_i,
                     round_idx,
                     self.log_n,
-                    self.encoding_scheme.log_rate,
-                    &self.encoding_scheme,
+                    encoding_scheme.log_rate,
+                    encoding_scheme,
                     challenges_i,
+                    codeword_curr_len,
                 );
 
                 // retrieve the actual value at the challenge idx which should match the interpolated value
                 let v_next = codeword_next[challenge_idx];
                 transcript.write_field_elm(v_next);
-                // !
-                // transcript.write_bytes(&self.merkle_trees[commit_round + 1].inclusion_proof_by_index(challenge_idx).to_bytes());
                 multi_inclusion_proofs[commit_round + 1].append_proof_by_index(
                     &mut self.merkle_trees[commit_round + 1], challenge_idx, transcript);
 
@@ -238,7 +266,10 @@ impl<'a, F: Field, MT: MerkleTree> FRIProver<F, MT> for FRI<F, MT>
         Ok(())
     }
 
-    fn finalize(&self, transcript: &mut ProverTranscript<F>) -> Result<F, Error> {
+    fn finalize(
+        &self, 
+        transcript: &mut ProverTranscript<F>
+    ) -> Result<F, Error> {
         profile!("FRI::finalize");
 
         let final_fri_oracle = self.round_codewords.last().expect("codeword not found");
@@ -319,6 +350,7 @@ pub fn verify_fri_queries<F: Field>(
                 encoding_scheme.log_rate,
                 encoding_scheme,
                 challenges_i,
+                codeword_curr_len,
             );
 
             // retrieve the actual value at the challenge idx which should match the interpolated value
@@ -354,6 +386,7 @@ pub fn verify_fri_queries<F: Field>(
 pub fn verify_fri_non_interactive<F: Field>(
     transcript: &mut VerifierTranscript<F>, 
     fri: &FRI<F, MerkleTreeKeccak>,
+    encoding_scheme: &RandomFoldableCode<F>,
     num_queries: usize,
 ) {
     profile!("verify_fri_non_interactive");
@@ -389,7 +422,7 @@ pub fn verify_fri_non_interactive<F: Field>(
         num_queries, 
         fri.log_n,
         &fri.oracle_skipping_arities,
-        &fri.encoding_scheme,
+        &encoding_scheme,
     );
 }
 
@@ -418,6 +451,7 @@ pub fn interp_from_challenge_points<F: Field>(
     log_rate: usize,
     encoding_scheme: &RandomFoldableCode<F>,
     challenges_over_arity_rounds: &[F],
+    codeword_curr_len: usize,
 ) -> F {
     debug_assert_eq!(vals.len(), 1usize << arity_i);
     debug_assert_eq!(block_idxs.len(), vals.len());
@@ -426,22 +460,55 @@ pub fn interp_from_challenge_points<F: Field>(
     for t in 0..arity_i {
         let r = round_idx_start + t;
         let stage_idx = log_rate + (log_n - 1 - r);
-
+        
+        // Compute the current round's low-half size
+        let curr_half = codeword_curr_len >> (t + 1);
+        
         for mask in 0..(1usize << arity_i) {
             if ((mask >> t) & 1) == 0 {
                 let lo_pos = mask;
                 let hi_pos = mask | (1usize << t);
 
-                let lo_idx = block_idxs[lo_pos];
-                let rfc = encoding_scheme.get_level_elm(stage_idx, lo_idx);
+                // Project to the current round's low-half index
+                let i = block_idxs[lo_pos] % curr_half;
+                let (r, w) = encoding_scheme.get_level(stage_idx)[i];
 
                 let lo = vals[lo_pos];
                 let hi = vals[hi_pos];
-                vals[lo_pos] = interpolate2(&[(rfc, lo), (-rfc, hi)], challenges_over_arity_rounds[t]);
+                vals[lo_pos] = interpolate2_with_weight(&[(r, lo), (-r, hi)], challenges_over_arity_rounds[t], w);
             }
         }
     }
     vals[0]
+}
+
+#[inline(always)]
+pub fn fold_codeword_high_to_low<F: Field>(
+    values: &mut Vec<F>,
+    challenge: F,
+    encoding_scheme: &RandomFoldableCode<F>,
+    round: usize,
+    preimage_log_n: usize, // log n of thepre image of the unfolded codeword
+) {
+    profile!("FRI::fold_codeword_high_to_low_seq");
+
+    let stage_idx = encoding_scheme.log_rate + (preimage_log_n - 1 - round);
+
+    let level = encoding_scheme.get_level(stage_idx);
+
+    let half = values.len() / 2;
+
+    let (low_half, high_half) = values.split_at_mut(half);
+
+    for i in 0..half {
+        let (r, w) = level[i];
+        let low_i = low_half[i];
+        let high_i = high_half[i];
+        low_half[i] = interpolate2_with_weight(&[(r, low_i), (-r, high_i)], challenge, w);
+    }
+    
+    // Deallocate the upper half
+    values.truncate(half);
 }
 
 pub fn manual_encoded_fri_eval<F: Field>(
@@ -449,20 +516,23 @@ pub fn manual_encoded_fri_eval<F: Field>(
     challenges: &[F],
     log_n: usize,
     inv_log_rate: usize,
-    rfc_seed: u64,
+    encoding_scheme: &RandomFoldableCode<F>,
 ) -> F {
-    let scheme = RandomFoldableCode::new(inv_log_rate, rfc_seed);
-    let mut cw = scheme.encode(mle);
+    // let scheme = RandomFoldableCode::new(inv_log_rate, rfc_seed);
+    let mut cw = encoding_scheme.encode(mle);
 
     for (rnd, &r) in challenges.iter().enumerate() {
         let stage_idx = inv_log_rate + (log_n - 1 - rnd);
-        let level = scheme.get_full_level(stage_idx);
+
+        let level = encoding_scheme.get_level(stage_idx);
+
         let half = cw.len() / 2;
         assert_eq!(level.len(), half);
 
         let mut new_cw = Vec::with_capacity(half);
         for i in 0..half {
-            let interp = interpolate2(&[(level[i], cw[i]), (-level[i], cw[i + half])], r);
+            let (r_level, w) = level[i];
+            let interp = interpolate2_with_weight(&[(r_level, cw[i]), (-r_level, cw[i + half])], r, w);
             new_cw.push(interp);
         }
         cw = new_cw;
@@ -504,7 +574,6 @@ mod tests {
     type F = BabyBearField;
     type MT = MerkleTreeKeccak;
     const NUM_QUERIES: usize = 20;
-    const RFC_SEED: u64 = 0;
     const LOG_N: usize = 5;
 
     fn run_fri_composable(log_n: usize, target_oracle_skip_arity: usize) {
@@ -516,30 +585,32 @@ mod tests {
         let polynomial = (0..n).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
 
         // setup protocol
-        let encoding_scheme = RandomFoldableCode::new(inv_log_rate, RFC_SEED);
-        let mut fri = FRI::<F, MT>::new(log_n, inv_log_rate, target_oracle_skip_arity, &encoding_scheme);
+        let encoding_scheme = RandomFoldableCode::new(log_n, inv_log_rate, &mut rng);
+
+        let mut fri = FRI::<F, MT>::new(log_n, inv_log_rate, target_oracle_skip_arity);
+
         let oracle_skipping_arities = fri.oracle_skipping_arities.clone();
         let mut transcript = ProverTranscript::new();
 
         // FRI commit phase
-        fri.commit(&polynomial, &mut transcript).unwrap();
+        fri.commit(&polynomial, &encoding_scheme, &mut transcript).unwrap();
 
         // Fold according to oracle_skipping_arities pattern
         // The fold function internally determines commit rounds based on oracle_skipping_arities
         for &a_i in &oracle_skipping_arities {
             for _arity_idx in 0..a_i {
             let challenge = transcript.sample_field_elm();
-            fri.fold(challenge, &mut transcript).unwrap();
+            fri.fold(challenge, &encoding_scheme, &mut transcript).unwrap();
             }
         }
         let _output = fri.finalize(&mut transcript).unwrap();
 
-        fri.prove_queries(NUM_QUERIES, &mut transcript).unwrap();
+        fri.prove_queries(NUM_QUERIES, &encoding_scheme, &mut transcript).unwrap();
 
         //  FRI query phase
         let mut verifier_transcript = transcript.to_verifier();
 
-        verify_fri_non_interactive(&mut verifier_transcript, &fri, NUM_QUERIES);
+        verify_fri_non_interactive(&mut verifier_transcript, &fri, &encoding_scheme, NUM_QUERIES);
     }
 
     #[test]
@@ -578,27 +649,27 @@ mod tests {
         let mle = (0..n).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
 
         // init FRI prover
-        let encoding_scheme = RandomFoldableCode::new(inv_log_rate, RFC_SEED);
-        let mut fri = FRI::<F, MT>::new(LOG_N, inv_log_rate, 1, &encoding_scheme);
+        let encoding_scheme = RandomFoldableCode::new(LOG_N, inv_log_rate, &mut rng);
+        let mut fri = FRI::<F, MT>::new(LOG_N, inv_log_rate, 1);
 
         let mut transcript = ProverTranscript::new();
         
         // run FRI protocol
-        fri.commit(&mle, &mut transcript).unwrap();
+        fri.commit(&mle, &encoding_scheme, &mut transcript).unwrap();
         
         // Fold according to oracle_skipping_arities pattern
         // The fold function internally determines commit rounds based on oracle_skipping_arities
         for &a_i in &oracle_skipping_arities {
             for _arity_idx in 0..a_i {
             let challenge = transcript.sample_field_elm();
-            fri.fold(challenge, &mut transcript).unwrap();
+            fri.fold(challenge, &encoding_scheme, &mut transcript).unwrap();
             }
         }
         let final_fri_oracle = fri.finalize(&mut transcript).unwrap();
 
         // Manual evaluation
         let mle_evaluation =
-            manual_encoded_fri_eval(&mle, &fri.fold_challenges, LOG_N, inv_log_rate, RFC_SEED);
+            manual_encoded_fri_eval(&mle, &fri.fold_challenges, LOG_N, inv_log_rate, &encoding_scheme);
 
         // Check that the folded MLE is the same as the FRI output
         assert_eq!(final_fri_oracle, mle_evaluation);
@@ -615,24 +686,24 @@ mod tests {
         let correct_polynomial = (0..n).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
 
         // setup protocol
-        let encoding_scheme = RandomFoldableCode::new(inv_log_rate, RFC_SEED);
-        let mut fri = FRI::<F, MT>::new(LOG_N, inv_log_rate, DEFAULT_ORACLE_SKIP, &encoding_scheme);
+        let encoding_scheme = RandomFoldableCode::new(LOG_N, inv_log_rate, &mut rng);
+        let mut fri = FRI::<F, MT>::new(LOG_N, inv_log_rate, DEFAULT_ORACLE_SKIP);
         let oracle_skipping_arities = fri.oracle_skipping_arities.clone();
         let mut transcript = ProverTranscript::new();
 
         // Run a valid FRI proof for the correct polynomial
-        fri.commit(&correct_polynomial, &mut transcript).unwrap();
+        fri.commit(&correct_polynomial, &encoding_scheme, &mut transcript).unwrap();
         
         // Fold according to oracle_skipping_arities pattern
         // The fold function internally determines commit rounds based on oracle_skipping_arities
         for &a_i in &oracle_skipping_arities {
             for _arity_idx in 0..a_i {
             let challenge = transcript.sample_field_elm();
-            fri.fold(challenge, &mut transcript).unwrap();
+            fri.fold(challenge, &encoding_scheme, &mut transcript).unwrap();
             }
         }
         let _output = fri.finalize(&mut transcript).unwrap();
-        fri.prove_queries(NUM_QUERIES, &mut transcript).unwrap();
+        fri.prove_queries(NUM_QUERIES, &encoding_scheme, &mut transcript).unwrap();
 
         // Create a merkle commitment for a different, incorrect poylnomial
         let incorrect_polynomial = (0..n).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
@@ -678,7 +749,7 @@ mod tests {
             NUM_QUERIES, 
             fri.log_n,
             &fri.oracle_skipping_arities,
-            &fri.encoding_scheme,
+            &encoding_scheme,
         );
     }
 }

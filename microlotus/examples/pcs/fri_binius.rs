@@ -2,10 +2,10 @@ use clap::Parser;
 use rand::{SeedableRng, rngs::StdRng};
 use std::time::Instant;
 use microlotus::{
-    field::{extension_field::ExtensionField, fermat::Fp257, tower::Tower16, field::Field},    
+    field::{extension_field::ExtensionField, fermat::Fp257, tower::Tower16, field::Field}, 
     pcs::{fri_binius::{FRIBinius, verify_fri_binius_non_interactive}, ring_switching::{unpack_mle, lift_unpacked_mle_coeffs}, pcs::PCSProver},
-    core::{transcript::ProverTranscript, utils::{inner_product, tensor_expand}},
-    iopp::{random_foldable_code::RandomFoldableCode, merkle_tree::MerkleTreeKeccak},
+    core::{transcript::ProverTranscript, utils::{inner_product, tensor_expand}, test_utils::random_mle},
+    iopp::{rfc_prebuilt_table::RandomFoldableCode, merkle_tree::MerkleTreeKeccak},
 };
 
 #[derive(Parser, Debug)]
@@ -27,7 +27,6 @@ type F = Fp257;
 type K = Tower16<F>;
 type MT = MerkleTreeKeccak;
 
-const RFC_SEED: u64 = 0;
 fn main() {
     let args = Args::parse();
     
@@ -36,12 +35,10 @@ fn main() {
 
     // extension degree parameters
     let kappa = K::LOG_DEGREE;
-    let large_field_log_n = args.log_n - kappa;
+    let packed_log_n = args.log_n - kappa;
 
     // packed mle
-    let packed_mle = (0..(1 << large_field_log_n))
-        .map(|_| K::random(&mut rng))
-        .collect::<Vec<K>>();
+    let packed_mle = random_mle(&mut rng, packed_log_n);
 
     // eval point over the large field
     let eval_point = (0..args.log_n)
@@ -56,7 +53,7 @@ fn main() {
 
     // Create encoding scheme for FRI
     let encoding_scheme: RandomFoldableCode<K> =
-        RandomFoldableCode::new(args.inv_log_rate, RFC_SEED);
+        RandomFoldableCode::new(packed_log_n, args.inv_log_rate, &mut rng);
 
     // init a tracing profile guard if rust flag parallel is enabled
     #[cfg(feature = "profile")]
@@ -78,7 +75,7 @@ fn main() {
 
     // prove
     let prove_start = Instant::now();
-    pcs.prove(&mut transcript).unwrap();
+    pcs.prove(&encoding_scheme, &mut transcript).unwrap();
     let prove_time = prove_start.elapsed();
 
     let mut verifier_transcript = transcript.to_verifier();

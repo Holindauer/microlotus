@@ -1,9 +1,13 @@
 use crate::{
     field::{extension_field::ExtensionField, field::Field}, core::{transcript::{ProverTranscript, VerifierTranscript}, 
     utils::{inner_product, tensor_expand, tensor_expand_in_place, Error}}, profile,
-    iopp::{random_foldable_code::RandomFoldableCode, merkle_tree::{MerkleTree, KeccakDigest}},
-    pcs::{tensor_algebra::TensorAlgebra, ring_switching::{ring_switch_eq_indicator, ring_switch_eq_eval, unpack_mle}, 
-        pcs::PCSProver, basefold::{verify_basefold_non_interactive_proof, check_fri_sumcheck_consistency, Basefold}
+
+    
+    iopp::{rfc_prebuilt_table::RandomFoldableCode, merkle_tree::{MerkleTree, KeccakDigest}},
+    pcs::{
+        tensor_algebra::TensorAlgebra, ring_switching::{ring_switch_eq_indicator, ring_switch_eq_eval, unpack_mle}, 
+        pcs::PCSProver,
+        basefold::{verify_basefold_non_interactive_proof, check_fri_sumcheck_consistency, Basefold},
     },
 };
 use std::marker::PhantomData;
@@ -149,7 +153,7 @@ where
     /// prove ring switched pcs non-interactively. Assumes commitment has already been made
     /// and is stored within the transcript as the first message.
     /// consumes the pcs prover object, returns a verifier transcript
-    fn prove(mut self, transcript: &mut ProverTranscript<K>) -> Result<(), Error> {
+    fn prove(mut self, encoding_scheme: &RandomFoldableCode<K>, transcript: &mut ProverTranscript<K>) -> Result<(), Error> {
         profile!("RingSwitchedPCS::prove");
 
         let eval_claim = self.eval_claim.take().unwrap();
@@ -203,7 +207,7 @@ where
         self.basefold_prover.as_mut().unwrap().setup_sumcheck(
             verifier_computed_sumcheck_claim, packed_mle, rs_eq_mle);
 
-        self.basefold_prover.take().unwrap().prove(transcript)?;
+        self.basefold_prover.take().unwrap().prove(encoding_scheme, transcript)?;
 
         Ok(())
     }
@@ -301,7 +305,6 @@ mod tests {
     const NUM_FRI_QUERIES: usize = 10;
     const UNPACKED_LOG_N: usize = 12;
     const INV_LOG_RATE: usize = 2;
-    const RFC_SEED: u64 = 0;
 
     // large and small field types
     type MT = MerkleTreeKeccak;
@@ -310,11 +313,11 @@ mod tests {
         let mut rng = StdRng::seed_from_u64(0u64);
 
         // extension degree parameters
-        let large_field_log_n = UNPACKED_LOG_N - K::LOG_DEGREE;
+        let packed_log_n = UNPACKED_LOG_N - K::LOG_DEGREE;
         
-        let encoding_scheme: RandomFoldableCode<K> = RandomFoldableCode::new(INV_LOG_RATE, RFC_SEED);
+        let encoding_scheme: RandomFoldableCode<K> = RandomFoldableCode::new(packed_log_n, INV_LOG_RATE, &mut rng);
         
-        let packed_mle = random_mle(&mut rng, large_field_log_n);
+        let packed_mle = random_mle(&mut rng, packed_log_n);
         let eval_point = random_eval_point(&mut rng, UNPACKED_LOG_N); // over the extension field
 
         let eq_eval_point = tensor_expand(&eval_point);
@@ -338,7 +341,7 @@ mod tests {
         pcs.set_mle(packed_mle);
 
         // generate proof
-        pcs.prove(&mut prover_transcript).unwrap();
+        pcs.prove(&encoding_scheme, &mut prover_transcript).unwrap();
 
         // verify
         let mut verifier_transcript = prover_transcript.to_verifier();

@@ -2,13 +2,10 @@ use crate::{
     profile, field::{field::Field, extension_field::ExtensionField}, 
     sumcheck::sumcheck::{SumcheckProver, FoldDirection, check_round_msg_consistency_quadratic},
     pcs::basefold::BasefoldProver, 
-    core::{
-        transcript::{ProverTranscript, VerifierTranscript},
-        utils::{Error, fold_codeword_high_to_low},
-    },
+    core::{transcript::{ProverTranscript, VerifierTranscript}, utils::Error},
     iopp::{
-        random_foldable_code::RandomFoldableCode,
-        fri::{FRI, FRIProver, verify_fri_queries, oracle_skip_by_target_increment},
+        rfc_prebuilt_table::RandomFoldableCode,
+        fri::{FRI, FRIProver, verify_fri_queries, oracle_skip_by_target_increment, fold_codeword_high_to_low},
         merkle_tree::{MerkleTree, KeccakDigest},
     },
     sumcheck::bivariate_mlecheck::BivariateMLECheckProver,
@@ -68,8 +65,8 @@ where
 
         // FRI commitment on each mle in the composition
         // The FRI commitment is made to r(x, z), which is +1 variable more than p and q
-        let mut fri = FRI::new(log_n + 1, inv_log_rate, target_oracle_skip_arity, &encoding_scheme);
-        fri.commit(&r, transcript).unwrap();
+        let mut fri = FRI::new(log_n + 1, inv_log_rate, target_oracle_skip_arity);
+        fri.commit(&r, &encoding_scheme, transcript).unwrap();
 
         // setup mle check prover for sumcheck over p(x) * q(x)
         let mlecheck_prover = BivariateMLECheckProver::new(
@@ -83,7 +80,7 @@ where
         (0..p.len()).fold(K::ZERO, |sum, i| sum + p[i] * q[i])
     }
 
-    pub fn prove(&mut self, transcript: &mut ProverTranscript<K>) -> Result<(), Error> {
+    pub fn prove(&mut self, encoding_scheme: &RandomFoldableCode<K>, transcript: &mut ProverTranscript<K>) -> Result<(), Error> {
         profile!("BatchedInterleavedSumcheck::prove");
 
         let mut claim = self.claim;
@@ -96,7 +93,7 @@ where
 
             claim = check_round_msg_consistency_quadratic(&round_msg, claim, challenge);
 
-            self.fold(challenge, transcript).unwrap();
+            self.fold(challenge, &encoding_scheme, transcript).unwrap();
         }
         // Gather the codeword 1 round prior to the final round on r(x, z),
         // At this point, all variables x are folded, and only z remains.
@@ -106,10 +103,10 @@ where
 
         // ! todo: remove this, may require refactor to FRI
         let final_challenge = transcript.sample_field_elm();
-        self.fold(final_challenge, transcript).unwrap();
+        self.fold(final_challenge, &encoding_scheme, transcript).unwrap();
 
         // prove FRI queries for each mle in the composition
-        self.fri.prove_queries(self.num_fri_queries, transcript).unwrap();
+        self.fri.prove_queries(self.num_fri_queries, &encoding_scheme, transcript).unwrap();
 
         Ok(())
     }
@@ -125,9 +122,9 @@ where
         Ok(self.mlecheck_prover.execute()?)
     }
     
-    fn fold(&mut self, challenge: K, transcript: &mut ProverTranscript<K>) -> Result<(), Error> {
+    fn fold(&mut self, challenge: K, encoding_scheme: &RandomFoldableCode<K>, transcript: &mut ProverTranscript<K>) -> Result<(), Error> {
         self.mlecheck_prover.fold(challenge)?;
-        self.fri.fold(challenge, transcript)?;
+        self.fri.fold(challenge, &encoding_scheme, transcript)?;
         Ok(())
     }
     
@@ -142,7 +139,7 @@ where
 
 pub fn verify_interleaved_sumcheck_fri_batched<F: Field, K: ExtensionField<F>>(
     transcript: &mut VerifierTranscript<K>,
-    encoding_scheme: RandomFoldableCode<K>,
+    encoding_scheme: &RandomFoldableCode<K>,
     num_fri_queries: usize,
     target_oracle_skip_arity: usize,
     log_n: usize,
@@ -244,7 +241,6 @@ mod tests {
     const N_VARS: usize = 12;
     const INV_LOG_RATE: usize = 1;
     const NUM_FRI_QUERIES: usize = 10;
-    const RFC_SEED: u64 = 0;
 
     #[test]
     fn test_batched_interleaved_sumcheck_fri_valid_claim() {
@@ -260,7 +256,7 @@ mod tests {
         let mut prover_transcript = ProverTranscript::<K>::new();
 
         // encoding scheme for the r(x, z) commitment, which is +1 variable more than p and q
-        let encoding_scheme = RandomFoldableCode::new(INV_LOG_RATE, RFC_SEED);
+        let encoding_scheme = RandomFoldableCode::new(N_VARS + 1, INV_LOG_RATE, &mut rng);
 
         let mut prover: BatchedInterleavedSumcheckProver<F, K, MT> = BatchedInterleavedSumcheckProver::new(
             q, 
@@ -274,13 +270,13 @@ mod tests {
             &mut prover_transcript
         );
 
-        prover.prove(&mut prover_transcript).unwrap();
+        prover.prove(&encoding_scheme, &mut prover_transcript).unwrap();
 
         let mut verifier_transcript = prover_transcript.to_verifier();
 
         verify_interleaved_sumcheck_fri_batched::<F, K>(
             &mut verifier_transcript, 
-            encoding_scheme, 
+            &encoding_scheme, 
             NUM_FRI_QUERIES, 
             target_oracle_skip_arity,
             N_VARS
@@ -302,7 +298,7 @@ mod tests {
         let mut prover_transcript = ProverTranscript::<K>::new();
 
         // encoding scheme for the r(x, z) commitment, which is +1 variable more than p and q
-        let encoding_scheme = RandomFoldableCode::new(INV_LOG_RATE, RFC_SEED);
+        let encoding_scheme = RandomFoldableCode::new(N_VARS + 1, INV_LOG_RATE, &mut rng);
 
         let mut prover: BatchedInterleavedSumcheckProver<F, K, MT> = BatchedInterleavedSumcheckProver::new(
             q,
@@ -316,13 +312,13 @@ mod tests {
             &mut prover_transcript
         );
 
-        prover.prove(&mut prover_transcript).unwrap();
+        prover.prove(&encoding_scheme, &mut prover_transcript).unwrap();
 
         let mut verifier_transcript = prover_transcript.to_verifier();
 
         verify_interleaved_sumcheck_fri_batched::<F, K>(
             &mut verifier_transcript, 
-            encoding_scheme, 
+            &encoding_scheme, 
             NUM_FRI_QUERIES, 
             target_oracle_skip_arity,
             N_VARS
@@ -409,7 +405,7 @@ mod tests {
         assert_eq!(q_folded.len(), 1);
 
         let encoding_scheme: RandomFoldableCode<K> = 
-            RandomFoldableCode::new(INV_LOG_RATE, RFC_SEED);
+            RandomFoldableCode::new(N_VARS + 1, INV_LOG_RATE, &mut rng);
 
         // Fold r through the N_VARS challenges high to low up to Z
         let mut r_codeword = encoding_scheme.encode(&r);

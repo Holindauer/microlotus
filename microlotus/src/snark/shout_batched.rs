@@ -5,7 +5,7 @@ use rayon::prelude::*;
 
 use crate::{
     field::Field, 
-    core::{utils::{tensor_expand, fold_mle_low_to_high, Error}, transcript::{ProverTranscript, VerifierTranscript}, parallel}, 
+    core::{utils::{tensor_expand, fold_mle_low_to_high, Error}, transcript::{ProverTranscript, VerifierTranscript}}, 
     sumcheck::sumcheck::{check_round_msg_consistency_quadratic, check_round_msg_consistency_deg_generic},
     snark::shout::{ShoutReadCheck, PrefixSuffixTable},
     profile,
@@ -108,10 +108,10 @@ impl <F: Field> SHOUTReadCheckBatched<F> {
             let bit_position_in_chunk = k_idx % bits_per_chunk;
 
             // write round msgs to transcript
-            let (g_A, g_B, g_C) = parallel::maybe_join3(
-                || ShoutReadCheck::round_message_k_variables(&val_fold, &self.prefix_suffix_table_A, bit_chunk_idx, bit_position_in_chunk, k_idx),
-                || ShoutReadCheck::round_message_k_variables(&val_fold, &self.prefix_suffix_table_B, bit_chunk_idx, bit_position_in_chunk, k_idx),
-                || ShoutReadCheck::round_message_k_variables(&val_fold, &self.prefix_suffix_table_C, bit_chunk_idx, bit_position_in_chunk, k_idx),
+            let (g_A, g_B, g_C) = (
+                ShoutReadCheck::round_message_k_variables(&val_fold, &self.prefix_suffix_table_A, bit_chunk_idx, bit_position_in_chunk, k_idx),
+                ShoutReadCheck::round_message_k_variables(&val_fold, &self.prefix_suffix_table_B, bit_chunk_idx, bit_position_in_chunk, k_idx),
+                ShoutReadCheck::round_message_k_variables(&val_fold, &self.prefix_suffix_table_C, bit_chunk_idx, bit_position_in_chunk, k_idx),
             );
 
             let g_batched = [
@@ -129,38 +129,32 @@ impl <F: Field> SHOUTReadCheckBatched<F> {
             claim_batched = check_round_msg_consistency_quadratic(&g_batched, claim_batched, r_address[k_idx]);
 
             // update prefix for the active chunk
-            parallel::maybe_join3(
-                || self.prefix_suffix_table_A.update(r_address[k_idx], bit_chunk_idx, bit_position_in_chunk),
-                || self.prefix_suffix_table_B.update(r_address[k_idx], bit_chunk_idx, bit_position_in_chunk),
-                || self.prefix_suffix_table_C.update(r_address[k_idx], bit_chunk_idx, bit_position_in_chunk),
-            );
+            self.prefix_suffix_table_A.update(r_address[k_idx], bit_chunk_idx, bit_position_in_chunk);
+            self.prefix_suffix_table_B.update(r_address[k_idx], bit_chunk_idx, bit_position_in_chunk);
+            self.prefix_suffix_table_C.update(r_address[k_idx], bit_chunk_idx, bit_position_in_chunk);
 
             // Now that we have selected the correct address polynomial, we must also fold it at
             // the correct variable position, which in this case is always 0.
             let b = self.d - 1 - bit_chunk_idx;
             let fold_position_in_chunk = 0;
-            parallel::maybe_join4(
-                || fold_mle_low_to_high(&mut val_fold, r_address[k_idx]),
-                || ShoutReadCheck::fold_addr_chunk_by_bit(&mut addr_A_d_fold[b], fold_position_in_chunk, r_address[k_idx]),
-                || ShoutReadCheck::fold_addr_chunk_by_bit(&mut addr_B_d_fold[b], fold_position_in_chunk, r_address[k_idx]),
-                || ShoutReadCheck::fold_addr_chunk_by_bit(&mut addr_C_d_fold[b], fold_position_in_chunk, r_address[k_idx]),
-            );
+            fold_mle_low_to_high(&mut val_fold, r_address[k_idx]);
+            ShoutReadCheck::fold_addr_chunk_by_bit(&mut addr_A_d_fold[b], fold_position_in_chunk, r_address[k_idx]);
+            ShoutReadCheck::fold_addr_chunk_by_bit(&mut addr_B_d_fold[b], fold_position_in_chunk, r_address[k_idx]);
+            ShoutReadCheck::fold_addr_chunk_by_bit(&mut addr_C_d_fold[b], fold_position_in_chunk, r_address[k_idx]);
 
             // if var chunk complete, roll into prefix weights for the fixed variables
             if bit_position_in_chunk + 1 == bits_per_chunk {
-                parallel::maybe_join3(
-                    || self.prefix_suffix_table_A.roll_into_fixed_prefix_weights(bit_chunk_idx),
-                    || self.prefix_suffix_table_B.roll_into_fixed_prefix_weights(bit_chunk_idx),
-                    || self.prefix_suffix_table_C.roll_into_fixed_prefix_weights(bit_chunk_idx),
-                );
+                self.prefix_suffix_table_A.roll_into_fixed_prefix_weights(bit_chunk_idx);
+                self.prefix_suffix_table_B.roll_into_fixed_prefix_weights(bit_chunk_idx);
+                self.prefix_suffix_table_C.roll_into_fixed_prefix_weights(bit_chunk_idx);
             }
         }
         for i in 0..self.log_t {
             // write round msgs to transcript
-            let (g_A, g_B, g_C) = parallel::maybe_join3(
-                || ShoutReadCheck::round_message_j_variables(&eq_r_fold, &addr_A_d_fold, val_fold[0]),
-                || ShoutReadCheck::round_message_j_variables(&eq_r_fold, &addr_B_d_fold, val_fold[0]),
-                || ShoutReadCheck::round_message_j_variables(&eq_r_fold, &addr_C_d_fold, val_fold[0]),
+            let (g_A, g_B, g_C) = (
+                ShoutReadCheck::round_message_j_variables(&eq_r_fold, &addr_A_d_fold, val_fold[0]),
+                ShoutReadCheck::round_message_j_variables(&eq_r_fold, &addr_B_d_fold, val_fold[0]),
+                ShoutReadCheck::round_message_j_variables(&eq_r_fold, &addr_C_d_fold, val_fold[0]),
             );
 
             // batch round msgs and write to transcript
@@ -178,29 +172,11 @@ impl <F: Field> SHOUTReadCheckBatched<F> {
             
             // fold
             let r_cycle_val = r_cycle[i];
-            #[cfg(feature = "parallel")] {
-                rayon::join( // fold eq_r and address mles in parallel
-                    || fold_mle_low_to_high(&mut eq_r_fold, r_cycle_val),
-                    || {
-                        addr_A_d_fold
-                            .par_iter_mut()
-                            .zip(addr_B_d_fold.par_iter_mut())
-                            .zip(addr_C_d_fold.par_iter_mut())
-                            .for_each(|((a_chunk, b_chunk), c_chunk)| {
-                                fold_mle_low_to_high(a_chunk, r_cycle_val);
-                                fold_mle_low_to_high(b_chunk, r_cycle_val);
-                                fold_mle_low_to_high(c_chunk, r_cycle_val);
-                            });
-                    }
-                );
-            }
-            #[cfg(not(feature = "parallel"))] {
-                fold_mle_low_to_high(&mut eq_r_fold, r_cycle_val);
-                for d_idx in 0..self.d {
-                    fold_mle_low_to_high(&mut addr_A_d_fold[d_idx], r_cycle_val);
-                    fold_mle_low_to_high(&mut addr_B_d_fold[d_idx], r_cycle_val);
-                    fold_mle_low_to_high(&mut addr_C_d_fold[d_idx], r_cycle_val);
-                }
+            fold_mle_low_to_high(&mut eq_r_fold, r_cycle_val);
+            for d_idx in 0..self.d {
+                fold_mle_low_to_high(&mut addr_A_d_fold[d_idx], r_cycle_val);
+                fold_mle_low_to_high(&mut addr_B_d_fold[d_idx], r_cycle_val);
+                fold_mle_low_to_high(&mut addr_C_d_fold[d_idx], r_cycle_val);
             }
         }
 

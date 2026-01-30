@@ -5,7 +5,7 @@ use crate::{
     core::{transcript::{ProverTranscript, VerifierTranscript}, utils::Error},
     iopp::{
         batched_fri::{BatchedFRI, BatchedFRIProver, verify_batched_fri_queries}, fri::{oracle_skip_by_target_increment},
-        random_foldable_code::RandomFoldableCode, merkle_tree::{MerkleTree, KeccakDigest},
+        rfc_prebuilt_table::RandomFoldableCode, merkle_tree::{MerkleTree, KeccakDigest},
     },
     pcs::{pcs::BatchedPCSProver, basefold::BasefoldProver},
     profile,
@@ -30,14 +30,12 @@ impl<F: Field, MT: MerkleTree> BatchedBasefold<F, MT> {
         inv_log_rate: usize, 
         num_fri_queries: usize, 
         target_oracle_skip_arity: usize,
-        encoding_scheme: RandomFoldableCode<F>
     ) -> Self {
 
         let batched_fri = BatchedFRI::<F, MT>::new(
             log_n,
             inv_log_rate,
             target_oracle_skip_arity,
-            encoding_scheme,
         );
 
         Self {
@@ -55,18 +53,25 @@ impl<F: Field, MT: MerkleTree> BatchedPCSProver<F, MT> for BatchedBasefold<F, MT
     fn commit(
         &mut self,
         mles: &Vec<Vec<F>>,
+        encoding_scheme: &RandomFoldableCode<F>,
         transcript: &mut ProverTranscript<F>,
     ) -> Result<(), Error> {
         profile!("Basefold::commit");
 
-        self.batched_fri.commit(mles, transcript)?;
+        self.batched_fri.commit(mles, &encoding_scheme, transcript)?;
         self.num_polynomials = Some(mles.len());
         Ok(())
     }
 
     #[inline(always)]
-    fn accept_commitments(&mut self, polynomials: &Vec<Vec<F>>, commitments: Vec<(Vec<u8>, Vec<F>, MT)>, transcript: &mut ProverTranscript<F>) -> Result<(), Error> {
-        self.batched_fri.accept_commitments(polynomials, commitments, transcript)?;
+    fn accept_commitments(
+        &mut self, 
+        polynomials: &Vec<Vec<F>>, 
+        commitments: Vec<(Vec<u8>, Vec<F>, MT)>, 
+        encoding_scheme: &RandomFoldableCode<F>, 
+        transcript: &mut ProverTranscript<F>
+    ) -> Result<(), Error> {
+        self.batched_fri.accept_commitments(polynomials, commitments, &encoding_scheme, transcript)?;
         self.num_polynomials = Some(polynomials.len());
         Ok(())
     }
@@ -111,7 +116,11 @@ impl<F: Field, MT: MerkleTree> BatchedPCSProver<F, MT> for BatchedBasefold<F, MT
         );
     }
 
-    fn prove(mut self, transcript: &mut ProverTranscript<F>) -> Result<(), Error> {
+    fn prove(
+        mut self, 
+        encoding_scheme: &RandomFoldableCode<F>, 
+        transcript: &mut ProverTranscript<F>
+    ) -> Result<(), Error> {
         profile!("Basefold::prove");
         
         // run basefold
@@ -121,7 +130,7 @@ impl<F: Field, MT: MerkleTree> BatchedPCSProver<F, MT> for BatchedBasefold<F, MT
             transcript.write_field_vec(&round_msg);
             let challenge = transcript.sample_field_elm();
             claim = check_round_msg_consistency_quadratic(&round_msg, claim, challenge);
-            self.fold(challenge, transcript).unwrap();
+            self.fold(challenge, &encoding_scheme, transcript).unwrap();
         }
 
         // write final sumcheck claim
@@ -131,7 +140,7 @@ impl<F: Field, MT: MerkleTree> BatchedPCSProver<F, MT> for BatchedBasefold<F, MT
         let _fri_final_oracle = self.batched_fri.finalize(transcript).unwrap();
 
         // Prove batched FRI queries
-        self.batched_fri.prove_queries(self.num_fri_queries, transcript)?;
+        self.batched_fri.prove_queries(self.num_fri_queries, &encoding_scheme, transcript)?;
 
         Ok(())
     }
@@ -144,10 +153,15 @@ impl<F: Field, MT: MerkleTree> BasefoldProver<F> for BatchedBasefold<F, MT> {
         Ok(self.aggregate_sumcheck.as_mut().unwrap().execute()?)
     }
 
-    fn fold(&mut self, challenge: F, transcript: &mut ProverTranscript<F>) -> Result<(), Error> {
+    fn fold(
+        &mut self, 
+        challenge: F, 
+        encoding_scheme: &RandomFoldableCode<F>, 
+        transcript: &mut ProverTranscript<F>
+    ) -> Result<(), Error> {
         profile!("Basefold::fold");
         self.aggregate_sumcheck.as_mut().unwrap().fold(challenge)?;
-        self.batched_fri.fold(challenge, transcript)?;
+        self.batched_fri.fold(challenge, &encoding_scheme, transcript)?;
         Ok(())
     }
 
@@ -271,7 +285,6 @@ mod tests {
     const NUM_FRI_QUERIES: usize = 4;
     const LOG_N: usize = 4;
     const INV_LOG_RATE: usize = 2;
-    const RFC_SEED: u64 = 0;
     const NUM_MLES: usize = 3;
 
     fn batched_basefold_prove_verify<F: Field>(valid_proof: bool) {
@@ -281,12 +294,12 @@ mod tests {
         let eval_point = random_eval_point(&mut rng, LOG_N);
         let eval_point_tensor = tensor_expand(&eval_point);
 
-        let encoding_scheme = RandomFoldableCode::new(INV_LOG_RATE, RFC_SEED);
+        let encoding_scheme = RandomFoldableCode::new(LOG_N, INV_LOG_RATE, &mut rng);
         let mut transcript: ProverTranscript<F> = ProverTranscript::new();
 
-        let mut basefold_prover = BatchedBasefold::<F, MT>::new(LOG_N, INV_LOG_RATE, NUM_FRI_QUERIES, DEFAULT_ORACLE_SKIP, encoding_scheme);
+        let mut basefold_prover = BatchedBasefold::<F, MT>::new(LOG_N, INV_LOG_RATE, NUM_FRI_QUERIES, DEFAULT_ORACLE_SKIP);
 
-        BatchedPCSProver::commit(&mut basefold_prover, &mles, &mut transcript).unwrap();
+        BatchedPCSProver::commit(&mut basefold_prover, &mles, &encoding_scheme, &mut transcript).unwrap();
         
         // Compute individual eval_claims for each MLE
         let mut eval_claims: Vec<F> = mles.iter().map(|mle| inner_product(&eval_point_tensor, mle)).collect();
@@ -294,7 +307,7 @@ mod tests {
         if !valid_proof { eval_claims[0] = eval_claims[0] + F::ONE; }
         
         BatchedPCSProver::setup_sumcheck(&mut basefold_prover, eval_claims.clone(), mles, eval_point_tensor.clone());
-        BatchedPCSProver::prove(basefold_prover, &mut transcript).unwrap();
+        BatchedPCSProver::prove(basefold_prover, &encoding_scheme, &mut transcript).unwrap();
 
         let mut verifier_transcript = transcript.to_verifier();
 

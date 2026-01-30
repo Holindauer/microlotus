@@ -1,7 +1,7 @@
 use crate::{
     field::field::Field, 
     core::{transcript::{ProverTranscript, VerifierTranscript}, utils::Error},
-    iopp::{random_foldable_code::RandomFoldableCode, merkle_tree::{MerkleTree, KeccakDigest}},
+    iopp::{rfc_prebuilt_table::RandomFoldableCode, merkle_tree::{MerkleTree, KeccakDigest}},
 };
 
 pub trait PCSProver<F, MT>
@@ -29,8 +29,13 @@ where
         Ok(KeccakDigest(transcript.read_bytes().try_into().unwrap()))
     }
 
-    fn prove(self, transcript: &mut ProverTranscript<F>) -> Result<(), Error>;
+    fn prove(
+        self,
+        encoding_scheme: &RandomFoldableCode<F>, 
+        transcript: &mut ProverTranscript<F>
+    ) -> Result<(), Error>;
 }
+
 
 pub trait BatchedPCSProver<F, MT>
 where
@@ -40,10 +45,17 @@ where
     /// Commit to the provided mle
     fn commit(&mut self,
         mles: &Vec<Vec<F>>,
+        encoding_scheme: &RandomFoldableCode<F>,
         transcript: &mut ProverTranscript<F>,
     ) -> Result<(), Error>;
 
-    fn accept_commitments(&mut self, polynomials: &Vec<Vec<F>>, commitments: Vec<(Vec<u8>, Vec<F>, MT)>, transcript: &mut ProverTranscript<F>) -> Result<(), Error>;
+    fn accept_commitments(
+        &mut self, 
+        polynomials: &Vec<Vec<F>>, 
+        commitments: Vec<(Vec<u8>, Vec<F>, MT)>, 
+        encoding_scheme: &RandomFoldableCode<F>, 
+        transcript: &mut ProverTranscript<F>
+    ) -> Result<(), Error>;
     
     // For modularity, the eval claim, mle, and eval point can be set up independently, or all at 
     // once if an inner product argument is being made (for example: basefold).
@@ -70,5 +82,9 @@ where
             Ok((unaggregated_poly_commitments, initial_aggregate_commitment, lambda_powers))
     }
 
-    fn prove(self, transcript: &mut ProverTranscript<F>) -> Result<(), Error>;
+    fn prove(
+        self, 
+        encoding_scheme: &RandomFoldableCode<F>, 
+        transcript: &mut ProverTranscript<F>
+    ) -> Result<(), Error>;
 }

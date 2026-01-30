@@ -1,23 +1,43 @@
-#[allow(unused_imports)] // conditional comp doesnt recognize rayon when not enabled, causing false syntax errors
 use crate::{
     field::field::Field, core::{utils::Error, transcript::{ProverTranscript, VerifierTranscript}},
     iopp::{
-        fri::{commit_codeword, compute_merkle_commitment, interp_from_challenge_points, determine_interp_indices, FRI, FRIProver}, 
+        fri::{commit_codeword, interp_from_challenge_points, determine_interp_indices, FRI, FRIProver}, 
         merkle_tree::{MerkleTree, MultiInclusionProof, KeccakDigest, MerkleTreeKeccak},
-        random_foldable_code::RandomFoldableCode, 
+        rfc_prebuilt_table::RandomFoldableCode,
     },
     profile,
 };
 
-#[cfg(feature = "parallel")]
-use rayon::prelude::*;
-
 pub trait BatchedFRIProver<F: Field, MT: MerkleTree> {
-    fn commit(&mut self, polynomials: &Vec<Vec<F>>, transcript: &mut ProverTranscript<F>) -> Result<(), Error>;
-    fn accept_commitments(&mut self, polynomials: &Vec<Vec<F>>, commitments: Vec<(Vec<u8>, Vec<F>, MT)>, transcript: &mut ProverTranscript<F>) -> Result<(), Error>;
-    fn fold(&mut self, challenge: F, transcript: &mut ProverTranscript<F>) -> Result<(), Error>;
-    fn prove_queries(&mut self, num_queries: usize, transcript: &mut ProverTranscript<F>) -> Result<(), Error>;
-    fn finalize(&self, transcript: &mut ProverTranscript<F>) -> Result<F, Error>;
+    fn commit(
+        &mut self, polynomials: &Vec<Vec<F>>, 
+        encoding_scheme: &RandomFoldableCode<F>,
+        transcript: &mut ProverTranscript<F>
+    ) -> Result<(), Error>;
+
+    fn accept_commitments(
+        &mut self, 
+        polynomials: &Vec<Vec<F>>, 
+        commitments: Vec<(Vec<u8>, Vec<F>, MT)>, 
+        encoding_scheme: &RandomFoldableCode<F>,
+        transcript: &mut ProverTranscript<F>
+    ) -> Result<(), Error>;
+
+    fn fold(&mut self, challenge: F, 
+        encoding_scheme: &RandomFoldableCode<F>,
+        transcript: &mut ProverTranscript<F>
+    ) -> Result<(), Error>;
+
+    fn prove_queries(
+        &mut self, num_queries: usize, 
+        encoding_scheme: &RandomFoldableCode<F>,
+        transcript: &mut ProverTranscript<F>
+    ) -> Result<(), Error>;
+
+    fn finalize(
+        &self, 
+        transcript: &mut ProverTranscript<F>
+    ) -> Result<F, Error>;
 }
 
 /// Batched FRI Prover Using Techniques Described In:
@@ -37,7 +57,6 @@ pub trait BatchedFRIProver<F: Field, MT: MerkleTree> {
 pub struct BatchedFRI<F: Field, MT: MerkleTree> {
     pub log_n: usize,
     pub inv_log_rate: usize,
-    pub encoding_scheme: RandomFoldableCode<F>,
     pub fri: FRI<F, MT>,
     pub unaggregated_codewords: Vec<Vec<F>>,
     pub unaggregated_merkle_trees: Vec<MT>,
@@ -50,17 +69,15 @@ impl<'a, F: Field, MT: MerkleTree> BatchedFRI<F, MT> {
         log_n: usize,  
         inv_log_rate: usize,  
         target_oracle_skip_arity: usize,
-        encoding_scheme: RandomFoldableCode<F>
     ) -> Self {
         profile!("BatchedFRI::new");
 
         // init fri instance for the aggregate polynomial
-        let fri = FRI::new(log_n, inv_log_rate, target_oracle_skip_arity, &encoding_scheme);
+        let fri = FRI::new(log_n, inv_log_rate, target_oracle_skip_arity);
 
         Self {
             log_n,
             inv_log_rate,
-            encoding_scheme,
             fri,
             unaggregated_codewords: Vec::new(),
             unaggregated_merkle_trees: Vec::new(),
@@ -77,10 +94,10 @@ impl<'a, F: Field, MT: MerkleTree> BatchedFRI<F, MT> {
 
     #[allow(unused)] // cargo wont recognize this w/o conditional comp w/ --features parallel
     #[inline(always)]
-    fn commit_aggregate_seq(&mut self, polynomials: &Vec<Vec<F>>, transcript: &mut ProverTranscript<F>) {
+    fn commit_aggregate_seq(&mut self, polynomials: &Vec<Vec<F>>, encoding_scheme: &RandomFoldableCode<F>, transcript: &mut ProverTranscript<F>) {
         // commit to unaggregated polynomials
         for polynomial in polynomials {
-            let codeword = self.encoding_scheme.encode(polynomial);
+            let codeword = encoding_scheme.encode(polynomial);
             let mut merkle_tree = MT::new();
             commit_codeword(&codeword, transcript, &mut merkle_tree).unwrap();
 
@@ -89,40 +106,11 @@ impl<'a, F: Field, MT: MerkleTree> BatchedFRI<F, MT> {
         }
     }
 
-    #[cfg(feature = "parallel")]
     #[inline(always)]
-    pub fn encode_and_compute_merkle_root_par(polynomials: &Vec<Vec<F>>, encoding_scheme: &RandomFoldableCode<F>) -> Vec<(Vec<u8>, Vec<F>, MT)> {
-        polynomials.par_iter().map(|polynomial| {
-            let codeword = encoding_scheme.encode(polynomial);
-            let mut merkle_tree = MT::new();
-            let root_bytes: Vec<u8> =
-                compute_merkle_commitment(&codeword, &mut merkle_tree).unwrap();
-            (root_bytes, codeword, merkle_tree)
-        }).collect()
-    }
-
-    #[cfg(feature = "parallel")]
-    #[inline(always)]
-    fn commit_aggregate_par(&mut self, polynomials: &Vec<Vec<F>>, transcript: &mut ProverTranscript<F>) {
-        let commitments: Vec<(Vec<u8>, Vec<F>, MT)> = 
-            Self::encode_and_compute_merkle_root_par(polynomials, &self.encoding_scheme);
-    
-        // write to transcript and instance state once synced
-        for (root_bytes, codeword, merkle_tree) in commitments {
-            transcript.write_bytes(&root_bytes);
-            self.unaggregated_merkle_trees.push(merkle_tree);
-            self.unaggregated_codewords.push(codeword);
-        }
-    }
-
-    #[inline(always)]
-    fn commit_maybe_par(&mut self, polynomials: &Vec<Vec<F>>, transcript: &mut ProverTranscript<F>) -> Result<(), Error> {
+    fn commit_maybe_par(&mut self, polynomials: &Vec<Vec<F>>, encoding_scheme: &RandomFoldableCode<F>, transcript: &mut ProverTranscript<F>) -> Result<(), Error> {
             profile!("BatchedFRI::commit");
     
-            #[cfg(feature = "parallel")]
-            self.commit_aggregate_par(polynomials, transcript);
-            #[cfg(not(feature = "parallel"))]
-            self.commit_aggregate_seq(polynomials, transcript);
+            self.commit_aggregate_seq(polynomials, encoding_scheme, transcript);
     
             // set batching scalars
             self.set_lambda_powers(transcript, self.unaggregated_codewords.len());
@@ -136,9 +124,9 @@ impl<'a, F: Field, MT: MerkleTree> BatchedFRI<F, MT> {
                     aggregate_polynomial[j] += lambda_powers[i] * polynomial[j];
                 }
             }
-    
+            
             // commit to the aggregate polynomial
-            self.fri.commit(&aggregate_polynomial, transcript)?;
+            self.fri.commit(&aggregate_polynomial, encoding_scheme, transcript)?;
         
         Ok(())
     }
@@ -146,12 +134,18 @@ impl<'a, F: Field, MT: MerkleTree> BatchedFRI<F, MT> {
 
 impl<'a, F: Field, MT: MerkleTree> BatchedFRIProver<F, MT> for BatchedFRI<F, MT> 
 {
-    fn commit(&mut self, polynomials: &Vec<Vec<F>>, transcript: &mut ProverTranscript<F>) -> Result<(), Error> {
-        self.commit_maybe_par(polynomials, transcript)?;
+    fn commit(&mut self, polynomials: &Vec<Vec<F>>, encoding_scheme: &RandomFoldableCode<F>, transcript: &mut ProverTranscript<F>) -> Result<(), Error> {
+        self.commit_maybe_par(polynomials, encoding_scheme, transcript)?;
         Ok(())
     }
 
-    fn accept_commitments(&mut self, polynomials: &Vec<Vec<F>>, commitments: Vec<(Vec<u8>, Vec<F>, MT)>, transcript: &mut ProverTranscript<F>) -> Result<(), Error> {
+    fn accept_commitments(
+        &mut self, polynomials: &Vec<Vec<F>>, 
+        commitments: Vec<(Vec<u8>, Vec<F>, MT)>, 
+        encoding_scheme: &RandomFoldableCode<F>, 
+        transcript: &mut ProverTranscript<F>
+    ) -> Result<(), Error> {
+
         for (root_bytes, codeword, merkle_tree) in commitments {
             transcript.write_bytes(&root_bytes);
             self.unaggregated_merkle_trees.push(merkle_tree);
@@ -172,17 +166,27 @@ impl<'a, F: Field, MT: MerkleTree> BatchedFRIProver<F, MT> for BatchedFRI<F, MT>
         }
 
         // commit to the aggregate polynomial
-        self.fri.commit(&aggregate_polynomial, transcript)?;
+        self.fri.commit(&aggregate_polynomial, encoding_scheme, transcript)?;
 
         Ok(())
     }
 
-    fn fold(&mut self, challenge: F, transcript: &mut ProverTranscript<F>) -> Result<(), Error> {
+    fn fold(
+        &mut self, 
+        challenge: F, 
+        encoding_scheme: &RandomFoldableCode<F>, 
+        transcript: &mut ProverTranscript<F>
+    ) -> Result<(), Error> {
         profile!("BatchedFRI::fold");
-        self.fri.fold(challenge, transcript)
+        self.fri.fold(challenge, encoding_scheme, transcript)
     }
 
-    fn prove_queries(&mut self, num_queries: usize, transcript: &mut ProverTranscript<F>) -> Result<(), Error> { 
+    fn prove_queries(
+        &mut self, 
+        num_queries: usize, 
+        encoding_scheme: &RandomFoldableCode<F>, 
+        transcript: &mut ProverTranscript<F>
+    ) -> Result<(), Error> { 
         profile!("BatchedFRI::prove_queries");
 
         // init multi inclusion proofs 
@@ -236,9 +240,10 @@ impl<'a, F: Field, MT: MerkleTree> BatchedFRIProver<F, MT> for BatchedFRI<F, MT>
                     arity_i,
                     round_idx,
                     self.log_n,
-                    self.encoding_scheme.log_rate,
-                    &self.encoding_scheme,
+                    encoding_scheme.log_rate,
+                    encoding_scheme,
                     challenges_i,
+                    codeword_curr_len,
                 );
 
                 // send actual next-layer value + multi inclusion proof under next aggregate commit
@@ -256,7 +261,10 @@ impl<'a, F: Field, MT: MerkleTree> BatchedFRIProver<F, MT> for BatchedFRI<F, MT>
         Ok(())
     }
 
-    fn finalize(&self, transcript: &mut ProverTranscript<F>) -> Result<F, Error> {
+    fn finalize(
+        &self, 
+        transcript: &mut ProverTranscript<F>
+    ) -> Result<F, Error> {
         profile!("BatchedFRI::finalize");
         let final_fri_oracle = self.fri.round_codewords.last().unwrap();
         
@@ -413,6 +421,7 @@ pub fn verify_batched_fri_queries<F: Field>(
                 encoding_scheme.log_rate,
                 encoding_scheme,
                 challenges_i,
+                codeword_curr_len,
             );
 
             let claimed_next_value = transcript.read_field_elm();
@@ -461,13 +470,12 @@ pub fn verify_batched_fri_queries<F: Field>(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{field::baby_bear::BabyBearField, iopp::{merkle_tree::MerkleTreeKeccak, fri::DEFAULT_ORACLE_SKIP}, core::test_utils::random_mle};
+    use crate::{field::baby_bear::BabyBearField, iopp::{merkle_tree::MerkleTreeKeccak}, core::test_utils::random_mle};
     use rand::{SeedableRng, rngs::StdRng};
 
     type F = BabyBearField;
     type MT = MerkleTreeKeccak;
     const NUM_QUERIES: usize = 20;
-    const RFC_SEED: u64 = 0;
     const NUM_MLES: usize = 3;
     const LOG_N: usize = 5;
 
@@ -479,12 +487,12 @@ mod tests {
         let polynomials = (0..NUM_MLES).map(|_| random_mle(&mut rng, log_n)).collect::<Vec<Vec<F>>>();
 
         // setup protocol
-        let encoding_scheme = RandomFoldableCode::new(inv_log_rate, RFC_SEED);
-        let mut fri = BatchedFRI::<F, MT>::new(log_n, inv_log_rate, target_oracle_skip_arity, encoding_scheme);
+        let encoding_scheme = RandomFoldableCode::new(log_n, inv_log_rate, &mut rng);
+        let mut fri = BatchedFRI::<F, MT>::new(log_n, inv_log_rate, target_oracle_skip_arity);
         let mut transcript = ProverTranscript::new();
 
         // FRI commit phase
-        fri.commit(&polynomials, &mut transcript).unwrap();
+        fri.commit(&polynomials, &encoding_scheme, &mut transcript).unwrap();
 
         // Corrupt the aggregate if testing invalid proof
         if !valid_proof {
@@ -505,12 +513,12 @@ mod tests {
         for &a_i in &fri.fri.oracle_skipping_arities.clone() {
             for _arity_idx in 0..a_i {
             let challenge = transcript.sample_field_elm();
-            fri.fold(challenge, &mut transcript).unwrap();
+            fri.fold(challenge, &encoding_scheme, &mut transcript).unwrap();
             }
         }
         let _output = fri.finalize(&mut transcript).unwrap();
 
-        fri.prove_queries(NUM_QUERIES, &mut transcript).unwrap();
+        fri.prove_queries(NUM_QUERIES, &encoding_scheme, &mut transcript).unwrap();
 
         //  FRI query phase
         let mut verifier_transcript = transcript.to_verifier();
@@ -520,58 +528,19 @@ mod tests {
             fri.log_n,
             fri.inv_log_rate,
             &fri.fri.oracle_skipping_arities,
-            &fri.encoding_scheme,
+            &encoding_scheme,
             NUM_MLES,
             NUM_QUERIES,
         );
     }
 
-    #[test]
-    fn test_batched_fri_composable_oracle_skip_arity_default() {
-        run_batched_fri_composable(LOG_N, DEFAULT_ORACLE_SKIP, true);
-    }
+    #[test] fn test_batched_fri_composable_arity_1() { run_batched_fri_composable(LOG_N, 1, true); }
+    #[test] fn test_batched_fri_composable_arity_2() { run_batched_fri_composable(LOG_N, 2, true); }
+    #[test] fn test_batched_fri_composable_arity_3() { run_batched_fri_composable(LOG_N, 3, true); }
+    #[test] fn test_batched_fri_composable_arity_4() { run_batched_fri_composable(LOG_N, 4, true); }
 
-    #[test]
-    fn test_batched_fri_composable_oracle_skip_arity_1() {
-        run_batched_fri_composable(LOG_N, 1, true);
-    }
-
-    #[test]
-    fn test_batched_fri_composable_oracle_skip_arity_2() {
-        run_batched_fri_composable(LOG_N, 2, true);
-    }
-
-    #[test]
-    fn test_fri_composable_arity_3() {
-        run_batched_fri_composable(LOG_N, 3, true);
-    }
-
-    #[test]
-    fn test_batched_fri_composable_oracle_skip_arity_4() {
-        run_batched_fri_composable(LOG_N, 4, true);
-    }
-
-    #[test]
-    #[should_panic]
-    fn test_batched_fri_composable_oracle_skip_arity_1_invalid() {
-        run_batched_fri_composable(LOG_N, 1, false);
-    }
-
-    #[test]
-    #[should_panic]
-    fn test_batched_fri_composable_oracle_skip_arity_2_invalid() {
-        run_batched_fri_composable(LOG_N, 2, false);
-    }
-
-    #[test]
-    #[should_panic]
-    fn test_batched_fri_composable_oracle_skip_arity_3_invalid() {
-        run_batched_fri_composable(LOG_N, 3, false);
-    }
-
-    #[test]
-    #[should_panic]
-    fn test_batched_fri_composable_oracle_skip_arity_4_invalid() {
-        run_batched_fri_composable(LOG_N, 4, false);
-    }
+    #[test] #[should_panic] fn test_batched_fri_composable_arity_1_invalid() { run_batched_fri_composable(LOG_N, 1, false); }
+    #[test] #[should_panic] fn test_batched_fri_composable_arity_2_invalid() { run_batched_fri_composable(LOG_N, 2, false); }
+    #[test] #[should_panic] fn test_batched_fri_composable_arity_3_invalid() { run_batched_fri_composable(LOG_N, 3, false); }
+    #[test] #[should_panic] fn test_batched_fri_composable_arity_4_invalid() { run_batched_fri_composable(LOG_N, 4, false); }
 }

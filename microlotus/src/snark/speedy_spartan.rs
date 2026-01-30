@@ -1,12 +1,8 @@
-#[allow(unused_imports)]
-#[cfg(feature = "parallel")]
-use rayon::prelude::*;
-
 use crate::{
     field::{Field, extension_field::ExtensionField},
     sumcheck::sumcheck::check_round_msg_consistency_quartic,
-    core::{transcript::{ProverTranscript, VerifierTranscript}, utils::{Error, tensor_expand, fold_mle_low_to_high, inner_product, lerp, eq_r_eval}, parallel},
-    iopp::{merkle_tree::{MerkleTree, KeccakDigest}, random_foldable_code::RandomFoldableCode},
+    core::{transcript::{ProverTranscript, VerifierTranscript}, utils::{Error, tensor_expand, fold_mle_low_to_high, inner_product, lerp, eq_r_eval}},
+    iopp::{merkle_tree::{MerkleTree, KeccakDigest}, rfc_prebuilt_table::RandomFoldableCode},
     snark::{shout_batched::SHOUTReadCheckBatched, preprocessor::PreprocessedCircuit},
     pcs::pcs::{PCSProver, BatchedPCSProver},
     profile,
@@ -115,7 +111,8 @@ where
         mle: Vec<K>, 
         eval_point: &Vec<K>, 
         pcs_prover: PCS, 
-        transcript: &mut ProverTranscript<K>
+        params: &SpeedySpartanParams<K>,
+        transcript: &mut ProverTranscript<K>,
     ) -> Result<(), Error>;
 
     /// Verify a proof written to the transcript for a single opening at eval_point for the 
@@ -136,6 +133,7 @@ where
         mles: Vec<Vec<K>>, 
         eval_point: &Vec<K>,
         batched_pcs_prover: BatchedPCS,
+        params: &SpeedySpartanParams<K>,
         transcript: &mut ProverTranscript<K>,
     ) -> Result<(), Error>;
 
@@ -159,6 +157,7 @@ where
         mles: Vec<Vec<K>>, 
         eval_points: Vec<Vec<K>>,
         batched_pcs_prover: BatchedPCS,
+        params: &SpeedySpartanParams<K>,
         transcript: &mut ProverTranscript<K>,
     ) -> Result<(), Error>;
 
@@ -190,88 +189,37 @@ where
         let t3 = t2 + t1;
         let t4 = t3 + t1;
     
-        #[cfg(feature = "parallel")] {
-            let (g0, g1, g2, g3, g4) = (0..n_half)
-                .into_par_iter()
-                .fold(
-                    || (K::ZERO, K::ZERO, K::ZERO, K::ZERO, K::ZERO),
-                    |(mut g0, mut g1, mut g2, mut g3, mut g4), i| {
-                        profile!("SpeedySpartanProver::zerocheck_round_message_parallel");
-
-                        let (lo, hi) = (2*i, 2*i+1); 
-                
-                        let (a_lo, a_hi) = (z_A[lo], z_A[hi]);
-                        let (b_lo, b_hi) = (z_B[lo], z_B[hi]);
-                        let (c_lo, c_hi) = (z_C[lo], z_C[hi]);
-                        let (m_lo, m_hi) = (q_m[lo], q_m[hi]);
-                        let (e_lo, e_hi) = (eq_tau[lo], eq_tau[hi]);
-                
-                        for (t, acc) in [(t0,&mut g0),(t1,&mut g1),(t2,&mut g2),(t3,&mut g3),(t4,&mut g4)] {
-                            // interpolate each mle at the challenge value
-                            let a = lerp(a_lo, a_hi, t);
-                            let b = lerp(b_lo, b_hi, t);
-                            let c = lerp(c_lo, c_hi, t);
-                            let m = lerp(m_lo, m_hi, t);
-                            let e = lerp(e_lo, e_hi, t);
-
-                            // the add gate is degree <= 2
-                            let s_add = (K::ONE - m) * (a + b - c);
-
-                            // the mul gate is degree <= 3
-                            let s_mul = m * (a * b - c); 
-
-                            // combine the add and mul gates
-                            *acc += e * (s_add + s_mul);
-                        }
-                        (g0, g1, g2, g3, g4)
-                    }
-                )
-                .reduce(
-                    || (K::ZERO, K::ZERO, K::ZERO, K::ZERO, K::ZERO),
-                    |(g0_a, g1_a, g2_a, g3_a, g4_a), (g0_b, g1_b, g2_b, g3_b, g4_b)| {
-                        (
-                            g0_a + g0_b,  
-                            g1_a + g1_b, g2_a + g2_b, 
-                            g3_a + g3_b, 
-                            g4_a + g4_b
-                        )
-                    }
-                );
-            vec![g0, g1, g2, g3, g4]
-        }
-        #[cfg(not(feature = "parallel"))] {
-            let (mut g0, mut g1, mut g2, mut g3, mut g4) = (K::ZERO, K::ZERO, K::ZERO, K::ZERO, K::ZERO);
+        let (mut g0, mut g1, mut g2, mut g3, mut g4) = (K::ZERO, K::ZERO, K::ZERO, K::ZERO, K::ZERO);
         
-            for i in 0..n_half {
-                let (lo, hi) = (2*i, 2*i+1); 
+        for i in 0..n_half {
+            let (lo, hi) = (2*i, 2*i+1); 
         
-                let (a_lo, a_hi) = (z_A[lo], z_A[hi]);
-                let (b_lo, b_hi) = (z_B[lo], z_B[hi]);
-                let (c_lo, c_hi) = (z_C[lo], z_C[hi]);
-                let (m_lo, m_hi) = (q_m[lo], q_m[hi]);
-                let (e_lo, e_hi) = (eq_tau[lo],eq_tau[hi]);
+            let (a_lo, a_hi) = (z_A[lo], z_A[hi]);
+            let (b_lo, b_hi) = (z_B[lo], z_B[hi]);
+            let (c_lo, c_hi) = (z_C[lo], z_C[hi]);
+            let (m_lo, m_hi) = (q_m[lo], q_m[hi]);
+            let (e_lo, e_hi) = (eq_tau[lo],eq_tau[hi]);
         
-                for (t, acc) in [(t0,&mut g0),(t1,&mut g1),(t2,&mut g2),(t3,&mut g3),(t4,&mut g4)] {
+            for (t, acc) in [(t0,&mut g0),(t1,&mut g1),(t2,&mut g2),(t3,&mut g3),(t4,&mut g4)] {
 
-                    // interpolate each mle at the challenge value
-                    let a = lerp(a_lo, a_hi, t);
-                    let b = lerp(b_lo, b_hi, t);
-                    let c = lerp(c_lo, c_hi, t);
-                    let m = lerp(m_lo, m_hi, t);
-                    let e = lerp(e_lo, e_hi, t);
+                // interpolate each mle at the challenge value
+                let a = lerp(a_lo, a_hi, t);
+                let b = lerp(b_lo, b_hi, t);
+                let c = lerp(c_lo, c_hi, t);
+                let m = lerp(m_lo, m_hi, t);
+                let e = lerp(e_lo, e_hi, t);
 
-                    // the add gate is degree <= 2
-                    let s_add = (K::ONE - m) * (a + b - c);
+                // the add gate is degree <= 2
+                let s_add = (K::ONE - m) * (a + b - c);
 
-                    // the mul gate is degree <= 3
-                    let s_mul = m * (a * b - c); 
+                // the mul gate is degree <= 3
+                let s_mul = m * (a * b - c); 
 
-                    // combine the add and mul gates
-                    *acc += e * (s_add + s_mul);
-                }
+                // combine the add and mul gates
+                *acc += e * (s_add + s_mul);
             }
-            vec![g0,g1,g2,g3,g4]
         }
+        vec![g0,g1,g2,g3,g4]
     }
 
     /// Prove the SpeedySpartan proof for a given preprocessed circuit, witness, and pcs_witness. 
@@ -319,13 +267,11 @@ where
 
             // fold each mle
             let r_cycle_val = r_cycle[i];
-            parallel::maybe_join5(
-                || fold_mle_low_to_high(&mut zA, r_cycle_val),
-                || fold_mle_low_to_high(&mut zB, r_cycle_val),
-                || fold_mle_low_to_high(&mut zC, r_cycle_val),
-                || fold_mle_low_to_high(&mut q_m, r_cycle_val),
-                || fold_mle_low_to_high(&mut eq_tau, r_cycle_val),
-            );
+            fold_mle_low_to_high(&mut zA, r_cycle_val);
+            fold_mle_low_to_high(&mut zB, r_cycle_val);
+            fold_mle_low_to_high(&mut zC, r_cycle_val);
+            fold_mle_low_to_high(&mut q_m, r_cycle_val);
+            fold_mle_low_to_high(&mut eq_tau, r_cycle_val);
         }
 
         // write vA, vB, vC to transcript
@@ -345,7 +291,7 @@ where
             shout_batched.prove(&mut transcript)?;
 
         // prove witness opening
-        Self::prove_opening(witness_opening, witness.to_vec(), &r_address, pcs_witness, &mut transcript)?;
+        Self::prove_opening(witness_opening, witness.to_vec(), &r_address, pcs_witness, &params, &mut transcript)?;
 
         // split r_address according to shout d parameter
         let r_address_chunks = r_address_chunks_lsb::<K>(&r_address, s_prime, d);
@@ -368,7 +314,7 @@ where
                         vec![addr_A_openings[i], addr_B_openings[i], addr_C_openings[i]],           // eval claims 
                         vec![c.addr_A_d[i].clone(), c.addr_B_d[i].clone(), c.addr_C_d[i].clone()],  // mles
                         &addr_M_eval_points[i],  
-                        batched_pcs_provers.remove(0), &mut transcript)?;
+                        batched_pcs_provers.remove(0), &params, &mut transcript)?;
                 }
             }
             PCSBatchingStrategy::MultiOpen => {
@@ -390,7 +336,7 @@ where
                 }
 
                 Self::prove_multi_opening(
-                    eval_claims, mles, eval_points, c.multi_open_pcs_prover.unwrap(), &mut transcript)?;
+                    eval_claims, mles, eval_points, c.multi_open_pcs_prover.unwrap(), &params, &mut transcript)?;
             }
         }
 

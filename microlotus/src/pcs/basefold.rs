@@ -5,15 +5,20 @@ use crate::{
     core::{transcript::{ProverTranscript, VerifierTranscript}, utils::Error},
     iopp::{
         fri::{FRIProver, FRI, verify_fri_queries, oracle_skip_by_target_increment}, 
-        random_foldable_code::RandomFoldableCode, merkle_tree::{MerkleTree, KeccakDigest}
-},
-    pcs::pcs::PCSProver,
-    profile,
+        rfc_prebuilt_table::RandomFoldableCode, merkle_tree::{MerkleTree, KeccakDigest}
+    },
+    pcs::pcs::PCSProver, profile,
 };
 
 pub trait BasefoldProver<F: Field> {
     fn execute(&mut self) -> Result<Vec<F>, Error>;
-    fn fold(&mut self, challenge: F, transcript: &mut ProverTranscript<F>) -> Result<(), Error>;
+
+    fn fold(
+        &mut self, challenge: F, 
+        encoding_scheme: &RandomFoldableCode<F>, 
+        transcript: &mut ProverTranscript<F>
+    ) -> Result<(), Error>;
+
     fn finalize(self, transcript: &mut ProverTranscript<F>) -> Result<(Vec<F>, Vec<F>), Error>;
 }
 
@@ -58,8 +63,8 @@ impl<F: Field, MT: MerkleTree>PCSProver<F, MT> for Basefold<F, MT> {
         profile!("Basefold::new_with_unknown_eval_claim");
         
         // Make commitment to mle w/ expectation that the eval claim will be known later
-        let mut fri = FRI::new(self.log_n, self.inv_log_rate, self.target_oracle_skip_arity, &encoding_scheme);
-        fri.commit(&mle, transcript).unwrap();
+        let mut fri = FRI::new(self.log_n, self.inv_log_rate, self.target_oracle_skip_arity);
+        fri.commit(&mle, encoding_scheme, transcript).unwrap();
 
         self.fri = Some(fri);
 
@@ -88,7 +93,11 @@ impl<F: Field, MT: MerkleTree>PCSProver<F, MT> for Basefold<F, MT> {
     fn set_eval_claim(&mut self, _eval_claim: F) { unimplemented!(); }
     fn set_eval_point(&mut self, _eval_point: Vec<F>) { unimplemented!(); }
 
-    fn prove(mut self, transcript: &mut ProverTranscript<F>) -> Result<(), Error> {
+    fn prove(
+        mut self,
+        encoding_scheme: &RandomFoldableCode<F>, 
+        transcript: &mut ProverTranscript<F>
+    ) -> Result<(), Error> {
         profile!("Basefold::prove");
         
         let mut claim = self.eval_claim.unwrap();
@@ -101,7 +110,7 @@ impl<F: Field, MT: MerkleTree>PCSProver<F, MT> for Basefold<F, MT> {
 
             claim = check_round_msg_consistency_quadratic(&round_msg, claim, challenge);
 
-            self.fold(challenge, transcript).unwrap();
+            self.fold(challenge, encoding_scheme, transcript).unwrap();
         }
 
         let fri_final_oracle = self.fri.as_ref().unwrap().round_codewords.last().expect("codeword not found");
@@ -111,7 +120,7 @@ impl<F: Field, MT: MerkleTree>PCSProver<F, MT> for Basefold<F, MT> {
         transcript.write_field_vec(fri_final_oracle);
 
         // prove FRI queries
-        self.fri.as_mut().unwrap().prove_queries(self.num_fri_queries, transcript).unwrap();
+        self.fri.as_mut().unwrap().prove_queries(self.num_fri_queries, encoding_scheme, transcript).unwrap();
 
         Ok(())
     }
@@ -124,10 +133,10 @@ impl<F: Field, MT: MerkleTree> BasefoldProver<F> for Basefold<F, MT> {
         Ok(self.sumcheck.as_mut().unwrap().execute()?)
     }
 
-    fn fold(&mut self, challenge: F, transcript: &mut ProverTranscript<F>) -> Result<(), Error> {
+    fn fold(&mut self, challenge: F, encoding_scheme: &RandomFoldableCode<F>, transcript: &mut ProverTranscript<F>) -> Result<(), Error> {
         profile!("Basefold::fold");
         self.sumcheck.as_mut().unwrap().fold(challenge)?;
-        self.fri.as_mut().unwrap().fold(challenge, transcript)?;
+        self.fri.as_mut().unwrap().fold(challenge, encoding_scheme, transcript)?;
         Ok(())
     }
 
@@ -235,7 +244,6 @@ mod tests {
     const NUM_FRI_QUERIES: usize = 4;
     const LOG_N: usize = 4;
     const INV_LOG_RATE: usize = 2;
-    const RFC_SEED: u64 = 0;
 
     fn basefold_prove_verify<F: Field>(valid_proof: bool) {
         let mut rng = StdRng::seed_from_u64(0u64);
@@ -250,14 +258,14 @@ mod tests {
             false => inner_product(&eval_point_tensor, &mle) + F::ONE,
         };
 
-        let encoding_scheme = RandomFoldableCode::new(INV_LOG_RATE, RFC_SEED);
+        let encoding_scheme = RandomFoldableCode::new(LOG_N, INV_LOG_RATE, &mut rng);
         let mut transcript: ProverTranscript<F> = ProverTranscript::new();
 
         let mut basefold_prover = Basefold::<F, MT>::new(LOG_N, INV_LOG_RATE, NUM_FRI_QUERIES, DEFAULT_ORACLE_SKIP);
 
         basefold_prover.commit(&mle, &encoding_scheme, &mut transcript).unwrap();
         basefold_prover.setup_sumcheck(eval_claim, mle, eval_point_tensor.clone());
-        basefold_prover.prove(&mut transcript).unwrap();
+        basefold_prover.prove(&encoding_scheme, &mut transcript).unwrap();
 
         let mut verifier_transcript = transcript.to_verifier();
 
@@ -265,14 +273,14 @@ mod tests {
         let mut loaded_transcript = check_proof_save_load_consistency(&verifier_transcript);
 
         // verify both the in memory and loaded proofs
-        verify_helper(eval_claim, &eval_point, encoding_scheme, &mut verifier_transcript);
-        verify_helper(eval_claim, &eval_point, encoding_scheme, &mut loaded_transcript);
+        verify_helper(eval_claim, &eval_point, &encoding_scheme, &mut verifier_transcript);
+        verify_helper(eval_claim, &eval_point, &encoding_scheme, &mut loaded_transcript);
     }
 
     fn verify_helper<F: Field>(
         eval_claim: F, 
         eval_point: &Vec<F>, 
-        encoding_scheme: RandomFoldableCode<F>, 
+        encoding_scheme: &RandomFoldableCode<F>, 
         transcript: &mut VerifierTranscript<F>
     ) {
         let commitment = KeccakDigest(transcript.read_bytes().try_into().unwrap());

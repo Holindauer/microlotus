@@ -4,7 +4,7 @@ use crate::{
     sumcheck::{sumcheck::{SumcheckProver, FoldDirection, check_round_msg_consistency_quadratic},zerocheck::ZerocheckProver},
     pcs::basefold::BasefoldProver, 
     iopp::{
-        random_foldable_code::RandomFoldableCode, merkle_tree::{MerkleTree, KeccakDigest},
+        rfc_prebuilt_table::RandomFoldableCode, merkle_tree::{MerkleTree, KeccakDigest},
         fri::{FRI, FRIProver, verify_fri_queries, oracle_skip_by_target_increment}
     },
     profile, 
@@ -56,13 +56,13 @@ where
         let eq_zerocheck_challenge = tensor_expand(&zerocheck_challenges);
 
         // FRI commitment on each mle in the composition
-        let mut fri_a = FRI::new(log_n, inv_log_rate, target_oracle_skip_arity, &encoding_scheme);
-        let mut fri_b = FRI::new(log_n, inv_log_rate, target_oracle_skip_arity, &encoding_scheme);
-        let mut fri_c = FRI::new(log_n, inv_log_rate, target_oracle_skip_arity, &encoding_scheme);
+        let mut fri_a = FRI::new(log_n, inv_log_rate, target_oracle_skip_arity);
+        let mut fri_b = FRI::new(log_n, inv_log_rate, target_oracle_skip_arity);
+        let mut fri_c = FRI::new(log_n, inv_log_rate, target_oracle_skip_arity);
 
-        fri_a.commit(&a, transcript).unwrap();
-        fri_b.commit(&b, transcript).unwrap();
-        fri_c.commit(&c, transcript).unwrap();
+        fri_a.commit(&a, &encoding_scheme, transcript).unwrap();
+        fri_b.commit(&b, &encoding_scheme, transcript).unwrap();
+        fri_c.commit(&c, &encoding_scheme, transcript).unwrap();
 
         let zerocheck_prover = ZerocheckProver::new(
             a, b, c, eq_zerocheck_challenge, fold_direction, K::ZERO);
@@ -83,7 +83,7 @@ where
         })
     }
 
-    pub fn prove(&mut self, transcript: &mut ProverTranscript<K>) -> Result<(), Error> {
+    pub fn prove(&mut self, encoding_scheme: &RandomFoldableCode<K>, transcript: &mut ProverTranscript<K>) -> Result<(), Error> {
         profile!("InterleavedZerocheckFRIProver::prove");
 
         let mut claim = K::ZERO;
@@ -96,7 +96,7 @@ where
 
             let next_claim = check_round_msg_consistency_quadratic(&round_msg, claim, challenge);
 
-            self.fold(challenge, transcript).unwrap();
+            self.fold(challenge, &encoding_scheme, transcript).unwrap();
 
             claim = next_claim;
         }
@@ -112,9 +112,9 @@ where
         transcript.write_field_elm(fri_c_final_oracle);
 
         // prove FRI queries for each mle in the composition
-        self.fri_a.prove_queries(self.num_fri_queries, transcript).unwrap();
-        self.fri_b.prove_queries(self.num_fri_queries, transcript).unwrap();
-        self.fri_c.prove_queries(self.num_fri_queries, transcript).unwrap();
+        self.fri_a.prove_queries(self.num_fri_queries, &encoding_scheme, transcript).unwrap();
+        self.fri_b.prove_queries(self.num_fri_queries, &encoding_scheme, transcript).unwrap();
+        self.fri_c.prove_queries(self.num_fri_queries, &encoding_scheme, transcript).unwrap();
 
         Ok(())
     }
@@ -130,11 +130,11 @@ where
         Ok(self.zerocheck_prover.execute()?)
     }
     
-    fn fold(&mut self, challenge: K, transcript: &mut ProverTranscript<K>) -> Result<(), Error> {
+    fn fold(&mut self, challenge: K, encoding_scheme: &RandomFoldableCode<K>, transcript: &mut ProverTranscript<K>) -> Result<(), Error> {
         self.zerocheck_prover.fold(challenge)?;
-        self.fri_a.fold(challenge, transcript)?;
-        self.fri_b.fold(challenge, transcript)?;
-        self.fri_c.fold(challenge, transcript)?;
+        self.fri_a.fold(challenge, &encoding_scheme, transcript)?;
+        self.fri_b.fold(challenge, &encoding_scheme, transcript)?;
+        self.fri_c.fold(challenge, &encoding_scheme, transcript)?;
         Ok(())
     }
     
@@ -259,9 +259,8 @@ mod tests {
     const N_VARS: usize = 8;
     const INV_LOG_RATE: usize = 1;
     const NUM_FRI_QUERIES: usize = 10;
-    const RFC_SEED: u64 = 0;
 
-    fn setup_zerocheck_valid(
+    fn setup_zerocheck(
         fold_direction: FoldDirection,
         encoding_scheme: &RandomFoldableCode<K>,
         valid_claim: bool,
@@ -305,12 +304,12 @@ mod tests {
     }
 
     fn prove_and_verify(fold_direction: FoldDirection, valid_claim: bool) {
-        let encoding_scheme = RandomFoldableCode::new(INV_LOG_RATE, RFC_SEED);
+        let mut rng = StdRng::seed_from_u64(0);
+        let encoding_scheme = RandomFoldableCode::new(N_VARS, INV_LOG_RATE, &mut rng);
 
-        let (mut prover, _, mut transcript) =  setup_zerocheck_valid(
-            fold_direction, &encoding_scheme, valid_claim);
+        let (mut prover, _, mut transcript) =  setup_zerocheck(fold_direction, &encoding_scheme, valid_claim);
 
-        prover.prove(&mut transcript).unwrap();
+        prover.prove(&encoding_scheme, &mut transcript).unwrap();
 
         let mut verifier_transcript = transcript.to_verifier();
 
@@ -323,25 +322,8 @@ mod tests {
         );
     }
 
-    #[test]
-    fn test_zerocheck_high_to_low_valid() {
-        prove_and_verify(FoldDirection::HighToLow, true);
-    }
-
-    #[test]
-    fn test_zerocheck_low_to_high_valid() {
-        prove_and_verify(FoldDirection::LowToHigh, true);
-    }
-
-    #[test]
-    #[should_panic]
-    fn test_zerocheck_high_to_low_invalid() {
-        prove_and_verify(FoldDirection::HighToLow, false);
-    }
-
-    #[test]
-    #[should_panic]
-    fn test_zerocheck_low_to_high_invalid() {
-        prove_and_verify(FoldDirection::LowToHigh, false);
-    }
+    #[test] fn test_zerocheck_high_to_low_valid() { prove_and_verify(FoldDirection::HighToLow, true); }
+    #[test] fn test_zerocheck_low_to_high_valid() { prove_and_verify(FoldDirection::LowToHigh, true); }
+    #[test] #[should_panic] fn test_zerocheck_high_to_low_invalid() { prove_and_verify(FoldDirection::HighToLow, false); }
+    #[test] #[should_panic] fn test_zerocheck_low_to_high_invalid() { prove_and_verify(FoldDirection::LowToHigh, false); }
 }

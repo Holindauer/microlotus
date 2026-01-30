@@ -1,11 +1,7 @@
-#[allow(unused_imports)]
-#[cfg(feature = "parallel")]
-use rayon::prelude::*;
-
 use crate::{
     field::{extension_field::ExtensionField, field::Field},
     core::{transcript::{ProverTranscript, VerifierTranscript}, utils::{inner_product, tensor_expand, tensor_expand_in_place, Error}},
-    iopp::{random_foldable_code::RandomFoldableCode, merkle_tree::{MerkleTree, KeccakDigest}},
+    iopp::{rfc_prebuilt_table::RandomFoldableCode, merkle_tree::{MerkleTree, KeccakDigest}},
     pcs::{
         tensor_algebra::TensorAlgebra, 
         ring_switching::{ring_switch_eq_indicator, ring_switch_eq_eval, unpack_mle}, 
@@ -47,12 +43,11 @@ where
         inv_log_rate: usize,
         num_fri_queries: usize,
         target_oracle_skip_arity: usize,
-        encoding_scheme: RandomFoldableCode<K>,
     ) -> Self {
         let large_field_log_n = small_field_log_n - Self::KAPPA;
 
         let batched_basefold_prover = BatchedBasefold::<K, MT>::new(
-            large_field_log_n, inv_log_rate, num_fri_queries, target_oracle_skip_arity, encoding_scheme);
+            large_field_log_n, inv_log_rate, num_fri_queries, target_oracle_skip_arity);
             
         Self {
             packed_mles: None,   
@@ -96,14 +91,21 @@ where
     fn commit(
         &mut self, 
         packed_mles: &Vec<Vec<K>>, 
+        encoding_scheme: &RandomFoldableCode<K>,
         transcript: &mut ProverTranscript<K>
     ) -> Result<(), Error> {
-        self.batched_basefold_prover.commit(packed_mles, transcript)
+        self.batched_basefold_prover.commit(packed_mles, encoding_scheme, transcript)
     }
 
     #[inline(always)]
-    fn accept_commitments(&mut self, polynomials: &Vec<Vec<K>>, commitments: Vec<(Vec<u8>, Vec<K>, MT)>, transcript: &mut ProverTranscript<K>) -> Result<(), Error> {
-        self.batched_basefold_prover.accept_commitments(polynomials, commitments, transcript)
+    fn accept_commitments(
+        &mut self, 
+        polynomials: &Vec<Vec<K>>, 
+        commitments: Vec<(Vec<u8>, Vec<K>, MT)>, 
+        encoding_scheme: &RandomFoldableCode<K>, 
+        transcript: &mut ProverTranscript<K>
+    ) -> Result<(), Error> {
+        self.batched_basefold_prover.accept_commitments(polynomials, commitments, encoding_scheme, transcript)
     }
 
     fn set_mles(&mut self, packed_mles: Vec<Vec<K>>) {
@@ -125,7 +127,7 @@ where
     /// prove ring switched pcs non-interactively. Assumes commitment has already been made
     /// and is stored within the transcript as the first message.
     /// consumes the pcs prover object, returns a verifier transcript
-    fn prove(mut self, transcript: &mut ProverTranscript<K>) -> Result<(), Error> {
+    fn prove(mut self, encoding_scheme: &RandomFoldableCode<K>, transcript: &mut ProverTranscript<K>) -> Result<(), Error> {
         profile!("RingSwitchedPCS::prove");
 
         let eval_claims = self.eval_claims.take().unwrap();
@@ -142,18 +144,11 @@ where
         let s_hat_vs = {
             let eval_point_upper_ref = eval_point_upper;
             let log_n = self.small_field_log_n;
-            #[cfg(feature = "parallel")] {
-                packed_mles.par_iter().map(|packed_mle| {
-                    let subfield_mle = unpack_mle(packed_mle);
-                    Self::compute_s_hat_v(&subfield_mle, eval_point_upper_ref, log_n)
-                }).collect::<Vec<Vec<K>>>()
-            }
-            #[cfg(not(feature = "parallel"))] {
-                packed_mles.iter().map(|packed_mle| {
-                    let subfield_mle = unpack_mle(packed_mle);
-                    Self::compute_s_hat_v(&subfield_mle, eval_point_upper_ref, log_n)
-                }).collect::<Vec<Vec<K>>>()
-            }
+
+            packed_mles.iter().map(|packed_mle| {
+                let subfield_mle = unpack_mle(packed_mle);
+                Self::compute_s_hat_v(&subfield_mle, eval_point_upper_ref, log_n)
+            }).collect::<Vec<Vec<K>>>()
         };
 
         // write s_hat_v to transcript
@@ -182,7 +177,7 @@ where
         // prove batched basefold 
         self.batched_basefold_prover.setup_sumcheck(
             verifier_computed_sumcheck_claims, packed_mles, rs_eq_mle);
-        self.batched_basefold_prover.prove(transcript)?;
+        self.batched_basefold_prover.prove(encoding_scheme, transcript)?;
 
         Ok(())
     }
@@ -309,7 +304,7 @@ mod tests {
 
         let packed_log_n = UNPACKED_LOG_N - K::LOG_DEGREE;
         
-        let encoding_scheme: RandomFoldableCode<K> = RandomFoldableCode::new(INV_LOG_RATE, RFC_SEED);
+        let encoding_scheme: RandomFoldableCode<K> = RandomFoldableCode::new(packed_log_n, INV_LOG_RATE, &mut rng);
         
         let packed_mles = random_mles(&mut rng, packed_log_n, NUM_MLES);
         let eval_point = random_eval_point(&mut rng, UNPACKED_LOG_N); // over the extension field
@@ -324,18 +319,18 @@ mod tests {
         if !valid_proof { eval_claims[0] = eval_claims[0] + K::ONE; }
 
         let mut pcs = BatchedFRIBinius::<F, K, MT>::new(
-            UNPACKED_LOG_N, INV_LOG_RATE, NUM_FRI_QUERIES, DEFAULT_ORACLE_SKIP, encoding_scheme);
+            UNPACKED_LOG_N, INV_LOG_RATE, NUM_FRI_QUERIES, DEFAULT_ORACLE_SKIP);
 
         // commit 
         let mut prover_transcript = ProverTranscript::new();
-        pcs.commit(&packed_mles, &mut prover_transcript).unwrap();
+        pcs.commit(&packed_mles, &encoding_scheme, &mut prover_transcript).unwrap();
 
         pcs.set_eval_claims(eval_claims.clone());
         pcs.set_eval_point(eval_point.clone());
         pcs.set_mles(packed_mles);
 
         // generate proof
-        pcs.prove(&mut prover_transcript).unwrap();
+        pcs.prove(&encoding_scheme, &mut prover_transcript).unwrap();
 
         // verify
         let mut verifier_transcript = prover_transcript.to_verifier();

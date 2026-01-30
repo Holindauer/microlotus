@@ -15,6 +15,7 @@ chacha20 = "0.9.1"
 blake3 = "1.8.2"
 merlin = "3.0.0"
 indexmap = "2.12.1"
+ark-ff = { version = "0.5", features = ["std"] }
 
 [features]
 profile = []
@@ -24,58 +25,28 @@ parallel = []
 criterion = { version = "0.5", features = ["csv_output"] }
 
 [[bench]]
-name = "pcs"
-path = "benches/macro_bench/pcs.rs"
-harness = false
-
-[[bench]]
-name = "snark"
-path = "benches/macro_bench/snark.rs"
-harness = false
-
-[[bench]]
-name = "bivariate_mlecheck"
-path = "benches/macro_bench/bivariate_mlecheck.rs"
-harness = false
-
-[[bench]]
-name = "packed_sumcheck"
-path = "benches/macro_bench/packed_sumcheck.rs"
-harness = false
-
-[[bench]]
-name = "interleaved_zerocheck_fri"
-path = "benches/macro_bench/interleaved_zerocheck_fri.rs"
-harness = false
-
-[[bench]]
-name = "zerocheck_basefold"
-path = "benches/macro_bench/zerocheck_basefold.rs"
-harness = false
-
-[[bench]]
 name = "random_foldable_code"
-path = "benches/micro_bench/random_foldable_code.rs"
+path = "benches/random_foldable_code.rs"
 harness = false
 
 [[bench]]
 name = "utils"
-path = "benches/micro_bench/utils.rs"
+path = "benches/utils.rs"
 harness = false
 
 [[bench]]
 name = "ring_switching"
-path = "benches/micro_bench/ring_switching.rs"
+path = "benches/ring_switching.rs"
 harness = false
 
 [[bench]]
 name = "fermat_tower_field"
-path = "benches/micro_bench/fermat_tower_field.rs"
+path = "benches/fermat_tower_field.rs"
 harness = false
 
 [[bench]]
 name = "fermat_prime_field"
-path = "benches/micro_bench/fermat_prime_field.rs"
+path = "benches/fermat_prime_field.rs"
 harness = false
 
 [[bench]]
@@ -102,10 +73,6 @@ name = "basefold"
 path = "examples/pcs/basefold.rs"
 
 [[example]]
-name = "multi_open"
-path = "examples/pcs/multi_open.rs"
-
-[[example]]
 name = "swifft_snark"
 path = "examples/snark/swifft_snark.rs"
 
@@ -122,33 +89,17 @@ name = "ring_mul_ntt_snark"
 path = "examples/snark/ring_mul_ntt_snark.rs"
 
 [[example]]
-name = "ring_iop"
-path = "examples/ring_iop/ring_iop.rs"
-
-[[example]]
 name = "snark_example_circuit"
 path = "examples/snark/snark_example_circuit.rs"
 
 [[example]]
+name = "ring_iop"
+path = "examples/ring_iop/ring_iop.rs"
+
+[[example]]
 name = "bivariate_mlecheck"
-path = "examples/sumcheck/bivariate_mlecheck.rs"
+path = "examples/packed_sumcheck/bivariate_mlecheck.rs"
 
 [[example]]
 name = "packed_sumcheck"
-path = "examples/sumcheck/packed_sumcheck.rs"
-
-[[example]]
-name = "interleaved_zerocheck_fri"
-path = "examples/sumcheck/interleaved_zerocheck_fri.rs"
-
-[[example]]
-name = "zerocheck"
-path = "examples/sumcheck/zerocheck.rs"
-
-[[example]]
-name = "interleaved_sumcheck_fri_linear"
-path = "examples/sumcheck/interleaved_sumcheck_fri_linear.rs"
-
-[[example]]
-name = "interleaved_zerocheck_fri_multilinear"
-path = "examples/sumcheck/interleaved_zerocheck_fri_multilinear.rs"
+path = "examples/packed_sumcheck/packed_sumcheck.rs"

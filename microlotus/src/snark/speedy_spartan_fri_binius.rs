@@ -1,7 +1,8 @@
 use crate::{
     field::{Field, extension_field::ExtensionField}, iopp::{merkle_tree::{MerkleTree, KeccakDigest}},
     core::{transcript::{ProverTranscript, VerifierTranscript}, utils::Error}, sumcheck::sumcheck::FoldDirection,
-    snark::speedy_spartan::{SpeedySpartanProver, SpeedySpartanParams}, profile, pcs::{
+    snark::speedy_spartan::{SpeedySpartanProver, SpeedySpartanParams}, profile, 
+    pcs::{
         fri_binius::{FRIBinius, verify_fri_binius_non_interactive}, 
         pcs::{PCSProver, BatchedPCSProver}, ring_switching::{unlift_mle_coeffs, pack_mle}, 
         batched_fri_binius::{BatchedFRIBinius, verify_batched_fri_binius_non_interactive},
@@ -55,6 +56,7 @@ where
         lifted_unpacked_mle: Vec<K>, 
         eval_point: &Vec<K>,
         pcs_prover: PCS,
+        params: &SpeedySpartanParams<K>,
         transcript: &mut ProverTranscript<K>,
     ) -> Result<(), Error> {
         profile!("SpeedySpartanFRIBinius::prove_opening");
@@ -73,7 +75,7 @@ where
         transcript.write_field_elm(eval_claim);
 
         // prove eval claim
-        pcs_prover.prove(transcript)?;
+        pcs_prover.prove(&params.encoding_scheme, transcript)?;
 
         Ok(())
     }
@@ -108,6 +110,7 @@ where
         mles: Vec<Vec<K>>, 
         eval_point: &Vec<K>,
         pcs_prover: BatchedPCS,
+        params: &SpeedySpartanParams<K>,
         transcript: &mut ProverTranscript<K>,
     ) -> Result<(), Error> {
         let mut pcs_prover = pcs_prover;
@@ -124,7 +127,7 @@ where
         transcript.write_field_vec(&eval_claims);
 
         // prove eval claim
-        pcs_prover.prove(transcript)?;
+        pcs_prover.prove(&params.encoding_scheme, transcript)?;
         
         Ok(())
     }
@@ -161,6 +164,7 @@ where
         mles: Vec<Vec<K>>, 
         eval_points: Vec<Vec<K>>,
         batched_pcs_prover: BatchedPCS,
+        params: &SpeedySpartanParams<K>,
         transcript: &mut ProverTranscript<K>,
     ) -> Result<(), Error> {
         
@@ -181,7 +185,7 @@ where
 
         // prove sumcheck eval reduction
         HyperPlonkMultiOpenFRIBinius::prove_sumcheck_reduction_openings(
-            multi_open_challenges, packed_mles, batched_pcs_prover, transcript,
+            multi_open_challenges, packed_mles, batched_pcs_prover, &params.encoding_scheme, transcript,
         ).unwrap();
 
         
@@ -226,18 +230,18 @@ mod tests {
     use super::*;
     use crate::{
         field::{extension_field::ExtensionField, fermat::{Fp257, Fp65537}, tower::{Tower16, Tower8}},
-        iopp::{merkle_tree::MerkleTreeKeccak, random_foldable_code::RandomFoldableCode, fri::DEFAULT_ORACLE_SKIP},
+        iopp::{merkle_tree::MerkleTreeKeccak, rfc_prebuilt_table::RandomFoldableCode, fri::DEFAULT_ORACLE_SKIP},
         pcs::{ring_switching::{lift_unpacked_mle_coeffs, pack_mle}, batched_fri_binius::BatchedFRIBinius},
-        snark::{preprocessor::{preprocess_circuit_fri_binius, PreprocessedCircuit}, speedy_spartan::PCSBatchingStrategy},
+        snark::{preprocessor::{preprocess_circuit_fri_binius, PreprocessedCircuit}, speedy_spartan::{PCSBatchingStrategy, SpeedySpartanParams}},
         compiler::{circuit::{example_circuit_log_k_valid, example_circuit_log_k_invalid}}, 
         core::test_utils::check_proof_save_load_consistency,
     };
+    use rand::{rngs::StdRng, SeedableRng};
 
     type MT = MerkleTreeKeccak;
 
     const INV_LOG_RATE: usize = 1;
     const NUM_FRI_QUERIES: usize = 10;
-    const RFC_SEED: u64 = 0;
     const LOG_N_GATES: usize = 4;
     const VALID: bool = true;
     const INVALID: bool = false;
@@ -250,6 +254,8 @@ mod tests {
             false => example_circuit_log_k_invalid::<F, K>(log_n_gates),
         };
 
+        let mut rng = StdRng::seed_from_u64(0u64);
+
         let witness_lifted = lift_unpacked_mle_coeffs(&circuit.z);
         let witness_packed = pack_mle(&circuit.z);
 
@@ -258,7 +264,7 @@ mod tests {
             num_fri_queries: NUM_FRI_QUERIES,
             target_oracle_skip_arity: DEFAULT_ORACLE_SKIP,
             pcs_batching_strategy: pcs_batching_strategy,
-            encoding_scheme: RandomFoldableCode::new(INV_LOG_RATE, RFC_SEED),
+            encoding_scheme: RandomFoldableCode::new((log_n_gates * log_n_gates) / d, INV_LOG_RATE, &mut rng),
             d: d,
         };
 
