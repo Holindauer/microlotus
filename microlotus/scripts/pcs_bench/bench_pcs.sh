@@ -14,7 +14,7 @@ echo "fri-binius"
 echo 
 for ORACLE_SKIP_ARITY in $(seq $LOWER_ORACLE_SKIP_ARITY $UPPER_ORACLE_SKIP_ARITY); do
     for i in $(seq $LOWER_LOG_N $UPPER_LOG_N); do
-        ./../target/release/examples/fri_binius \
+        ./../../target/release/examples/fri_binius \
         --log-n $i \
         --proof-file fri_binius_logn_${i}_oracle_skip_${ORACLE_SKIP_ARITY}.bin \
         --oracle-skip-arity $ORACLE_SKIP_ARITY
@@ -26,7 +26,7 @@ echo "basefold"
 echo 
 for ORACLE_SKIP_ARITY in $(seq $LOWER_ORACLE_SKIP_ARITY $UPPER_ORACLE_SKIP_ARITY); do
     for i in $(seq $LOWER_LOG_N $UPPER_LOG_N); do
-        ./../target/release/examples/basefold \
+        ./../../target/release/examples/basefold \
         --log-n $i \
         --proof-file basefold_logn_${i}_oracle_skip_${ORACLE_SKIP_ARITY}.bin \
         --oracle-skip-arity $ORACLE_SKIP_ARITY
@@ -34,12 +34,4 @@ for ORACLE_SKIP_ARITY in $(seq $LOWER_ORACLE_SKIP_ARITY $UPPER_ORACLE_SKIP_ARITY
 done
 
 echo
-./zipper.sh
-
-# print proof files sizes and delete them (lower storage)
-echo
 ls -lh *.bin 
-
-echo
-ls -lh *.zip
-rm -f *.bin *.zip
