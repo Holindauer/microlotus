@@ -1,0 +1,549 @@
+nohup: ignoring input
+
+warning: profiles for the non root package will be ignored, specify profiles at the workspace root:
+package:   /home/ubuntu/brakedown/lcpc-brakedown-pc/Cargo.toml
+workspace: /home/ubuntu/brakedown/Cargo.toml
+    Finished `release` profile [optimized] target(s) in 0.03s
+     Running `/home/ubuntu/brakedown/target/release/bench --log-n 8 --field ft127`
+field=ft127 log_n=8
+................................................................
+commit: 300.629µs
+prove: 2.04626ms
+verify: 5.404248ms
+commit + prove: 2.346889ms
+
+
+warning: profiles for the non root package will be ignored, specify profiles at the workspace root:
+package:   /home/ubuntu/brakedown/lcpc-brakedown-pc/Cargo.toml
+workspace: /home/ubuntu/brakedown/Cargo.toml
+    Finished `release` profile [optimized] target(s) in 0.03s
+     Running `/home/ubuntu/brakedown/target/release/bench --log-n 9 --field ft127`
+field=ft127 log_n=9
+................................................................
+commit: 480.844µs
+prove: 2.070599ms
+verify: 6.230234ms
+commit + prove: 2.551443ms
+
+
+warning: profiles for the non root package will be ignored, specify profiles at the workspace root:
+package:   /home/ubuntu/brakedown/lcpc-brakedown-pc/Cargo.toml
+workspace: /home/ubuntu/brakedown/Cargo.toml
+    Finished `release` profile [optimized] target(s) in 0.03s
+     Running `/home/ubuntu/brakedown/target/release/bench --log-n 10 --field ft127`
+field=ft127 log_n=10
+................................................................
+commit: 847.054µs
+prove: 2.431825ms
+verify: 7.378334ms
+commit + prove: 3.278879ms
+
+
+warning: profiles for the non root package will be ignored, specify profiles at the workspace root:
+package:   /home/ubuntu/brakedown/lcpc-brakedown-pc/Cargo.toml
+workspace: /home/ubuntu/brakedown/Cargo.toml
+    Finished `release` profile [optimized] target(s) in 0.03s
+     Running `/home/ubuntu/brakedown/target/release/bench --log-n 11 --field ft127`
+field=ft127 log_n=11
+................................................................
+commit: 1.691715ms
+prove: 3.224582ms
+verify: 9.497894ms
+commit + prove: 4.916297ms
+
+
+warning: profiles for the non root package will be ignored, specify profiles at the workspace root:
+package:   /home/ubuntu/brakedown/lcpc-brakedown-pc/Cargo.toml
+workspace: /home/ubuntu/brakedown/Cargo.toml
+    Finished `release` profile [optimized] target(s) in 0.03s
+     Running `/home/ubuntu/brakedown/target/release/bench --log-n 12 --field ft127`
+field=ft127 log_n=12
+................................................................
+commit: 3.712904ms
+prove: 4.108907ms
+verify: 12.52591ms
+commit + prove: 7.821811ms
+
+
+warning: profiles for the non root package will be ignored, specify profiles at the workspace root:
+package:   /home/ubuntu/brakedown/lcpc-brakedown-pc/Cargo.toml
+workspace: /home/ubuntu/brakedown/Cargo.toml
+    Finished `release` profile [optimized] target(s) in 0.03s
+     Running `/home/ubuntu/brakedown/target/release/bench --log-n 13 --field ft127`
+field=ft127 log_n=13
+................................................................
+commit: 5.109803ms
+prove: 5.142403ms
+verify: 14.64706ms
+commit + prove: 10.252206ms
+
+
+warning: profiles for the non root package will be ignored, specify profiles at the workspace root:
+package:   /home/ubuntu/brakedown/lcpc-brakedown-pc/Cargo.toml
+workspace: /home/ubuntu/brakedown/Cargo.toml
+    Finished `release` profile [optimized] target(s) in 0.03s
+     Running `/home/ubuntu/brakedown/target/release/bench --log-n 14 --field ft127`
+field=ft127 log_n=14
+................................................................
+commit: 10.11343ms
+prove: 6.91317ms
+verify: 18.991323ms
+commit + prove: 17.0266ms
+
+
+warning: profiles for the non root package will be ignored, specify profiles at the workspace root:
+package:   /home/ubuntu/brakedown/lcpc-brakedown-pc/Cargo.toml
+workspace: /home/ubuntu/brakedown/Cargo.toml
+    Finished `release` profile [optimized] target(s) in 0.03s
+     Running `/home/ubuntu/brakedown/target/release/bench --log-n 15 --field ft127`
+field=ft127 log_n=15
+................................................................
+commit: 17.521801ms
+prove: 9.46999ms
+verify: 23.393213ms
+commit + prove: 26.991791ms
+
+
+warning: profiles for the non root package will be ignored, specify profiles at the workspace root:
+package:   /home/ubuntu/brakedown/lcpc-brakedown-pc/Cargo.toml
+workspace: /home/ubuntu/brakedown/Cargo.toml
+    Finished `release` profile [optimized] target(s) in 0.03s
+     Running `/home/ubuntu/brakedown/target/release/bench --log-n 16 --field ft127`
+field=ft127 log_n=16
+................................................................
+commit: 29.42006ms
+prove: 13.049293ms
+verify: 30.007701ms
+commit + prove: 42.469353ms
+
+
+warning: profiles for the non root package will be ignored, specify profiles at the workspace root:
+package:   /home/ubuntu/brakedown/lcpc-brakedown-pc/Cargo.toml
+workspace: /home/ubuntu/brakedown/Cargo.toml
+    Finished `release` profile [optimized] target(s) in 0.03s
+     Running `/home/ubuntu/brakedown/target/release/bench --log-n 17 --field ft127`
+field=ft127 log_n=17
+................................................................
+commit: 54.222572ms
+prove: 18.814557ms
+verify: 39.690899ms
+commit + prove: 73.037129ms
+
+
+warning: profiles for the non root package will be ignored, specify profiles at the workspace root:
+package:   /home/ubuntu/brakedown/lcpc-brakedown-pc/Cargo.toml
+workspace: /home/ubuntu/brakedown/Cargo.toml
+    Finished `release` profile [optimized] target(s) in 0.03s
+     Running `/home/ubuntu/brakedown/target/release/bench --log-n 18 --field ft127`
+field=ft127 log_n=18
+................................................................
+commit: 97.591199ms
+prove: 27.517637ms
+verify: 53.23318ms
+commit + prove: 125.108836ms
+
+
+warning: profiles for the non root package will be ignored, specify profiles at the workspace root:
+package:   /home/ubuntu/brakedown/lcpc-brakedown-pc/Cargo.toml
+workspace: /home/ubuntu/brakedown/Cargo.toml
+    Finished `release` profile [optimized] target(s) in 0.03s
+     Running `/home/ubuntu/brakedown/target/release/bench --log-n 19 --field ft127`
+field=ft127 log_n=19
+................................................................
+commit: 188.419056ms
+prove: 44.510758ms
+verify: 71.458171ms
+commit + prove: 232.929814ms
+
+
+warning: profiles for the non root package will be ignored, specify profiles at the workspace root:
+package:   /home/ubuntu/brakedown/lcpc-brakedown-pc/Cargo.toml
+workspace: /home/ubuntu/brakedown/Cargo.toml
+    Finished `release` profile [optimized] target(s) in 0.03s
+     Running `/home/ubuntu/brakedown/target/release/bench --log-n 20 --field ft127`
+field=ft127 log_n=20
+................................................................
+commit: 364.755131ms
+prove: 72.299288ms
+verify: 98.557339ms
+commit + prove: 437.054419ms
+
+
+warning: profiles for the non root package will be ignored, specify profiles at the workspace root:
+package:   /home/ubuntu/brakedown/lcpc-brakedown-pc/Cargo.toml
+workspace: /home/ubuntu/brakedown/Cargo.toml
+    Finished `release` profile [optimized] target(s) in 0.03s
+     Running `/home/ubuntu/brakedown/target/release/bench --log-n 21 --field ft127`
+field=ft127 log_n=21
+................................................................
+commit: 723.156847ms
+prove: 121.620249ms
+verify: 137.5262ms
+commit + prove: 844.777096ms
+
+
+warning: profiles for the non root package will be ignored, specify profiles at the workspace root:
+package:   /home/ubuntu/brakedown/lcpc-brakedown-pc/Cargo.toml
+workspace: /home/ubuntu/brakedown/Cargo.toml
+    Finished `release` profile [optimized] target(s) in 0.03s
+     Running `/home/ubuntu/brakedown/target/release/bench --log-n 22 --field ft127`
+field=ft127 log_n=22
+................................................................
+commit: 1.424894798s
+prove: 212.176972ms
+verify: 190.922999ms
+commit + prove: 1.63707177s
+
+
+warning: profiles for the non root package will be ignored, specify profiles at the workspace root:
+package:   /home/ubuntu/brakedown/lcpc-brakedown-pc/Cargo.toml
+workspace: /home/ubuntu/brakedown/Cargo.toml
+    Finished `release` profile [optimized] target(s) in 0.03s
+     Running `/home/ubuntu/brakedown/target/release/bench --log-n 23 --field ft127`
+field=ft127 log_n=23
+................................................................
+commit: 2.837208692s
+prove: 389.978018ms
+verify: 266.329952ms
+commit + prove: 3.22718671s
+
+
+warning: profiles for the non root package will be ignored, specify profiles at the workspace root:
+package:   /home/ubuntu/brakedown/lcpc-brakedown-pc/Cargo.toml
+workspace: /home/ubuntu/brakedown/Cargo.toml
+    Finished `release` profile [optimized] target(s) in 0.03s
+     Running `/home/ubuntu/brakedown/target/release/bench --log-n 24 --field ft127`
+field=ft127 log_n=24
+................................................................
+commit: 5.737801325s
+prove: 716.148709ms
+verify: 374.458354ms
+commit + prove: 6.453950034s
+
+
+warning: profiles for the non root package will be ignored, specify profiles at the workspace root:
+package:   /home/ubuntu/brakedown/lcpc-brakedown-pc/Cargo.toml
+workspace: /home/ubuntu/brakedown/Cargo.toml
+    Finished `release` profile [optimized] target(s) in 0.03s
+     Running `/home/ubuntu/brakedown/target/release/bench --log-n 25 --field ft127`
+field=ft127 log_n=25
+................................................................
+commit: 11.50742952s
+prove: 1.365173702s
+verify: 531.389096ms
+commit + prove: 12.872603222s
+
+
+warning: profiles for the non root package will be ignored, specify profiles at the workspace root:
+package:   /home/ubuntu/brakedown/lcpc-brakedown-pc/Cargo.toml
+workspace: /home/ubuntu/brakedown/Cargo.toml
+    Finished `release` profile [optimized] target(s) in 0.03s
+     Running `/home/ubuntu/brakedown/target/release/bench --log-n 26 --field ft127`
+field=ft127 log_n=26
+................................................................
+commit: 23.866694202s
+prove: 2.612047576s
+verify: 770.056712ms
+commit + prove: 26.478741778s
+
+
+warning: profiles for the non root package will be ignored, specify profiles at the workspace root:
+package:   /home/ubuntu/brakedown/lcpc-brakedown-pc/Cargo.toml
+workspace: /home/ubuntu/brakedown/Cargo.toml
+    Finished `release` profile [optimized] target(s) in 0.03s
+     Running `/home/ubuntu/brakedown/target/release/bench --log-n 27 --field ft127`
+field=ft127 log_n=27
+................................................................
+commit: 46.537471125s
+prove: 5.116464447s
+verify: 1.065569754s
+commit + prove: 51.653935572s
+
+
+warning: profiles for the non root package will be ignored, specify profiles at the workspace root:
+package:   /home/ubuntu/brakedown/lcpc-brakedown-pc/Cargo.toml
+workspace: /home/ubuntu/brakedown/Cargo.toml
+    Finished `release` profile [optimized] target(s) in 0.03s
+     Running `/home/ubuntu/brakedown/target/release/bench --log-n 28 --field ft127`
+field=ft127 log_n=28
+................................................................
+commit: 95.219275127s
+prove: 9.979974212s
+verify: 1.520978328s
+commit + prove: 105.199249339s
+
+
+warning: profiles for the non root package will be ignored, specify profiles at the workspace root:
+package:   /home/ubuntu/brakedown/lcpc-brakedown-pc/Cargo.toml
+workspace: /home/ubuntu/brakedown/Cargo.toml
+    Finished `release` profile [optimized] target(s) in 0.03s
+     Running `/home/ubuntu/brakedown/target/release/bench --log-n 8 --field ft255`
+field=ft255 log_n=8
+................................................................
+commit: 370.331µs
+prove: 1.910926ms
+verify: 5.975863ms
+commit + prove: 2.281257ms
+
+
+warning: profiles for the non root package will be ignored, specify profiles at the workspace root:
+package:   /home/ubuntu/brakedown/lcpc-brakedown-pc/Cargo.toml
+workspace: /home/ubuntu/brakedown/Cargo.toml
+    Finished `release` profile [optimized] target(s) in 0.03s
+     Running `/home/ubuntu/brakedown/target/release/bench --log-n 9 --field ft255`
+field=ft255 log_n=9
+................................................................
+commit: 649.208µs
+prove: 2.213691ms
+verify: 6.972604ms
+commit + prove: 2.862899ms
+
+
+warning: profiles for the non root package will be ignored, specify profiles at the workspace root:
+package:   /home/ubuntu/brakedown/lcpc-brakedown-pc/Cargo.toml
+workspace: /home/ubuntu/brakedown/Cargo.toml
+    Finished `release` profile [optimized] target(s) in 0.03s
+     Running `/home/ubuntu/brakedown/target/release/bench --log-n 10 --field ft255`
+field=ft255 log_n=10
+................................................................
+commit: 1.267519ms
+prove: 2.517522ms
+verify: 8.092073ms
+commit + prove: 3.785041ms
+
+
+warning: profiles for the non root package will be ignored, specify profiles at the workspace root:
+package:   /home/ubuntu/brakedown/lcpc-brakedown-pc/Cargo.toml
+workspace: /home/ubuntu/brakedown/Cargo.toml
+    Finished `release` profile [optimized] target(s) in 0.03s
+     Running `/home/ubuntu/brakedown/target/release/bench --log-n 11 --field ft255`
+field=ft255 log_n=11
+................................................................
+commit: 2.360415ms
+prove: 3.400875ms
+verify: 10.212768ms
+commit + prove: 5.76129ms
+
+
+warning: profiles for the non root package will be ignored, specify profiles at the workspace root:
+package:   /home/ubuntu/brakedown/lcpc-brakedown-pc/Cargo.toml
+workspace: /home/ubuntu/brakedown/Cargo.toml
+    Finished `release` profile [optimized] target(s) in 0.03s
+     Running `/home/ubuntu/brakedown/target/release/bench --log-n 12 --field ft255`
+field=ft255 log_n=12
+................................................................
+commit: 4.414717ms
+prove: 4.532627ms
+verify: 14.60905ms
+commit + prove: 8.947344ms
+
+
+warning: profiles for the non root package will be ignored, specify profiles at the workspace root:
+package:   /home/ubuntu/brakedown/lcpc-brakedown-pc/Cargo.toml
+workspace: /home/ubuntu/brakedown/Cargo.toml
+    Finished `release` profile [optimized] target(s) in 0.03s
+     Running `/home/ubuntu/brakedown/target/release/bench --log-n 13 --field ft255`
+field=ft255 log_n=13
+................................................................
+commit: 8.593788ms
+prove: 5.047842ms
+verify: 14.554862ms
+commit + prove: 13.64163ms
+
+
+warning: profiles for the non root package will be ignored, specify profiles at the workspace root:
+package:   /home/ubuntu/brakedown/lcpc-brakedown-pc/Cargo.toml
+workspace: /home/ubuntu/brakedown/Cargo.toml
+    Finished `release` profile [optimized] target(s) in 0.03s
+     Running `/home/ubuntu/brakedown/target/release/bench --log-n 14 --field ft255`
+field=ft255 log_n=14
+................................................................
+commit: 16.848944ms
+prove: 9.478792ms
+verify: 25.921581ms
+commit + prove: 26.327736ms
+
+
+warning: profiles for the non root package will be ignored, specify profiles at the workspace root:
+package:   /home/ubuntu/brakedown/lcpc-brakedown-pc/Cargo.toml
+workspace: /home/ubuntu/brakedown/Cargo.toml
+    Finished `release` profile [optimized] target(s) in 0.03s
+     Running `/home/ubuntu/brakedown/target/release/bench --log-n 15 --field ft255`
+field=ft255 log_n=15
+................................................................
+commit: 26.177099ms
+prove: 9.048322ms
+verify: 22.550209ms
+commit + prove: 35.225421ms
+
+
+warning: profiles for the non root package will be ignored, specify profiles at the workspace root:
+package:   /home/ubuntu/brakedown/lcpc-brakedown-pc/Cargo.toml
+workspace: /home/ubuntu/brakedown/Cargo.toml
+    Finished `release` profile [optimized] target(s) in 0.03s
+     Running `/home/ubuntu/brakedown/target/release/bench --log-n 16 --field ft255`
+field=ft255 log_n=16
+................................................................
+commit: 47.665905ms
+prove: 12.255334ms
+verify: 28.298868ms
+commit + prove: 59.921239ms
+
+
+warning: profiles for the non root package will be ignored, specify profiles at the workspace root:
+package:   /home/ubuntu/brakedown/lcpc-brakedown-pc/Cargo.toml
+workspace: /home/ubuntu/brakedown/Cargo.toml
+    Finished `release` profile [optimized] target(s) in 0.03s
+     Running `/home/ubuntu/brakedown/target/release/bench --log-n 17 --field ft255`
+field=ft255 log_n=17
+................................................................
+commit: 84.690886ms
+prove: 18.605735ms
+verify: 37.28539ms
+commit + prove: 103.296621ms
+
+
+warning: profiles for the non root package will be ignored, specify profiles at the workspace root:
+package:   /home/ubuntu/brakedown/lcpc-brakedown-pc/Cargo.toml
+workspace: /home/ubuntu/brakedown/Cargo.toml
+    Finished `release` profile [optimized] target(s) in 0.03s
+     Running `/home/ubuntu/brakedown/target/release/bench --log-n 18 --field ft255`
+field=ft255 log_n=18
+................................................................
+commit: 167.987478ms
+prove: 29.696816ms
+verify: 49.673219ms
+commit + prove: 197.684294ms
+
+
+warning: profiles for the non root package will be ignored, specify profiles at the workspace root:
+package:   /home/ubuntu/brakedown/lcpc-brakedown-pc/Cargo.toml
+workspace: /home/ubuntu/brakedown/Cargo.toml
+    Finished `release` profile [optimized] target(s) in 0.03s
+     Running `/home/ubuntu/brakedown/target/release/bench --log-n 19 --field ft255`
+field=ft255 log_n=19
+................................................................
+commit: 337.453987ms
+prove: 63.977199ms
+verify: 109.965241ms
+commit + prove: 401.431186ms
+
+
+warning: profiles for the non root package will be ignored, specify profiles at the workspace root:
+package:   /home/ubuntu/brakedown/lcpc-brakedown-pc/Cargo.toml
+workspace: /home/ubuntu/brakedown/Cargo.toml
+    Finished `release` profile [optimized] target(s) in 0.03s
+     Running `/home/ubuntu/brakedown/target/release/bench --log-n 20 --field ft255`
+field=ft255 log_n=20
+................................................................
+commit: 673.645653ms
+prove: 106.482941ms
+verify: 153.039802ms
+commit + prove: 780.128594ms
+
+
+warning: profiles for the non root package will be ignored, specify profiles at the workspace root:
+package:   /home/ubuntu/brakedown/lcpc-brakedown-pc/Cargo.toml
+workspace: /home/ubuntu/brakedown/Cargo.toml
+    Finished `release` profile [optimized] target(s) in 0.03s
+     Running `/home/ubuntu/brakedown/target/release/bench --log-n 21 --field ft255`
+field=ft255 log_n=21
+................................................................
+commit: 1.319333032s
+prove: 179.488042ms
+verify: 212.593435ms
+commit + prove: 1.498821074s
+
+
+warning: profiles for the non root package will be ignored, specify profiles at the workspace root:
+package:   /home/ubuntu/brakedown/lcpc-brakedown-pc/Cargo.toml
+workspace: /home/ubuntu/brakedown/Cargo.toml
+    Finished `release` profile [optimized] target(s) in 0.03s
+     Running `/home/ubuntu/brakedown/target/release/bench --log-n 22 --field ft255`
+field=ft255 log_n=22
+................................................................
+commit: 2.565786173s
+prove: 278.494809ms
+verify: 172.50779ms
+commit + prove: 2.844280982s
+
+
+warning: profiles for the non root package will be ignored, specify profiles at the workspace root:
+package:   /home/ubuntu/brakedown/lcpc-brakedown-pc/Cargo.toml
+workspace: /home/ubuntu/brakedown/Cargo.toml
+    Finished `release` profile [optimized] target(s) in 0.03s
+     Running `/home/ubuntu/brakedown/target/release/bench --log-n 23 --field ft255`
+field=ft255 log_n=23
+................................................................
+commit: 5.425337004s
+prove: 576.311546ms
+verify: 538.530821ms
+commit + prove: 6.00164855s
+
+
+warning: profiles for the non root package will be ignored, specify profiles at the workspace root:
+package:   /home/ubuntu/brakedown/lcpc-brakedown-pc/Cargo.toml
+workspace: /home/ubuntu/brakedown/Cargo.toml
+    Finished `release` profile [optimized] target(s) in 0.04s
+     Running `/home/ubuntu/brakedown/target/release/bench --log-n 24 --field ft255`
+field=ft255 log_n=24
+................................................................
+commit: 10.330936689s
+prove: 998.3145ms
+verify: 420.256312ms
+commit + prove: 11.329251189s
+
+
+warning: profiles for the non root package will be ignored, specify profiles at the workspace root:
+package:   /home/ubuntu/brakedown/lcpc-brakedown-pc/Cargo.toml
+workspace: /home/ubuntu/brakedown/Cargo.toml
+    Finished `release` profile [optimized] target(s) in 0.03s
+     Running `/home/ubuntu/brakedown/target/release/bench --log-n 25 --field ft255`
+field=ft255 log_n=25
+................................................................
+commit: 21.252086195s
+prove: 1.925425799s
+verify: 487.743134ms
+commit + prove: 23.177511994s
+
+
+warning: profiles for the non root package will be ignored, specify profiles at the workspace root:
+package:   /home/ubuntu/brakedown/lcpc-brakedown-pc/Cargo.toml
+workspace: /home/ubuntu/brakedown/Cargo.toml
+    Finished `release` profile [optimized] target(s) in 0.03s
+     Running `/home/ubuntu/brakedown/target/release/bench --log-n 26 --field ft255`
+field=ft255 log_n=26
+................................................................
+commit: 42.190462458s
+prove: 3.919707703s
+verify: 1.161717437s
+commit + prove: 46.110170161s
+
+
+warning: profiles for the non root package will be ignored, specify profiles at the workspace root:
+package:   /home/ubuntu/brakedown/lcpc-brakedown-pc/Cargo.toml
+workspace: /home/ubuntu/brakedown/Cargo.toml
+    Finished `release` profile [optimized] target(s) in 0.03s
+     Running `/home/ubuntu/brakedown/target/release/bench --log-n 27 --field ft255`
+field=ft255 log_n=27
+................................................................
+commit: 84.322484414s
+prove: 7.585691679s
+verify: 1.65178132s
+commit + prove: 91.908176093s
+
+
+warning: profiles for the non root package will be ignored, specify profiles at the workspace root:
+package:   /home/ubuntu/brakedown/lcpc-brakedown-pc/Cargo.toml
+workspace: /home/ubuntu/brakedown/Cargo.toml
+    Finished `release` profile [optimized] target(s) in 0.03s
+     Running `/home/ubuntu/brakedown/target/release/bench --log-n 28 --field ft255`
+field=ft255 log_n=28
+................................................................
+commit: 171.195349979s
+prove: 14.931356887s
+verify: 2.362533275s
+commit + prove: 186.126706866s
+
+./bench_brakedown.sh: line 16: syntax error near unexpected token `done'
+./bench_brakedown.sh: line 16: `done'

@@ -50,7 +50,7 @@ type MT = MerkleTreeKeccak;
 /// proves using fri-binius pcs in snark backend
 fn prove_and_verify_speedy_spartan_fri_binius(args: Args, compiled_circuit: Circuit<F, K>) {
     let mut rng = StdRng::seed_from_u64(0);
-    let max_log_h = (compiled_circuit.n * compiled_circuit.m) / args.shout_d;
+    let max_log_h = (compiled_circuit.n.ilog2() as usize + compiled_circuit.m.ilog2() as usize) - args.shout_d;
     let encoding_scheme = RandomFoldableCode::new(max_log_h, args.inv_log_rate, &mut rng);
 
     let batching_strategy = match args.pcs_batching_strategy.as_str() {
@@ -114,7 +114,7 @@ fn prove_and_verify_speedy_spartan_fri_binius(args: Args, compiled_circuit: Circ
 /// proves using basefold pcs in snark backend
 fn prove_and_verify_speedy_spartan_basefold(args: Args, compiled_circuit: Circuit<F, K>) {
     let mut rng = StdRng::seed_from_u64(0);
-    let max_log_h = (compiled_circuit.n * compiled_circuit.m) / args.shout_d;
+    let max_log_h = (compiled_circuit.n.ilog2() as usize + compiled_circuit.m.ilog2() as usize) - args.shout_d;
     let encoding_scheme = RandomFoldableCode::new(max_log_h, args.inv_log_rate, &mut rng);
 
     let batching_strategy = match args.pcs_batching_strategy.as_str() {
