@@ -1,23 +1,75 @@
 use crate::{field::field::Field, profile};
-use rand::{Rng, SeedableRng, rngs::StdRng};
-
-use rayon::prelude::*;
+use rand::Rng;
 
 #[derive(Clone, Debug)]
 pub struct RandomFoldableCode<F: Field> {
     pub max_log_h: usize,
     pub log_rate: usize,
-    pub table: Vec<Vec<F>>,
+    pub table_w_weights: Vec<Vec<(F, F)>>, // (r, w) where w = 2r.inv
 }
 
 impl<F: Field> RandomFoldableCode<F> {
     pub fn new(max_log_h: usize, log_rate: usize, rng: &mut impl Rng) -> Self {
 
-        let table = (0..max_log_h + log_rate).map(|i|
-                (0..(1 << i)).map(|_| F::random(rng)).collect::<Vec<F>>()
-            ).collect::<Vec<Vec<F>>>();
+        let table_w_weights = (0..max_log_h + log_rate).map(|i| {
 
-        Self { max_log_h, log_rate, table }
+            let level_size = 1 << i;
+            let mut table_r = Vec::with_capacity(level_size);
+            
+            // Generate random nonzero r values
+            for _ in 0..level_size {
+                let mut r = F::random(rng);
+                while r.is_zero() { r = F::random(rng); }
+                table_r.push(r);
+            }
+            
+            // Compute denominator -2r 
+            let denom: Vec<F> = table_r.iter().map(|&r|  -(r + r) ).collect();
+            
+            // Batch invert denominator to get weights w = -2r.inv
+            let weights = Self::batch_invert(&denom);
+            
+            // Store (r, w) pairs
+            table_r.into_iter()
+                .zip(weights.into_iter())
+                .map(|(r, w)| (r, w))
+                .collect::<Vec<(F, F)>>()
+                
+        }).collect::<Vec<Vec<(F, F)>>>();
+
+        Self { max_log_h, log_rate, table_w_weights }
+    }
+    
+    /// Batch inversion w/ montgomery
+    fn batch_invert(values: &[F]) -> Vec<F> {
+        if values.is_empty() { return Vec::new(); }
+        
+        // products
+        let mut products = Vec::with_capacity(values.len());
+        let mut prod = F::ONE;
+        for &val in values {
+            prod = prod * val;
+            products.push(prod);
+        }
+        
+        // invert the last product
+        let mut inv_prod = products.last().unwrap().invert();
+        
+        // inverse i is inv_prod * all before
+        let mut inverses = Vec::with_capacity(values.len());
+        for i in (0..values.len()).rev() {
+            match i {
+                0 => { inverses.push(inv_prod); } // ith is the one computed directly
+                _ => {
+                    inverses.push(inv_prod * products[i - 1]); // multiply all before by inv of ith
+                    inv_prod = inv_prod * values[i];
+                }
+            }
+        }
+
+        // rev to correct order
+        inverses.reverse();
+        inverses
     }
 
     pub fn encode(&self, coeffs: &[F]) -> Vec<F> {
@@ -44,8 +96,7 @@ impl<F: Field> RandomFoldableCode<F> {
         // 2) The "butterfly" transforms across log_k stages
         let mut chunk_size = rate;
         for stage in 0..log_k {
-            // The random "level" for this stage is table[stage + log_rate]
-            let level = &self.table[stage + self.log_rate];
+            let level = &self.table_w_weights[stage + self.log_rate];
 
             // chunk size doubles each stage
             chunk_size <<= 1;
@@ -64,14 +115,11 @@ impl<F: Field> RandomFoldableCode<F> {
                     let low = coeffs_with_rep[idx_low];
                     let high = coeffs_with_rep[idx_high];
 
-                    // pair difference (high - low)
-                    let diff = (high - low) * level[j];
-
-                    let a = low + diff;
-                    let b = low - diff;
-
-                    coeffs_with_rep[idx_low] = a;
-                    coeffs_with_rep[idx_high] = b;
+                    let (r, _w) = level[j];
+                    
+                    let diff = (high - low) * r;
+                    coeffs_with_rep[idx_low] = low + diff;
+                    coeffs_with_rep[idx_high] = low - diff;
                 }
             }
         }
@@ -79,15 +127,24 @@ impl<F: Field> RandomFoldableCode<F> {
         coeffs_with_rep
     }
 
-    pub fn get_level(&self, stage_idx: usize) -> &[F] {
-        &self.table[stage_idx]
+    pub fn get_level(&self, stage_idx: usize) -> &[(F, F)] {
+        &self.table_w_weights[stage_idx]
     }
+}
+
+/// Interpolates w/ precomputed weight so we don't have to invert
+#[inline(always)]
+pub fn interpolate2_with_weight<F: Field>(points: &[(F, F)], x: F, w: F) -> F {
+    debug_assert_eq!(points.len(), 2);
+    let (a0, a1) = points[0];     // a0 = r
+    let (_b0, b1) = points[1];    // b0 = -r
+    a1 + (x - a0) * (b1 - a1) * w
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::field::BabyBearField;
+    use crate::{field::BabyBearField, core::utils::interpolate2};
 
     type F = BabyBearField;
 
@@ -123,5 +180,25 @@ mod tests {
 
         // encode(x + y) = encode(x) + encode(y)
         assert_eq!(encoded_x_plus_y, encoded_x_plus_encoded_y);
+    }
+
+    #[test]
+    fn test_interp_with_weights_correct() {
+        let mut rng = rand::rng();
+
+        // r != 0
+        let mut r = F::random(&mut rng);
+        while r.is_zero() { r = F::random(&mut rng); }
+
+        let y0 = F::random(&mut rng);
+        let y1 = F::random(&mut rng);
+        let x = F::random(&mut rng);
+
+        let points = [(r, y0), (-r, y1)];
+
+        // compute weight w = -2r.inv
+        let w = (-(r + r)).invert();
+
+        assert_eq!(interpolate2(&points, x), interpolate2_with_weight(&points, x, w));
     }
 }

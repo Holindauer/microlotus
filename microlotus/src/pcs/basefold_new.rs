@@ -4,16 +4,10 @@ use crate::{
     sumcheck::bivariate_mlecheck::BivariateMLECheckProver,
     core::{transcript::{ProverTranscript, VerifierTranscript}, utils::Error},
     iopp::{
-        // fri::{FRIProver, FRI, verify_fri_queries, oracle_skip_by_target_increment}, 
         fri_new::{FRIProver, FRI, verify_fri_queries, oracle_skip_by_target_increment}, 
-        rfc_prebuilt_table::RandomFoldableCode, 
-
-        merkle_tree::{MerkleTree, KeccakDigest}
-},
-    // pcs::pcs::PCSProver,
-    pcs::pcs_new::PCSProver,
-
-    profile,
+        rfc_prebuilt_table::RandomFoldableCode, merkle_tree::{MerkleTree, KeccakDigest}
+    },
+    pcs::pcs_new::PCSProver, profile,
 };
 
 pub trait BasefoldProver<F: Field> {
@@ -250,7 +244,6 @@ mod tests {
     const NUM_FRI_QUERIES: usize = 4;
     const LOG_N: usize = 4;
     const INV_LOG_RATE: usize = 2;
-    const RFC_SEED: u64 = 0;
 
     fn basefold_prove_verify<F: Field>(valid_proof: bool) {
         let mut rng = StdRng::seed_from_u64(0u64);
