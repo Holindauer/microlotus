@@ -132,6 +132,7 @@ impl<F: Field, K: ExtensionField<F> + Field> Circuit<F, K> {
         
         // Pad witness vector z
         self.z.resize(n_padded, F::ZERO);
+        self.n = n_padded;
     }
 
     /// extends number of gates to the next power of two by adding 

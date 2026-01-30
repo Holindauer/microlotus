@@ -6,3 +6,4 @@ pub mod iopp;
 pub mod snark;
 pub mod compiler;
 pub mod circuits;
+pub mod ring_iop;

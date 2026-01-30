@@ -1,0 +1,245 @@
+use crate::{
+    field::{field::Field, extension_field::ExtensionField},
+    sumcheck::{
+        sumcheck::{SumcheckProver, FoldDirection, check_round_msg_consistency_quadratic},
+        bivariate_mlecheck::BivariateMLECheckProver,
+    },
+    ring_iop::ring_ops::f_circulant_matrix,
+    core::{
+        transcript::{ProverTranscript, VerifierTranscript}, utils::Error,
+        utils::{tensor_expand, inner_product},
+    }
+};
+use std::marker::PhantomData;
+
+pub struct RingMulSumcheck<F: Field,K: ExtensionField<F>> { 
+    log_n: usize,
+    sumcheck_prover: BivariateMLECheckProver<K>,
+    _phantom: PhantomData<(F, K)>,
+}
+
+#[allow(non_snake_case)]
+impl<F: Field, K: ExtensionField<F>> RingMulSumcheck<F, K> {
+    /// a, b, c are ring elements 
+    /// c = ab
+    pub fn new(a: Vec<F>, b: Vec<F>,c: Vec<F>, transcript: &mut ProverTranscript<K>) -> Self {
+        debug_assert_eq!(a.len(), b.len());
+
+        let n = a.len();
+
+        let b_lifted = (0..n).map(|i| K::lift(b[i])).collect::<Vec<K>>();
+        let c_lifted = (0..n).map(|i| K::lift(c[i])).collect::<Vec<K>>();
+
+        // let n = N as usize;
+        let n = a.len();
+        let log_n = n.ilog2() as usize;
+
+        // verifier challenge
+        let alpha = transcript.sample_field_vector(log_n);
+        let eq_alpha = tensor_expand(&alpha);
+
+        // build -1 circulant matrix of a
+        let neg_one_circulant_matrix: Vec<Vec<F>> = f_circulant_matrix(&a, -F::ONE);
+
+        // e_A = Z_{-1}(a).T * [eq(i, alpha)]_{i \in \{0,1\}^v}
+        let mut e_A = vec![K::ZERO; n];
+        for row in 0..n {
+            for col in 0..n {
+                e_A[row] += K::lift(neg_one_circulant_matrix[col][row]) * eq_alpha[col];
+            }
+        }
+
+        // claim = c(alpha) 
+        let claim = inner_product(&c_lifted, &eq_alpha);
+
+        // write claim to transcript
+        transcript.write_field_elm(claim);
+
+        // init degree 2 sumcheck prover
+        let sumcheck_prover = BivariateMLECheckProver::new(
+            e_A, b_lifted, claim, FoldDirection::LowToHigh);
+
+        Self { log_n, sumcheck_prover, _phantom: PhantomData }
+    }
+
+    pub fn prove(mut self, transcript: &mut ProverTranscript<K>) -> Result<ProverTranscript<K>, Error> {
+        let mut claim = self.sumcheck_prover.claim;
+        let mut folding_challenges = Vec::with_capacity(self.log_n);
+
+        for round in 0..self.log_n {
+            // round msg
+            let g = self.sumcheck_prover.execute().unwrap();
+            transcript.write_field_vec(&g);
+
+            // sample folding challenge
+            folding_challenges.push(transcript.sample_field_elm());
+
+            // compute next round claim
+            claim = check_round_msg_consistency_quadratic(&g, claim, folding_challenges[round]);
+
+            // fold
+            self.sumcheck_prover.fold(folding_challenges[round]).unwrap();
+        }
+
+        // final sumcheck check
+        let final_msg = self.sumcheck_prover.finalize().unwrap();
+        let final_claim = final_msg[0] * final_msg[1];
+        debug_assert_eq!(final_claim, claim, "final product check failed");
+
+        Ok(transcript.clone())
+    }
+
+    /// ! We probably need to sort out what needs to be committed for this? .. but for now this will just verify the sumcheck ...
+    pub fn verify(log_n: usize, transcript: &mut VerifierTranscript<K>) -> Result<(K, Vec<K>, Vec<K>), Error> {
+
+        let alpha = transcript.sample_field_vector(log_n);
+
+        let mut claim = transcript.read_field_elm();
+
+        let mut folding_challenges = Vec::with_capacity(log_n);
+        for round in 0..log_n {
+            let g = transcript.read_field_vec();
+            folding_challenges.push(transcript.sample_field_elm());
+            claim = check_round_msg_consistency_quadratic(&g, claim, folding_challenges[round]);
+        }
+
+        Ok((claim, alpha, folding_challenges))
+    }
+}
+
+
+#[cfg(test)]
+#[allow(non_snake_case)]
+mod tests {
+    use super::*;
+    use rand::{rngs::StdRng, SeedableRng};
+    use crate::{
+        field::{fermat::Fp257, tower::Tower16},
+        core::utils::{tensor_expand, inner_product}, ring_iop::ntt::N,
+        ring_iop::ring_ops::{circulant_matrix_ring_mul, f_circulant_matrix, ring_mul_negacyclic_ntt},
+    };
+
+    type F = Fp257;
+    type K = Tower16<F>;
+
+    fn run_ring_mul_iop(valid_claim: bool) {
+        let mut rng = StdRng::seed_from_u64(0u64);
+
+        // two ring elements
+        let a = (0..N).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
+        let b = (0..N).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
+
+        let log_n = a.len().ilog2() as usize;
+
+        // c = ab
+        let c: Vec<F> = match valid_claim {
+            true => circulant_matrix_ring_mul(&a, &b),
+            false => (0..N).map(|_| F::random(&mut rng)).collect::<Vec<F>>()
+        };
+
+        // init prover
+        let mut transcript = ProverTranscript::<K>::new();
+        let ring_mul_sumcheck = RingMulSumcheck::new(a.clone(), b.clone(), c.clone(), &mut transcript);
+
+        // prove
+        let transcript = ring_mul_sumcheck.prove(&mut transcript).unwrap();
+
+        // verify
+        let mut verifier_transcript = transcript.to_verifier();
+        let (claim, alpha, folding_challenges) = 
+            RingMulSumcheck::verify(log_n, &mut verifier_transcript).unwrap();
+
+        // next check that final claim is consistent w/ the actual eval
+        let eq_alpha = tensor_expand(&alpha);
+        let eq_folding_challenges = tensor_expand(&folding_challenges);
+
+        // build -1 circulant matrix of a
+        let neg_one_circulant_matrix: Vec<Vec<F>> = f_circulant_matrix(&a, -F::ONE);
+    
+        // e_A = Z_{-1}(a).T * [eq(i, alpha)]_{i \in \{0,1\}^v}
+        let mut e_A = vec![K::ZERO; N];
+        for row in 0..N {
+            for col in 0..N {
+                e_A[row] += K::lift(neg_one_circulant_matrix[col][row]) * eq_alpha[col];
+            }
+        }
+        
+        // evaluate e_A at folding challenges
+        let e_A_at_folding_challenges = inner_product(&e_A, &eq_folding_challenges);
+
+        // evaluate b at folding challenges
+        let b_lifted = (0..N).map(|i| K::lift(b[i])).collect::<Vec<K>>();
+        let b_at_folding_challenges = inner_product(&b_lifted, &eq_folding_challenges);
+
+        // check that the sumcheck claim is consistent with the actual eval
+        assert_eq!(e_A_at_folding_challenges * b_at_folding_challenges, claim);
+    }
+
+    #[test] fn test_ring_mul_iop_valid() { run_ring_mul_iop(true); }
+    #[test] #[should_panic] fn test_ring_mul_iop_invalid() { run_ring_mul_iop(false); }
+    
+    #[test]
+    fn test_ring_mul_iop_algebra() {
+        let mut rng = StdRng::seed_from_u64(0u64);
+
+        let n = N as usize;
+        let log_n = n.ilog2() as usize;
+
+        // two ring elements
+        let a = (0..N).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
+        let b = (0..N).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
+
+        // c = ab
+        let c: Vec<F> = circulant_matrix_ring_mul(&a, &b);
+
+        // verifier challenge
+        let alpha = (0..log_n).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
+        let eq_alpha = tensor_expand(&alpha);
+
+        // build -1 circulant matrix of a
+        let neg_one_circulant_matrix: Vec<Vec<F>> = f_circulant_matrix(&a, -F::ONE);
+
+        // e_A = Z_{-1}(a).T * [eq(i, alpha)]_{i \in \{0,1\}^v}
+        let mut e_A = vec![F::ZERO; N];
+        for row in 0..N {
+            for col in 0..N {
+                e_A[row] += neg_one_circulant_matrix[col][row] * eq_alpha[col];
+            }
+        }
+
+        // sumcheck folding challenges
+        let folding_challenges = (0..log_n).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
+
+        let c_alpha = inner_product(&c, &eq_alpha);
+
+        let mut claim = c_alpha;
+
+        let mut prover = BivariateMLECheckProver::new(e_A.clone(), b.clone(), claim, FoldDirection::LowToHigh);
+
+        for round in 0..log_n {
+            let g = prover.execute().unwrap();
+            let next_claim = check_round_msg_consistency_quadratic(&g, claim, folding_challenges[round]);
+            prover.fold(folding_challenges[round]).unwrap();
+            claim = next_claim;
+        }
+
+        // final sumcheck check
+        let final_msg = prover.finalize().unwrap();
+        let final_claim = final_msg[0] * final_msg[1];
+        assert_eq!(final_claim, claim, "final product check failed");
+    }
+
+    #[test]
+    fn test_ring_multiplications_match() {
+        let mut rng = StdRng::seed_from_u64(0u64);
+
+        let a = (0..N).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
+        let b = (0..N).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
+
+        // compute c = a*b both ways
+        let c_by_ntt = ring_mul_negacyclic_ntt(a.clone(), b.clone());
+        let a_times_b = circulant_matrix_ring_mul(&a, &b);
+
+        assert_eq!(a_times_b, c_by_ntt);
+    }
+}
