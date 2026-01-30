@@ -1,6 +1,6 @@
 use crate::{
     compiler::dag::{CircuitDAG, Wire},
-    field::{fermat::Fp257, tower::Tower16, field::Field},
+    field::{fermat::Fp257, trinomial_tower::TrinomialTower16, field::Field},
     circuits::swifft::ntt_gadget::{ntt_gadget, intt_gadget},
 };
 
@@ -8,7 +8,7 @@ use crate::{
 
 // Field is hardcoded due to the SWIFFT spec
 type F = Fp257;
-type K = Tower16<F>;
+type K = TrinomialTower16<F>;
 
 pub struct FCirculantRingMul {}
 

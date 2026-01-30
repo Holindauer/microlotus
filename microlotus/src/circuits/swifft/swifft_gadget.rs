@@ -1,6 +1,6 @@
 use crate::{
     compiler::dag::{CircuitDAG, Wire},
-    field::{fermat::Fp257, tower::Tower16},
+    field::{fermat::Fp257, trinomial_tower::TrinomialTower16},
     circuits::swifft::ntt_gadget::ntt_gadget,
 };
 
@@ -9,7 +9,7 @@ use crate::{
 
 // Field is hardcoded due to the SWIFFT spec
 type F = Fp257;
-type K = Tower16<F>;
+type K = TrinomialTower16<F>;
 
 /// Gadget for verifying a purported SWIFFT compression function output was computed
 /// using the correct SWIFFT spec. The gadget verifies that the input matrix is a

@@ -2,7 +2,7 @@ use clap::Parser;
 use rand::{SeedableRng, rngs::StdRng};
 use std::time::Instant;
 use microlotus::{
-    field::goldilocks_cubic::GoldilocksCubic, 
+    field::{fermat::Fp257, trinomial_tower::TrinomialTower16, odd_prime_tower::OddPrimeTower16, extension_field::ExtensionField, field::Field, goldilocks_cubic::GoldilocksCubic},
     pcs::{basefold::{Basefold, verify_basefold_non_interactive_proof, check_fri_sumcheck_consistency}, pcs::PCSProver},
     iopp::{rfc_prebuilt_table::RandomFoldableCode, merkle_tree::MerkleTreeKeccak},
     core::{transcript::ProverTranscript, utils::{inner_product, tensor_expand, eq_r_eval}, test_utils::random_mle},
@@ -24,7 +24,9 @@ struct Args {
 }
 
 // large and small field types
-type L = GoldilocksCubic;
+// type L = GoldilocksCubic;
+// type L = TrinomialTower16<Fp257>;
+type L = OddPrimeTower16<Fp257>;
 
 fn main() {
     let args = Args::parse();

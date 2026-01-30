@@ -7,17 +7,17 @@ const EXTENSION_DEGREE_16: usize = 16;
 const EXTENSION_DEGREE_8: usize = 8;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub struct Tower16<SF: Field> {
+pub struct TrinomialTower16<SF: Field> {
     pub coeffs: [SF; EXTENSION_DEGREE_16],
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub struct Tower8<SF: Field> {
+pub struct TrinomialTower8<SF: Field> {
     pub coeffs: [SF; EXTENSION_DEGREE_8],
 }
 
 /// Degree 16 Tower Extension
-impl<SF: Field> Tower16<SF> {
+impl<SF: Field> TrinomialTower16<SF> {
     pub fn new(coeffs: [SF; EXTENSION_DEGREE_16]) -> Self {
         Self { coeffs }
     }
@@ -46,7 +46,7 @@ impl<SF: Field> Tower16<SF> {
     }
 }
 
-impl<SF: Field> Tower8<SF> {
+impl<SF: Field> TrinomialTower8<SF> {
     pub fn new(coeffs: [SF; EXTENSION_DEGREE_8]) -> Self {
         Self { coeffs }
     }
@@ -76,12 +76,12 @@ impl<SF: Field> Tower8<SF> {
 }
 
 /// Handle size/byte specific logic Fp257 independently
-impl Field for Tower16<Fp257> {
-    const ZERO: Self = Tower16 { coeffs: [Fp257::ZERO; EXTENSION_DEGREE_16] };
+impl Field for TrinomialTower16<Fp257> {
+    const ZERO: Self = TrinomialTower16 { coeffs: [Fp257::ZERO; EXTENSION_DEGREE_16] };
     const ONE: Self = {
         let mut coeffs = [Fp257::ZERO; EXTENSION_DEGREE_16];
         coeffs[0] = Fp257::ONE;
-        Tower16 { coeffs }
+        TrinomialTower16 { coeffs }
     };
     const N_BYTES: usize = 18; // 16 × 1 byte + 2 bytes = 18
 
@@ -95,7 +95,7 @@ impl Field for Tower16<Fp257> {
         if self.coeffs[1..].iter().all(|&c| c.is_zero()) {
             let mut coeffs = [Fp257::ZERO; EXTENSION_DEGREE_16];
             coeffs[0] = self.coeffs[0].invert();
-            return Tower16 { coeffs };
+            return TrinomialTower16 { coeffs };
         }
         self.inv_tower()
     }
@@ -120,7 +120,7 @@ impl Field for Tower16<Fp257> {
             let hi_bit = ((hi >> i) & 1) as u8;
             coeffs[i] = Fp257::from_bytes(&[lo[i], hi_bit]);
         }
-        Tower16 { coeffs }
+        TrinomialTower16 { coeffs }
     }
 
     /// to compressed representation: 9 bits per coeff, 1 byte low, 1 bit high
@@ -142,12 +142,12 @@ impl Field for Tower16<Fp257> {
 }
 
 /// Handle size/byte specific logic Fp65537 independently
-impl Field for Tower16<Fp65537> {
-    const ZERO: Self = Tower16 { coeffs: [Fp65537::ZERO; EXTENSION_DEGREE_16] };
+impl Field for TrinomialTower16<Fp65537> {
+    const ZERO: Self = TrinomialTower16 { coeffs: [Fp65537::ZERO; EXTENSION_DEGREE_16] };
     const ONE: Self = {
         let mut coeffs = [Fp65537::ZERO; EXTENSION_DEGREE_16];
         coeffs[0] = Fp65537::ONE;
-        Tower16 { coeffs }
+        TrinomialTower16 { coeffs }
     };
 
     const N_BYTES: usize = 34; // 17 × 2 bytes = 34
@@ -162,7 +162,7 @@ impl Field for Tower16<Fp65537> {
         if self.coeffs[1..].iter().all(|&c| c.is_zero()) {
             let mut coeffs = [Fp65537::ZERO; EXTENSION_DEGREE_16];
             coeffs[0] = self.coeffs[0].invert();
-            return Tower16 { coeffs };
+            return TrinomialTower16 { coeffs };
         }
 
         self.inv_tower()
@@ -173,7 +173,7 @@ impl Field for Tower16<Fp65537> {
         for i in 0..EXTENSION_DEGREE_16 {
             coeffs[i] = Fp65537::random(rng);
         }
-        Tower16 { coeffs }
+        TrinomialTower16 { coeffs }
     }
 
     /// from compressed representation: 17 bits per coeff, 2 bytes low, 1 bit high
@@ -195,7 +195,7 @@ impl Field for Tower16<Fp65537> {
             coeffs[i] = Fp65537::from_bytes(&value.to_le_bytes());
         }
 
-        Tower16 { coeffs }
+        TrinomialTower16 { coeffs }
     }
 
     /// to compressed representation: 17 bits per coeff, 2 bytes low, 1 bit high
@@ -218,12 +218,12 @@ impl Field for Tower16<Fp65537> {
 
 
 // Handle size/byte specific logic Fp257 independently
-impl Field for Tower8<Fp257> {
-    const ZERO: Self = Tower8 { coeffs: [Fp257::ZERO; EXTENSION_DEGREE_8] };
+impl Field for TrinomialTower8<Fp257> {
+    const ZERO: Self = TrinomialTower8 { coeffs: [Fp257::ZERO; EXTENSION_DEGREE_8] };
     const ONE: Self = {
         let mut coeffs = [Fp257::ZERO; EXTENSION_DEGREE_8];
         coeffs[0] = Fp257::ONE;
-        Tower8 { coeffs }
+        TrinomialTower8 { coeffs }
     };
     const N_BYTES: usize = 9; // 8 coeffs, 9 bits per coeff. 8 bytes for all lo, 1 byte for hi.
 
@@ -237,7 +237,7 @@ impl Field for Tower8<Fp257> {
         if self.coeffs[1..].iter().all(|&c| c.is_zero()) {
             let mut coeffs = [Fp257::ZERO; EXTENSION_DEGREE_8];
             coeffs[0] = self.coeffs[0].invert();
-            return Tower8 { coeffs };
+            return TrinomialTower8 { coeffs };
         }
         self.inv_tower()
     }
@@ -247,7 +247,7 @@ impl Field for Tower8<Fp257> {
         for i in 0..EXTENSION_DEGREE_8 {
             coeffs[i] = crate::field::Fp257::random(rng);
         }
-        Tower8 { coeffs }
+        TrinomialTower8 { coeffs }
     }
 
 
@@ -263,7 +263,7 @@ impl Field for Tower8<Fp257> {
             let hi_bit = ((hi >> i) & 1) as u8;
             coeffs[i] = Fp257::from_bytes(&[lo[i], hi_bit]);
         }
-        Tower8 { coeffs }
+        TrinomialTower8 { coeffs }
     }
 
     /// to compressed representation: 9 bits per coeff, 1 byte low, 1 bit high
@@ -284,12 +284,12 @@ impl Field for Tower8<Fp257> {
 }
 
 /// Handle size/byte specific logic Fp65537 independently
-impl Field for Tower8<Fp65537> {
-    const ZERO: Self = Tower8 { coeffs: [Fp65537::ZERO; EXTENSION_DEGREE_8] };
+impl Field for TrinomialTower8<Fp65537> {
+    const ZERO: Self = TrinomialTower8 { coeffs: [Fp65537::ZERO; EXTENSION_DEGREE_8] };
     const ONE: Self = {
         let mut coeffs = [Fp65537::ZERO; EXTENSION_DEGREE_8];
         coeffs[0] = Fp65537::ONE;
-        Tower8 { coeffs }
+        TrinomialTower8 { coeffs }
     };
     const N_BYTES: usize = 18; // 8 coeffs, 17 bits per coeff. 16 bytes for all lo, 2 bytes for hi.
 
@@ -303,7 +303,7 @@ impl Field for Tower8<Fp65537> {
         if self.coeffs[1..].iter().all(|&c| c.is_zero()) {
             let mut coeffs = [Fp65537::ZERO; EXTENSION_DEGREE_8];
             coeffs[0] = self.coeffs[0].invert();
-            return Tower8 { coeffs };
+            return TrinomialTower8 { coeffs };
         }
         self.inv_tower()
     }
@@ -313,7 +313,7 @@ impl Field for Tower8<Fp65537> {
         for i in 0..EXTENSION_DEGREE_8 {
             coeffs[i] = Fp65537::random(rng);
         }
-        Tower8 { coeffs }
+        TrinomialTower8 { coeffs }
     }
 
     /// from compressed representation: 17 bits per coeff, 2 bytes low, 1 bit high
@@ -332,7 +332,7 @@ impl Field for Tower8<Fp65537> {
             let value = lo[i] as u32 | (hi_bit << 16);
             coeffs[i] = Fp65537::from_bytes(&value.to_le_bytes());
         }
-        Tower8 { coeffs }
+        TrinomialTower8 { coeffs }
     }
 
     /// to compressed representation: 17 bits per coeff, 2 bytes low, 1 bit high
@@ -353,9 +353,9 @@ impl Field for Tower8<Fp65537> {
     }
 }
 
-impl<F: Field> ExtensionField<F> for Tower16<F> 
+impl<F: Field> ExtensionField<F> for TrinomialTower16<F> 
 where
-    Tower16<F>: Field,
+    TrinomialTower16<F>: Field,
 {
     const LOG_DEGREE: usize = 4;
 
@@ -366,9 +366,9 @@ where
     fn invert_univariate_extension_powers(_x: Self, _i: F) -> Self { unimplemented!() }
 }
 
-impl<F: Field> ExtensionField<F> for Tower8<F>
+impl<F: Field> ExtensionField<F> for TrinomialTower8<F>
 where
-    Tower8<F>: Field,
+    TrinomialTower8<F>: Field,
 {
     const LOG_DEGREE: usize = 3;
 
@@ -379,7 +379,7 @@ where
     fn invert_univariate_extension_powers(_x: Self, _i: F) -> Self { unimplemented!() }
 }
 
-impl<SF: Field> Neg for Tower16<SF> {
+impl<SF: Field> Neg for TrinomialTower16<SF> {
     type Output = Self;
     fn neg(self) -> Self {
         let mut coeffs = [SF::ZERO; EXTENSION_DEGREE_16];
@@ -388,7 +388,7 @@ impl<SF: Field> Neg for Tower16<SF> {
     }
 }
 
-impl<SF: Field> Add for Tower16<SF> {
+impl<SF: Field> Add for TrinomialTower16<SF> {
     type Output = Self;
     fn add(self, rhs: Self) -> Self {
         let mut coeffs = [SF::ZERO; EXTENSION_DEGREE_16];
@@ -397,7 +397,7 @@ impl<SF: Field> Add for Tower16<SF> {
     }
 }
 
-impl<SF: Field> Sub for Tower16<SF> {
+impl<SF: Field> Sub for TrinomialTower16<SF> {
     type Output = Self;
     fn sub(self, rhs: Self) -> Self {
         let mut coeffs = [SF::ZERO; EXTENSION_DEGREE_16];
@@ -406,32 +406,32 @@ impl<SF: Field> Sub for Tower16<SF> {
     }
 }
 
-impl<SF: Field> Mul for Tower16<SF> {
+impl<SF: Field> Mul for TrinomialTower16<SF> {
     type Output = Self;
     fn mul(self, rhs: Self) -> Self {
         self.mul_tower(&rhs)
     }
 }
 
-impl<SF: Field> AddAssign for Tower16<SF> {
+impl<SF: Field> AddAssign for TrinomialTower16<SF> {
     fn add_assign(&mut self, rhs: Self) {
         for i in 0..EXTENSION_DEGREE_16 { self.coeffs[i] += rhs.coeffs[i]; }
     }
 }
 
-impl<SF: Field> SubAssign for Tower16<SF> {
+impl<SF: Field> SubAssign for TrinomialTower16<SF> {
     fn sub_assign(&mut self, rhs: Self) {
         for i in 0..EXTENSION_DEGREE_16 { self.coeffs[i] -= rhs.coeffs[i]; }
     }
 }
 
-impl<SF: Field> MulAssign for Tower16<SF> {
+impl<SF: Field> MulAssign for TrinomialTower16<SF> {
     fn mul_assign(&mut self, rhs: Self) {
         *self = *self * rhs;
     }
 }
 
-impl<SF: Field> Neg for Tower8<SF> {
+impl<SF: Field> Neg for TrinomialTower8<SF> {
     type Output = Self;
     fn neg(self) -> Self {
         let mut coeffs = [SF::ZERO; EXTENSION_DEGREE_8];
@@ -440,7 +440,7 @@ impl<SF: Field> Neg for Tower8<SF> {
     }
 }
 
-impl<SF: Field> Add for Tower8<SF> {
+impl<SF: Field> Add for TrinomialTower8<SF> {
     type Output = Self;
     fn add(self, rhs: Self) -> Self {
         let mut coeffs = [SF::ZERO; EXTENSION_DEGREE_8];
@@ -449,7 +449,7 @@ impl<SF: Field> Add for Tower8<SF> {
     }
 }
 
-impl<SF: Field> Sub for Tower8<SF> {
+impl<SF: Field> Sub for TrinomialTower8<SF> {
     type Output = Self;
     fn sub(self, rhs: Self) -> Self {
         let mut coeffs = [SF::ZERO; EXTENSION_DEGREE_8];
@@ -458,26 +458,26 @@ impl<SF: Field> Sub for Tower8<SF> {
     }
 }
 
-impl<SF: Field> Mul for Tower8<SF> {
+impl<SF: Field> Mul for TrinomialTower8<SF> {
     type Output = Self;
     fn mul(self, rhs: Self) -> Self {
         self.mul_tower(&rhs)
     }
 }
 
-impl<SF: Field> AddAssign for Tower8<SF> {
+impl<SF: Field> AddAssign for TrinomialTower8<SF> {
     fn add_assign(&mut self, rhs: Self) {
         for i in 0..EXTENSION_DEGREE_8 { self.coeffs[i] += rhs.coeffs[i]; }
     }
 }
 
-impl<SF: Field> SubAssign for Tower8<SF> {
+impl<SF: Field> SubAssign for TrinomialTower8<SF> {
     fn sub_assign(&mut self, rhs: Self) {
         for i in 0..EXTENSION_DEGREE_8 { self.coeffs[i] -= rhs.coeffs[i]; }
     }
 }
 
-impl<SF: Field> MulAssign for Tower8<SF> {
+impl<SF: Field> MulAssign for TrinomialTower8<SF> {
     fn mul_assign(&mut self, rhs: Self) {
         *self = *self * rhs;
     }
@@ -731,25 +731,25 @@ mod tests {
 
     field_unit_tests!(
         mod fermat_257_tower_16_unit,
-        F = crate::field::Tower16<Fp257>,
+        F = crate::field::TrinomialTower16<Fp257>,
         n_bytes = 18
     );
 
     field_unit_tests!(
         mod fermat_65537_tower_16_unit,
-        F = crate::field::Tower16<Fp65537>,
+        F = crate::field::TrinomialTower16<Fp65537>,
         n_bytes = 34
     );
 
     field_unit_tests!(
         mod fermat_257_tower_8_unit,
-        F = crate::field::Tower8<Fp257>,
+        F = crate::field::TrinomialTower8<Fp257>,
         n_bytes = 9
     );
 
     field_unit_tests!(
         mod fermat_65537_tower_8_unit,
-        F = crate::field::Tower8<Fp65537>,
+        F = crate::field::TrinomialTower8<Fp65537>,
         n_bytes = 18
     );
 }
