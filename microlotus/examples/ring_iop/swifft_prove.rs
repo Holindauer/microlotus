@@ -1,11 +1,10 @@
 
 
 use microlotus::{   
-    field::{field::Field, fermat::Fp257, odd_prime_tower::OddPrimeTower16, extension_field::ExtensionField},
+    field::{fermat::Fp257, odd_prime_tower::OddPrimeTower16, extension_field::ExtensionField},
     ring_iop::{ring_ops::circulant_matrix_ring_mul, swifft_sumcheck::{SWIFFTCheck, binary_input, fixed_multipliers}},
-    core::{transcript::ProverTranscript, utils::{tensor_expand, inner_product},},
+    core::transcript::ProverTranscript,
     iopp::rfc_prebuilt_table::RandomFoldableCode,
-    iopp::merkle_tree::MerkleTreeKeccak,
 };
 use rand::{rngs::StdRng, SeedableRng};
 use std::time::Instant;
@@ -13,7 +12,6 @@ use std::time::Instant;
 const SWIFFT_LOG_N: usize = 6;
 const SWIFFT_LOG_M: usize = 4;
 const SWIFFT_M: usize = 1 << SWIFFT_LOG_M;
-const SWIFFT_N: usize = 1 << SWIFFT_LOG_N;
 
 const SWIFFT_LOG_N_PACKED: usize = SWIFFT_LOG_N - K::LOG_DEGREE;
 
@@ -23,7 +21,6 @@ const INV_LOG_RATE: usize = 1;
 
 type F = Fp257;
 type K = OddPrimeTower16<F>;
-type MT = MerkleTreeKeccak;
 
 fn main() {
     let mut rng = StdRng::seed_from_u64(0u64);
@@ -32,7 +29,7 @@ fn main() {
     let _guard = tracing_profile::init_tracing().unwrap();
 
     let fixed_multipliers = fixed_multipliers(&mut rng);
-    let binary_input = binary_input(&mut rng);
+    let binary_input = binary_input();
 
     // swifft output 
     let mut output = Vec::with_capacity(SWIFFT_M);

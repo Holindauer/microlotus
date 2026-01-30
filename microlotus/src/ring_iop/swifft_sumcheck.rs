@@ -1,5 +1,5 @@
 use crate::{
-    field::{field::Field, extension_field::ExtensionField, fermat::Fp257, odd_prime_tower::OddPrimeTower16},
+    field::{field::Field, extension_field::ExtensionField, fermat::Fp257},
     sumcheck::{
         sumcheck::{SumcheckProver, FoldDirection, check_round_msg_consistency_quadratic},
         bivariate_mlecheck::{BivariateMLECheckProver, round_msg_deg_2},
@@ -18,19 +18,15 @@ use crate::{
     profile,
 };
 use std::marker::PhantomData;
-use rand::{rngs::StdRng, SeedableRng};
+use rand::rngs::StdRng;
+
+type F = Fp257;
+type MT = MerkleTreeKeccak;
 
 const SWIFFT_LOG_N: usize = 6;
 const SWIFFT_LOG_M: usize = 4;
 const SWIFFT_M: usize = 1 << SWIFFT_LOG_M;
 const SWIFFT_N: usize = 1 << SWIFFT_LOG_N;
-
-const SWIFFT_LOG_N_PACKED: usize = SWIFFT_LOG_N - K::LOG_DEGREE;
-
-type F = Fp257;
-type K = OddPrimeTower16<F>;
-
-type MT = MerkleTreeKeccak;
 
 pub struct SWIFFTCheck<F: Field, K: ExtensionField<F>> { 
     batched_initial_sumcheck_claim: K,
@@ -49,9 +45,9 @@ pub struct SWIFFTCheck<F: Field, K: ExtensionField<F>> {
     _phantom: PhantomData<(F, K)>,
 }
 
+#[allow(non_snake_case)]
 impl <F: Field, K: ExtensionField<F>> SWIFFTCheck<F, K> {
     /// Commits to each of the m swifft input, output, and multiplier mles (m of each)
-    /// ! should this be called commit with all the other stuff that happens inside?
     pub fn commit(
         swifft_input: Vec<Vec<F>>,
         swifft_fixed_multipliers: Vec<Vec<F>>,
@@ -170,8 +166,6 @@ impl <F: Field, K: ExtensionField<F>> SWIFFTCheck<F, K> {
         profile!("SWIFFTCheck::prove");
 
         let (
-            first_sumcheck_final_claim, 
-            second_sumcheck_final_claim, 
             eval_claims_input, 
             eval_claims_fixed_multipliers, 
             beta, 
@@ -179,8 +173,6 @@ impl <F: Field, K: ExtensionField<F>> SWIFFTCheck<F, K> {
         ) = self.prove_sumcheck(transcript)?;
 
         self.prove_openings(
-            first_sumcheck_final_claim, 
-            second_sumcheck_final_claim, 
             eval_claims_input, 
             eval_claims_fixed_multipliers, 
             beta, 
@@ -195,7 +187,7 @@ impl <F: Field, K: ExtensionField<F>> SWIFFTCheck<F, K> {
     pub fn prove_sumcheck(
         &mut self, 
         transcript: &mut ProverTranscript<K>
-    ) -> Result<(K, K, Vec<K>, Vec<K>, Vec<K>, Vec<K>), Error> {
+    ) -> Result<(Vec<K>, Vec<K>, Vec<K>, Vec<K>), Error> {
         profile!("SWIFFTCheck::prove_sumcheck");
         
         // batched sumcheck claim for ring mul + booleanity sumchecks
@@ -256,7 +248,7 @@ impl <F: Field, K: ExtensionField<F>> SWIFFTCheck<F, K> {
         // these are proven by the second sumcheck reduction, so these arent opened directly
         let mut eval_claims_e_A_beta = Vec::with_capacity(self.m);
 
-        for (i, mut prover) in self.batched_ring_mul_sumcheck_provers.drain(..).enumerate() {
+        for (i, prover) in self.batched_ring_mul_sumcheck_provers.drain(..).enumerate() {
             debug_assert_eq!(prover.mle.len(), 1);
 
             let final_msg = prover.finalize()?;   // e_A(alpha, beta), b(beta)
@@ -299,7 +291,7 @@ impl <F: Field, K: ExtensionField<F>> SWIFFTCheck<F, K> {
 
 
         // sample batching scalars for the second sumcheck
-        let mut batching_scalars_second_sumcheck = transcript.sample_field_vector(self.m);
+        let batching_scalars_second_sumcheck = transcript.sample_field_vector(self.m);
 
         // compute claim for the second sumcheck
         let mut second_sumcheck_claim = K::ZERO;
@@ -362,7 +354,7 @@ impl <F: Field, K: ExtensionField<F>> SWIFFTCheck<F, K> {
             "second sumcheck final claim batching inconsistent"
         );
 
-        let mut second_sumcheck_fully_folded_mles = lifted_multipliers;
+        let second_sumcheck_fully_folded_mles = lifted_multipliers;
 
         // gather claimed openings for input at beta
         let mut eval_claims_input_at_beta = Vec::with_capacity(self.m);
@@ -377,8 +369,6 @@ impl <F: Field, K: ExtensionField<F>> SWIFFTCheck<F, K> {
         }
 
         Ok((
-            first_sumcheck_final_claim,
-            second_sumcheck_final_claim, 
             eval_claims_input_at_beta,
             eval_claims_fixed_multipliers_at_gamma,
             beta,
@@ -388,8 +378,6 @@ impl <F: Field, K: ExtensionField<F>> SWIFFTCheck<F, K> {
     
     pub fn prove_openings(
         mut self, 
-        first_sumcheck_final_claim: K,
-        second_sumcheck_final_claim: K,
         eval_claims_input_at_beta: Vec<K>,
         eval_claims_fixed_multipliers_at_gamma: Vec<K>,
         beta: Vec<K>,
@@ -481,7 +469,7 @@ impl <F: Field, K: ExtensionField<F>> SWIFFTCheck<F, K> {
         let eval_claims_e_A_beta = transcript.read_field_vec();
 
         // sample batching scalars for the second sumcheck
-        let mut batching_scalars_second_sumcheck = transcript.sample_field_vector(m);
+        let batching_scalars_second_sumcheck = transcript.sample_field_vector(m);
 
         // get batched claim for the second sumcheck
         let second_batched_sumcheck_initial_claim = transcript.read_field_elm();
@@ -653,9 +641,9 @@ impl <F: Field, K: ExtensionField<F>> SWIFFTCheck<F, K> {
 
 
 /// SWIFFT Hash Input
-pub fn binary_input(rng: &mut StdRng) -> Vec<Vec<F>> {
+pub fn binary_input() -> Vec<Vec<F>> {
     let mut input = vec![];
-    for i in 0..SWIFFT_M {
+    for _ in 0..SWIFFT_M {
         let mut ring_element = Vec::with_capacity(SWIFFT_N);
         for j in 0..SWIFFT_N {
             match j % 2 {
@@ -672,7 +660,7 @@ pub fn binary_input(rng: &mut StdRng) -> Vec<Vec<F>> {
 /// example swifft fixed multipliers
 pub fn fixed_multipliers(rng: &mut StdRng) -> Vec<Vec<F>> {
     let mut fixed_multipliers = Vec::with_capacity(SWIFFT_M);
-    for i in 0..SWIFFT_M {
+    for _ in 0..SWIFFT_M {
         fixed_multipliers.push(
             (0..SWIFFT_N).map(|_| F::random(rng)).collect::<Vec<F>>());
     }
@@ -682,22 +670,22 @@ pub fn fixed_multipliers(rng: &mut StdRng) -> Vec<Vec<F>> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{
-        field::{fermat::Fp257, odd_prime_tower::OddPrimeTower16},
-        core::utils::{tensor_expand, inner_product}, ring_iop::ntt::N,
-        ring_iop::ring_ops::{circulant_matrix_ring_mul, f_circulant_matrix, ring_mul_negacyclic_ntt},
-    };
+    use crate::{field::odd_prime_tower::OddPrimeTower16, ring_iop::ring_ops::circulant_matrix_ring_mul};
+    use rand::{rngs::StdRng, SeedableRng};
 
+    type K = OddPrimeTower16<F>; 
+    
     const NUM_FRI_QUERIES: usize = 100;
     const ORACLE_SKIP_ARITY: usize = 1;
     const INV_LOG_RATE: usize = 1;
+    const SWIFFT_LOG_N_PACKED: usize = SWIFFT_LOG_N - K::LOG_DEGREE;
 
     #[test]
     fn test_swifft_sumcheck() {
         let mut rng = StdRng::seed_from_u64(0u64);
 
         let fixed_multipliers = fixed_multipliers(&mut rng);
-        let binary_input = binary_input(&mut rng);
+        let binary_input = binary_input();
 
         // swifft output 
         let mut output = Vec::with_capacity(SWIFFT_M);

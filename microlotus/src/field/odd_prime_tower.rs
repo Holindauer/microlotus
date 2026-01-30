@@ -1,5 +1,5 @@
 use crate::field::{fermat::Fp257, field::Field, extension_field::ExtensionField};
-use rand::{Rng, rngs::StdRng, SeedableRng};
+use rand::Rng;
 use core::convert::TryInto;
 use std::ops::{Add, AddAssign, Mul, MulAssign, Neg, Sub, SubAssign};
 
@@ -198,21 +198,6 @@ fn tau1_mul_karatsuba_set(a: &[Fp257; 2], b: &[Fp257; 2], out: &mut [Fp257; 2]) 
 }
 
 #[inline(always)]
-fn tau1_mul_karatsuba_add(a: &[Fp257; 2], b: &[Fp257; 2], out: &mut [Fp257; 2]) {
-    let b0 = a[0];
-    let a0 = a[1];
-    let d0 = b[0];
-    let c0 = b[1];
-
-    let z0 = b0 * d0;
-    let z2 = a0 * c0;
-    let z1 = (a0 + b0) * (c0 + d0) - z2 - z0;
-
-    out[0] += z0 + z2 * ALPHA;
-    out[1] += z1;
-}
-
-#[inline(always)]
 fn tau2_mul_karatsuba_set(x: &[Fp257; 4], y: &[Fp257; 4], out: &mut [Fp257; 4]) {
     unsafe {
         let (b, a) = as_tau1_pair(x);
@@ -263,33 +248,6 @@ fn tau3_mul_karatsuba_set(x: &[Fp257;8], y: &[Fp257;8], out: &mut [Fp257;8]) {
         tau2_mul_x1_add(out_c, &z2);
 
         out_x2.copy_from_slice(&z1);
-    }
-}
-
-#[inline(always)]
-fn tau3_mul_karatsuba_add(x: &[Fp257;8], y: &[Fp257;8], out: &mut [Fp257;8]) {
-    unsafe {
-        let (b, a) = as_tau2_pair(x);
-        let (d, c) = as_tau2_pair(y);
-        let (out_c, out_x2) = as_tau2_pair_mut(out);
-
-        let mut z0 = [Fp257::ZERO; 4];
-        let mut z2 = [Fp257::ZERO; 4];
-        let mut z1 = [Fp257::ZERO; 4];
-
-        tau2_mul_karatsuba_set(b, d, &mut z0);
-        tau2_mul_karatsuba_set(a, c, &mut z2);
-
-        let ab = [b[0]+a[0], b[1]+a[1], b[2]+a[2], b[3]+a[3]];
-        let cd = [d[0]+c[0], d[1]+c[1], d[2]+c[2], d[3]+c[3]];
-        tau2_mul_karatsuba_set(&ab, &cd, &mut z1);
-        for i in 0..4 { z1[i] -= z0[i] + z2[i]; }
-
-        for i in 0..4 {
-            out_x2[i] += z1[i];
-            out_c[i]  += z0[i];
-        }
-        tau2_mul_x1_add(out_c, &z2);
     }
 }
 
@@ -473,44 +431,44 @@ fn tau3_mul_x2_add(out: &mut [Fp257;8], p: &[Fp257;8]) {
 #[inline(always)]
 unsafe fn as_tau1_pair(x: &[Fp257; 4]) -> (&[Fp257; 2], &[Fp257; 2]) {
     let p = x.as_ptr() as *const [Fp257; 2];
-    (&*p.add(0), &*p.add(1))
+    unsafe{ (&*p.add(0), &*p.add(1)) }
 }
 
 #[inline(always)]
 unsafe fn as_tau1_pair_mut(x: &mut [Fp257; 4]) -> (&mut [Fp257; 2], &mut [Fp257; 2]) {
     let p = x.as_mut_ptr() as *mut [Fp257; 2];
-    (&mut *p.add(0), &mut *p.add(1))
+    unsafe { (&mut *p.add(0), &mut *p.add(1)) }
 }
 
 #[inline(always)]
 unsafe fn as_tau2_pair(x: &[Fp257; 8]) -> (&[Fp257; 4], &[Fp257; 4]) {
     let p = x.as_ptr() as *const [Fp257; 4];
-    (&*p.add(0), &*p.add(1))
+    unsafe { (&*p.add(0), &*p.add(1)) }
 }
 
 #[inline(always)]
 unsafe fn as_tau2_pair_mut(x: &mut [Fp257; 8]) -> (&mut [Fp257; 4], &mut [Fp257; 4]) {
     let p = x.as_mut_ptr() as *mut [Fp257; 4];
-    (&mut *p.add(0), &mut *p.add(1))
+    unsafe { (&mut *p.add(0), &mut *p.add(1)) }
 }
 
 #[inline(always)]
 unsafe fn as_tau3_pair(x: &[Fp257; 16]) -> (&[Fp257; 8], &[Fp257; 8]) {
     let p = x.as_ptr() as *const [Fp257; 8];
-    (&*p.add(0), &*p.add(1))
+    unsafe { (&*p.add(0), &*p.add(1)) }
 }
 
 #[inline(always)]
 unsafe fn as_tau3_pair_mut(x: &mut [Fp257; 16]) -> (&mut [Fp257; 8], &mut [Fp257; 8]) {
     let p = x.as_mut_ptr() as *mut [Fp257; 8];
-    (&mut *p.add(0), &mut *p.add(1))
+    unsafe { (&mut *p.add(0), &mut *p.add(1)) }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::{field_unit_tests};
-    use rand::{Rng, rngs::StdRng, SeedableRng};
+    use rand::{rngs::StdRng, SeedableRng};
 
     field_unit_tests!(
         mod tower_16_field_unit,
@@ -647,7 +605,6 @@ mod tests {
         let mut rng = StdRng::seed_from_u64(0);
 
         let a: [F; 2] = [F::random(&mut rng), F::random(&mut rng)];
-        let b: [F; 2] = [F::random(&mut rng), F::random(&mut rng)];
 
         // inv
         let mut out = [F::ZERO; 2];
