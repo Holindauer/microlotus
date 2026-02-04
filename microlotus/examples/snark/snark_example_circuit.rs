@@ -1,7 +1,7 @@
 use clap::Parser;
 use std::time::Instant;
 use microlotus::{
-    field::{fermat::Fp257, trinomial_tower::TrinomialTower16},
+    field::{fermat::Fp257, odd_prime_tower::OddPrimeTower16},
     iopp::{rfc_prebuilt_table::RandomFoldableCode, merkle_tree::MerkleTreeKeccak},
     snark::{
         speedy_spartan::{SpeedySpartanProver, PCSBatchingStrategy, SpeedySpartanParams}, 
@@ -42,7 +42,7 @@ struct Args {
 }
 
 type F = Fp257;
-type K = TrinomialTower16<F>;
+type K = OddPrimeTower16<F>;
 type MT = MerkleTreeKeccak;
 
 fn prove_and_verify_fri_binius(args: Args) {

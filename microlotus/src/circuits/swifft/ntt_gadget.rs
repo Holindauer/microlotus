@@ -1,11 +1,11 @@
 use crate::{
     compiler::dag::{CircuitDAG, Wire},
-    field::{fermat::Fp257, trinomial_tower::TrinomialTower16},
+    field::{fermat::Fp257, odd_prime_tower::OddPrimeTower16},
     ring_iop::ntt::bit_reverse,
 };
 
 type F = Fp257;
-type K = TrinomialTower16<F>;
+type K = OddPrimeTower16<F>;
 
 pub fn ntt_gadget(c: &mut CircuitDAG<F, K>, vector: &mut Vec<Wire>, omega_pows: &Vec<Wire>, n: usize) {
     assert!(n.is_power_of_two());
