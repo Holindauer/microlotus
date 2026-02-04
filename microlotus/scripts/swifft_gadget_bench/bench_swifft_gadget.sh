@@ -4,7 +4,7 @@
 RUSTFLAGS="-C target-cpu=native" cargo build --release --examples 
 
 for BATCHING_STRATEGY in batch_open multi_open; do 
-    for PCS in fri_binius basefold; do
+    for PCS in microlotus basefold; do
 
         # padded swifft gadget is ~ 2^14 gates
         for SHOUT_D in 1 2 7; do
@@ -17,12 +17,4 @@ for BATCHING_STRATEGY in batch_open multi_open; do
 done 
 
 echo
-./zipper.sh
-
-# print proof files sizes 
-echo
 ls -lh *.bin 
-echo
-ls -lh *.zip
-
-# rm -f *.bin *.zip

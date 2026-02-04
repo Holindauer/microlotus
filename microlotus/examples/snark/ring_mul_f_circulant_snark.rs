@@ -48,7 +48,7 @@ type K = OddPrimeTower16<F>;
 type MT = MerkleTreeKeccak;
 
 /// proves using microlotus pcs in snark backend
-fn prove_and_verify_swifft_microlotus(args: Args, compiled_circuit: Circuit<F, K>) {
+fn prove_and_verify_ring_mul_f_circulant_microlotus(args: Args, compiled_circuit: Circuit<F, K>) {
     let mut rng = StdRng::seed_from_u64(0);
 
     let max_log_h = (compiled_circuit.n.ilog2() as usize + compiled_circuit.m.ilog2() as usize) - args.shout_d;
@@ -107,13 +107,13 @@ fn prove_and_verify_swifft_microlotus(args: Args, compiled_circuit: Circuit<F, K
 
     // print output as a jsonl
     println!(
-        r#"{{"bench":"swifft_microlotus","shout_d":{},"inv_log_rate":{},"num_fri_queries":{},"pcs_batching_strategy":"{}","oracle_skip_arity":{},"proof_bytes":{},"preprocess":"{:?}","commit":"{:?}","prove":"{:?}","verify":"{:?}"}}"#, 
+        r#"{{"bench":"ring_mul_f_circulant_microlotus","shout_d":{},"inv_log_rate":{},"num_fri_queries":{},"pcs_batching_strategy":"{}","oracle_skip_arity":{},"proof_bytes":{},"preprocess":"{:?}","commit":"{:?}","prove":"{:?}","verify":"{:?}"}}"#, 
         args.shout_d, args.inv_log_rate, args.num_fri_queries, args.pcs_batching_strategy, args.oracle_skip_arity, proof_bytes, preprocess_time, commit_time, prove_time, verify_time,
     );
 }
 
 /// proves using basefold pcs in snark backend
-fn prove_and_verify_swifft_basefold(args: Args, compiled_circuit: Circuit<F, K>) {
+fn prove_and_verify_ring_mul_f_circulant_basefold(args: Args, compiled_circuit: Circuit<F, K>) {
     let mut rng = StdRng::seed_from_u64(0);
     let max_log_h = (compiled_circuit.n.ilog2() as usize + compiled_circuit.m.ilog2() as usize) - args.shout_d;
     let encoding_scheme = RandomFoldableCode::new(max_log_h, args.inv_log_rate, &mut rng);
@@ -165,7 +165,7 @@ fn prove_and_verify_swifft_basefold(args: Args, compiled_circuit: Circuit<F, K>)
 
     // print output as a jsonl
     println!(
-        r#"{{"bench":"swifft_basefold","shout_d":{},"inv_log_rate":{},"num_fri_queries":{},"pcs_batching_strategy":"{}","oracle_skip_arity":{},"proof_bytes":{},"preprocess":"{:?}","commit":"{:?}","prove":"{:?}","verify":"{:?}"}}"#, 
+        r#"{{"bench":"ring_mul_f_circulant_basefold","shout_d":{},"inv_log_rate":{},"num_fri_queries":{},"pcs_batching_strategy":"{}","oracle_skip_arity":{},"proof_bytes":{},"preprocess":"{:?}","commit":"{:?}","prove":"{:?}","verify":"{:?}"}}"#, 
         args.shout_d, args.inv_log_rate, args.num_fri_queries, args.pcs_batching_strategy, args.oracle_skip_arity, proof_bytes, preprocess_time, commit_time, prove_time, verify_time,
     );
 }
@@ -189,8 +189,8 @@ fn main() {
     let compiled_circuit: Circuit<F, K> = circuit.build();
 
     match args.pcs.as_str() {
-        "microlotus" => prove_and_verify_swifft_microlotus(args, compiled_circuit),
-        "basefold" => prove_and_verify_swifft_basefold(args, compiled_circuit),
+        "microlotus" => prove_and_verify_ring_mul_f_circulant_microlotus(args, compiled_circuit),
+        "basefold" => prove_and_verify_ring_mul_f_circulant_basefold(args, compiled_circuit),
         _ => panic!(),
     }
 }

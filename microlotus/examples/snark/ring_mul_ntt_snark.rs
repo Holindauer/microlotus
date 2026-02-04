@@ -106,7 +106,7 @@ fn prove_and_verify_speedy_spartan_microlotus(args: Args, compiled_circuit: Circ
 
     // print output as a jsonl
     println!(
-        r#"{{"bench":"swifft_microlotus","shout_d":{},"inv_log_rate":{},"num_fri_queries":{},"pcs_batching_strategy":"{}","oracle_skip_arity":{},"proof_bytes":{},"preprocess":"{:?}","commit":"{:?}","prove":"{:?}","verify":"{:?}"}}"#, 
+        r#"{{"bench":"ring_mul_ntt_microlotus","shout_d":{},"inv_log_rate":{},"num_fri_queries":{},"pcs_batching_strategy":"{}","oracle_skip_arity":{},"proof_bytes":{},"preprocess":"{:?}","commit":"{:?}","prove":"{:?}","verify":"{:?}"}}"#, 
         args.shout_d, args.inv_log_rate, args.num_fri_queries, args.pcs_batching_strategy, args.oracle_skip_arity, proof_bytes, preprocess_time, commit_time, prove_time, verify_time,
     );
 }
@@ -164,7 +164,7 @@ fn prove_and_verify_speedy_spartan_basefold(args: Args, compiled_circuit: Circui
 
     // print output as a jsonl
     println!(
-        r#"{{"bench":"swifft_basefold","shout_d":{},"inv_log_rate":{},"num_fri_queries":{},"pcs_batching_strategy":"{}","oracle_skip_arity":{},"proof_bytes":{},"preprocess":"{:?}","commit":"{:?}","prove":"{:?}","verify":"{:?}"}}"#, 
+        r#"{{"bench":"ring_mul_ntt_basefold","shout_d":{},"inv_log_rate":{},"num_fri_queries":{},"pcs_batching_strategy":"{}","oracle_skip_arity":{},"proof_bytes":{},"preprocess":"{:?}","commit":"{:?}","prove":"{:?}","verify":"{:?}"}}"#, 
         args.shout_d, args.inv_log_rate, args.num_fri_queries, args.pcs_batching_strategy, args.oracle_skip_arity, proof_bytes, preprocess_time, commit_time, prove_time, verify_time,
     );
 }

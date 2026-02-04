@@ -8,7 +8,7 @@ RUSTFLAGS="-C target-cpu=native" cargo build --release --examples
 
 for ORACLE_SKIP in $(seq $LOWER_ORACLE_SKIP $UPPER_ORACLE_SKIP); do
     for BATCHING_STRATEGY in batch_open multi_open; do 
-        for PCS in fri_binius basefold; do
+        for PCS in microlotus basefold; do
             
             # ! 2^8 gates
             for SHOUT_D in 2 4; do

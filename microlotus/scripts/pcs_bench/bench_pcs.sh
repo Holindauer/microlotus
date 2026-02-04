@@ -10,13 +10,13 @@ UPPER_ORACLE_SKIP_ARITY=4
 RUSTFLAGS="-C target-cpu=native" cargo build --release --examples 
 
 echo
-echo "fri-binius" 
+echo "microlotus" 
 echo 
 for ORACLE_SKIP_ARITY in $(seq $LOWER_ORACLE_SKIP_ARITY $UPPER_ORACLE_SKIP_ARITY); do
     for i in $(seq $LOWER_LOG_N $UPPER_LOG_N); do
-        ./../../target/release/examples/fri_binius \
+        ./../../target/release/examples/microlotus \
         --log-n $i \
-        --proof-file fri_binius_logn_${i}_oracle_skip_${ORACLE_SKIP_ARITY}.bin \
+        --proof-file microlotus_logn_${i}_oracle_skip_${ORACLE_SKIP_ARITY}.bin \
         --oracle-skip-arity $ORACLE_SKIP_ARITY
     done
 done
