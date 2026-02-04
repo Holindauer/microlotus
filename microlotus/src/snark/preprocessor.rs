@@ -6,8 +6,8 @@ use crate::{
     pcs::{
         basefold::Basefold, 
         batched_basefold::BatchedBasefold,
-        fri_binius::FRIBinius, 
-        batched_fri_binius::BatchedFRIBinius,
+        microlotus::Microlotus, 
+        batched_microlotus::BatchedMicrolotus,
         pcs::{PCSProver, BatchedPCSProver},
         ring_switching::{pack_mle, lift_unpacked_mle_coeffs, lift_subfield_matrix_elements}
     },
@@ -173,21 +173,21 @@ where
 }
 
 /// Accepts a circuit over the subfield. Commitments are made to the packed aritmetized 
-/// circuit polynomials and are expected to be proven using fri binius.
+/// circuit polynomials and are expected to be proven using microlotus.
 /// 
 /// The arithmetized circuit polynomails are in unpacked lifted representation.
 #[allow(non_snake_case)]
-pub fn preprocess_circuit_fri_binius<F, K, MT, PCS>(
+pub fn preprocess_circuit_microlotus<F, K, MT, PCS>(
     circuit: Circuit<F, K>,
     params: SpeedySpartanParams<K>,
-) -> Result<PreprocessedCircuit<F, K, MT, FRIBinius<F, K, MT>, BatchedFRIBinius<F, K, MT>>, Error> 
+) -> Result<PreprocessedCircuit<F, K, MT, Microlotus<F, K, MT>, BatchedMicrolotus<F, K, MT>>, Error> 
 where
     F: Field,
     K: ExtensionField<F> + Field,
     MT: MerkleTree,
     PCS: PCSProver<K, MT>,
 {
-    profile!("preprocess_circuit_fri_binius");
+    profile!("preprocess_circuit_microlotus");
 
     let mut transcript = ProverTranscript::<K>::new();
 
@@ -242,7 +242,7 @@ where
 
             // now accept commitments in groups of 3 for each batch
             for i in 0..params.d {
-                let mut batched_pcs_prover = BatchedFRIBinius::<F, K, MT>::new(
+                let mut batched_pcs_prover = BatchedMicrolotus::<F, K, MT>::new(
                     unpacked_log_n, params.inv_log_rate, params.num_fri_queries, params.target_oracle_skip_arity);
 
                 // Extract the 3 polynomials for index i
@@ -267,7 +267,7 @@ where
         }
         PCSBatchingStrategy::MultiOpen => {
            
-            let mut multi_open_pcs_prover = BatchedFRIBinius::<F, K, MT>::new(
+            let mut multi_open_pcs_prover = BatchedMicrolotus::<F, K, MT>::new(
                 unpacked_log_n, params.inv_log_rate, params.num_fri_queries, params.target_oracle_skip_arity);
 
             // assemble packed mles

@@ -75,8 +75,8 @@ path = "benches/micro_bench/fri.rs"
 harness = false
 
 [[example]]
-name = "fri_binius"
-path = "examples/pcs/fri_binius.rs"
+name = "microlotus"
+path = "examples/pcs/microlotus.rs"
 
 [[example]]
 name = "basefold"

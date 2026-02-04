@@ -14,7 +14,7 @@ use crate::{
 use std::marker::PhantomData;
 
 #[derive(Clone, Debug)]
-pub struct BatchedFRIBinius<F, K, MT>
+pub struct BatchedMicrolotus<F, K, MT>
 where
     F: Field,
     K: Field + ExtensionField<F>,
@@ -28,7 +28,7 @@ where
     _phantom: PhantomData<(F, K)>,
 }
 
-impl<F, K, MT> BatchedFRIBinius<F, K, MT>
+impl<F, K, MT> BatchedMicrolotus<F, K, MT>
 where
     F: Field,
     K: Field + ExtensionField<F>,
@@ -61,7 +61,7 @@ where
 
     // partially evaluate the small field mle at the upper variables
     pub fn compute_s_hat_v(subfield_mle: &[F], eval_point_upper: &[K], log_n: usize) -> Vec<K> {
-        profile!("RingSwitchedPCS::compute_s_hat_v");
+        profile!("BatchedMicrolotus::compute_s_hat_v");
 
         assert_eq!(1 << log_n, subfield_mle.len());
         let n_upper = subfield_mle.len() / Self::RELATIVE_DEGREE;
@@ -82,7 +82,7 @@ where
     }
 }
 
-impl<F, K, MT> BatchedPCSProver<K, MT> for BatchedFRIBinius<F, K, MT>
+impl<F, K, MT> BatchedPCSProver<K, MT> for BatchedMicrolotus<F, K, MT>
 where
     F: Field,
     K: Field + ExtensionField<F>,
@@ -128,7 +128,7 @@ where
     /// and is stored within the transcript as the first message.
     /// consumes the pcs prover object, returns a verifier transcript
     fn prove(mut self, encoding_scheme: &RandomFoldableCode<K>, transcript: &mut ProverTranscript<K>) -> Result<(), Error> {
-        profile!("RingSwitchedPCS::prove");
+        profile!("BatchedMicrolotus::prove");
 
         let eval_claims = self.eval_claims.take().unwrap();
         let eval_point = self.eval_point.take().unwrap();
@@ -184,7 +184,7 @@ where
 }
 
 // Returns the verified eval claim if successful, otherwise returns an error
-pub fn verify_batched_fri_binius_non_interactive<'a, F, K, MT>(
+pub fn verify_batched_microlotus_non_interactive<'a, F, K, MT>(
     unaggregated_packed_mle_commitments: &Vec<KeccakDigest>,
     initial_aggregate_commitment: KeccakDigest,
     lambda_powers: Vec<K>,
@@ -199,7 +199,7 @@ where
     K: Field + ExtensionField<F>,
     MT: MerkleTree,
 {
-    profile!("verify_batched_fri_binius_non_interactive");
+    profile!("verify_batched_microlotus_non_interactive");
   
     let kappa = K::LOG_DEGREE;
     let relative_degree = 1 << K::LOG_DEGREE; 
@@ -298,7 +298,7 @@ mod tests {
 
     type MT = MerkleTreeKeccak;
 
-    fn run_batched_fri_binius_prove_verify<F: Field, K: Field + ExtensionField<F>>(valid_proof: bool) {
+    fn run_batched_microlotus_prove_verify<F: Field, K: Field + ExtensionField<F>>(valid_proof: bool) {
         let mut rng = StdRng::seed_from_u64(0u64);
 
         let packed_log_n = UNPACKED_LOG_N - K::LOG_DEGREE;
@@ -317,7 +317,7 @@ mod tests {
 
         if !valid_proof { eval_claims[0] = eval_claims[0] + K::ONE; }
 
-        let mut pcs = BatchedFRIBinius::<F, K, MT>::new(
+        let mut pcs = BatchedMicrolotus::<F, K, MT>::new(
             UNPACKED_LOG_N, INV_LOG_RATE, NUM_FRI_QUERIES, DEFAULT_ORACLE_SKIP);
 
         // commit 
@@ -349,10 +349,10 @@ mod tests {
         transcript: &mut VerifierTranscript<K>,
     ) {
         let (unaggregated_poly_commitments, aggregate_commitment, lambda_powers) = 
-            BatchedFRIBinius::<F, K, MT>::read_aggregate_commitment(NUM_MLES, transcript).unwrap();
+            BatchedMicrolotus::<F, K, MT>::read_aggregate_commitment(NUM_MLES, transcript).unwrap();
 
         let (verified_eval_claim, verified_eval_point) = 
-        verify_batched_fri_binius_non_interactive::<F, K, MT>(
+        verify_batched_microlotus_non_interactive::<F, K, MT>(
             &unaggregated_poly_commitments, aggregate_commitment, lambda_powers,
             transcript, &encoding_scheme, INV_LOG_RATE, DEFAULT_ORACLE_SKIP, NUM_FRI_QUERIES).unwrap();
 
@@ -362,15 +362,15 @@ mod tests {
         assert_eq!(verified_eval_point, *eval_point.clone());
     }
     
-    #[test] fn test_batched_fri_binius_trinomial_tower16_fp257_valid() { run_batched_fri_binius_prove_verify::<Fp257, TrinomialTower16<Fp257>>(true); }
-    #[test] fn test_batched_fri_binius_trinomial_tower16_fp65537_valid() { run_batched_fri_binius_prove_verify::<Fp65537, TrinomialTower16<Fp65537>>(true); }
-    #[test] fn test_batched_fri_binius_trinomial_tower8_fp257_valid() { run_batched_fri_binius_prove_verify::<Fp257, TrinomialTower8<Fp257>>(true); }
-    #[test] fn test_batched_fri_binius_trinomial_tower8_fp65537_valid() { run_batched_fri_binius_prove_verify::<Fp65537, TrinomialTower8<Fp65537>>(true); }
-    #[test] fn test_batched_fri_binius_odd_prime_tower16_fp257_valid() { run_batched_fri_binius_prove_verify::<Fp257, OddPrimeTower16<Fp257>>(true); }
+    #[test] fn test_batched_microlotus_trinomial_tower16_fp257_valid() { run_batched_microlotus_prove_verify::<Fp257, TrinomialTower16<Fp257>>(true); }
+    #[test] fn test_batched_microlotus_trinomial_tower16_fp65537_valid() { run_batched_microlotus_prove_verify::<Fp65537, TrinomialTower16<Fp65537>>(true); }
+    #[test] fn test_batched_microlotus_trinomial_tower8_fp257_valid() { run_batched_microlotus_prove_verify::<Fp257, TrinomialTower8<Fp257>>(true); }
+    #[test] fn test_batched_microlotus_trinomial_tower8_fp65537_valid() { run_batched_microlotus_prove_verify::<Fp65537, TrinomialTower8<Fp65537>>(true); }
+    #[test] fn test_batched_microlotus_odd_prime_tower16_fp257_valid() { run_batched_microlotus_prove_verify::<Fp257, OddPrimeTower16<Fp257>>(true); }
 
-    #[test] #[should_panic] fn test_batched_fri_binius_trinomial_tower16_fp257_invalid() { run_batched_fri_binius_prove_verify::<Fp257, TrinomialTower16<Fp257>>(false); }
-    #[test] #[should_panic] fn test_batched_fri_binius_trinomial_tower16_fp65537_invalid() { run_batched_fri_binius_prove_verify::<Fp65537, TrinomialTower16<Fp65537>>(false); }
-    #[test] #[should_panic] fn test_batched_fri_binius_trinomial_tower8_fp257_invalid() { run_batched_fri_binius_prove_verify::<Fp257, TrinomialTower8<Fp257>>(false); }
-    #[test] #[should_panic] fn test_batched_fri_binius_trinomial_tower8_fp65537_invalid() { run_batched_fri_binius_prove_verify::<Fp65537, TrinomialTower8<Fp65537>>(false); }
-    #[test] #[should_panic] fn test_batched_fri_binius_odd_prime_tower16_fp257_invalid() { run_batched_fri_binius_prove_verify::<Fp257, OddPrimeTower16<Fp257>>(false); }
+    #[test] #[should_panic] fn test_batched_microlotus_trinomial_tower16_fp257_invalid() { run_batched_microlotus_prove_verify::<Fp257, TrinomialTower16<Fp257>>(false); }
+    #[test] #[should_panic] fn test_batched_microlotus_trinomial_tower16_fp65537_invalid() { run_batched_microlotus_prove_verify::<Fp65537, TrinomialTower16<Fp65537>>(false); }
+    #[test] #[should_panic] fn test_batched_microlotus_trinomial_tower8_fp257_invalid() { run_batched_microlotus_prove_verify::<Fp257, TrinomialTower8<Fp257>>(false); }
+    #[test] #[should_panic] fn test_batched_microlotus_trinomial_tower8_fp65537_invalid() { run_batched_microlotus_prove_verify::<Fp65537, TrinomialTower8<Fp65537>>(false); }
+    #[test] #[should_panic] fn test_batched_microlotus_odd_prime_tower16_fp257_invalid() { run_batched_microlotus_prove_verify::<Fp257, OddPrimeTower16<Fp257>>(false); }
 }

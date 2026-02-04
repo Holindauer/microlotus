@@ -8,6 +8,7 @@ Microlotus is a high-performance Rust library for hash-based SNARKs and novel IO
 
 Fields:
 - [x] Fermat Prime $\mathbb{Z_{257}}, \mathbb{Z_{65537}}$
+    - [x] Odd Prime Tower (Karatsuba, degree 16)
     - [x] Tower Field Extension (Karatsuba, degree 8, 16)
     - [x] Univiarate Extension (degree 16)
 - [x] Baby Bear
@@ -30,15 +31,15 @@ IOPP:
 
 PCS:
 - [x] Basefold
-- [x] FRI-Binius
+- [x] Microlotus
 - [x] Batched Openings
     - [x] Distinct MLEs, Same Point
     - [x] Distinct MLEs, Distinct Points
 
 SNARK
 - [x] Speedy Spartan
-    - [x] Basefold Backend
-    - [x] FRI-Binius Backend
+    - [x] Basefold PCS Backend
+    - [x] Microlotus PCS Backend
 
 Codes:
 - [x] Random Foldable Code

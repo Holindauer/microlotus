@@ -13,7 +13,7 @@ use crate::{
 use std::marker::PhantomData;
 
 #[derive(Clone, Debug)]
-pub struct FRIBinius<F, K, MT>
+pub struct Microlotus<F, K, MT>
 where
     F: Field,
     K: Field + ExtensionField<F>,
@@ -30,31 +30,13 @@ where
     _phantom: PhantomData<(F, K)>,
 }
 
-/// FRI-Binius is a polynomial commitment scheme for openings of a multilinear defined over the 
-/// base field of an extension field to be opened at a point over the extension field. The original
-/// FRI-Binius PCS uses the additive NTT instead of reed-soloman codes for FRI commitments. This 
-/// is because reed-solomn codes will not work if the alphabet size of the field is smaller than 
-/// the message being encoded. The DP24 use of the additive NTT is tailored for the context of 
-/// binary fields / towers of binary fields. However, the target field for this implementation is 
-/// Z_257, which is not a binary field and also results into the same issue were we to use reed 
-/// soloman codes. As a result, we use field agnostic random foldable codes instead. 
-/// 
-/// The mechanics of FRI-Binius fall into two main phases. First, the prover commits to the packed
-/// multilinear extension. Packing refers to a straightforward concatenation of chunks of lagrange 
-/// coefficients of the mle into extension field elements. The prover then sends a partial eval of 
-/// the unpacked mle at the upper variables of the eval point to the verifier. This accomplishes a
-/// complete argument, but not soundness. 
-/// 
-/// To resolve the soundness error, FRI-Binius uses the ring-switching technique to first basis 
-/// decompose the elements of the partial eval at the upper variables into a 2D matrix of subfield 
-/// elements. This matrix is transposed and recombined. There is a clever algebraic manipulation 
-/// from the paper that relates an eval of the packed MLE to this basis decomposition/recombination.
-/// This opening is performed using basefold over the extension.
-/// 
-/// The notation is somewhat dense, so it is left out here. But for full details, refer to the paper
-/// 
-/// https://eprint.iacr.org/2024/504.pdf
-impl<F, K, MT> FRIBinius<F, K, MT>
+/// Microlotus PCS is a polynomial commitment scheme for multilinears defined over the
+/// base field of an extension field to be opened at a point over the extension field. In 
+/// contrast with FRI-Binius PCS, which uses the additive NTT, Microlotus PCS uses random 
+/// foldable codes. The mechanics of Microlotus are similar to FRI-Binius, and fall into two 
+/// main phases. The first is ring-switching, which reduces an evaluation claim of the base 
+/// field MLE at an extension field point, to a packed MLE eval entirely over the extension.
+impl<F, K, MT> Microlotus<F, K, MT>
 where
     F: Field,
     K: Field + ExtensionField<F>,
@@ -85,7 +67,7 @@ where
 
     // partially evaluate the small field mle at the upper variables
     pub fn compute_s_hat_v(subfield_mle: &[F], eval_point_upper: &[K], log_n: usize) -> Vec<K> {
-        profile!("FRIBinius::compute_s_hat_v");
+        profile!("Microlotus::compute_s_hat_v");
 
         assert_eq!(1 << log_n, subfield_mle.len());
         let n_upper = subfield_mle.len() / Self::RELATIVE_DEGREE;
@@ -106,7 +88,7 @@ where
     }
 }
 
-impl<F, K, MT> PCSProver<K, MT> for FRIBinius<F, K, MT>
+impl<F, K, MT> PCSProver<K, MT> for Microlotus<F, K, MT>
 where
     F: Field,
     K: Field + ExtensionField<F>,
@@ -154,7 +136,7 @@ where
     /// and is stored within the transcript as the first message.
     /// consumes the pcs prover object, returns a verifier transcript
     fn prove(mut self, encoding_scheme: &RandomFoldableCode<K>, transcript: &mut ProverTranscript<K>) -> Result<(), Error> {
-        profile!("RingSwitchedPCS::prove");
+        profile!("Microlotus::prove");
 
         let eval_claim = self.eval_claim.take().unwrap();
         let eval_point = self.eval_point.take().unwrap();
@@ -214,7 +196,7 @@ where
 }
 
 // Returns the verified eval claim if successful, otherwise returns an error
-pub fn verify_fri_binius_non_interactive<'a, F, K, MT>(
+pub fn verify_microlotus_non_interactive<'a, F, K, MT>(
     packed_mle_commitment: KeccakDigest,
     transcript: &mut VerifierTranscript<K>,
     encoding_scheme: &'a RandomFoldableCode<K>,
@@ -226,7 +208,7 @@ where
     K: Field + ExtensionField<F>,
     MT: MerkleTree,
 {
-    profile!("verify_fri_binius_non_interactive");
+    profile!("verify_microlotus_non_interactive");
   
     let kappa = K::LOG_DEGREE;
     let relative_degree = 1 << K::LOG_DEGREE; 
@@ -309,7 +291,7 @@ mod tests {
     // large and small field types
     type MT = MerkleTreeKeccak;
 
-    fn fri_binius_prove_verify<F: Field, K: Field + ExtensionField<F>>(valid_proof: bool) {
+    fn microlotus_prove_verify<F: Field, K: Field + ExtensionField<F>>(valid_proof: bool) {
         let mut rng = StdRng::seed_from_u64(0u64);
 
         // extension degree parameters
@@ -329,7 +311,7 @@ mod tests {
             false => inner_product(&eq_eval_point, &lifted_small_field_mle) + K::ONE,
         };
 
-        let mut pcs = FRIBinius::<F, K, MT>::new(
+        let mut pcs = Microlotus::<F, K, MT>::new(
             UNPACKED_LOG_N, INV_LOG_RATE, NUM_FRI_QUERIES, DEFAULT_ORACLE_SKIP);
 
         // commit 
@@ -361,27 +343,27 @@ mod tests {
         transcript: &mut VerifierTranscript<K>,
     ) {
         // read loaded commitment
-        let packed_mle_commitment = FRIBinius::<F, K, MT>::read_commitment(transcript).unwrap();
+        let packed_mle_commitment = Microlotus::<F, K, MT>::read_commitment(transcript).unwrap();
 
         // verify loaded proof
         let (verified_eval_claim, verified_eval_point, _verified_packed_mle_commitment) = 
-            verify_fri_binius_non_interactive::<F, K, MT>(
+            verify_microlotus_non_interactive::<F, K, MT>(
                 packed_mle_commitment, transcript, &encoding_scheme, DEFAULT_ORACLE_SKIP, NUM_FRI_QUERIES).unwrap();
         
         assert_eq!(verified_eval_claim, eval_claim);
         assert_eq!(verified_eval_point, *eval_point.clone());
     }
     
-    #[test] fn test_fri_binius_trinomial_tower16_fp257_valid() { fri_binius_prove_verify::<Fp257, TrinomialTower16<Fp257>>(true); }
-    #[test] fn test_fri_binius_trinomial_tower8_fp257_valid() { fri_binius_prove_verify::<Fp257, TrinomialTower8<Fp257>>(true); }
-    #[test] fn test_fri_binius_trinomial_tower16_fp65537_valid() { fri_binius_prove_verify::<Fp65537, TrinomialTower16<Fp65537>>(true); }
-    #[test] fn test_fri_binius_trinomial_tower8_fp65537_valid() { fri_binius_prove_verify::<Fp65537, TrinomialTower8<Fp65537>>(true); }
-    #[test] fn test_fri_binius_odd_prime_tower16_fp257_valid() { fri_binius_prove_verify::<Fp257, OddPrimeTower16<Fp257>>(true); }
+    #[test] fn test_microlotus_trinomial_tower16_fp257_valid() { microlotus_prove_verify::<Fp257, TrinomialTower16<Fp257>>(true); }
+    #[test] fn test_microlotus_trinomial_tower8_fp257_valid() { microlotus_prove_verify::<Fp257, TrinomialTower8<Fp257>>(true); }
+    #[test] fn test_microlotus_trinomial_tower16_fp65537_valid() { microlotus_prove_verify::<Fp65537, TrinomialTower16<Fp65537>>(true); }
+    #[test] fn test_microlotus_trinomial_tower8_fp65537_valid() { microlotus_prove_verify::<Fp65537, TrinomialTower8<Fp65537>>(true); }
+    #[test] fn test_microlotus_odd_prime_tower16_fp257_valid() { microlotus_prove_verify::<Fp257, OddPrimeTower16<Fp257>>(true); }
 
 
-    #[test] #[should_panic] fn test_fri_binius_trinomial_tower16_fp257_invalid() { fri_binius_prove_verify::<Fp257, TrinomialTower16<Fp257>>(false); }
-    #[test] #[should_panic] fn test_fri_binius_trinomial_tower8_fp257_invalid() { fri_binius_prove_verify::<Fp257, TrinomialTower8<Fp257>>(false); }
-    #[test] #[should_panic] fn test_fri_binius_trinomial_tower16_fp65537_invalid() { fri_binius_prove_verify::<Fp65537, TrinomialTower16<Fp65537>>(false); }
-    #[test] #[should_panic] fn test_fri_binius_trinomial_tower8_fp65537_invalid() { fri_binius_prove_verify::<Fp65537, TrinomialTower8<Fp65537>>(false); }
-    #[test] #[should_panic] fn test_fri_binius_odd_prime_tower16_fp257_invalid() { fri_binius_prove_verify::<Fp257, OddPrimeTower16<Fp257>>(false); }
+    #[test] #[should_panic] fn test_microlotus_trinomial_tower16_fp257_invalid() { microlotus_prove_verify::<Fp257, TrinomialTower16<Fp257>>(false); }
+    #[test] #[should_panic] fn test_microlotus_trinomial_tower8_fp257_invalid() { microlotus_prove_verify::<Fp257, TrinomialTower8<Fp257>>(false); }
+    #[test] #[should_panic] fn test_microlotus_trinomial_tower16_fp65537_invalid() { microlotus_prove_verify::<Fp65537, TrinomialTower16<Fp65537>>(false); }
+    #[test] #[should_panic] fn test_microlotus_trinomial_tower8_fp65537_invalid() { microlotus_prove_verify::<Fp65537, TrinomialTower8<Fp65537>>(false); }
+    #[test] #[should_panic] fn test_microlotus_odd_prime_tower16_fp257_invalid() { microlotus_prove_verify::<Fp257, OddPrimeTower16<Fp257>>(false); }
 }
