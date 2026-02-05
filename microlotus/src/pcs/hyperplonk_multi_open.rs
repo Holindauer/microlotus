@@ -8,7 +8,7 @@ use crate::{
     }, 
     pcs::{
         batched_basefold::{BatchedBasefold, verify_batched_basefold_non_interactive_proof, check_fri_sumcheck_consistency},
-        batched_fri_binius::{BatchedFRIBinius, verify_batched_fri_binius_non_interactive},
+        batched_microlotus::{BatchedMicrolotus, verify_batched_microlotus_non_interactive},
         pcs::BatchedPCSProver,
         ring_switching::{unpack_mle, lift_unpacked_mle_coeffs}
     }
@@ -38,8 +38,8 @@ where
     _phantom: PhantomData<(BatchedPCS, F, MT)>,
 }
 
-/// FRIBinius Implementation of the multi-open routine.
-pub struct HyperPlonkMultiOpenFRIBinius<F, K, MT, BatchedPCS> 
+/// Microlotus Implementation of the multi-open routine.
+pub struct HyperPlonkMultiOpenMicrolotus<F, K, MT, BatchedPCS> 
 where
     F: Field,
     K: Field + ExtensionField<F>,
@@ -326,7 +326,7 @@ where
 }
 
 
-impl<F, K, MT, BatchedPCS> HyperPlonkMultiOpen<F, K, MT, BatchedPCS> for HyperPlonkMultiOpenFRIBinius<F, K, MT, BatchedPCS>
+impl<F, K, MT, BatchedPCS> HyperPlonkMultiOpen<F, K, MT, BatchedPCS> for HyperPlonkMultiOpenMicrolotus<F, K, MT, BatchedPCS>
 where
     F: Field,
     K: Field + ExtensionField<F>,
@@ -420,7 +420,7 @@ where
     
         transcript.write_field_vec(&evals_at_a2);
     
-        // setup batched fri binius proof
+        // setup batched microlotus proof
         batched_pcs.set_eval_claims(evals_at_a2.clone());
         batched_pcs.set_eval_point(a2.to_vec());
         batched_pcs.set_mles(packed_polynomials);
@@ -451,12 +451,12 @@ where
             eval_points.iter().map(|eval_point| tensor_expand(eval_point)).collect();
     
         // verify multi openings
-        let (claimed_evals_at_a2, _, a2) = HyperPlonkMultiOpenFRIBinius::<F, K, MT, BatchedFRIBinius<F, K, MT>>::verify_sumcheck(
+        let (claimed_evals_at_a2, _, a2) = HyperPlonkMultiOpenMicrolotus::<F, K, MT, BatchedMicrolotus<F, K, MT>>::verify_sumcheck(
             &eval_claims, &eq_eval_points, log_n, log_n_polys, transcript
         ).unwrap();
     
         let (verified_eval_claim, verified_eval_point) = 
-            verify_batched_fri_binius_non_interactive::<F, K, MT>(
+            verify_batched_microlotus_non_interactive::<F, K, MT>(
                 &unaggregated_poly_commitments, aggregate_commitment, lambda_powers,
                 transcript, &encoding_scheme, inv_log_rate, target_oracle_skip_arity, num_fri_queries
             ).unwrap();
@@ -519,7 +519,7 @@ mod tests {
         field::{fermat::Fp257, trinomial_tower::TrinomialTower16, field::Field},
         core::{test_utils::random_mle, utils::{tensor_expand, inner_product}},
         iopp::{merkle_tree::MerkleTreeKeccak, fri::DEFAULT_ORACLE_SKIP},
-        pcs::{batched_basefold::BatchedBasefold, batched_fri_binius::BatchedFRIBinius, pcs::BatchedPCSProver, ring_switching::{pack_mle, lift_unpacked_mle_coeffs}},
+        pcs::{batched_basefold::BatchedBasefold, batched_microlotus::BatchedMicrolotus, pcs::BatchedPCSProver, ring_switching::{pack_mle, lift_unpacked_mle_coeffs}},
         field::extension_field::ExtensionField,
     };
     use rand::{SeedableRng, rngs::StdRng};
@@ -613,7 +613,7 @@ mod tests {
         ).unwrap();
     }
 
-    fn run_multi_open_fri_binius_non_interactive(valid_proof: bool) {
+    fn run_multi_open_microlotus_non_interactive(valid_proof: bool) {
         // over the base field
         let (polynomials, eval_points, _, mut eval_claims) = setup_inputs::<F>();
 
@@ -639,14 +639,14 @@ mod tests {
         let encoding_scheme = RandomFoldableCode::new(LOG_N, INV_LOG_RATE, &mut rng);
 
         // commit to each polynomial separely w/ batched basefold
-        let mut batched_pcs = BatchedFRIBinius::<F, K, MT>::new(
+        let mut batched_pcs = BatchedMicrolotus::<F, K, MT>::new(
             LOG_N, INV_LOG_RATE, NUM_FRI_QUERIES, DEFAULT_ORACLE_SKIP);
 
         // commit to each polynomial using batched fri
         batched_pcs.commit(&packed_polynomials, &encoding_scheme, &mut transcript).unwrap();
 
         // setup multi open prover
-        let hyperplonk_multi_open = HyperPlonkMultiOpenFRIBinius::<F, K, MT, BatchedFRIBinius<F, K, MT>>::new(
+        let hyperplonk_multi_open = HyperPlonkMultiOpenMicrolotus::<F, K, MT, BatchedMicrolotus<F, K, MT>>::new(
             &lifted_polynomials, &lifted_eval_points, &lifted_eval_claims, fold_direction, &mut transcript,
         );
 
@@ -654,7 +654,7 @@ mod tests {
         let (_, multi_open_challenges) = hyperplonk_multi_open.prove_sumcheck(&mut transcript).unwrap();
 
         // prove sumcheck eval reduction
-        HyperPlonkMultiOpenFRIBinius::prove_sumcheck_reduction_openings(
+        HyperPlonkMultiOpenMicrolotus::prove_sumcheck_reduction_openings(
             multi_open_challenges,
             packed_polynomials,
             batched_pcs,
@@ -667,9 +667,9 @@ mod tests {
 
         // read batched basefold aggregated commitments
         let (unaggregated_poly_commitments, aggregate_commitment, lambda_powers) = 
-            BatchedFRIBinius::<F, K, MT>::read_aggregate_commitment(NUM_POLYNOMIALS, &mut verifier_transcript).unwrap();
+            BatchedMicrolotus::<F, K, MT>::read_aggregate_commitment(NUM_POLYNOMIALS, &mut verifier_transcript).unwrap();
 
-        HyperPlonkMultiOpenFRIBinius::<F, K, MT, BatchedFRIBinius<F, K, MT>>::verify(
+        HyperPlonkMultiOpenMicrolotus::<F, K, MT, BatchedMicrolotus<F, K, MT>>::verify(
             unaggregated_poly_commitments,
             aggregate_commitment,
             lambda_powers,
@@ -697,14 +697,14 @@ mod tests {
     }
 
     #[test]
-    fn test_multi_open_fri_binius_non_interactive_valid() {
-        run_multi_open_fri_binius_non_interactive(true);
+    fn test_multi_open_microlotus_non_interactive_valid() {
+        run_multi_open_microlotus_non_interactive(true);
     }
 
     #[test] 
     #[should_panic]
-    fn test_multi_open_fri_binius_non_interactive_invalid() {
-        run_multi_open_fri_binius_non_interactive(false);
+    fn test_multi_open_microlotus_non_interactive_invalid() {
+        run_multi_open_microlotus_non_interactive(false);
     }
 
     #[test]

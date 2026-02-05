@@ -3,7 +3,7 @@ use rand::{SeedableRng, rngs::StdRng};
 use std::time::Instant;
 use microlotus::{
     field::{fermat::Fp257, odd_prime_tower::OddPrimeTower16, extension_field::ExtensionField, field::Field},
-    pcs::{fri_binius::{FRIBinius, verify_fri_binius_non_interactive}, ring_switching::{unpack_mle, lift_unpacked_mle_coeffs}, pcs::PCSProver},
+    pcs::{microlotus::{Microlotus, verify_microlotus_non_interactive}, ring_switching::{unpack_mle, lift_unpacked_mle_coeffs}, pcs::PCSProver},
     core::{transcript::ProverTranscript, utils::{inner_product, tensor_expand}, test_utils::random_mle},
     iopp::{rfc_prebuilt_table::RandomFoldableCode, merkle_tree::MerkleTreeKeccak},
 };
@@ -17,7 +17,7 @@ struct Args {
     inv_log_rate: usize,
     #[arg(short, long, default_value_t = 100)]
     num_fri_queries: usize,
-    #[arg(short, long, default_value = "fri_binius_proof.bin")]
+    #[arg(short, long, default_value = "microlotus_proof.bin")]
     proof_file: String,
     #[arg(short, long, default_value_t = 1)]
     oracle_skip_arity: usize,
@@ -59,7 +59,7 @@ fn main() {
     #[cfg(feature = "profile")]
 	let _guard = tracing_profile::init_tracing().unwrap();
 
-    let mut pcs = FRIBinius::<F, K, MT>::new( // TODO: should this be outside of the commit span?
+    let mut pcs = Microlotus::<F, K, MT>::new( // TODO: should this be outside of the commit span?
         args.log_n, args.inv_log_rate, args.num_fri_queries, args.oracle_skip_arity);
 
     pcs.set_eval_claim(eval_claim);
@@ -89,9 +89,9 @@ fn main() {
     let verify_start = Instant::now();
     
     let packed_mle_commit = 
-        FRIBinius::<F, K, MT>::read_commitment(&mut verifier_transcript).unwrap();
+        Microlotus::<F, K, MT>::read_commitment(&mut verifier_transcript).unwrap();
     
-    verify_fri_binius_non_interactive::<F, K, MT>(
+    verify_microlotus_non_interactive::<F, K, MT>(
         packed_mle_commit,
         &mut verifier_transcript, 
         &encoding_scheme, 
@@ -103,7 +103,7 @@ fn main() {
 
     // print output as a jsonl
     println!(
-        r#"{{"bench":"fri_binius","log_n":{},"inv_log_rate":{},"num_fri_queries":{},"oracle_skip_arity":{},"proof_bytes":{},"commit":"{:?}","prove":"{:?}","verify":"{:?}"}}"#, 
+        r#"{{"bench":"microlotus","log_n":{},"inv_log_rate":{},"num_fri_queries":{},"oracle_skip_arity":{},"proof_bytes":{},"commit":"{:?}","prove":"{:?}","verify":"{:?}"}}"#, 
         args.log_n, args.inv_log_rate, args.num_fri_queries, args.oracle_skip_arity, proof_bytes, commit_time, prove_time, verify_time,
     );
 }

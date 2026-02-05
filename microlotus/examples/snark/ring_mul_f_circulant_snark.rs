@@ -6,15 +6,15 @@ use microlotus::{
     snark::{
         speedy_spartan::{SpeedySpartanProver, PCSBatchingStrategy, SpeedySpartanParams}, 
         speedy_spartan_basefold::SpeedySpartanBasefold,
-        speedy_spartan_fri_binius::SpeedySpartanFRIBinius, 
-        preprocessor::{preprocess_circuit_fri_binius, preprocess_circuit_basefold, PreprocessedCircuit}, 
+        speedy_spartan_microlotus::SpeedySpartanMicrolotus, 
+        preprocessor::{preprocess_circuit_microlotus, preprocess_circuit_basefold, PreprocessedCircuit}, 
     },
     compiler::{dag::CircuitDAG, circuit::Circuit},
     pcs::{
         ring_switching::{lift_unpacked_mle_coeffs, pack_mle}, 
-        fri_binius::FRIBinius, 
+        microlotus::Microlotus, 
         basefold::Basefold,
-        batched_fri_binius::BatchedFRIBinius,
+        batched_microlotus::BatchedMicrolotus,
         batched_basefold::BatchedBasefold
     },
     circuits::{
@@ -33,7 +33,7 @@ struct Args {
     num_fri_queries: usize,
     #[arg(long, default_value_t = 7)]
     shout_d: usize,
-    #[arg(long, default_value = "fri_binius")] // or "basefold"
+    #[arg(long, default_value = "microlotus")] // or "basefold"
     pcs: String,
     #[arg(long, default_value = "batch_open")] // or "multi_open"
     pcs_batching_strategy: String,
@@ -47,8 +47,8 @@ type F = Fp257;
 type K = OddPrimeTower16<F>;
 type MT = MerkleTreeKeccak;
 
-/// proves using fri-binius pcs in snark backend
-fn prove_and_verify_swifft_fri_binius(args: Args, compiled_circuit: Circuit<F, K>) {
+/// proves using microlotus pcs in snark backend
+fn prove_and_verify_ring_mul_f_circulant_microlotus(args: Args, compiled_circuit: Circuit<F, K>) {
     let mut rng = StdRng::seed_from_u64(0);
 
     let max_log_h = (compiled_circuit.n.ilog2() as usize + compiled_circuit.m.ilog2() as usize) - args.shout_d;
@@ -73,24 +73,24 @@ fn prove_and_verify_swifft_fri_binius(args: Args, compiled_circuit: Circuit<F, K
     let witness_packed = pack_mle(&compiled_circuit.z);
 
     let preprocess_start = Instant::now();
-    let mut preprocessed_circuit: PreprocessedCircuit<F, K, MT, FRIBinius<F, K, MT>, BatchedFRIBinius<F, K, MT>> = 
-        preprocess_circuit_fri_binius::<F, K, MT, FRIBinius<F, K, MT>>(compiled_circuit, params.clone()).unwrap();
+    let mut preprocessed_circuit: PreprocessedCircuit<F, K, MT, Microlotus<F, K, MT>, BatchedMicrolotus<F, K, MT>> = 
+        preprocess_circuit_microlotus::<F, K, MT, Microlotus<F, K, MT>>(compiled_circuit, params.clone()).unwrap();
     let preprocess_time = preprocess_start.elapsed();
 
     // Commit to witness
     let commit_start = Instant::now();
     let prover = 
-        SpeedySpartanFRIBinius::<F, K, MT, FRIBinius<F, K, MT>, BatchedFRIBinius<F, K, MT>>::commit(
+        SpeedySpartanMicrolotus::<F, K, MT, Microlotus<F, K, MT>, BatchedMicrolotus<F, K, MT>>::commit(
             witness_packed, &mut preprocessed_circuit.transcript, &params);
     let commit_time = commit_start.elapsed();
 
     // Prove
     let prove_start = Instant::now();
     let mut verifier_transcript = 
-        SpeedySpartanFRIBinius::<F, K, MT, FRIBinius<F, K, MT>, BatchedFRIBinius<F, K, MT>>::prove(
+        SpeedySpartanMicrolotus::<F, K, MT, Microlotus<F, K, MT>, BatchedMicrolotus<F, K, MT>>::prove(
             preprocessed_circuit.clone(),
             &witness_lifted,
-            prover.fri_binius_witness,
+            prover.microlotus_witness,
         ).unwrap();
     let prove_time = prove_start.elapsed();
 
@@ -101,19 +101,19 @@ fn prove_and_verify_swifft_fri_binius(args: Args, compiled_circuit: Circuit<F, K
 
     // Verify
     let verify_start = Instant::now();
-    SpeedySpartanFRIBinius::<F, K, MT, FRIBinius<F, K, MT>, BatchedFRIBinius<F, K, MT>>::verify(
+    SpeedySpartanMicrolotus::<F, K, MT, Microlotus<F, K, MT>, BatchedMicrolotus<F, K, MT>>::verify(
         &preprocessed_circuit, &mut verifier_transcript,  &params).unwrap();
     let verify_time = verify_start.elapsed();
 
     // print output as a jsonl
     println!(
-        r#"{{"bench":"swifft_fri_binius","shout_d":{},"inv_log_rate":{},"num_fri_queries":{},"pcs_batching_strategy":"{}","oracle_skip_arity":{},"proof_bytes":{},"preprocess":"{:?}","commit":"{:?}","prove":"{:?}","verify":"{:?}"}}"#, 
+        r#"{{"bench":"ring_mul_f_circulant_microlotus","shout_d":{},"inv_log_rate":{},"num_fri_queries":{},"pcs_batching_strategy":"{}","oracle_skip_arity":{},"proof_bytes":{},"preprocess":"{:?}","commit":"{:?}","prove":"{:?}","verify":"{:?}"}}"#, 
         args.shout_d, args.inv_log_rate, args.num_fri_queries, args.pcs_batching_strategy, args.oracle_skip_arity, proof_bytes, preprocess_time, commit_time, prove_time, verify_time,
     );
 }
 
 /// proves using basefold pcs in snark backend
-fn prove_and_verify_swifft_basefold(args: Args, compiled_circuit: Circuit<F, K>) {
+fn prove_and_verify_ring_mul_f_circulant_basefold(args: Args, compiled_circuit: Circuit<F, K>) {
     let mut rng = StdRng::seed_from_u64(0);
     let max_log_h = (compiled_circuit.n.ilog2() as usize + compiled_circuit.m.ilog2() as usize) - args.shout_d;
     let encoding_scheme = RandomFoldableCode::new(max_log_h, args.inv_log_rate, &mut rng);
@@ -165,7 +165,7 @@ fn prove_and_verify_swifft_basefold(args: Args, compiled_circuit: Circuit<F, K>)
 
     // print output as a jsonl
     println!(
-        r#"{{"bench":"swifft_basefold","shout_d":{},"inv_log_rate":{},"num_fri_queries":{},"pcs_batching_strategy":"{}","oracle_skip_arity":{},"proof_bytes":{},"preprocess":"{:?}","commit":"{:?}","prove":"{:?}","verify":"{:?}"}}"#, 
+        r#"{{"bench":"ring_mul_f_circulant_basefold","shout_d":{},"inv_log_rate":{},"num_fri_queries":{},"pcs_batching_strategy":"{}","oracle_skip_arity":{},"proof_bytes":{},"preprocess":"{:?}","commit":"{:?}","prove":"{:?}","verify":"{:?}"}}"#, 
         args.shout_d, args.inv_log_rate, args.num_fri_queries, args.pcs_batching_strategy, args.oracle_skip_arity, proof_bytes, preprocess_time, commit_time, prove_time, verify_time,
     );
 }
@@ -189,8 +189,8 @@ fn main() {
     let compiled_circuit: Circuit<F, K> = circuit.build();
 
     match args.pcs.as_str() {
-        "fri_binius" => prove_and_verify_swifft_fri_binius(args, compiled_circuit),
-        "basefold" => prove_and_verify_swifft_basefold(args, compiled_circuit),
+        "microlotus" => prove_and_verify_ring_mul_f_circulant_microlotus(args, compiled_circuit),
+        "basefold" => prove_and_verify_ring_mul_f_circulant_basefold(args, compiled_circuit),
         _ => panic!(),
     }
 }

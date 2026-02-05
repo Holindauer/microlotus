@@ -10,7 +10,7 @@ use crate::{
         utils::{tensor_expand, inner_product, fold_mle_low_to_high},
     },
     pcs::{
-        batched_fri_binius::{BatchedFRIBinius, verify_batched_fri_binius_non_interactive}, 
+        batched_microlotus::{BatchedMicrolotus, verify_batched_microlotus_non_interactive}, 
         pcs::BatchedPCSProver, 
         ring_switching::{pack_mle, lift_unpacked_mle_coeffs}
     },
@@ -34,9 +34,9 @@ pub struct SWIFFTCheck<F: Field, K: ExtensionField<F>> {
     batched_ring_mul_sumcheck_provers: Vec<BivariateMLECheckProver<K>>,
     batching_scalars_ring_mul: Vec<K>,
     batching_scalars_booleanity: Vec<K>,
-    input_batched_pcs: BatchedFRIBinius<F, K, MT>,
-    multipliers_batched_pcs: BatchedFRIBinius<F, K, MT>,
-    output_batched_pcs: BatchedFRIBinius<F, K, MT>,
+    input_batched_pcs: BatchedMicrolotus<F, K, MT>,
+    multipliers_batched_pcs: BatchedMicrolotus<F, K, MT>,
+    output_batched_pcs: BatchedMicrolotus<F, K, MT>,
     lifted_multipliers: Vec<Vec<K>>,
     output_evals_at_alpha: Vec<K>,
     n: usize,
@@ -70,9 +70,9 @@ impl <F: Field, K: ExtensionField<F>> SWIFFTCheck<F, K> {
         let packed_output = swifft_output.iter().map(|out_i| pack_mle(out_i)).collect::<Vec<Vec<K>>>();
 
         // init batched pcs provers for input, fixed multipliers, and output respectively
-        let mut input_batched_pcs = BatchedFRIBinius::<F, K, MT>::new(log_n, inv_log_rate, num_fri_queries, oracle_skip_arity);
-        let mut multipliers_batched_pcs = BatchedFRIBinius::<F, K, MT>::new(log_n, inv_log_rate, num_fri_queries, oracle_skip_arity);
-        let mut output_batched_pcs = BatchedFRIBinius::<F, K, MT>::new(log_n, inv_log_rate, num_fri_queries, oracle_skip_arity);
+        let mut input_batched_pcs = BatchedMicrolotus::<F, K, MT>::new(log_n, inv_log_rate, num_fri_queries, oracle_skip_arity);
+        let mut multipliers_batched_pcs = BatchedMicrolotus::<F, K, MT>::new(log_n, inv_log_rate, num_fri_queries, oracle_skip_arity);
+        let mut output_batched_pcs = BatchedMicrolotus::<F, K, MT>::new(log_n, inv_log_rate, num_fri_queries, oracle_skip_arity);
         
         // commit to packed input mles
         input_batched_pcs.commit(&packed_input, &encoding_scheme, transcript).unwrap();
@@ -422,21 +422,21 @@ impl <F: Field, K: ExtensionField<F>> SWIFFTCheck<F, K> {
             unbatched_input_commits, 
             batched_input_commits, 
             batching_scalars_input
-        ) = BatchedFRIBinius::<F, K, MT>::read_aggregate_commitment(m, transcript).unwrap();
+        ) = BatchedMicrolotus::<F, K, MT>::read_aggregate_commitment(m, transcript).unwrap();
 
         // read batched commit to fixed multipliers mles
         let (
             unbatched_multipliers_commits, 
             batched_multipliers_commits, 
             batching_scalars_multipliers
-        ) = BatchedFRIBinius::<F, K, MT>::read_aggregate_commitment(m, transcript).unwrap();
+        ) = BatchedMicrolotus::<F, K, MT>::read_aggregate_commitment(m, transcript).unwrap();
 
         // read batched commit to output mles
         let (
             unbatched_output_commits, 
             batched_output_commits, 
             batching_scalars_output
-        ) = BatchedFRIBinius::<F, K, MT>::read_aggregate_commitment(m, transcript).unwrap();
+        ) = BatchedMicrolotus::<F, K, MT>::read_aggregate_commitment(m, transcript).unwrap();
         
         // read alpha 
         let alpha = transcript.sample_field_vector(log_n);
@@ -494,7 +494,7 @@ impl <F: Field, K: ExtensionField<F>> SWIFFTCheck<F, K> {
 
         // verify openings of binary input mles at beta
         let (verified_input_eval_claims, verified_input_eval_point) = 
-            verify_batched_fri_binius_non_interactive::<F, K, MT>(
+            verify_batched_microlotus_non_interactive::<F, K, MT>(
                 &unbatched_input_commits, 
                 batched_input_commits, 
                 batching_scalars_input, 
@@ -510,7 +510,7 @@ impl <F: Field, K: ExtensionField<F>> SWIFFTCheck<F, K> {
 
         // verify openings of fixed multipliers mles at gamma
         let (verified_multipliers_eval_claims, verified_multipliers_eval_point) = 
-        verify_batched_fri_binius_non_interactive::<F, K, MT>(
+        verify_batched_microlotus_non_interactive::<F, K, MT>(
             &unbatched_multipliers_commits, 
             batched_multipliers_commits, 
             batching_scalars_multipliers, 
@@ -526,7 +526,7 @@ impl <F: Field, K: ExtensionField<F>> SWIFFTCheck<F, K> {
 
         // verify openings of output mles at alpha
         let (verified_output_eval_claims, verified_output_eval_point) = 
-            verify_batched_fri_binius_non_interactive::<F, K, MT>(
+            verify_batched_microlotus_non_interactive::<F, K, MT>(
                 &unbatched_output_commits, 
                 batched_output_commits, 
                 batching_scalars_output, 

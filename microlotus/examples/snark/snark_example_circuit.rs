@@ -6,15 +6,15 @@ use microlotus::{
     snark::{
         speedy_spartan::{SpeedySpartanProver, PCSBatchingStrategy, SpeedySpartanParams}, 
         speedy_spartan_basefold::SpeedySpartanBasefold,
-        speedy_spartan_fri_binius::SpeedySpartanFRIBinius, 
-        preprocessor::{preprocess_circuit_fri_binius, preprocess_circuit_basefold, PreprocessedCircuit}, 
+        speedy_spartan_microlotus::SpeedySpartanMicrolotus, 
+        preprocessor::{preprocess_circuit_microlotus, preprocess_circuit_basefold, PreprocessedCircuit}, 
     },
     compiler::circuit::{Circuit, example_circuit_log_k_valid},
     pcs::{
         ring_switching::{lift_unpacked_mle_coeffs, pack_mle}, 
-        fri_binius::FRIBinius, 
+        microlotus::Microlotus, 
         basefold::Basefold,
-        batched_fri_binius::BatchedFRIBinius,
+        batched_microlotus::BatchedMicrolotus,
         batched_basefold::BatchedBasefold
     },
 };
@@ -33,7 +33,7 @@ struct Args {
     shout_d: usize,
     #[arg(long, default_value_t = 9)]
     log_n_gates: usize,
-    #[arg(long, default_value = "fri_binius")]   // or "basefold"
+    #[arg(long, default_value = "microlotus")]   // or "basefold"
     pcs: String,
     #[arg(long, default_value = "batch_open")]   // or "multi_open"
     pcs_batching_strategy: String,
@@ -45,7 +45,7 @@ type F = Fp257;
 type K = OddPrimeTower16<F>;
 type MT = MerkleTreeKeccak;
 
-fn prove_and_verify_fri_binius(args: Args) {
+fn prove_and_verify_microlotus(args: Args) {
     // init a tracing profile guard if rust flag parallel is enabled
     #[cfg(feature = "profile")]
     let _guard = tracing_profile::init_tracing().unwrap();
@@ -75,23 +75,23 @@ fn prove_and_verify_fri_binius(args: Args) {
     };
 
     let preprocess_start = Instant::now();
-    let mut preprocessed_circuit: PreprocessedCircuit<F, K, MT, FRIBinius<F, K, MT>, BatchedFRIBinius<F, K, MT>> = 
-        preprocess_circuit_fri_binius::<F, K, MT, FRIBinius<F, K, MT>>(compiled_circuit, params.clone()).unwrap();
+    let mut preprocessed_circuit: PreprocessedCircuit<F, K, MT, Microlotus<F, K, MT>, BatchedMicrolotus<F, K, MT>> = 
+        preprocess_circuit_microlotus::<F, K, MT, Microlotus<F, K, MT>>(compiled_circuit, params.clone()).unwrap();
     let preprocess_time = preprocess_start.elapsed();
 
     // Commit to witness
     let commit_start = Instant::now();
-    let prover = SpeedySpartanFRIBinius::<F, K, MT, FRIBinius<F, K, MT>, BatchedFRIBinius<F, K, MT>>::commit(
+    let prover = SpeedySpartanMicrolotus::<F, K, MT, Microlotus<F, K, MT>, BatchedMicrolotus<F, K, MT>>::commit(
         witness_packed, &mut preprocessed_circuit.transcript, &params);
     let commit_time = commit_start.elapsed();
 
     // Prove
     let prove_start = Instant::now();
     let mut verifier_transcript = 
-        SpeedySpartanFRIBinius::<F, K, MT, FRIBinius<F, K, MT>, BatchedFRIBinius<F, K, MT>>::prove(
+        SpeedySpartanMicrolotus::<F, K, MT, Microlotus<F, K, MT>, BatchedMicrolotus<F, K, MT>>::prove(
             preprocessed_circuit.clone(),
             &witness_lifted,
-            prover.fri_binius_witness,
+            prover.microlotus_witness,
         ).unwrap();
     let prove_time = prove_start.elapsed();
 
@@ -102,13 +102,13 @@ fn prove_and_verify_fri_binius(args: Args) {
 
     // Verify
     let verify_start = Instant::now();
-    SpeedySpartanFRIBinius::<F, K, MT, FRIBinius<F, K, MT>, BatchedFRIBinius<F, K, MT>>::verify(
+    SpeedySpartanMicrolotus::<F, K, MT, Microlotus<F, K, MT>, BatchedMicrolotus<F, K, MT>>::verify(
         &preprocessed_circuit, &mut verifier_transcript, &params).unwrap();
     let verify_time = verify_start.elapsed();
 
     // print output as a jsonl
     println!(
-        r#"{{"bench":"snark_fri_binius","shout_d":{},"log_n_gates":{},"inv_log_rate":{},"num_fri_queries":{},"pcs_batching_strategy":"{}","oracle_skip_arity":{},"proof_bytes":{},"preprocess":"{:?}","commit":"{:?}","prove":"{:?}","verify":"{:?}"}}"#, 
+        r#"{{"bench":"snark_microlotus","shout_d":{},"log_n_gates":{},"inv_log_rate":{},"num_fri_queries":{},"pcs_batching_strategy":"{}","oracle_skip_arity":{},"proof_bytes":{},"preprocess":"{:?}","commit":"{:?}","prove":"{:?}","verify":"{:?}"}}"#, 
         args.shout_d, args.log_n_gates, args.inv_log_rate, args.num_fri_queries, args.pcs_batching_strategy, args.oracle_skip_arity, proof_bytes, preprocess_time, commit_time, prove_time, verify_time,
     );
 }
@@ -185,7 +185,7 @@ fn main() {
     let args = Args::parse();
     let pcs_backend: &str = &args.pcs;
     match pcs_backend {
-        "fri_binius" => prove_and_verify_fri_binius(args),
+        "microlotus" => prove_and_verify_microlotus(args),
         "basefold" => prove_and_verify_basefold(args),
         _ => panic!(),
     }
