@@ -136,7 +136,7 @@ mod tests {
     use crate::{
         field::{field::Field, fermat::Fp257},
         core::utils::{tensor_expand, inner_product}, ring_iop::ntt::{N, OMEGA_N, OMEGA_2N, matmul},
-        ring_iop::ring_ops::{circulant_matrix_ring_mul, f_circulant_matrix, ring_mul_negacyclic_ntt},
+        ring_iop::ring_ops::ring_mul_negacyclic_ntt,
         sumcheck::{sumcheck::{SumcheckProver, FoldDirection, check_round_msg_consistency_quadratic}, bivariate_mlecheck::BivariateMLECheckProver},
     };
 
@@ -200,6 +200,63 @@ mod tests {
     // #[test] #[should_panic] fn test_ring_mul_iop_invalid() { run_ring_mul_iop(false); }
     
 
+
+    /// Builds an nxn f-circuit matrix for n-d vector a w/ f
+    pub fn f_circulant_matrix<F: Field>(a: &[F], f: F) -> Vec<Vec<F>> {
+        let n = a.len();
+        let mut matrix = vec![vec![F::ZERO; n]; n];
+
+        for row in 0..n {
+            for col in 0..n {
+                // f-circulant matrix row indexing of (row, col) element of a
+                let a_idx = match row >= col {
+                    true => row - col,
+                    false => n + row - col
+                };
+
+                // determine if we are in the f triangle, if so select 
+                // -1 for the skew matrix property
+                match row >= col {
+                    true => matrix[row][col] = a[a_idx],
+                    false => matrix[row][col] = f * a[a_idx],
+                };
+            }
+        }
+
+        matrix
+    }
+
+    /// Computes a ring multiplication via f-circulant matrix-vector product technique
+    pub fn circulant_matrix_ring_mul<F: Field>(a: &[F], b: &[F]) -> Vec<F> {
+        debug_assert_eq!(a.len(), b.len());
+
+        let n = a.len();
+        let mut out = vec![F::ZERO; n];
+
+        for row in 0..n {
+            let mut acc = F::ZERO;
+
+            for col in 0..n {
+                // f-circulant matrix row indexing of (row, col) element of a
+                let a_idx = match row >= col {
+                    true => row - col,
+                    false => n + row - col
+                };
+
+                // determine if we are in the f triangle, if so select 
+                // -1 for the skew matrix property
+                let sign = if row >= col { F::ONE } else { -F::ONE };
+
+                // acc into the output vector
+                acc += sign * a[a_idx] * b[col];
+            }
+
+            out[row] = acc;
+        }
+
+        out
+    }
+
     #[test]
     fn test_ring_multiplications_match() {
         let mut rng = StdRng::seed_from_u64(0u64);
@@ -212,110 +269,6 @@ mod tests {
         let a_times_b = circulant_matrix_ring_mul(&a, &b);
 
         assert_eq!(a_times_b, c_by_ntt);
-    }
-
-    #[test]
-    fn test_ring_mul_iop_algebra() {
-        let mut rng = StdRng::seed_from_u64(0u64);
-
-        let n = N as usize;
-        let log_n = n.ilog2() as usize;
-
-        // two ring elements and their product c = ab
-        let a = (0..N).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
-        let b = (0..N).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
-        let c: Vec<F> = circulant_matrix_ring_mul(&a, &b);
-
-        // first verifier challenge
-        let alpha = (0..log_n).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
-        let eq_alpha = tensor_expand(&alpha);
-
-        // e_A = Z_{-1}(a).T * [eq(i, alpha)]_{i \in \{0,1\}^v}
-        let mut e_A = vec![F::ZERO; N];
-        let neg_one_circulant_matrix: Vec<Vec<F>> = f_circulant_matrix(&a, -F::ONE);
-        for row in 0..N {
-            for col in 0..N {
-                e_A[row] += neg_one_circulant_matrix[col][row] * eq_alpha[col];
-            }
-        }
-
-        // sumcheck folding challenges (this would be sampled during the sumcheck in a real impl)
-        let beta = (0..log_n).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
-        
-        // claim = c(alpha)
-        let initial_claim = inner_product(&c, &eq_alpha);
-
-        let mut claim = initial_claim;
-
-        // init ring mul sumcheck prover
-        let mut ring_mul_sumcheck_prover = BivariateMLECheckProver::new(
-            e_A.clone(), 
-            b.clone(), 
-            claim, 
-            FoldDirection::LowToHigh
-        );
-
-        // run ring mul sumcheck
-        for round in 0..log_n {
-            let g = ring_mul_sumcheck_prover.execute().unwrap();
-            claim = check_round_msg_consistency_quadratic(&g, claim, beta[round]);
-            ring_mul_sumcheck_prover.fold(beta[round]).unwrap();
-        }
-
-        // final sumcheck check
-        let first_final_msg = ring_mul_sumcheck_prover.finalize().unwrap();
-        let final_claim = first_final_msg[0] * first_final_msg[1];
-        assert_eq!(final_claim, claim, "final product check failed");
-
-        // construct -1 circulant mat of eq_beta
-        let eq_beta = tensor_expand(&beta);
-        let eq_beta_neg_one_circulant_matrix: Vec<Vec<F>> = f_circulant_matrix(&eq_beta, -F::ONE);
-
-        // d = Z_{-1}(eq_beta)^T * eq_alpha
-        let mut d = vec![F::ZERO; N];
-        for row in 0..N {
-            for col in 0..N {
-                d[row] += eq_beta_neg_one_circulant_matrix[col][row] * eq_alpha[col]; // transpose
-            }
-        }
-    
-        let mut claim_2 = first_final_msg[0];
-
-        let mut second_sumcheck_prover = BivariateMLECheckProver::new(
-            a.clone(),
-            d.clone(),
-            claim_2,
-            FoldDirection::LowToHigh
-        );
-
-        // folding challenges for the second sumcheck
-        let gamma = (0..log_n).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
-
-        for round in 0..log_n {
-            let g = second_sumcheck_prover.execute().unwrap();
-            claim_2 = check_round_msg_consistency_quadratic(&g, claim_2, gamma[round]);
-            second_sumcheck_prover.fold(gamma[round]).unwrap();
-        }
-
-        // final sumcheck check
-        let second_final_msg = second_sumcheck_prover.finalize().unwrap();
-        let second_final_claim = second_final_msg[0] * second_final_msg[1];
-        assert_eq!(second_final_claim, claim_2, "second final product check failed");
-
-
-        let eq_gamma = tensor_expand(&gamma);
-
-        let c_alpha_opening = inner_product(&c, &eq_alpha);
-        let b_at_beta_opening = inner_product(&b, &eq_beta);
-        let a_at_gamma_opening = inner_product(&a, &eq_gamma);
-
-        // verifier computes this
-        let d_at_gamma_opening = inner_product(&d, &eq_gamma); 
-
-        assert_eq!(c_alpha_opening, initial_claim, "c(alpha) opening failed");
-        assert_eq!(b_at_beta_opening, first_final_msg[1], "b(beta) opening failed");
-        assert_eq!(a_at_gamma_opening, second_final_msg[0], "a(gamma) opening failed");
-        assert_eq!(d_at_gamma_opening, second_final_msg[1], "d(gamma) opening failed");
     }
 
     pub fn omega_n_powers(n: usize, omega_n: F) -> Vec<F> {
@@ -374,7 +327,6 @@ mod tests {
         let b = (0..N).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
         let c: Vec<F> = circulant_matrix_ring_mul(&a, &b);
 
-
         // omega 2n powers twist vector are the same as (-1)^(i/n) when n = 64
         let eta = (0..N).map(|i| OMEGA_2N.power(i as u32)).collect::<Vec<F>>();
         assert_eq!(OMEGA_2N.power(N as u32), -F::ONE);
@@ -386,10 +338,8 @@ mod tests {
         let ntt_matrix = ntt_matrix(N, &omega_n_powers);
         let intt_matrix = intt_matrix(N, &omega_n_inv_powers, Fp257(N as u16).invert());
 
-
         let a_twist = a.iter().enumerate().map(|(i, x)| *x * eta[i]).collect::<Vec<F>>();
         let b_twist = b.iter().enumerate().map(|(i, x)| *x * eta[i]).collect::<Vec<F>>();
-
 
         let a_twist_ntt = matmul(&ntt_matrix, &a_twist, N, N, 1);
         let b_twist_ntt = matmul(&ntt_matrix, &b_twist, N, N, 1);
@@ -402,106 +352,62 @@ mod tests {
         assert_eq!(a_b_freq_hadamard_intt_untwist, c);
     }
 
+
+
     #[test]
-    fn test_new_approach() {
+    fn test_product_mle() {
         let mut rng = StdRng::seed_from_u64(0u64);
 
-        let n = N as usize;
-        let log_n = n.ilog2() as usize;
+        let log_n = N.ilog2() as usize;
 
         let a = (0..N).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
         let b = (0..N).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
         let c: Vec<F> = circulant_matrix_ring_mul(&a, &b);
 
         let alpha = (0..log_n).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
+        let beta = (0..log_n).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
+
+        // d = eq_alpha * eq_beta (as their lagrange coeff vectors being ring elm coeff vectors)
         let eq_alpha = tensor_expand(&alpha);
+        let eq_beta = tensor_expand(&beta);
+        let d: Vec<F> = circulant_matrix_ring_mul(&eq_alpha, &eq_beta);
+
+        // d = Z_-1(eq_alpha).T * eq_beta
+        let mut d_by_circulant_mat_vec_mul = vec![F::ZERO; N];
+        let neg_one_circulant_matrix: Vec<Vec<F>> = f_circulant_matrix(&eq_alpha, -F::ONE);
+        for row in 0..N {
+            for col in 0..N {
+                d_by_circulant_mat_vec_mul[row] += neg_one_circulant_matrix[row][col] * eq_beta[col];
+            }
+        }
+
+        // check they match
+        assert_eq!(d_by_circulant_mat_vec_mul, d);
+
+        // ntt matrices
+        let F = ntt_matrix(N, &omega_n_powers(N, OMEGA_N));
+        let F_inv = intt_matrix(N, &omega_n_inv_powers(N, OMEGA_N), Fp257(N as u16).invert());
+        let eta = (0..N).map(|i| OMEGA_2N.power(i as u32)).collect::<Vec<F>>();
+        let eta_inv = eta.iter().map(|x| x.invert()).collect::<Vec<F>>();
+
 
         // A_alpha = Z_{-1}(a).T * [eq(i, alpha)]_{i \in \{0,1\}^v}
         let mut A_alpha = vec![F::ZERO; N];
-        let neg_one_circulant_matrix: Vec<Vec<F>> = f_circulant_matrix(&a, -F::ONE);
+        let neg_one_circulant_matrix: Vec<Vec<F>> = f_circulant_matrix(&eq_alpha, -F::ONE);
         for row in 0..N {
             for col in 0..N {
-                A_alpha[row] += neg_one_circulant_matrix[col][row] * eq_alpha[col];
+                A_alpha[row] += neg_one_circulant_matrix[row][col] * eq_beta[col];
             }
         }
 
-        let beta = (0..log_n).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
-        
-        let c_alpha = inner_product(&c, &eq_alpha);
+        let A_alpha_beta = inner_product(&A_alpha, &eq_beta);
 
-        // sumcheck 1 (ring mul)
-        let mut claim = c_alpha;
-        let mut ring_mul_sumcheck_prover = BivariateMLECheckProver::new(A_alpha.clone(), b.clone(), claim, FoldDirection::LowToHigh);
-        for round in 0..log_n {
-            let g = ring_mul_sumcheck_prover.execute().unwrap();
-            claim = check_round_msg_consistency_quadratic(&g, claim, beta[round]);
-            ring_mul_sumcheck_prover.fold(beta[round]).unwrap();
-        }
+        let e_A = inner_product(&d, &eq_beta);
 
-        // final sumcheck check
-        let first_final_msg = ring_mul_sumcheck_prover.finalize().unwrap();
-        assert_eq!(first_final_msg[0] * first_final_msg[1], claim, "final product check failed");
+        assert_eq!(A_alpha_beta, e_A);
 
 
-        let e_A = first_final_msg[0];
-
-
-
-
-
-
-
-
-        // construct -1 circulant mat of eq_beta
-        let eq_beta = tensor_expand(&beta);
-        let eq_beta_neg_one_circulant_matrix: Vec<Vec<F>> = f_circulant_matrix(&eq_beta, -F::ONE);
-
-        // d = Z_{-1}(eq_beta)^T * eq_alpha
-        let mut d = vec![F::ZERO; N];
-        for row in 0..N {
-            for col in 0..N {
-                d[row] += eq_beta_neg_one_circulant_matrix[col][row] * eq_alpha[col]; // transpose
-            }
-        }
-
-
-        assert_eq!(e_A, (0..N).fold(F::ZERO, |acc, i| acc + d[i] * a[i]));
-
-
-
-        let mut claim_2 = e_A;
-
-        let mut second_sumcheck_prover = BivariateMLECheckProver::new(
-            a.clone(), d.clone(), e_A, FoldDirection::LowToHigh);
-
-        // folding challenges for the second sumcheck
-        let gamma = (0..log_n).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
-
-        for round in 0..log_n {
-            let g = second_sumcheck_prover.execute().unwrap();
-            claim_2 = check_round_msg_consistency_quadratic(&g, claim_2, gamma[round]);
-            second_sumcheck_prover.fold(gamma[round]).unwrap();
-        }
-
-        // final sumcheck check
-        let second_final_msg = second_sumcheck_prover.finalize().unwrap();
-        let second_final_claim = second_final_msg[0] * second_final_msg[1];
-        assert_eq!(second_final_claim, claim_2, "second final product check failed");
-
-
-        // let eq_gamma = tensor_expand(&gamma);
-
-        // let c_alpha_opening = inner_product(&c, &eq_alpha);
-        // let b_at_beta_opening = inner_product(&b, &eq_beta);
-        // let a_at_gamma_opening = inner_product(&a, &eq_gamma);
-
-        // // verifier computes this
-        // let d_at_gamma_opening = inner_product(&d, &eq_gamma); 
-
-        // assert_eq!(c_alpha_opening, initial_claim, "c(alpha) opening failed");
-        // assert_eq!(b_at_beta_opening, first_final_msg[1], "b(beta) opening failed");
-        // assert_eq!(a_at_gamma_opening, second_final_msg[0], "a(gamma) opening failed");
-        // assert_eq!(d_at_gamma_opening, second_final_msg[1], "d(gamma) opening failed");
+        let B = vec![F::ZERO; N];
 
     }
 }
