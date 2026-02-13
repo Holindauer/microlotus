@@ -135,7 +135,7 @@ mod tests {
     use rand::{rngs::StdRng, SeedableRng};
     use crate::{
         field::{field::Field, fermat::Fp257},
-        core::utils::{tensor_expand, inner_product}, ring_iop::ntt::{N, OMEGA_N, matmul},
+        core::utils::{tensor_expand, inner_product}, ring_iop::ntt::{N, OMEGA_N, OMEGA_2N, matmul},
         ring_iop::ring_ops::{circulant_matrix_ring_mul, f_circulant_matrix, ring_mul_negacyclic_ntt},
         sumcheck::{sumcheck::{SumcheckProver, FoldDirection, check_round_msg_consistency_quadratic}, bivariate_mlecheck::BivariateMLECheckProver},
     };
@@ -365,7 +365,42 @@ mod tests {
             }
         }
     }
-    
+
+    #[test]
+    fn test_neg_one_circulant_matmul_mle_matches_direct_computation() {
+        let mut rng = StdRng::seed_from_u64(0u64);
+
+        let a = (0..N).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
+        let b = (0..N).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
+        let c: Vec<F> = circulant_matrix_ring_mul(&a, &b);
+
+
+        // omega 2n powers twist vector are the same as (-1)^(i/n) when n = 64
+        let eta = (0..N).map(|i| OMEGA_2N.power(i as u32)).collect::<Vec<F>>();
+        assert_eq!(OMEGA_2N.power(N as u32), -F::ONE);
+
+
+        let omega_n_powers = omega_n_powers(N, OMEGA_N);
+        let omega_n_inv_powers = omega_n_inv_powers(N, OMEGA_N);
+
+        let ntt_matrix = ntt_matrix(N, &omega_n_powers);
+        let intt_matrix = intt_matrix(N, &omega_n_inv_powers, Fp257(N as u16).invert());
+
+
+        let a_twist = a.iter().enumerate().map(|(i, x)| *x * eta[i]).collect::<Vec<F>>();
+        let b_twist = b.iter().enumerate().map(|(i, x)| *x * eta[i]).collect::<Vec<F>>();
+
+
+        let a_twist_ntt = matmul(&ntt_matrix, &a_twist, N, N, 1);
+        let b_twist_ntt = matmul(&ntt_matrix, &b_twist, N, N, 1);
+
+        let a_b_freq_hadamard = (0..N).map(|i| a_twist_ntt[i] * b_twist_ntt[i]).collect::<Vec<F>>();
+        let a_b_freq_hadamard_intt = matmul(&intt_matrix, &a_b_freq_hadamard, N, N, 1);
+
+        // untwist
+        let a_b_freq_hadamard_intt_untwist = a_b_freq_hadamard_intt.iter().enumerate().map(|(i, x)| *x * eta[i].invert()).collect::<Vec<F>>();
+        assert_eq!(a_b_freq_hadamard_intt_untwist, c);
+    }
 
     #[test]
     fn test_new_approach() {
