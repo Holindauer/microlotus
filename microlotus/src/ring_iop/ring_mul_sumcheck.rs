@@ -401,13 +401,29 @@ mod tests {
         }
 
         let A_alpha_beta = inner_product(&A_alpha, &eq_beta);
-
         let e_A = inner_product(&d, &eq_beta);
-
         assert_eq!(A_alpha_beta, e_A);
 
 
-        let B = vec![F::ZERO; N];
+        let mut P = vec![F::ZERO; N];
+        let mut Q = vec![F::ZERO; N];
+        for i in 0..N {
+            for z in 0..N {
+                P[i] += F[i * N + z] * eta[z] * eq_alpha[z];
+                Q[i] += F[i * N + z] * eta[z] * eq_beta[z];
+            }
+        }
+
+        let B = (0..N).map(|i| P[i] * Q[i]).collect::<Vec<F>>();
+
+        let mut d_reconstructed = vec![F::ZERO; N];
+        for x in 0..N {
+            for y in 0..N {
+                d_reconstructed[x] += eta_inv[x] * F_inv[x * N + y] * B[y];
+            }
+        }
+
+        assert_eq!(d_reconstructed, d);
 
     }
 }
