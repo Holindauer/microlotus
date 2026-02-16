@@ -274,11 +274,6 @@ mod tests {
 
         assert_eq!(c, F_inv_gamma_tau * Q_tau * P_tau * eta_inv_tau);
 
-
-
-
-
-
         let mut F_tau = vec![F::ZERO; N];
         for row in 0..N {
             for col in 0..N {
@@ -286,10 +281,8 @@ mod tests {
             }
         }
 
-
         let rho = (0..log_n).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
         let eq_rho = tensor_expand(&rho);
-
 
         let mut eta_fold = eta.clone();
         let mut F_tau_fold = F_tau.clone();
@@ -306,9 +299,6 @@ mod tests {
         let q = F_tau_fold[0] * eq_alpha_fold[0] * eta_fold[0];
         let p = F_tau_fold[0] * eq_beta_fold[0] * eta_fold[0];
 
-
-
-
         let F_tau_rho = inner_product(&F_tau, &eq_rho);
         let eq_alpha_rho = inner_product(&eq_alpha, &eq_rho);
         let eq_beta_rho = inner_product(&eq_beta, &eq_rho);
@@ -318,5 +308,56 @@ mod tests {
         assert_eq!(p, F_tau_rho * eq_beta_rho * eta_rho);
 
 
+    }
+
+    // linear time algorithm to compute F(u, x) for all x in {0,1}^logn
+    fn F_u_x(omega_n: F, u: &[F], log_n: usize) -> Vec<F> {
+        let n = 1usize << log_n;
+
+        let mut A_F = vec![F::ZERO; n];
+        A_F[0] = F::ONE;
+    
+        for i in 0..log_n {
+            let exponent = (n / (1usize << (i + 1))) as u32;
+            let order = 1usize << (i + 1);
+
+            // omega_{2^{i+1}}
+            let omega_2_exp_i_plus_1 = omega_n.power(exponent);
+
+            // ensure root of unity holds 
+            debug_assert_eq!(omega_2_exp_i_plus_1.power(order as u32), F::ONE);
+            for k in 1..order {
+                debug_assert_ne!(omega_2_exp_i_plus_1.power(k as u32), F::ONE);
+            }
+
+            for j in (0..order).rev() {
+                A_F[j] = A_F[j % (1 << i)] * ((F::ONE - u[log_n - 1 - i]) + u[log_n - 1 - i] * omega_2_exp_i_plus_1.power(j as u32));
+            }
+        }
+    
+        A_F
+    }
+    
+    #[test]
+    fn test_fourier_matrix_eval_identity() {
+
+        let mut rng = StdRng::seed_from_u64(0u64);
+
+        let log_n = N.ilog2() as usize;
+
+        let F = ntt_matrix(N, &omega_n_powers(N, OMEGA_N));
+
+        let tau = (0..log_n).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
+        let eq_tau = tensor_expand(&tau);
+
+        let mut F_tau = vec![F::ZERO; N];
+        for row in 0..N {
+            for col in 0..N {
+                F_tau[row] += F[row * N + col] * eq_tau[col];
+            }
+        }
+
+        let A_F = F_u_x(OMEGA_N, &tau, log_n);
+        assert_eq!(A_F, F_tau);
     }
 }
