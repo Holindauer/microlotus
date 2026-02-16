@@ -311,7 +311,7 @@ mod tests {
     }
 
     // linear time algorithm to compute F(u, x) for all x in {0,1}^logn
-    fn F_u_x(omega_n: F, u: &[F], log_n: usize) -> Vec<F> {
+    fn F_u_x(omega_n: F, u: &[F], log_n: usize, i_stop: usize) -> Vec<F> {
         let n = 1usize << log_n;
 
         let mut A_F = vec![F::ZERO; n];
@@ -333,6 +333,10 @@ mod tests {
             for j in (0..order).rev() {
                 A_F[j] = A_F[j % (1 << i)] * ((F::ONE - u[log_n - 1 - i]) + u[log_n - 1 - i] * omega_2_exp_i_plus_1.power(j as u32));
             }
+
+            if i == i_stop {
+                break;
+            }
         }
     
         A_F
@@ -340,24 +344,84 @@ mod tests {
     
     #[test]
     fn test_fourier_matrix_eval_identity() {
-
         let mut rng = StdRng::seed_from_u64(0u64);
 
         let log_n = N.ilog2() as usize;
 
         let F = ntt_matrix(N, &omega_n_powers(N, OMEGA_N));
 
-        let tau = (0..log_n).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
-        let eq_tau = tensor_expand(&tau);
+        let u = (0..log_n).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
+        let eq_u = tensor_expand(&u);
 
-        let mut F_tau = vec![F::ZERO; N];
+        let mut F_u = vec![F::ZERO; N];
         for row in 0..N {
             for col in 0..N {
-                F_tau[row] += F[row * N + col] * eq_tau[col];
+                F_u[row] += F[row * N + col] * eq_u[col];
             }
         }
 
-        let A_F = F_u_x(OMEGA_N, &tau, log_n);
-        assert_eq!(A_F, F_tau);
+        let A_F = F_u_x(OMEGA_N, &u, log_n, log_n - 1);
+        assert_eq!(A_F, F_u);
+    }
+
+    #[test]
+    fn fft_sumcheck() {
+        let mut rng = StdRng::seed_from_u64(0u64);
+        let log_n = N.ilog2() as usize;
+
+        // fourier matrix
+        let F = ntt_matrix(N, &omega_n_powers(N, OMEGA_N));
+
+        // sample random u
+        let u = (0..log_n).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
+        let eq_u = tensor_expand(&u);
+
+        // ~F(u, x) table for round i
+        let A_F = F_u_x(OMEGA_N, &u, log_n, log_n - 1);
+
+        // initial prev A_F table for round i-1
+        let A_F_i_min_1 = F_u_x(OMEGA_N, &u, log_n, log_n - 2);
+
+        // sample random v
+        let v = (0..log_n).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
+        let eq_v = tensor_expand(&v);
+
+        // ~F(u, v)
+        let A_F_v = inner_product(&A_F, &eq_v);
+
+        // sumcheck sequence...
+        for i in (0..log_n).rev() {
+            // fresh challenge for THIS round (dimension i+1)
+            let v_i = (0..(i + 1)).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
+            let eq_v_i = tensor_expand(&v_i);
+        
+            let order = 1usize << (i + 1);
+            let half  = 1usize << i;
+        
+            assert_eq!(eq_v_i.len(), order);
+        
+            let omega_layer = OMEGA_N.power((N / order) as u32);
+        
+            // A^{i}
+            let A_F_i = F_u_x(OMEGA_N, &u, log_n, i).into_iter().take(order).collect::<Vec<_>>();
+        
+            // A^{i-1} 
+            let A_F_i_min_1 = match i {
+                0 => vec![F::ONE],
+                _ => F_u_x(OMEGA_N, &u, log_n, i - 1).into_iter().take(half).collect::<Vec<_>>()
+            };
+        
+            // Reconstruct A^{i} from A^{i-1}
+            let mut rebuild_A_F_i = vec![F::ZERO; order];
+            for j in 0..order {
+                rebuild_A_F_i[j] =  A_F_i_min_1[j % half] * ((F::ONE - u[log_n - 1 - i]) + u[log_n - 1 - i] * omega_layer.power(j as u32));
+            }
+        
+            assert_eq!(rebuild_A_F_i, A_F_i);
+        
+            let eval_from_table = inner_product(&A_F_i, &eq_v_i);
+            let eval_from_recon = inner_product(&rebuild_A_F_i, &eq_v_i);
+            assert_eq!(eval_from_table, eval_from_recon);
+        }
     }
 }
