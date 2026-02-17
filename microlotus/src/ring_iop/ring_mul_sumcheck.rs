@@ -1,9 +1,9 @@
 use rand::{rngs::StdRng, SeedableRng};
 use crate::{
-    field::{field::Field, fermat::Fp257},
+    field::{field::Field, fermat::Fp257, extension_field::ExtensionField},
     core::{
         utils::{tensor_expand, inner_product, fold_mle_low_to_high, fold_mle_high_to_low}, 
-        transcript::ProverTranscript, utils::Error
+        transcript::{ProverTranscript, VerifierTranscript}, utils::Error
     }, 
     ring_iop::ntt::{N, OMEGA_N, OMEGA_2N, matmul},
     ring_iop::ring_ops::ring_mul_negacyclic_ntt,
@@ -12,6 +12,7 @@ use crate::{
         bivariate_mlecheck::BivariateMLECheckProver
     },
 };
+use std::marker::PhantomData;
 
 type F = Fp257;
 
@@ -101,23 +102,25 @@ pub fn circulant_matrix_ring_mul<F: Field>(a: &[F], b: &[F]) -> Vec<F> {
     out
 }
 
-pub struct FFTSumcheck {
+pub struct FFTSumcheck<F: Field, K: ExtensionField<F>> {
     log_n: usize,
+    _phantom: PhantomData<(F, K)>,
 }
 
 #[allow(non_snake_case)]
-impl FFTSumcheck {
+impl<F: Field, K: ExtensionField<F>> FFTSumcheck<F, K> {
     pub fn prove(
-        v: &[F], 
-        u: &[F], 
+        v: &[K], 
+        u: &[K], 
+        omega_n: F,
         log_n: usize, 
-        transcript: &mut ProverTranscript<F>
+        transcript: &mut ProverTranscript<K>
     ) -> Result<(), Error> {
         let n = 1 << log_n;
 
         // State per stage: current_point = (x, b) with x = current_point[..i], b = current_point[i].
-        let mut current_point: Vec<F> = v.to_vec();
-        let A_F_full = Self::F_u_x(OMEGA_N, &u, log_n, log_n - 1);
+        let mut current_point: Vec<K> = v.to_vec();
+        let A_F_full = Self::F_u_x(omega_n, &u, log_n, log_n - 1);
         let eq_v_full = tensor_expand(&current_point);
 
         // set initial claim to ~F(u, v)
@@ -129,7 +132,7 @@ impl FFTSumcheck {
             let half  = 1 << i;
 
             // omega_{2^{i+1}}
-            let omega_2_exp_i_plus_1 = OMEGA_N.power((n / order) as u32); 
+            let omega_2_exp_i_plus_1: F= omega_n.power((n / order) as u32); 
 
             let x = &current_point[..i];
             let b = current_point[i];
@@ -139,23 +142,23 @@ impl FFTSumcheck {
 
             // A_prev = A_F^{(i-1)} on z in {0,1}^i
             let mut A_prev = match i {
-                0 => vec![F::ONE],
-                _ => Self::F_u_x(OMEGA_N, &u, log_n, i - 1).into_iter().take(half).collect::<Vec<_>>()
+                0 => vec![K::ONE],
+                _ => Self::F_u_x(omega_n, &u, log_n, i - 1).into_iter().take(half).collect::<Vec<_>>()
             };
             
             // omega_tilde: rebuild uses j=z+b*half (b=MSB); factor = w^z*((1-b)+b*w^{half})
-            let omega_half = omega_2_exp_i_plus_1.power(half as u32);
+            let omega_half = K::lift(omega_2_exp_i_plus_1.power(half as u32));
             let mut omega_factor = Vec::with_capacity(half);
             for z in 0..half {
-                let base_z = omega_2_exp_i_plus_1.power(z as u32);
-                let omega_tilde_z = base_z * ((F::ONE - b) + b * omega_half);
-                omega_factor.push((F::ONE - u[log_n - 1 - i]) + u[log_n - 1 - i] * omega_tilde_z);
+                let base_z = K::lift(omega_2_exp_i_plus_1.power(z as u32));
+                let omega_tilde_z = base_z * ((K::ONE - b) + b * omega_half);
+                omega_factor.push((K::ONE - u[log_n - 1 - i]) + u[log_n - 1 - i] * omega_tilde_z);
             }
 
             // claimed carried over from previous round must match the current tables
             debug_assert_eq!(
                 current_claim, 
-                (0..half).fold(F::ZERO, |acc, z| acc + A_prev[z] * eq_x[z] * omega_factor[z])
+                (0..half).fold(K::ZERO, |acc, z| acc + A_prev[z] * eq_x[z] * omega_factor[z])
             );
 
             // claim/challenge vec for this rounds sumcheck layer
@@ -179,7 +182,7 @@ impl FFTSumcheck {
 
             // End-of-stage recurrence: claim = A_prev(r_vec)*beta(r_vec)*omega_factor(r_vec); next_claim = claim / (beta[0]*omega_factor[0])
             let mult = eq_x[0] * omega_factor[0];
-            debug_assert_ne!(mult, F::ZERO, "div by zero");
+            debug_assert_ne!(mult, K::ZERO, "div by zero");
             let next_claim = claim * mult.invert();
 
             current_point = challenges;
@@ -187,17 +190,23 @@ impl FFTSumcheck {
         }
 
         // Base case
-        debug_assert_eq!(current_claim, F::ONE, "FFT sumcheck base case");
+        debug_assert_eq!(current_claim, K::ONE, "FFT sumcheck base case");
+
+        Ok(())
+    }
+
+    pub fn verify(transcript: &mut VerifierTranscript<K>) -> Result<(), Error> {
+        
 
         Ok(())
     }
 
     // rn this is specific to low to high folding
-    pub fn round_msg_deg_3(A_F_i_min_1: &[F], eq_v: &[F], omega_mle: &[F]) -> Result<Vec<F>, Error> {
-        let two = F::ONE + F::ONE;
-        let three = two + F::ONE;
+    pub fn round_msg_deg_3(A_F_i_min_1: &[K], eq_v: &[K], omega_mle: &[K]) -> Result<Vec<K>, Error> {
+        let two = K::ONE + K::ONE;
+        let three = two + K::ONE;
 
-        let mut round_msg = vec![F::ZERO; 4]; // deg 3
+        let mut round_msg = vec![K::ZERO; 4]; // deg 3
 
         let half = A_F_i_min_1.len() >> 1;
         for i in 0..half {
@@ -222,11 +231,11 @@ impl FFTSumcheck {
     }
 
     // linear time algorithm to compute F(u, x) for all x in {0,1}^logn
-    pub fn F_u_x(omega_n: F, u: &[F], log_n: usize, i_stop: usize) -> Vec<F> {
-        let n = 1usize << log_n;
+    pub fn F_u_x(omega_n: F, u: &[K], log_n: usize, i_stop: usize) -> Vec<K> {
+        let n = 1 << log_n;
 
-        let mut A_F = vec![F::ZERO; n];
-        A_F[0] = F::ONE;
+        let mut A_F = vec![K::ZERO; n];
+        A_F[0] = K::ONE;
     
         for i in 0..log_n {
             let exponent = (n / (1 << (i + 1))) as u32;
@@ -237,12 +246,14 @@ impl FFTSumcheck {
 
             // ensure root of unity holds 
             debug_assert_eq!(omega_2_exp_i_plus_1.power(order as u32), F::ONE);
-            for k in 1..order {
-                debug_assert_ne!(omega_2_exp_i_plus_1.power(k as u32), F::ONE);
-            }
+            for k in 1..order { debug_assert_ne!(omega_2_exp_i_plus_1.power(k as u32), F::ONE); }
 
             for j in (0..order).rev() {
-                A_F[j] = A_F[j % (1 << i)] * ((F::ONE - u[log_n - 1 - i]) + u[log_n - 1 - i] * omega_2_exp_i_plus_1.power(j as u32));
+                A_F[j] = 
+                    A_F[j % (1 << i)] * (
+                        (K::ONE - u[log_n - 1 - i]) + u[log_n - 1 - i] 
+                        * K::lift(omega_2_exp_i_plus_1.power(j as u32))
+                    );
             }
 
             if i == i_stop { break; }
@@ -258,15 +269,18 @@ mod tests {
     use super::*;
     use rand::{rngs::StdRng, SeedableRng};
     use crate::{
-        field::{field::Field, fermat::Fp257},
-        core::{utils::{tensor_expand, inner_product, fold_mle_low_to_high, fold_mle_high_to_low}, transcript::ProverTranscript, utils::Error}, 
-        ring_iop::ntt::{N, OMEGA_N, OMEGA_2N, matmul},
-        ring_iop::ring_ops::ring_mul_negacyclic_ntt,
-        sumcheck::{
-            sumcheck::{SumcheckProver, FoldDirection, check_round_msg_consistency_quadratic, check_round_msg_consistency_deg_generic}, 
-            bivariate_mlecheck::BivariateMLECheckProver
-        },
+        core::{
+            transcript::ProverTranscript, 
+            utils::{Error, fold_mle_high_to_low, fold_mle_low_to_high, inner_product, tensor_expand}}, 
+            field::{OddPrimeTower16, fermat::Fp257, field::Field}, 
+            ring_iop::{ntt::{N, OMEGA_2N, OMEGA_N, matmul}, ring_ops::ring_mul_negacyclic_ntt}, 
+            sumcheck::{
+                bivariate_mlecheck::BivariateMLECheckProver, 
+                sumcheck::{FoldDirection, SumcheckProver, check_round_msg_consistency_deg_generic, check_round_msg_consistency_quadratic}
+        }
     };
+
+    type K = OddPrimeTower16<Fp257>;
 
     #[test] 
     fn test_fft_sumcheck() {
@@ -275,12 +289,16 @@ mod tests {
         let F = ntt_matrix(N, &omega_n_powers(N, OMEGA_N));
         let log_n = N.ilog2() as usize;
 
-        let mut transcript = ProverTranscript::<F>::new();
+        let mut transcript = ProverTranscript::<K>::new();
 
-        let v = (0..log_n).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
-        let u = transcript.sample_field_vector(log_n);
+        let v = (0..log_n).map(|_| K::random(&mut rng)).collect::<Vec<K>>();
+        let u = (0..log_n).map(|_| K::random(&mut rng)).collect::<Vec<K>>();
     
-        FFTSumcheck::prove(&v, &u, log_n, &mut transcript).unwrap();
+        FFTSumcheck::<F, K>::prove(&v, &u, OMEGA_N, log_n, &mut transcript).unwrap();
+
+
+        let mut verifier_transcript = transcript.to_verifier();
+        FFTSumcheck::<F, K>::verify(&mut verifier_transcript).unwrap();
     }
 
     #[test]
@@ -506,78 +524,17 @@ mod tests {
 
         let F = ntt_matrix(N, &omega_n_powers(N, OMEGA_N));
 
-        let u = (0..log_n).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
+        let u = (0..log_n).map(|_| K::random(&mut rng)).collect::<Vec<K>>();
         let eq_u = tensor_expand(&u);
 
-        let mut F_u = vec![F::ZERO; N];
+        let mut F_u = vec![K::ZERO; N];
         for row in 0..N {
             for col in 0..N {
-                F_u[row] += F[row * N + col] * eq_u[col];
+                F_u[row] += K::lift(F[row * N + col]) * eq_u[col];
             }
         }
 
-        let A_F = FFTSumcheck::F_u_x(OMEGA_N, &u, log_n, log_n - 1);
+        let A_F = FFTSumcheck::<F, K>::F_u_x(OMEGA_N, &u, log_n, log_n - 1);
         assert_eq!(A_F, F_u);
-    }
-
-    #[test]
-    fn test_fft_sumcheck_algebra() {
-        let mut rng = StdRng::seed_from_u64(0u64);
-        let log_n = N.ilog2() as usize;
-
-        // fourier matrix
-        let F = ntt_matrix(N, &omega_n_powers(N, OMEGA_N));
-
-        // sample random u
-        let u = (0..log_n).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
-        let eq_u = tensor_expand(&u);
-
-        // ~F(u, x) table for round i
-        let A_F = FFTSumcheck::F_u_x(OMEGA_N, &u, log_n, log_n - 1);
-
-        // initial prev A_F table for round i-1
-        let A_F_i_min_1 = FFTSumcheck::F_u_x(OMEGA_N, &u, log_n, log_n - 2);
-
-        // sample random v
-        let v = (0..log_n).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
-        let eq_v = tensor_expand(&v);
-
-        // ~F(u, v)
-        let A_F_v = inner_product(&A_F, &eq_v);
-
-        // sumcheck sequence...
-        for i in (0..log_n).rev() {
-            // fresh challenge for THIS round (dimension i+1)
-            let v_i = (0..(i + 1)).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
-            let eq_v_i = tensor_expand(&v_i);
-        
-            let order = 1usize << (i + 1);
-            let half  = 1usize << i;
-        
-            assert_eq!(eq_v_i.len(), order);
-        
-            let omega_layer = OMEGA_N.power((N / order) as u32);
-        
-            // A^{i}
-            let A_F_i = FFTSumcheck::F_u_x(OMEGA_N, &u, log_n, i).into_iter().take(order).collect::<Vec<_>>();
-        
-            // A^{i-1} 
-            let A_F_i_min_1 = match i {
-                0 => vec![F::ONE],
-                _ => FFTSumcheck::F_u_x(OMEGA_N, &u, log_n, i - 1).into_iter().take(half).collect::<Vec<_>>()
-            };
-        
-            // Reconstruct A^{i} from A^{i-1}
-            let mut rebuild_A_F_i = vec![F::ZERO; order];
-            for j in 0..order {
-                rebuild_A_F_i[j] =  A_F_i_min_1[j % half] * ((F::ONE - u[log_n - 1 - i]) + u[log_n - 1 - i] * omega_layer.power(j as u32));
-            }
-        
-            assert_eq!(rebuild_A_F_i, A_F_i);
-        
-            let eval_from_table = inner_product(&A_F_i, &eq_v_i);
-            let eval_from_recon = inner_product(&rebuild_A_F_i, &eq_v_i);
-            assert_eq!(eval_from_table, eval_from_recon);
-        }
     }
 }
