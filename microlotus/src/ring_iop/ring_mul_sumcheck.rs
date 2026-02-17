@@ -2,7 +2,7 @@ use rand::{rngs::StdRng, SeedableRng};
 use crate::{
     field::{field::Field, fermat::Fp257, extension_field::ExtensionField},
     core::{
-        utils::{tensor_expand, inner_product, fold_mle_low_to_high, fold_mle_high_to_low}, 
+        utils::{tensor_expand, inner_product, fold_mle_low_to_high, fold_mle_high_to_low, eq_r_eval}, 
         transcript::{ProverTranscript, VerifierTranscript}, utils::Error
     }, 
     ring_iop::ntt::{N, OMEGA_N, OMEGA_2N, matmul},
@@ -43,7 +43,6 @@ pub fn intt_matrix(n: usize, omega_n_inv_powers: &Vec<F>, n_inv_field_elm: F) ->
     }
     intt_matrix.into_iter().flatten().collect::<Vec<F>>()
 }
-
 
 /// Builds an nxn f-circuit matrix for n-d vector a w/ f
 pub fn f_circulant_matrix<F: Field>(a: &[F], f: F) -> Vec<Vec<F>> {
@@ -102,13 +101,15 @@ pub fn circulant_matrix_ring_mul<F: Field>(a: &[F], b: &[F]) -> Vec<F> {
     out
 }
 
+// https://dl.acm.org/doi/epdf/10.1145/3460120.3485379
+// section 3.1 (sepcifically the fast verifier section)
 pub struct FFTSumcheck<F: Field, K: ExtensionField<F>> {
-    log_n: usize,
     _phantom: PhantomData<(F, K)>,
 }
 
 #[allow(non_snake_case)]
 impl<F: Field, K: ExtensionField<F>> FFTSumcheck<F, K> {
+    /// Assumes v, u were sampled from the transcript prior to this usage
     pub fn prove(
         v: &[K], 
         u: &[K], 
@@ -125,6 +126,7 @@ impl<F: Field, K: ExtensionField<F>> FFTSumcheck<F, K> {
 
         // set initial claim to ~F(u, v)
         let mut current_claim = inner_product(&A_F_full, &eq_v_full);
+        transcript.write_field_elm(current_claim);
 
         // Stages i = log_n-1 down to 0 (Eq. 10 CCS'21: delegate verifier computation of F̃(u,·))
         for i in (0..log_n).rev() {
@@ -195,8 +197,42 @@ impl<F: Field, K: ExtensionField<F>> FFTSumcheck<F, K> {
         Ok(())
     }
 
-    pub fn verify(transcript: &mut VerifierTranscript<K>) -> Result<(), Error> {
-        
+    /// Assumes u, v were sampled from the transcript prior
+    pub fn verify(
+        v: &[K], 
+        u: &[K], 
+        omega_n: F,
+        log_n: usize, 
+        transcript: &mut VerifierTranscript<K>
+    ) -> Result<(), Error> {
+        let n = 1 << log_n;
+
+        let mut current_claim = transcript.read_field_elm();
+        let mut current_point: Vec<K> = v.to_vec();
+
+        for i in (0..log_n).rev() {
+
+
+            let x = &current_point[..i];
+            let b = current_point[i];
+
+            let mut claim = current_claim;
+            let mut challenges = Vec::with_capacity(i);
+            
+            for j in 0..i {
+                let round_msg = transcript.read_field_vec();
+                challenges.push(transcript.sample_field_elm());
+                claim = check_round_msg_consistency_deg_generic(&round_msg, claim, challenges[j]);
+            }
+            
+            let mult = eq_r_eval(&x, &challenges) * omega_factor_eval(omega_n, &challenges, u, b, log_n, i);
+            let next_claim = claim * mult.invert();
+            
+            current_point = challenges;
+            current_claim = next_claim;
+        }
+
+        assert_eq!(current_claim, K::ONE);
 
         Ok(())
     }
@@ -263,6 +299,28 @@ impl<F: Field, K: ExtensionField<F>> FFTSumcheck<F, K> {
     }
 }
 
+/// closed form of 
+/// (1 - u_i) + u_i * ~omega^{2^i}(r)
+pub fn omega_factor_eval<F: Field, K: ExtensionField<F>>(omega_n: F, r: &[K], u: &[K], b: K, log_n: usize, i: usize,) -> K {
+    let order = 1 << (i + 1);
+    let half  = 1 << i;
+    let omega_2_exp_i_plus_1: F = omega_n.power(((1 << log_n) / order) as u32);
+
+    // accumulators
+    let mut omega_z_eval = K::ONE;
+    let mut omega_pow = omega_2_exp_i_plus_1; 
+    
+    for k in 0..i {
+        omega_z_eval *= (K::ONE - r[k]) + r[k] * K::lift(omega_pow);
+        omega_pow = omega_pow * omega_pow; 
+    }
+
+    (K::ONE - u[log_n - 1 - i]) + u[log_n - 1 - i] * (
+        omega_z_eval * 
+        ((K::ONE - b) + b * K::lift(omega_2_exp_i_plus_1.power(half as u32)))
+    )
+}
+
 #[cfg(test)]
 #[allow(non_snake_case)]
 mod tests {
@@ -298,7 +356,7 @@ mod tests {
 
 
         let mut verifier_transcript = transcript.to_verifier();
-        FFTSumcheck::<F, K>::verify(&mut verifier_transcript).unwrap();
+        FFTSumcheck::<F, K>::verify(&v, &u, OMEGA_N, log_n, &mut verifier_transcript).unwrap();
     }
 
     #[test]
