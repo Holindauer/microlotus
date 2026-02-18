@@ -16,6 +16,205 @@ use std::marker::PhantomData;
 
 type F = Fp257;
 
+pub struct RingMulSumcheck<F: Field, K: ExtensionField<F>> {
+    _phantom: PhantomData<(F, K)>,
+}
+
+impl<F: Field, K: ExtensionField<F>> RingMulSumcheck<F, K> {
+    pub fn prove(
+        a: &[F],
+        b: &[F],
+        c: &[F],
+        log_n: usize,
+        omega_n: F,
+        omega_2n: F,
+        n_inv_field_elm: F,
+        transcript: &mut ProverTranscript<K>
+    ) -> Result<(), Error> {
+        let n = 1 << log_n;
+
+        let a_lifted = (0..n).map(|i| K::lift(a[i])).collect::<Vec<K>>();
+        let b_lifted = (0..n).map(|i| K::lift(b[i])).collect::<Vec<K>>();
+        let c_lifted = (0..n).map(|i| K::lift(c[i])).collect::<Vec<K>>();
+
+        // verifier challenge
+        let alpha = transcript.sample_field_vector(log_n);
+        let eq_alpha = tensor_expand(&alpha);
+
+        // build -1 circulant matrix of a
+        let neg_one_circulant_matrix: Vec<Vec<F>> = f_circulant_matrix(&a, -F::ONE);
+
+        // A_alpha = Z_{-1}(a).T * [eq(i, alpha)]_{i \in \{0,1\}^v}
+        let mut A_alpha = vec![K::ZERO; n];
+        for row in 0..n {
+            for col in 0..n {
+                A_alpha[row] += K::lift(neg_one_circulant_matrix[col][row]) * eq_alpha[col];
+            }
+        }
+
+        // claim = c(alpha) 
+        let claim = inner_product(&c_lifted, &eq_alpha);
+
+        // write claim to transcript
+        transcript.write_field_elm(claim);
+
+        // init degree 2 sumcheck prover
+        let mut ring_mul_sumcheck_prover = BivariateMLECheckProver::new(
+            A_alpha.clone(),  // can this clone be removed?
+            b_lifted.clone(), 
+            claim, 
+            FoldDirection::LowToHigh
+        );
+
+        let mut claim = ring_mul_sumcheck_prover.claim;
+        let mut beta = Vec::with_capacity(log_n);
+
+        for round in 0..log_n {
+            // round msg
+            let g = ring_mul_sumcheck_prover.execute().unwrap();
+            transcript.write_field_vec(&g);
+
+            // sample folding challenge
+            beta.push(transcript.sample_field_elm());
+
+            // compute next round claim
+            claim = check_round_msg_consistency_quadratic(&g, claim, beta[round]);
+
+            // fold
+            ring_mul_sumcheck_prover.fold(beta[round]).unwrap();
+        }
+
+        // final sumcheck check
+        let final_msg = ring_mul_sumcheck_prover.finalize().unwrap();
+        let final_claim = final_msg[0] * final_msg[1];
+        debug_assert_eq!(final_claim, claim);
+
+        // construct d = Z_{-1}(eq_beta)^T * eq_alpha
+        let eq_beta = tensor_expand(&beta);
+        let eq_beta_transpose = poly_transpose_circulant(&eq_beta);
+
+
+        // compute d by ring mul w/ eq_beta_transpose and eq_alpha
+        let d = circulant_matrix_ring_mul(&eq_beta_transpose, &eq_alpha);
+
+        
+        let A_alpha_beta = inner_product(&A_alpha, &eq_beta);
+        let e_A = inner_product(&d, &a_lifted);
+
+        assert_eq!(A_alpha_beta, e_A);
+
+
+        // ntt matrices
+        let F = ntt_matrix(n, &omega_n_powers(n, omega_n));
+        let F_inv = intt_matrix(n, &omega_n_inv_powers(n, omega_n), n_inv_field_elm);
+        let eta = (0..n).map(|i| omega_2n.power(i as u32)).collect::<Vec<F>>();
+        let eta_inv = eta.iter().map(|x| x.invert()).collect::<Vec<F>>();
+
+
+        let mut P = vec![K::ZERO; n];
+        let mut Q = vec![K::ZERO; n];
+        for i in 0..n {
+            for z in 0..n {
+                P[i] += K::lift(F[i * n + z]) * K::lift(eta[z]) * eq_alpha[z];
+                Q[i] += K::lift(F[i * n + z]) * K::lift(eta[z]) * eq_beta_transpose[z];
+            }
+        }
+
+        let mut d_reconstructed = vec![K::ZERO; n];
+        for x in 0..n {
+            for y in 0..n {
+                d_reconstructed[x] += K::lift(eta_inv[x]) * K::lift(F_inv[x * n + y]) * (Q[y] * P[y]);
+            }
+        }
+
+        assert_eq!(d_reconstructed, d);
+
+
+
+
+
+
+        let mut rng = StdRng::seed_from_u64(0u64);
+
+        let gamma = (0..log_n).map(|_| K::random(&mut rng)).collect::<Vec<K>>();
+        let eq_gamma = tensor_expand(&gamma);
+
+        let d_gamma = inner_product(&d, &eq_gamma);
+
+        let tau = (0..log_n).map(|_| K::random(&mut rng)).collect::<Vec<K>>();
+        let eq_tau = tensor_expand(&tau);
+
+        let mut F_inv_gamma = vec![K::ZERO; n];
+        for row in 0..n {
+            for col in 0..n {
+                F_inv_gamma[row] += K::lift(F_inv[row * n + col]) * eq_gamma[col];
+            }
+        }
+        
+        let mut Q_fold = Q.clone();
+        let mut P_fold = P.clone();
+        let eta_inv_lifted = (0..n).map(|i| K::lift(eta_inv[i])).collect::<Vec<K>>();
+        let mut eta_inv_fold = eta_inv_lifted.clone();
+        // eta_inv.clone();
+        let mut F_inv_gamma_fold = F_inv_gamma.clone();
+
+        for i in 0..log_n {
+            fold_mle_low_to_high(&mut Q_fold, tau[i]);
+            fold_mle_low_to_high(&mut P_fold, tau[i]);
+            fold_mle_low_to_high(&mut eta_inv_fold, tau[i]);
+            fold_mle_low_to_high(&mut F_inv_gamma_fold, tau[i]);
+        }
+
+        // final sc claim... 
+        let c = Q_fold[0] * P_fold[0] * F_inv_gamma_fold[0] * eta_inv_fold[0];  
+
+        let F_inv_gamma_tau = inner_product(&F_inv_gamma, &eq_tau);
+        let Q_tau = inner_product(&Q, &eq_tau);
+        let P_tau = inner_product(&P, &eq_tau);
+        let eta_inv_tau = inner_product(&eta_inv_lifted, &eq_tau);
+
+        assert_eq!(c, F_inv_gamma_tau * Q_tau * P_tau * eta_inv_tau);
+
+        let mut F_tau = vec![K::ZERO; n];
+        for row in 0..n {
+            for col in 0..n {
+                F_tau[row] += K::lift(F[row * n + col]) * eq_tau[col];
+            }
+        }
+
+        let rho = (0..log_n).map(|_| K::random(&mut rng)).collect::<Vec<K>>();
+        let eq_rho = tensor_expand(&rho);
+
+        let eta_lifted = (0..n).map(|i| K::lift(eta[i])).collect::<Vec<K>>();
+        let mut eta_fold = eta_lifted.clone();
+        let mut F_tau_fold = F_tau.clone();
+        let mut eq_alpha_fold = eq_alpha.clone();
+        let mut eq_beta_fold = eq_beta.clone();
+
+        for i in 0..log_n {
+            fold_mle_low_to_high(&mut F_tau_fold, rho[i]);
+            fold_mle_low_to_high(&mut eq_alpha_fold, rho[i]);
+            fold_mle_low_to_high(&mut eq_beta_fold, rho[i]);
+            fold_mle_low_to_high(&mut eta_fold, rho[i]);
+        }
+
+        let q = F_tau_fold[0] * eq_alpha_fold[0] * eta_fold[0];
+        let p = F_tau_fold[0] * eq_beta_fold[0] * eta_fold[0];
+
+        let F_tau_rho = inner_product(&F_tau, &eq_rho);
+        let eq_alpha_rho = inner_product(&eq_alpha, &eq_rho);
+        let eq_beta_rho = inner_product(&eq_beta, &eq_rho);
+        let eta_rho = inner_product(&eta_lifted, &eq_rho);
+
+        assert_eq!(q, F_tau_rho * eq_alpha_rho * eta_rho);
+        assert_eq!(p, F_tau_rho * eq_beta_rho * eta_rho);
+    
+
+        Ok(())
+    }
+}
+
+
 /// https://dl.acm.org/doi/epdf/10.1145/3460120.3485379
 /// section 3.1 (sepcifically the fast verifier section)
 pub struct FFTSumcheck<F: Field, K: ExtensionField<F>> {
@@ -242,15 +441,15 @@ impl<F: Field, K: ExtensionField<F>> FFTSumcheck<F, K> {
 }
 
 
-pub fn omega_n_powers(n: usize, omega_n: F) -> Vec<F> {
+pub fn omega_n_powers<F: Field>(n: usize, omega_n: F) -> Vec<F> {
     (0..n).map(|i| omega_n.power(i as u32)).collect::<Vec<F>>()
 }
 
-pub fn omega_n_inv_powers(n: usize, omega_n: F) -> Vec<F> {
+pub fn omega_n_inv_powers<F: Field>(n: usize, omega_n: F) -> Vec<F> {
     omega_n_powers(n, omega_n.invert())
 }
 
-pub fn ntt_matrix(n: usize, omega_n_powers: &Vec<F>) -> Vec<F> {
+pub fn ntt_matrix<F: Field>(n: usize, omega_n_powers: &Vec<F>) -> Vec<F> {
     let mut ntt_matrix = vec![vec![F::ZERO; n]; n];
     for i in 0..n {
         for j in 0..n {
@@ -260,7 +459,7 @@ pub fn ntt_matrix(n: usize, omega_n_powers: &Vec<F>) -> Vec<F> {
     ntt_matrix.into_iter().flatten().collect::<Vec<F>>()
 }
 
-pub fn intt_matrix(n: usize, omega_n_inv_powers: &Vec<F>, n_inv_field_elm: F) -> Vec<F> {
+pub fn intt_matrix<F: Field>(n: usize, omega_n_inv_powers: &Vec<F>, n_inv_field_elm: F) -> Vec<F> {
     let mut intt_matrix = vec![vec![F::ZERO; n]; n];
     for i in 0..n {
         for j in 0..n {
@@ -327,6 +526,15 @@ pub fn circulant_matrix_ring_mul<F: Field>(a: &[F], b: &[F]) -> Vec<F> {
     out
 }
 
+/// https://math.stackexchange.com/questions/1613705/a-circulant-matrix-and-its-transpose
+pub fn poly_transpose_circulant<F: Field>(v: &[F]) -> Vec<F> {
+    let n = v.len();
+    let mut out = vec![F::ZERO; n];
+    out[0] = v[0];
+    for k in 1..n { out[k] = -v[n - k]; }
+    out
+}
+
 #[cfg(test)]
 #[allow(non_snake_case)]
 mod tests {
@@ -345,6 +553,21 @@ mod tests {
     };
 
     type K = OddPrimeTower16<Fp257>;
+
+    #[test]
+    fn test_ring_mul_sumcheck() {
+        let mut rng = StdRng::seed_from_u64(0u64);
+        let log_n = N.ilog2() as usize;
+
+        let a = (0..N).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
+        let b = (0..N).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
+        let c: Vec<F> = circulant_matrix_ring_mul(&a, &b);
+    
+        let n_inv_field_elm = Fp257(N as u16).invert();
+
+        let mut transcript = ProverTranscript::<K>::new();
+        RingMulSumcheck::<F, K>::prove(&a, &b, &c, log_n, OMEGA_N, OMEGA_2N, n_inv_field_elm, &mut transcript).unwrap();
+    }
 
     #[test] 
     fn test_fft_sumcheck() {
@@ -501,6 +724,61 @@ mod tests {
 
         assert_eq!(q, F_tau_rho * eq_alpha_rho * eta_rho);
         assert_eq!(p, F_tau_rho * eq_beta_rho * eta_rho);
+    }
+
+    #[test]
+    fn test_poly_transpose_circulant_matrix_vector_product() {
+        let mut rng = StdRng::seed_from_u64(0u64);
+        let log_n = N.ilog2() as usize;
+
+        let a = (0..N).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
+
+        let alpha = (0..log_n).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
+        let beta = (0..log_n).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
+
+        // construct d = Z_{-1}(eq_beta)^T * eq_alpha
+        let eq_alpha = tensor_expand(&alpha);
+        let eq_beta = tensor_expand(&beta);
+        let eq_beta_transpose = poly_transpose_circulant(&eq_beta);
+
+        // A_alpha = Z_{-1}(a).T * [eq(i, alpha)]_{i \in \{0,1\}^v}
+        let A: Vec<Vec<F>> = f_circulant_matrix(&a, -F::ONE);
+        let mut A_alpha = vec![F::ZERO; N];
+        for row in 0..N {
+            for col in 0..N {
+                A_alpha[row] += A[col][row] * eq_alpha[col];
+            }
+        }
+
+        // d by ring mul of eq_beta_transpose and eq_alpha
+        let ring_mul_eq_beta_transpose_eq_alpha = circulant_matrix_ring_mul(&eq_beta_transpose, &eq_alpha);
+
+        // d by mat-vec prod of skew circ eq_beta transpose w/ eq_alpha
+        let eq_beta_skew_circulant_mat: Vec<Vec<F>> = f_circulant_matrix(&eq_beta, -F::ONE);
+        let mut d = vec![F::ZERO; N];
+        for row in 0..N {
+            for col in 0..N {
+                d[row] += eq_beta_skew_circulant_mat[col][row] * eq_alpha[col]; 
+            }
+        }
+
+        // d by mat-vec prod of skew circ eq_beta_transpose w/ eq_alpha
+        let eq_beta_skew_circulant_transpose_mat: Vec<Vec<F>> = f_circulant_matrix(&eq_beta_transpose, -F::ONE);
+        let mut d_from_eq_beta_transpose = vec![F::ZERO; N];
+        for row in 0..N {
+            for col in 0..N {
+                d_from_eq_beta_transpose[row] += eq_beta_skew_circulant_transpose_mat[row][col] * eq_alpha[col]; 
+            }
+        }
+
+        assert_eq!(d_from_eq_beta_transpose, d);
+        assert_eq!(ring_mul_eq_beta_transpose_eq_alpha, d);
+
+        let A_alpha_beta = inner_product(&A_alpha, &eq_beta);
+
+        assert_eq!(A_alpha_beta, inner_product(&d, &a));
+        assert_eq!(A_alpha_beta, inner_product(&d_from_eq_beta_transpose, &a));
+        assert_eq!(A_alpha_beta, inner_product(&ring_mul_eq_beta_transpose_eq_alpha, &a));
     }
     
     #[test]
