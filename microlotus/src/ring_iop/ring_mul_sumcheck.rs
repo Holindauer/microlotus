@@ -3,12 +3,19 @@ use crate::{
     field::{field::Field, fermat::Fp257, extension_field::ExtensionField},
     core::{
         utils::{tensor_expand, inner_product, fold_mle_low_to_high, fold_mle_high_to_low, eq_r_eval}, 
-        transcript::{ProverTranscript, VerifierTranscript}, utils::Error
+        transcript::{ProverTranscript, VerifierTranscript}, 
+        utils::Error
     }, 
     ring_iop::ntt::{N, OMEGA_N, OMEGA_2N, matmul},
     ring_iop::ring_ops::ring_mul_negacyclic_ntt,
     sumcheck::{
-        sumcheck::{SumcheckProver, FoldDirection, check_round_msg_consistency_quadratic, check_round_msg_consistency_deg_generic, check_round_msg_consistency_quartic}, 
+        sumcheck::{
+            SumcheckProver, 
+            FoldDirection, 
+            check_round_msg_consistency_quadratic, 
+            check_round_msg_consistency_deg_generic, 
+            check_round_msg_consistency_quartic
+        }, 
         bivariate_mlecheck::BivariateMLECheckProver
     },
 };
@@ -20,6 +27,7 @@ pub struct RingMulSumcheck<F: Field, K: ExtensionField<F>> {
     _phantom: PhantomData<(F, K)>,
 }
 
+#[allow(non_snake_case)]
 impl<F: Field, K: ExtensionField<F>> RingMulSumcheck<F, K> {
     pub fn prove(
         a: &[F],
@@ -186,84 +194,85 @@ impl<F: Field, K: ExtensionField<F>> RingMulSumcheck<F, K> {
 
 
         // !
+        let eq_tau = tensor_expand(&tau);
 
-
-
+        // This picks up the scalar ~eta_inv(\gamma)
+        let mut F_tau = vec![K::ZERO; n];
+        for y in 0..n {
+            for x in 0..n {
+                F_tau[y] += K::lift(F[x * n + y]) * eq_tau[x];
+            }
+        }
         
-        // let mut rng = StdRng::seed_from_u64(0u64);
+        let mut F_tau_fold_1 = F_tau.clone();
+        let mut eq_alpha_fold = eq_alpha.clone();
+        let mut eta_lifted = (0..n).map(|i| K::lift(eta[i])).collect::<Vec<K>>();
+        let mut eta_fold = eta_lifted.clone();
 
-        // let gamma = (0..log_n).map(|_| K::random(&mut rng)).collect::<Vec<K>>();
-        // let eq_gamma = tensor_expand(&gamma);
+        let mut claim = P_tau;
+        let mut rho = Vec::with_capacity(log_n);
+        for round in 0..log_n {
+            // round msg
+            let g = round_msg_deg_3(&F_tau_fold_1, &eq_alpha_fold, &eta_fold)?;
+            transcript.write_field_vec(&g);
 
-        // let d_gamma = inner_product(&d, &eq_gamma);
+            // challenge
+            rho.push(transcript.sample_field_elm());
 
-        // let tau = (0..log_n).map(|_| K::random(&mut rng)).collect::<Vec<K>>();
-        // let eq_tau = tensor_expand(&tau);
+            // next round claim
+            claim = check_round_msg_consistency_deg_generic(&g, claim, rho[round]);
 
-        // let mut F_inv_gamma = vec![K::ZERO; n];
-        // for row in 0..n {
-        //     for col in 0..n {
-        //         F_inv_gamma[row] += K::lift(F_inv[row * n + col]) * eq_gamma[col];
-        //     }
-        // }
-        
-        // let mut Q_fold = Q.clone();
-        // let mut P_fold = P.clone();
-        // let eta_inv_lifted = (0..n).map(|i| K::lift(eta_inv[i])).collect::<Vec<K>>();
-        // let mut eta_inv_fold = eta_inv_lifted.clone();
-        // // eta_inv.clone();
-        // let mut F_inv_gamma_fold = F_inv_gamma.clone();
+            // fold
+            fold_mle_low_to_high(&mut F_tau_fold_1, rho[round]);
+            fold_mle_low_to_high(&mut eq_alpha_fold, rho[round]);
+            fold_mle_low_to_high(&mut eta_fold, rho[round]);
+        }
 
-        // for i in 0..log_n {
-        //     fold_mle_low_to_high(&mut Q_fold, tau[i]);
-        //     fold_mle_low_to_high(&mut P_fold, tau[i]);
-        //     fold_mle_low_to_high(&mut eta_inv_fold, tau[i]);
-        //     fold_mle_low_to_high(&mut F_inv_gamma_fold, tau[i]);
-        // }
+        let F_tau_rho = F_tau_fold_1[0];
+        let eq_alpha_rho = eq_alpha_fold[0];
+        let eta_rho = eta_fold[0];
+        debug_assert_eq!(claim, F_tau_rho * eq_alpha_rho * eta_rho);
 
-        // // final sc claim... 
-        // let c = Q_fold[0] * P_fold[0] * F_inv_gamma_fold[0] * eta_inv_fold[0];  
 
-        // let F_inv_gamma_tau = inner_product(&F_inv_gamma, &eq_tau);
-        // let Q_tau = inner_product(&Q, &eq_tau);
-        // let P_tau = inner_product(&P, &eq_tau);
-        // let eta_inv_tau = inner_product(&eta_inv_lifted, &eq_tau);
 
-        // assert_eq!(c, F_inv_gamma_tau * Q_tau * P_tau * eta_inv_tau);
+        // this sumcheck should really be batched w/ the one above
+        let mut F_tau_fold_2 = F_tau.clone();
+        let mut eq_beta_circ_transpose_fold = eq_beta_circ_transpose.clone();
+        let mut eta_fold = eta_lifted.clone();
 
-        // let mut F_tau = vec![K::ZERO; n];
-        // for row in 0..n {
-        //     for col in 0..n {
-        //         F_tau[row] += K::lift(F[row * n + col]) * eq_tau[col];
-        //     }
-        // }
+        let mut claim = Q_tau;
+        let mut rho2 = Vec::with_capacity(log_n);
+        for round in 0..log_n {
+            // round msg
+            let g = round_msg_deg_3(&F_tau_fold_2, &eq_beta_circ_transpose_fold, &eta_fold)?;
+            transcript.write_field_vec(&g);
 
-        // let rho = (0..log_n).map(|_| K::random(&mut rng)).collect::<Vec<K>>();
-        // let eq_rho = tensor_expand(&rho);
+            // challenge
+            rho2.push(transcript.sample_field_elm());
 
-        // let eta_lifted = (0..n).map(|i| K::lift(eta[i])).collect::<Vec<K>>();
-        // let mut eta_fold = eta_lifted.clone();
-        // let mut F_tau_fold = F_tau.clone();
-        // let mut eq_alpha_fold = eq_alpha.clone();
-        // let mut eq_beta_fold = eq_beta.clone();
+            // next round claim
+            claim = check_round_msg_consistency_deg_generic(&g, claim, rho2[round]);
 
-        // for i in 0..log_n {
-        //     fold_mle_low_to_high(&mut F_tau_fold, rho[i]);
-        //     fold_mle_low_to_high(&mut eq_alpha_fold, rho[i]);
-        //     fold_mle_low_to_high(&mut eq_beta_fold, rho[i]);
-        //     fold_mle_low_to_high(&mut eta_fold, rho[i]);
-        // }
+            // fold
+            fold_mle_low_to_high(&mut F_tau_fold_2, rho2[round]);
+            fold_mle_low_to_high(&mut eq_beta_circ_transpose_fold, rho2[round]);
+            fold_mle_low_to_high(&mut eta_fold, rho2[round]);
+        }
 
-        // let q = F_tau_fold[0] * eq_alpha_fold[0] * eta_fold[0];
-        // let p = F_tau_fold[0] * eq_beta_fold[0] * eta_fold[0];
+        let F_tau_rho2 = F_tau_fold_2[0];
+        let eq_beta_circ_transpose_rho2 = eq_beta_circ_transpose_fold[0];
+        let eta_rho = eta_fold[0];
+        debug_assert_eq!(claim, F_tau_rho2 * eq_beta_circ_transpose_rho2 * eta_rho);
 
-        // let F_tau_rho = inner_product(&F_tau, &eq_rho);
-        // let eq_alpha_rho = inner_product(&eq_alpha, &eq_rho);
-        // let eq_beta_rho = inner_product(&eq_beta, &eq_rho);
-        // let eta_rho = inner_product(&eta_lifted, &eq_rho);
 
-        // assert_eq!(q, F_tau_rho * eq_alpha_rho * eta_rho);
-        // assert_eq!(p, F_tau_rho * eq_beta_rho * eta_rho);
+
+        // prove fft
+        FFTSumcheck::prove(&tau, &rho, omega_n, log_n, FourierMode::NTT, None, transcript)?;
+        FFTSumcheck::prove(&tau, &rho2, omega_n, log_n, FourierMode::NTT, None, transcript)?; // again this should not exist after batching the two fft sumchecks
+        // FFTSumcheck::prove(&tau, &rho2, omega_n, log_n, FourierMode::INTT, Some(n_inv_field_elm), transcript)?; 
+
+
+
     
 
         Ok(())
@@ -324,6 +333,10 @@ impl<F: Field, K: ExtensionField<F>> RingMulSumcheck<F, K> {
 }
 
 
+/// Forward (NTT) vs inverse (INTT) Fourier mode.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FourierMode { NTT, INTT }
+
 /// https://dl.acm.org/doi/epdf/10.1145/3460120.3485379
 /// section 3.1 (sepcifically the fast verifier section)
 pub struct FFTSumcheck<F: Field, K: ExtensionField<F>> {
@@ -332,18 +345,32 @@ pub struct FFTSumcheck<F: Field, K: ExtensionField<F>> {
 
 #[allow(non_snake_case)]
 impl<F: Field, K: ExtensionField<F>> FFTSumcheck<F, K> {
-    /// Assumes v, u were sampled from the transcript prior to this usage
+    /// Assumes v, u were sampled from the transcript prior to this usage.
+    /// `n_inv` must be `Some` when `mode` is `FourierMode::INTT`.
     pub fn prove(
-        v: &[K], 
-        u: &[K], 
+        v: &[K],
+        u: &[K],
         omega_n: F,
-        log_n: usize, 
-        transcript: &mut ProverTranscript<K>
+        log_n: usize,
+        mode: FourierMode,
+        n_inv: Option<F>,
+        transcript: &mut ProverTranscript<K>,
     ) -> Result<(), Error> {
         let n = 1 << log_n;
+        let omega_eff = match mode {
+            FourierMode::NTT => omega_n,
+            FourierMode::INTT => omega_n.invert(),
+        };
 
         let mut current_point: Vec<K> = v.to_vec();
-        let A_F_full = Self::F_u_x(omega_n, &u, log_n, log_n - 1);
+        let mut A_F_full = Self::F_u_x(omega_eff, &u, log_n, log_n - 1);
+        if let FourierMode::INTT = mode {
+            let n_inv = n_inv.expect("n_inv must be provided for INTT mode");
+            let n_inv_lifted = K::lift(n_inv);
+            for val in A_F_full.iter_mut() {
+                *val *= n_inv_lifted;
+            }
+        }
         let eq_v_full = tensor_expand(&current_point);
 
         // set initial claim to ~F(u, v)
@@ -357,7 +384,7 @@ impl<F: Field, K: ExtensionField<F>> FFTSumcheck<F, K> {
             let half  = 1 << i;
 
             // omega_{2^{i+1}}
-            let omega_2_exp_i_plus_1: F= omega_n.power((n / order) as u32); 
+            let omega_2_exp_i_plus_1: F = omega_eff.power((n / order) as u32);
 
             // split formal variables into (x, b)
             let x = &current_point[..i];
@@ -369,7 +396,7 @@ impl<F: Field, K: ExtensionField<F>> FFTSumcheck<F, K> {
             // A_prev = A_F^{(i-1)} on z in {0,1}^i
             let mut A_prev = match i {
                 0 => vec![K::ONE],
-                _ => Self::F_u_x(omega_n, &u, log_n, i - 1).into_iter().take(half).collect::<Vec<_>>()
+                _ => Self::F_u_x(omega_eff, &u, log_n, i - 1).into_iter().take(half).collect::<Vec<_>>()
             };
             
             // ~omega
@@ -419,14 +446,22 @@ impl<F: Field, K: ExtensionField<F>> FFTSumcheck<F, K> {
         Ok(())
     }
 
-    /// Assumes u, v were sampled from the transcript prior
+    /// Assumes u, v were sampled from the transcript prior.
+    /// `n_inv` is only required for `FourierMode::INTT` (for API consistency); it is not used in verify.
     pub fn verify(
-        v: &[K], 
-        u: &[K], 
+        v: &[K],
+        u: &[K],
         omega_n: F,
-        log_n: usize, 
-        transcript: &mut VerifierTranscript<K>
+        log_n: usize,
+        mode: FourierMode,
+        _n_inv: Option<F>,
+        transcript: &mut VerifierTranscript<K>,
     ) -> Result<(), Error> {
+        let omega_eff = match mode {
+            FourierMode::NTT => omega_n,
+            FourierMode::INTT => omega_n.invert(),
+        };
+
         let mut current_point: Vec<K> = v.to_vec();
         let mut carried_claim = K::ZERO; // set by transcript in first iter of i loop
         let mut first_stage = true;
@@ -453,7 +488,7 @@ impl<F: Field, K: ExtensionField<F>> FFTSumcheck<F, K> {
 
             // the verifier derives the next claim on the A_F^{(i-1)}  
             // table mle by dividing out the other transparent terms
-            carried_claim = claim * (eq_r_eval(&x, &challenges) * Self::omega_factor_eval(omega_n, &challenges, u, b, log_n, i)).invert();
+            carried_claim = claim * (eq_r_eval(&x, &challenges) * Self::omega_factor_eval(omega_eff, &challenges, u, b, log_n, i)).invert();
             
             // the point for the next sumcheck stage are the challenges from this stage
             current_point = challenges;
@@ -498,12 +533,12 @@ impl<F: Field, K: ExtensionField<F>> FFTSumcheck<F, K> {
         A_F
     }
 
-    /// closed form of 
-    /// (1 - u_i) + u_i * ~omega^{2^i}(r)
-    pub fn omega_factor_eval(omega_n: F, r: &[K], u: &[K], b: K, log_n: usize, i: usize,) -> K {
+    /// Closed form of (1 - u_i) + u_i * ~omega^{2^i}(r).
+    /// `omega_eff` is the effective root of unity (omega_n for NTT, omega_n^{-1} for INTT).
+    pub fn omega_factor_eval(omega_eff: F, r: &[K], u: &[K], b: K, log_n: usize, i: usize) -> K {
         let order = 1 << (i + 1);
         let half  = 1 << i;
-        let omega_2_exp_i_plus_1: F = omega_n.power(((1 << log_n) / order) as u32);
+        let omega_2_exp_i_plus_1: F = omega_eff.power(((1 << log_n) / order) as u32);
 
         // accumulators
         let mut omega_z_eval = K::ONE;
@@ -690,10 +725,10 @@ mod tests {
         let v = (0..log_n).map(|_| K::random(&mut rng)).collect::<Vec<K>>();
         let u = (0..log_n).map(|_| K::random(&mut rng)).collect::<Vec<K>>();
     
-        FFTSumcheck::<F, K>::prove(&v, &u, OMEGA_N, log_n, &mut transcript).unwrap();
+        FFTSumcheck::<F, K>::prove(&v, &u, OMEGA_N, log_n, FourierMode::NTT, None, &mut transcript).unwrap();
 
         let mut verifier_transcript = transcript.to_verifier();
-        FFTSumcheck::<F, K>::verify(&v, &u, OMEGA_N, log_n, &mut verifier_transcript).unwrap();
+        FFTSumcheck::<F, K>::verify(&v, &u, OMEGA_N, log_n, FourierMode::NTT, None, &mut verifier_transcript).unwrap();
     }
 
     #[test]
