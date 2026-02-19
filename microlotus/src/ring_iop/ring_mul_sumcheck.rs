@@ -269,7 +269,7 @@ impl<F: Field, K: ExtensionField<F>> RingMulSumcheck<F, K> {
         // prove fft
         FFTSumcheck::prove(&tau, &rho, omega_n, log_n, FourierMode::NTT, None, transcript)?;
         FFTSumcheck::prove(&tau, &rho2, omega_n, log_n, FourierMode::NTT, None, transcript)?; // again this should not exist after batching the two fft sumchecks
-        // FFTSumcheck::prove(&tau, &rho2, omega_n, log_n, FourierMode::INTT, Some(n_inv_field_elm), transcript)?; 
+        FFTSumcheck::prove(&gamma, &tau, omega_n, log_n, FourierMode::INTT, Some(n_inv_field_elm), transcript)?; 
 
 
 
@@ -363,14 +363,7 @@ impl<F: Field, K: ExtensionField<F>> FFTSumcheck<F, K> {
         };
 
         let mut current_point: Vec<K> = v.to_vec();
-        let mut A_F_full = Self::F_u_x(omega_eff, &u, log_n, log_n - 1);
-        if let FourierMode::INTT = mode {
-            let n_inv = n_inv.expect("n_inv must be provided for INTT mode");
-            let n_inv_lifted = K::lift(n_inv);
-            for val in A_F_full.iter_mut() {
-                *val *= n_inv_lifted;
-            }
-        }
+        let A_F_full = Self::table_prefix(omega_eff, u, log_n, log_n - 1, mode, n_inv);
         let eq_v_full = tensor_expand(&current_point);
 
         // set initial claim to ~F(u, v)
@@ -393,10 +386,19 @@ impl<F: Field, K: ExtensionField<F>> FFTSumcheck<F, K> {
             // ~beta(x, z)
             let mut eq_x = tensor_expand(x);
 
-            // A_prev = A_F^{(i-1)} on z in {0,1}^i
+            // A_prev = A_F^{(i-1)} on z in {0,1}^i (same normalization as A_F_full for INTT)
             let mut A_prev = match i {
-                0 => vec![K::ONE],
-                _ => Self::F_u_x(omega_eff, &u, log_n, i - 1).into_iter().take(half).collect::<Vec<_>>()
+                0 => {
+                    let base = match mode {
+                        FourierMode::NTT => K::ONE,
+                        FourierMode::INTT => K::lift(n_inv.expect("n_inv must be provided for INTT mode")),
+                    };
+                    vec![base]
+                }
+                _ => Self::table_prefix(omega_eff, u, log_n, i - 1, mode, n_inv)
+                    .into_iter()
+                    .take(half)
+                    .collect::<Vec<_>>(),
             };
             
             // ~omega
@@ -440,8 +442,12 @@ impl<F: Field, K: ExtensionField<F>> FFTSumcheck<F, K> {
             current_claim = next_claim;
         }
 
-        // Base case
-        debug_assert_eq!(current_claim, K::ONE, "FFT sumcheck base case");
+        // Base case: single remaining table entry is 1 for NTT, n_inv for INTT
+        let base_value = match mode {
+            FourierMode::NTT => K::ONE,
+            FourierMode::INTT => K::lift(n_inv.expect("n_inv required for INTT")),
+        };
+        debug_assert_eq!(current_claim, base_value, "FFT sumcheck base case");
 
         Ok(())
     }
@@ -454,7 +460,7 @@ impl<F: Field, K: ExtensionField<F>> FFTSumcheck<F, K> {
         omega_n: F,
         log_n: usize,
         mode: FourierMode,
-        _n_inv: Option<F>,
+        n_inv: Option<F>,
         transcript: &mut VerifierTranscript<K>,
     ) -> Result<(), Error> {
         let omega_eff = match mode {
@@ -494,12 +500,38 @@ impl<F: Field, K: ExtensionField<F>> FFTSumcheck<F, K> {
             current_point = challenges;
         }
 
-        // the final claim should be 1
-        assert_eq!(carried_claim, K::ONE);
+        // the final claim should be the base value (1 for NTT, n_inv for INTT)
+        let base_value = match mode {
+            FourierMode::NTT => K::ONE,
+            FourierMode::INTT => K::lift(n_inv.expect("n_inv required for INTT")),
+        };
+        assert_eq!(carried_claim, base_value);
 
         Ok(())
     }
 
+
+    /// Fourier table prefix with mode-specific normalization.
+    /// Returns F_u_x(omega_eff, u, log_n, i_stop) scaled by n_inv when mode is INTT.
+    /// Caller must pass `Some(n_inv)` when mode is INTT.
+    fn table_prefix(
+        omega_eff: F,
+        u: &[K],
+        log_n: usize,
+        i_stop: usize,
+        mode: FourierMode,
+        n_inv_opt: Option<F>,
+    ) -> Vec<K> {
+        let mut t = Self::F_u_x(omega_eff, u, log_n, i_stop);
+        if let FourierMode::INTT = mode {
+            let n_inv = n_inv_opt.expect("n_inv must be provided for INTT mode");
+            let n_inv_lifted = K::lift(n_inv);
+            for x in t.iter_mut() {
+                *x *= n_inv_lifted;
+            }
+        }
+        t
+    }
 
     // linear time algorithm to compute F(u, x) for all x in {0,1}^logn
     pub fn F_u_x(omega_n: F, u: &[K], log_n: usize, i_stop: usize) -> Vec<K> {
@@ -729,6 +761,56 @@ mod tests {
 
         let mut verifier_transcript = transcript.to_verifier();
         FFTSumcheck::<F, K>::verify(&v, &u, OMEGA_N, log_n, FourierMode::NTT, None, &mut verifier_transcript).unwrap();
+    }
+
+    #[test]
+    fn test_fft_sumcheck_intt() {
+        let mut rng = StdRng::seed_from_u64(0u64);
+        let log_n = N.ilog2() as usize;
+        let n_inv = Fp257(N as u16).invert();
+
+        let mut transcript = ProverTranscript::<K>::new();
+        let v = (0..log_n).map(|_| K::random(&mut rng)).collect::<Vec<K>>();
+        let u = (0..log_n).map(|_| K::random(&mut rng)).collect::<Vec<K>>();
+
+        FFTSumcheck::<F, K>::prove(&v, &u, OMEGA_N, log_n, FourierMode::INTT, Some(n_inv), &mut transcript).unwrap();
+
+        let mut verifier_transcript = transcript.to_verifier();
+        FFTSumcheck::<F, K>::verify(&v, &u, OMEGA_N, log_n, FourierMode::INTT, Some(n_inv), &mut verifier_transcript).unwrap();
+    }
+
+    /// INTT: explicit matrix-vector MLE (F_inv with ω^{-1} and 1/n) vs linear-time table.
+    /// The prover's initial claim is inner_product(table, eq_v); we compare it to the explicit INTT MLE at (u, v).
+    #[test]
+    fn test_linear_time_intt_mle_matches_explicit() {
+        let mut rng = StdRng::seed_from_u64(0u64);
+        let log_n = N.ilog2() as usize;
+        let n = 1 << log_n;
+        let n_inv = Fp257(N as u16).invert();
+
+        let v = (0..log_n).map(|_| K::random(&mut rng)).collect::<Vec<K>>();
+        let u = (0..log_n).map(|_| K::random(&mut rng)).collect::<Vec<K>>();
+        let eq_u = tensor_expand(&u);
+        let eq_v = tensor_expand(&v);
+
+        // Explicit INTT table: A[y] = sum_x F_inv[x][y] * eq_u[x] (MLE of INTT row at u)
+        let omega_n_inv_powers = omega_n_inv_powers(n, OMEGA_N);
+        let f_inv = intt_matrix(n, &omega_n_inv_powers, n_inv);
+        let mut a_explicit = vec![K::ZERO; n];
+        for y in 0..n {
+            for x in 0..n {
+                a_explicit[y] += K::lift(f_inv[x * n + y]) * eq_u[x];
+            }
+        }
+        let claim_explicit = inner_product(&a_explicit, &eq_v);
+
+        // Prover's first stage claim (initial current_claim) must match
+        let mut transcript = ProverTranscript::<K>::new();
+        FFTSumcheck::<F, K>::prove(&v, &u, OMEGA_N, log_n, FourierMode::INTT, Some(n_inv), &mut transcript).unwrap();
+        let mut verifier = transcript.to_verifier();
+        let first_claim = verifier.read_field_elm();
+
+        assert_eq!(claim_explicit, first_claim, "INTT linear-time table claim must match explicit MLE");
     }
 
     #[test]
