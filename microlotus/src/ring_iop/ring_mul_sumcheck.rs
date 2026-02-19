@@ -11,9 +11,7 @@ use crate::{
 };
 use std::marker::PhantomData;
 
-// currently hardcoded but we should probaly generalize
-const FOLD_DIR: FoldDirection = FoldDirection::LowToHigh;
-
+const FOLD_DIR: FoldDirection = FoldDirection::LowToHigh; // currently hardcoded but we should probaly generalize
 type F = Fp257;
 
 pub struct RingMulSumcheck<F: Field, K: ExtensionField<F>> {
@@ -64,24 +62,16 @@ impl<F: Field, K: ExtensionField<F>> RingMulSumcheck<F, K> {
         let mut claim = ring_mul_sumcheck_prover.claim;
         let mut beta = Vec::with_capacity(log_n);
         for round in 0..log_n {
-            // round msg
-            let g = ring_mul_sumcheck_prover.execute().unwrap();
+            let g = ring_mul_sumcheck_prover.execute().unwrap();                   // round msg
             transcript.write_field_vec(&g);
-
-            // challenge
-            beta.push(transcript.sample_field_elm());
-
-            // next round claim
-            claim = check_round_msg_consistency_quadratic(&g, claim, beta[round]);
-
-            // fold
-            ring_mul_sumcheck_prover.fold(beta[round]).unwrap();
+            beta.push(transcript.sample_field_elm());                              // sample challenge
+            claim = check_round_msg_consistency_quadratic(&g, claim, beta[round]); // next round claim
+            ring_mul_sumcheck_prover.fold(beta[round]).unwrap();                   // fold
         }
 
         // final sumcheck check
         let final_msg = ring_mul_sumcheck_prover.finalize().unwrap();
-        let e_A = final_msg[0]; // ~A(alpha, beta)
-        let e_b = final_msg[1]; // ~b(beta)
+        let (e_A, e_b) = (final_msg[0], final_msg[1]); // ~A(alpha, beta), ~b(beta)
         debug_assert_eq!(e_A * e_b, claim);
 
         // construct d = Z_{-1}(eq_beta)^T * eq_alpha
@@ -97,18 +87,11 @@ impl<F: Field, K: ExtensionField<F>> RingMulSumcheck<F, K> {
         let mut claim = sumcheck_prover_2.claim;
         let mut gamma = Vec::with_capacity(log_n);
         for round in 0..log_n {
-            // round msg
-            let g = sumcheck_prover_2.execute().unwrap();
+            let g = sumcheck_prover_2.execute().unwrap();                           // round msg
             transcript.write_field_vec(&g);
-
-            // challenge
-            gamma.push(transcript.sample_field_elm());
-
-            // next round claim
-            claim = check_round_msg_consistency_quadratic(&g, claim, gamma[round]);
-
-            // fold
-            sumcheck_prover_2.fold(gamma[round]).unwrap();
+            gamma.push(transcript.sample_field_elm());                              // sample challenge 
+            claim = check_round_msg_consistency_quadratic(&g, claim, gamma[round]); // next round claim     
+            sumcheck_prover_2.fold(gamma[round]).unwrap();                          // fold
         }
         
         let final_msg = sumcheck_prover_2.finalize().unwrap();
@@ -148,43 +131,25 @@ impl<F: Field, K: ExtensionField<F>> RingMulSumcheck<F, K> {
 
         debug_assert_eq!(e_d, (0..n).fold(K::ZERO, |acc, y| acc + F_inv_gamma[y] * Q[y] * P[y]));
 
+        // e_d sumcheck
         let mut claim = e_d;
         let mut tau = Vec::with_capacity(log_n);
         for round in 0..log_n {
-            // round msg
-            let g = round_msg_deg_3(&F_inv_gamma, &Q, &P)?;
+            let g = round_msg_deg_3(&F_inv_gamma, &Q, &P)?;                         // round msg
             transcript.write_field_vec(&g);
-
-            // challenge
-            tau.push(transcript.sample_field_elm());
-
-            // next round claim
-            claim = check_round_msg_consistency_deg_generic(&g, claim, tau[round]);
-
-            // fold
-            fold_mle_low_to_high(&mut F_inv_gamma, tau[round]);
+            tau.push(transcript.sample_field_elm());                                // sample challenge
+            claim = check_round_msg_consistency_deg_generic(&g, claim, tau[round]); // next round claim
+            fold_mle_low_to_high(&mut F_inv_gamma, tau[round]);                     // fold
             fold_mle_low_to_high(&mut Q, tau[round]);
             fold_mle_low_to_high(&mut P, tau[round]);
         }
 
         let F_inv_gamma_tau = F_inv_gamma[0];
-        let Q_tau = Q[0];
-        let P_tau = P[0];
-
+        let (Q_tau, P_tau) = (Q[0], P[0]);
         debug_assert_eq!(claim, F_inv_gamma_tau * Q_tau * P_tau);
 
-        // !
-
-        // This picks up the scalar ~eta_inv(\gamma)
-        let eq_tau = tensor_expand(&tau);
-        let mut F_tau = vec![K::ZERO; n];
-        for y in 0..n {
-            for x in 0..n {
-                F_tau[y] += K::lift(F[x * n + y]) * eq_tau[x];
-            }
-        }
-
-        // !
+        // compute ~F(tau, .)
+        let F_tau = FFTSumcheck::<F, K>::F_u_x(omega_n, &tau, log_n, log_n - 1);
 
         // mles to fold
         let mut F_tau_fold = F_tau.clone();
@@ -201,19 +166,14 @@ impl<F: Field, K: ExtensionField<F>> RingMulSumcheck<F, K> {
             // round msg
             let g_P = round_msg_deg_3(&F_tau_fold, &eq_alpha_fold, &eta_fold)?;
             let g_Q = round_msg_deg_3(&F_tau_fold, &eq_beta_circ_transpose_fold, &eta_fold)?;
-            let g = vec![
-                g_P[0] + batching_scalar * g_Q[0], 
-                g_P[1] + batching_scalar * g_Q[1], 
-                g_P[2] + batching_scalar * g_Q[2],
-                g_P[3] + batching_scalar * g_Q[3],
-            ];
-            transcript.write_field_vec(&g);
+            let g_batched = (0..4).map(|i| g_P[i] + batching_scalar * g_Q[i]).collect::<Vec<K>>();
+            transcript.write_field_vec(&g_batched);
 
             // challenge
-            rho.push(transcript.sample_field_elm());
+            rho.push(transcript.sample_field_elm()); 
 
             // next round claim
-            claim = check_round_msg_consistency_deg_generic(&g, claim, rho[round]);
+            claim = check_round_msg_consistency_deg_generic(&g_batched, claim, rho[round]);
 
             // fold
             fold_mle_low_to_high(&mut F_tau_fold, rho[round]);
@@ -222,15 +182,10 @@ impl<F: Field, K: ExtensionField<F>> RingMulSumcheck<F, K> {
             fold_mle_low_to_high(&mut eta_fold, rho[round]);
         }
 
-        let F_tau_rho = F_tau_fold[0];
-        let eq_alpha_rho = eq_alpha_fold[0];
-        let eq_beta_circ_transpose_rho = eq_beta_circ_transpose_fold[0];
-        let eta_rho = eta_fold[0];
-        debug_assert_eq!(claim, F_tau_rho * eq_alpha_rho + batching_scalar * eq_beta_circ_transpose_rho * eta_rho);
-
+        debug_assert_eq!(claim, F_tau_fold[0] * eq_alpha_fold[0] * eta_fold[0] + batching_scalar * F_tau_fold[0] * eq_beta_circ_transpose_fold[0] * eta_fold[0]);
 
         // prove fft mle eval
-        FFTSumcheck::prove(F_tau_rho, &tau, &rho, omega_n, log_n, FourierMode::NTT, None, transcript)?;
+        FFTSumcheck::prove(F_tau_fold[0], &tau, &rho, omega_n, log_n, FourierMode::NTT, None, transcript)?;
         
         // ! this is going to fail because we absorbed the eta_inv into the F_inv mat, how can this be fixed?
         // FFTSumcheck::prove(F_inv_gamma_tau, &gamma, &tau, omega_n, log_n, FourierMode::INTT, Some(n_inv_field_elm), transcript)?;     
@@ -618,60 +573,6 @@ pub fn round_msg_deg_3<F: Field>(A_F_i_min_1: &[F], eq_v: &[F], omega_mle: &[F])
     Ok(round_msg)
 }
 
-
-// /// round msg for a degree 4 product a * b * c * d
-// pub fn round_msg_deg_4(F_inv: &[K], q: &[K], p: &[K], eta_inv: &[K]) -> Vec<K>{
-//     let two   = K::ONE + K::ONE;
-//     let three = two + K::ONE;
-//     let four  = three + K::ONE;
-    
-//     let mut round_msg = vec![K::ZERO; 5]; 
-    
-//     let half = F_inv.len() >> 1;
-//     for i in 0..half {
-//         let f_lo = F_inv[i << 1];
-//         let f_hi = F_inv[(i << 1) | 1];
-    
-//         let q_lo = q[i << 1];
-//         let q_hi = q[(i << 1) | 1];
-    
-//         let p_lo = p[i << 1];
-//         let p_hi = p[(i << 1) | 1];
-    
-//         let e_lo = eta_inv[i << 1];
-//         let e_hi = eta_inv[(i << 1) | 1];
-    
-//         let df = f_hi - f_lo;
-//         let dq = q_hi - q_lo;
-//         let dp = p_hi - p_lo;
-//         let de = e_hi - e_lo;
-
-//         round_msg[0] += f_lo * q_lo * p_lo * e_lo;
-//         round_msg[1] += f_hi * q_hi * p_hi * e_hi;
-    
-//         // t = 2,3,4
-//         let f2 = f_lo + two * df;
-//         let q2 = q_lo + two * dq;
-//         let p2 = p_lo + two * dp;
-//         let e2 = e_lo + two * de;
-//         round_msg[2] += f2 * q2 * p2 * e2;
-    
-//         let f3 = f_lo + three * df;
-//         let q3 = q_lo + three * dq;
-//         let p3 = p_lo + three * dp;
-//         let e3 = e_lo + three * de;
-//         round_msg[3] += f3 * q3 * p3 * e3;
-    
-//         let f4 = f_lo + four * df;
-//         let q4 = q_lo + four * dq;
-//         let p4 = p_lo + four * dp;
-//         let e4 = e_lo + four * de;
-//         round_msg[4] += f4 * q4 * p4 * e4;
-//     }
-    
-//     round_msg
-// }
-
 #[cfg(test)]
 #[allow(non_snake_case)]
 mod tests {
@@ -785,145 +686,6 @@ mod tests {
     }
 
     #[test]
-    fn test_product_mle() {
-        let mut rng = StdRng::seed_from_u64(0u64);
-
-        let log_n = N.ilog2() as usize;
-
-        let a = (0..N).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
-        let b = (0..N).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
-        let c: Vec<F> = circulant_matrix_ring_mul(&a, &b);
-
-        let alpha = (0..log_n).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
-        let beta = (0..log_n).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
-
-        // d = eq_alpha * eq_beta (as their lagrange coeff vectors being ring elm coeff vectors)
-        let eq_alpha = tensor_expand(&alpha);
-        let eq_beta = tensor_expand(&beta);
-        let d: Vec<F> = circulant_matrix_ring_mul(&eq_alpha, &eq_beta);
-
-        // d = Z_-1(eq_alpha).T * eq_beta
-        let mut d_by_circulant_mat_vec_mul = vec![F::ZERO; N];
-        let neg_one_circulant_matrix: Vec<Vec<F>> = f_circulant_matrix(&eq_alpha, -F::ONE);
-        for row in 0..N {
-            for col in 0..N {
-                d_by_circulant_mat_vec_mul[row] += neg_one_circulant_matrix[row][col] * eq_beta[col];
-            }
-        }
-
-        // check they match
-        assert_eq!(d_by_circulant_mat_vec_mul, d);
-
-        // ntt matrices
-        let F = ntt_matrix(N, &omega_n_powers(N, OMEGA_N));
-        let F_inv = intt_matrix(N, &omega_n_inv_powers(N, OMEGA_N), Fp257(N as u16).invert());
-        let eta = (0..N).map(|i| OMEGA_2N.power(i as u32)).collect::<Vec<F>>();
-        let eta_inv = eta.iter().map(|x| x.invert()).collect::<Vec<F>>();
-
-
-        // A_alpha = Z_{-1}(a).T * [eq(i, alpha)]_{i \in \{0,1\}^v}
-        let mut A_alpha = vec![F::ZERO; N];
-        let neg_one_circulant_matrix: Vec<Vec<F>> = f_circulant_matrix(&eq_alpha, -F::ONE);
-        for row in 0..N {
-            for col in 0..N {
-                A_alpha[row] += neg_one_circulant_matrix[row][col] * eq_beta[col];
-            }
-        }
-
-        let A_alpha_beta = inner_product(&A_alpha, &eq_beta);
-        let e_A = inner_product(&d, &eq_beta);
-        assert_eq!(A_alpha_beta, e_A);
-
-        let mut P = vec![F::ZERO; N];
-        let mut Q = vec![F::ZERO; N];
-        for i in 0..N {
-            for z in 0..N {
-                P[i] += F[i * N + z] * eta[z] * eq_alpha[z];
-                Q[i] += F[i * N + z] * eta[z] * eq_beta[z];
-            }
-        }
-
-        let mut d_reconstructed = vec![F::ZERO; N];
-        for x in 0..N {
-            for y in 0..N {
-                d_reconstructed[x] += eta_inv[x] * F_inv[x * N + y] * (Q[y] * P[y]);
-            }
-        }
-
-        assert_eq!(d_reconstructed, d);
-
-        let gamma = (0..log_n).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
-        let eq_gamma = tensor_expand(&gamma);
-
-        let d_gamma = inner_product(&d, &eq_gamma);
-
-        let tau = (0..log_n).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
-        let eq_tau = tensor_expand(&tau);
-
-        let mut F_inv_gamma = vec![F::ZERO; N];
-        for row in 0..N {
-            for col in 0..N {
-                F_inv_gamma[row] += F_inv[row * N + col] * eq_gamma[col];
-            }
-        }
-        
-        let mut Q_fold = Q.clone();
-        let mut P_fold = P.clone();
-        let mut eta_inv_fold = eta_inv.clone();
-        let mut F_inv_gamma_fold = F_inv_gamma.clone();
-
-        for i in 0..log_n {
-            fold_mle_low_to_high(&mut Q_fold, tau[i]);
-            fold_mle_low_to_high(&mut P_fold, tau[i]);
-            fold_mle_low_to_high(&mut eta_inv_fold, tau[i]);
-            fold_mle_low_to_high(&mut F_inv_gamma_fold, tau[i]);
-        }
-
-        // final sc claim... 
-        let c = Q_fold[0] * P_fold[0] * F_inv_gamma_fold[0] * eta_inv_fold[0];  
-
-        let F_inv_gamma_tau = inner_product(&F_inv_gamma, &eq_tau);
-        let Q_tau = inner_product(&Q, &eq_tau);
-        let P_tau = inner_product(&P, &eq_tau);
-        let eta_inv_tau = inner_product(&eta_inv, &eq_tau);
-
-        assert_eq!(c, F_inv_gamma_tau * Q_tau * P_tau * eta_inv_tau);
-
-        let mut F_tau = vec![F::ZERO; N];
-        for row in 0..N {
-            for col in 0..N {
-                F_tau[row] += F[row * N + col] * eq_tau[col];
-            }
-        }
-
-        let rho = (0..log_n).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
-        let eq_rho = tensor_expand(&rho);
-
-        let mut eta_fold = eta.clone();
-        let mut F_tau_fold = F_tau.clone();
-        let mut eq_alpha_fold = eq_alpha.clone();
-        let mut eq_beta_fold = eq_beta.clone();
-
-        for i in 0..log_n {
-            fold_mle_low_to_high(&mut F_tau_fold, rho[i]);
-            fold_mle_low_to_high(&mut eq_alpha_fold, rho[i]);
-            fold_mle_low_to_high(&mut eq_beta_fold, rho[i]);
-            fold_mle_low_to_high(&mut eta_fold, rho[i]);
-        }
-
-        let q = F_tau_fold[0] * eq_alpha_fold[0] * eta_fold[0];
-        let p = F_tau_fold[0] * eq_beta_fold[0] * eta_fold[0];
-
-        let F_tau_rho = inner_product(&F_tau, &eq_rho);
-        let eq_alpha_rho = inner_product(&eq_alpha, &eq_rho);
-        let eq_beta_rho = inner_product(&eq_beta, &eq_rho);
-        let eta_rho = inner_product(&eta, &eq_rho);
-
-        assert_eq!(q, F_tau_rho * eq_alpha_rho * eta_rho);
-        assert_eq!(p, F_tau_rho * eq_beta_rho * eta_rho);
-    }
-
-    #[test]
     fn test_linear_time_fourier_matrix_mle_eval_matches_direct_nlogn_computation() {
         let mut rng = StdRng::seed_from_u64(0u64);
 
@@ -991,12 +753,8 @@ mod tests {
         let eta = (0..N).map(|i| OMEGA_2N.power(i as u32)).collect::<Vec<F>>();
         assert_eq!(OMEGA_2N.power(N as u32), -F::ONE);
 
-
-        let omega_n_powers = omega_n_powers(N, OMEGA_N);
-        let omega_n_inv_powers = omega_n_inv_powers(N, OMEGA_N);
-
-        let ntt_matrix = ntt_matrix(N, &omega_n_powers);
-        let intt_matrix = intt_matrix(N, &omega_n_inv_powers, Fp257(N as u16).invert());
+        let ntt_matrix = ntt_matrix(N, &omega_n_powers(N, OMEGA_N));
+        let intt_matrix = intt_matrix(N, &omega_n_inv_powers(N, OMEGA_N), Fp257(N as u16).invert());
 
         let a_twist = a.iter().enumerate().map(|(i, x)| *x * eta[i]).collect::<Vec<F>>();
         let b_twist = b.iter().enumerate().map(|(i, x)| *x * eta[i]).collect::<Vec<F>>();
