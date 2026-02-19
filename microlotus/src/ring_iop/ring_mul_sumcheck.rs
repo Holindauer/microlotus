@@ -85,8 +85,7 @@ impl<F: Field, K: ExtensionField<F>> RingMulSumcheck<F, K> {
         debug_assert_eq!(e_A * e_b, claim);
 
         // construct d = Z_{-1}(eq_beta)^T * eq_alpha
-        let eq_beta = tensor_expand(&beta);
-        let eq_beta_circ_transpose = poly_transpose_circulant(&eq_beta);
+        let eq_beta_circ_transpose = poly_transpose_circulant(&tensor_expand(&beta));
 
         // compute d by ring mul w/ eq_beta_circ_transpose and eq_alpha
         let d = circulant_matrix_ring_mul(&eq_beta_circ_transpose, &eq_alpha);
@@ -174,28 +173,40 @@ impl<F: Field, K: ExtensionField<F>> RingMulSumcheck<F, K> {
 
         debug_assert_eq!(claim, F_inv_gamma_tau * Q_tau * P_tau);
 
-
         // !
-        let eq_tau = tensor_expand(&tau);
 
         // This picks up the scalar ~eta_inv(\gamma)
+        let eq_tau = tensor_expand(&tau);
         let mut F_tau = vec![K::ZERO; n];
         for y in 0..n {
             for x in 0..n {
                 F_tau[y] += K::lift(F[x * n + y]) * eq_tau[x];
             }
         }
-        
-        let mut F_tau_fold_1 = F_tau.clone();
-        let mut eq_alpha_fold = eq_alpha.clone();
-        let mut eta_lifted = (0..n).map(|i| K::lift(eta[i])).collect::<Vec<K>>();
-        let mut eta_fold = eta_lifted.clone();
 
-        let mut claim = P_tau;
+        // !
+
+        // mles to fold
+        let mut F_tau_fold = F_tau.clone();
+        let mut eq_alpha_fold = eq_alpha.clone();
+        let mut eq_beta_circ_transpose_fold = eq_beta_circ_transpose.clone();
+        let mut eta_fold = (0..n).map(|i| K::lift(eta[i])).collect::<Vec<K>>();
+
+        // sample batching scalars for the Q, P sumchecks
+        let batching_scalar = transcript.sample_field_elm();
+        let mut claim = P_tau + batching_scalar * Q_tau;
+
         let mut rho = Vec::with_capacity(log_n);
         for round in 0..log_n {
             // round msg
-            let g = round_msg_deg_3(&F_tau_fold_1, &eq_alpha_fold, &eta_fold)?;
+            let g_P = round_msg_deg_3(&F_tau_fold, &eq_alpha_fold, &eta_fold)?;
+            let g_Q = round_msg_deg_3(&F_tau_fold, &eq_beta_circ_transpose_fold, &eta_fold)?;
+            let g = vec![
+                g_P[0] + batching_scalar * g_Q[0], 
+                g_P[1] + batching_scalar * g_Q[1], 
+                g_P[2] + batching_scalar * g_Q[2],
+                g_P[3] + batching_scalar * g_Q[3],
+            ];
             transcript.write_field_vec(&g);
 
             // challenge
@@ -205,49 +216,21 @@ impl<F: Field, K: ExtensionField<F>> RingMulSumcheck<F, K> {
             claim = check_round_msg_consistency_deg_generic(&g, claim, rho[round]);
 
             // fold
-            fold_mle_low_to_high(&mut F_tau_fold_1, rho[round]);
+            fold_mle_low_to_high(&mut F_tau_fold, rho[round]);
             fold_mle_low_to_high(&mut eq_alpha_fold, rho[round]);
+            fold_mle_low_to_high(&mut eq_beta_circ_transpose_fold, rho[round]);
             fold_mle_low_to_high(&mut eta_fold, rho[round]);
         }
 
-        let F_tau_rho = F_tau_fold_1[0];
+        let F_tau_rho = F_tau_fold[0];
         let eq_alpha_rho = eq_alpha_fold[0];
+        let eq_beta_circ_transpose_rho = eq_beta_circ_transpose_fold[0];
         let eta_rho = eta_fold[0];
-        debug_assert_eq!(claim, F_tau_rho * eq_alpha_rho * eta_rho);
+        debug_assert_eq!(claim, F_tau_rho * eq_alpha_rho + batching_scalar * eq_beta_circ_transpose_rho * eta_rho);
 
-        // this sumcheck should really be batched w/ the one above
-        let mut F_tau_fold_2 = F_tau.clone();
-        let mut eq_beta_circ_transpose_fold = eq_beta_circ_transpose.clone();
-        let mut eta_fold = eta_lifted.clone();
 
-        let mut claim = Q_tau;
-        let mut rho2 = Vec::with_capacity(log_n);
-        for round in 0..log_n {
-            // round msg
-            let g = round_msg_deg_3(&F_tau_fold_2, &eq_beta_circ_transpose_fold, &eta_fold)?;
-            transcript.write_field_vec(&g);
-
-            // challenge
-            rho2.push(transcript.sample_field_elm());
-
-            // next round claim
-            claim = check_round_msg_consistency_deg_generic(&g, claim, rho2[round]);
-
-            // fold
-            fold_mle_low_to_high(&mut F_tau_fold_2, rho2[round]);
-            fold_mle_low_to_high(&mut eq_beta_circ_transpose_fold, rho2[round]);
-            fold_mle_low_to_high(&mut eta_fold, rho2[round]);
-        }
-
-        let F_tau_rho2 = F_tau_fold_2[0];
-        let eq_beta_circ_transpose_rho2 = eq_beta_circ_transpose_fold[0];
-        let eta_rho = eta_fold[0];
-        debug_assert_eq!(claim, F_tau_fold_2[0] * eq_beta_circ_transpose_fold[0] * eta_fold[0]);
-
-        // prove fft
+        // prove fft mle eval
         FFTSumcheck::prove(F_tau_rho, &tau, &rho, omega_n, log_n, FourierMode::NTT, None, transcript)?;
-        FFTSumcheck::prove(F_tau_rho2, &tau, &rho2, omega_n, log_n, FourierMode::NTT, None, transcript)?; // again this should not exist after batching the two fft sumchecks
-        
         
         // ! this is going to fail because we absorbed the eta_inv into the F_inv mat, how can this be fixed?
         // FFTSumcheck::prove(F_inv_gamma_tau, &gamma, &tau, omega_n, log_n, FourierMode::INTT, Some(n_inv_field_elm), transcript)?;     
