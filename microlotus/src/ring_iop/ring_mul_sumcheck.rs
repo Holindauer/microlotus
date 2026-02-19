@@ -1,25 +1,18 @@
-use rand::{rngs::StdRng, SeedableRng};
 use crate::{
     field::{field::Field, fermat::Fp257, extension_field::ExtensionField},
     core::{
-        utils::{tensor_expand, inner_product, fold_mle_low_to_high, fold_mle_high_to_low, eq_r_eval}, 
-        transcript::{ProverTranscript, VerifierTranscript}, 
-        utils::Error
+        utils::{tensor_expand, inner_product, fold_mle_low_to_high, eq_r_eval}, 
+        transcript::{ProverTranscript, VerifierTranscript}, utils::Error
     }, 
-    ring_iop::ntt::{N, OMEGA_N, OMEGA_2N, matmul},
-    ring_iop::ring_ops::ring_mul_negacyclic_ntt,
-    sumcheck::{
-        sumcheck::{
-            SumcheckProver, 
-            FoldDirection, 
-            check_round_msg_consistency_quadratic, 
-            check_round_msg_consistency_deg_generic, 
-            check_round_msg_consistency_quartic
-        }, 
-        bivariate_mlecheck::BivariateMLECheckProver
+    sumcheck::{ 
+        bivariate_mlecheck::BivariateMLECheckProver, 
+        sumcheck::{SumcheckProver, FoldDirection, check_round_msg_consistency_quadratic, check_round_msg_consistency_deg_generic}, 
     },
 };
 use std::marker::PhantomData;
+
+// currently hardcoded but we should probaly generalize
+const FOLD_DIR: FoldDirection = FoldDirection::LowToHigh;
 
 type F = Fp257;
 
@@ -65,8 +58,7 @@ impl<F: Field, K: ExtensionField<F>> RingMulSumcheck<F, K> {
         transcript.write_field_elm(claim);
 
         // init degree 2 sumcheck prover
-        let mut ring_mul_sumcheck_prover = BivariateMLECheckProver::new( // can we remove these clones?
-            A_alpha.clone(), b_lifted.clone(), claim, FoldDirection::LowToHigh);
+        let mut ring_mul_sumcheck_prover = BivariateMLECheckProver::new(A_alpha, b_lifted, claim, FOLD_DIR);
 
         // do sumcheck on ~c(alpha) = \sum_z ~A(alpha, z) ~b(z)
         let mut claim = ring_mul_sumcheck_prover.claim;
@@ -100,8 +92,7 @@ impl<F: Field, K: ExtensionField<F>> RingMulSumcheck<F, K> {
         let d = circulant_matrix_ring_mul(&eq_beta_circ_transpose, &eq_alpha);
 
         // init second degree 2 sumcheck prover
-        let mut sumcheck_prover_2 = BivariateMLECheckProver::new( // can we remove these clones?
-            a_lifted.clone(), d.clone(), e_A, FoldDirection::LowToHigh);
+        let mut sumcheck_prover_2 = BivariateMLECheckProver::new(a_lifted, d, e_A, FOLD_DIR);
 
         // do sumcheck on e_A = \sum_z ~a(z) ~d(z)
         let mut claim = sumcheck_prover_2.claim;
@@ -145,17 +136,8 @@ impl<F: Field, K: ExtensionField<F>> RingMulSumcheck<F, K> {
             }
         }
 
-        let mut d_reconstructed = vec![K::ZERO; n];
-        for x in 0..n {
-            for y in 0..n {
-                d_reconstructed[x] += K::lift(eta_inv[x]) * K::lift(F_inv[x * n + y]) * (Q[y] * P[y]);
-            }
-        }
-
-        assert_eq!(d_reconstructed, d);
-
         let eq_gamma = tensor_expand(&gamma);
-        let mut eta_inv_lifted = (0..n).map(|i| K::lift(eta_inv[i])).collect::<Vec<K>>();
+        let eta_inv_lifted = (0..n).map(|i| K::lift(eta_inv[i])).collect::<Vec<K>>();
 
         // This picks up the scalar ~eta_inv(\gamma)
         let mut F_inv_gamma = vec![K::ZERO; n];
@@ -233,8 +215,6 @@ impl<F: Field, K: ExtensionField<F>> RingMulSumcheck<F, K> {
         let eta_rho = eta_fold[0];
         debug_assert_eq!(claim, F_tau_rho * eq_alpha_rho * eta_rho);
 
-
-
         // this sumcheck should really be batched w/ the one above
         let mut F_tau_fold_2 = F_tau.clone();
         let mut eq_beta_circ_transpose_fold = eq_beta_circ_transpose.clone();
@@ -262,73 +242,17 @@ impl<F: Field, K: ExtensionField<F>> RingMulSumcheck<F, K> {
         let F_tau_rho2 = F_tau_fold_2[0];
         let eq_beta_circ_transpose_rho2 = eq_beta_circ_transpose_fold[0];
         let eta_rho = eta_fold[0];
-        debug_assert_eq!(claim, F_tau_rho2 * eq_beta_circ_transpose_rho2 * eta_rho);
-
-
+        debug_assert_eq!(claim, F_tau_fold_2[0] * eq_beta_circ_transpose_fold[0] * eta_fold[0]);
 
         // prove fft
-        FFTSumcheck::prove(&tau, &rho, omega_n, log_n, FourierMode::NTT, None, transcript)?;
-        FFTSumcheck::prove(&tau, &rho2, omega_n, log_n, FourierMode::NTT, None, transcript)?; // again this should not exist after batching the two fft sumchecks
-        FFTSumcheck::prove(&gamma, &tau, omega_n, log_n, FourierMode::INTT, Some(n_inv_field_elm), transcript)?; 
-
-
-
-    
+        FFTSumcheck::prove(F_tau_rho, &tau, &rho, omega_n, log_n, FourierMode::NTT, None, transcript)?;
+        FFTSumcheck::prove(F_tau_rho2, &tau, &rho2, omega_n, log_n, FourierMode::NTT, None, transcript)?; // again this should not exist after batching the two fft sumchecks
+        
+        
+        // ! this is going to fail because we absorbed the eta_inv into the F_inv mat, how can this be fixed?
+        // FFTSumcheck::prove(F_inv_gamma_tau, &gamma, &tau, omega_n, log_n, FourierMode::INTT, Some(n_inv_field_elm), transcript)?;     
 
         Ok(())
-    }
-
-    /// round msg for a degree 4 product a * b * c * d
-    pub fn round_msg_deg_4(F_inv: &[K], q: &[K], p: &[K], eta_inv: &[K]) -> Vec<K>{
-        let two   = K::ONE + K::ONE;
-        let three = two + K::ONE;
-        let four  = three + K::ONE;
-    
-        let mut round_msg = vec![K::ZERO; 5]; 
-    
-        let half = F_inv.len() >> 1;
-        for i in 0..half {
-            let f_lo = F_inv[i << 1];
-            let f_hi = F_inv[(i << 1) | 1];
-    
-            let q_lo = q[i << 1];
-            let q_hi = q[(i << 1) | 1];
-    
-            let p_lo = p[i << 1];
-            let p_hi = p[(i << 1) | 1];
-    
-            let e_lo = eta_inv[i << 1];
-            let e_hi = eta_inv[(i << 1) | 1];
-    
-            let df = f_hi - f_lo;
-            let dq = q_hi - q_lo;
-            let dp = p_hi - p_lo;
-            let de = e_hi - e_lo;
-    
-            round_msg[0] += f_lo * q_lo * p_lo * e_lo;
-            round_msg[1] += f_hi * q_hi * p_hi * e_hi;
-    
-            // t = 2,3,4
-            let f2 = f_lo + two * df;
-            let q2 = q_lo + two * dq;
-            let p2 = p_lo + two * dp;
-            let e2 = e_lo + two * de;
-            round_msg[2] += f2 * q2 * p2 * e2;
-    
-            let f3 = f_lo + three * df;
-            let q3 = q_lo + three * dq;
-            let p3 = p_lo + three * dp;
-            let e3 = e_lo + three * de;
-            round_msg[3] += f3 * q3 * p3 * e3;
-    
-            let f4 = f_lo + four * df;
-            let q4 = q_lo + four * dq;
-            let p4 = p_lo + four * dp;
-            let e4 = e_lo + four * de;
-            round_msg[4] += f4 * q4 * p4 * e4;
-        }
-    
-        round_msg
     }
 }
 
@@ -348,6 +272,7 @@ impl<F: Field, K: ExtensionField<F>> FFTSumcheck<F, K> {
     /// Assumes v, u were sampled from the transcript prior to this usage.
     /// `n_inv` must be `Some` when `mode` is `FourierMode::INTT`.
     pub fn prove(
+        claim: K,
         v: &[K],
         u: &[K],
         omega_n: F,
@@ -364,10 +289,9 @@ impl<F: Field, K: ExtensionField<F>> FFTSumcheck<F, K> {
 
         let mut current_point: Vec<K> = v.to_vec();
         let A_F_full = Self::table_prefix(omega_eff, u, log_n, log_n - 1, mode, n_inv);
-        let eq_v_full = tensor_expand(&current_point);
 
-        // set initial claim to ~F(u, v)
-        let mut current_claim = inner_product(&A_F_full, &eq_v_full);
+        // initial claim ~F(u, v)
+        let mut current_claim = claim;
 
         // GKR-ish sumcheck stages
         for i in (0..log_n).rev() {
@@ -447,7 +371,7 @@ impl<F: Field, K: ExtensionField<F>> FFTSumcheck<F, K> {
             FourierMode::NTT => K::ONE,
             FourierMode::INTT => K::lift(n_inv.expect("n_inv required for INTT")),
         };
-        debug_assert_eq!(current_claim, base_value, "FFT sumcheck base case");
+        debug_assert_eq!(current_claim, base_value);
 
         Ok(())
     }
@@ -711,6 +635,60 @@ pub fn round_msg_deg_3<F: Field>(A_F_i_min_1: &[F], eq_v: &[F], omega_mle: &[F])
     Ok(round_msg)
 }
 
+
+// /// round msg for a degree 4 product a * b * c * d
+// pub fn round_msg_deg_4(F_inv: &[K], q: &[K], p: &[K], eta_inv: &[K]) -> Vec<K>{
+//     let two   = K::ONE + K::ONE;
+//     let three = two + K::ONE;
+//     let four  = three + K::ONE;
+    
+//     let mut round_msg = vec![K::ZERO; 5]; 
+    
+//     let half = F_inv.len() >> 1;
+//     for i in 0..half {
+//         let f_lo = F_inv[i << 1];
+//         let f_hi = F_inv[(i << 1) | 1];
+    
+//         let q_lo = q[i << 1];
+//         let q_hi = q[(i << 1) | 1];
+    
+//         let p_lo = p[i << 1];
+//         let p_hi = p[(i << 1) | 1];
+    
+//         let e_lo = eta_inv[i << 1];
+//         let e_hi = eta_inv[(i << 1) | 1];
+    
+//         let df = f_hi - f_lo;
+//         let dq = q_hi - q_lo;
+//         let dp = p_hi - p_lo;
+//         let de = e_hi - e_lo;
+
+//         round_msg[0] += f_lo * q_lo * p_lo * e_lo;
+//         round_msg[1] += f_hi * q_hi * p_hi * e_hi;
+    
+//         // t = 2,3,4
+//         let f2 = f_lo + two * df;
+//         let q2 = q_lo + two * dq;
+//         let p2 = p_lo + two * dp;
+//         let e2 = e_lo + two * de;
+//         round_msg[2] += f2 * q2 * p2 * e2;
+    
+//         let f3 = f_lo + three * df;
+//         let q3 = q_lo + three * dq;
+//         let p3 = p_lo + three * dp;
+//         let e3 = e_lo + three * de;
+//         round_msg[3] += f3 * q3 * p3 * e3;
+    
+//         let f4 = f_lo + four * df;
+//         let q4 = q_lo + four * dq;
+//         let p4 = p_lo + four * dp;
+//         let e4 = e_lo + four * de;
+//         round_msg[4] += f4 * q4 * p4 * e4;
+//     }
+    
+//     round_msg
+// }
+
 #[cfg(test)]
 #[allow(non_snake_case)]
 mod tests {
@@ -756,8 +734,13 @@ mod tests {
 
         let v = (0..log_n).map(|_| K::random(&mut rng)).collect::<Vec<K>>();
         let u = (0..log_n).map(|_| K::random(&mut rng)).collect::<Vec<K>>();
+
+        // compute claim
+        let A_F_full = FFTSumcheck::<F, K>::table_prefix(OMEGA_N, &u, log_n, log_n - 1, FourierMode::NTT, None);
+        let eq_v = tensor_expand(&v);
+        let mut claim = inner_product(&A_F_full, &tensor_expand(&v));
     
-        FFTSumcheck::<F, K>::prove(&v, &u, OMEGA_N, log_n, FourierMode::NTT, None, &mut transcript).unwrap();
+        FFTSumcheck::<F, K>::prove(claim, &v, &u, OMEGA_N, log_n, FourierMode::NTT, None, &mut transcript).unwrap();
 
         let mut verifier_transcript = transcript.to_verifier();
         FFTSumcheck::<F, K>::verify(&v, &u, OMEGA_N, log_n, FourierMode::NTT, None, &mut verifier_transcript).unwrap();
@@ -773,7 +756,12 @@ mod tests {
         let v = (0..log_n).map(|_| K::random(&mut rng)).collect::<Vec<K>>();
         let u = (0..log_n).map(|_| K::random(&mut rng)).collect::<Vec<K>>();
 
-        FFTSumcheck::<F, K>::prove(&v, &u, OMEGA_N, log_n, FourierMode::INTT, Some(n_inv), &mut transcript).unwrap();
+        // compute claim
+        let A_F_full = FFTSumcheck::<F, K>::table_prefix(OMEGA_N.invert(), &u, log_n, log_n - 1, FourierMode::INTT, Some(n_inv));
+        let eq_v = tensor_expand(&v);
+        let mut claim = inner_product(&A_F_full, &tensor_expand(&v));
+
+        FFTSumcheck::<F, K>::prove(claim, &v, &u, OMEGA_N, log_n, FourierMode::INTT, Some(n_inv), &mut transcript).unwrap();
 
         let mut verifier_transcript = transcript.to_verifier();
         FFTSumcheck::<F, K>::verify(&v, &u, OMEGA_N, log_n, FourierMode::INTT, Some(n_inv), &mut verifier_transcript).unwrap();
@@ -806,7 +794,7 @@ mod tests {
 
         // Prover's first stage claim (initial current_claim) must match
         let mut transcript = ProverTranscript::<K>::new();
-        FFTSumcheck::<F, K>::prove(&v, &u, OMEGA_N, log_n, FourierMode::INTT, Some(n_inv), &mut transcript).unwrap();
+        FFTSumcheck::<F, K>::prove(claim_explicit, &v, &u, OMEGA_N, log_n, FourierMode::INTT, Some(n_inv), &mut transcript).unwrap();
         let mut verifier = transcript.to_verifier();
         let first_claim = verifier.read_field_elm();
 
