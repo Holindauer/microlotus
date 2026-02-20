@@ -573,6 +573,58 @@ pub fn round_msg_deg_3<F: Field>(A_F_i_min_1: &[F], eq_v: &[F], omega_mle: &[F])
     Ok(round_msg)
 }
 
+
+fn eta_closed_form<F: Field, K: ExtensionField<F>>(omega_2n: F, u: &[K]) -> K {
+    let mut acc = K::ONE;
+    let omega_2n_inv = omega_2n.invert();
+    for i in 0..u.len() {
+        acc *= (K::ONE - u[i]) + u[i] * K::lift(omega_2n_inv.power(1 << i as u32));
+    }
+    acc
+}
+
+pub fn eta_inv_u_F_inv_u_x<F: Field, K: ExtensionField<F>>(
+    omega_n: F,        
+    omega_2n: F,   
+    u: &[K],
+    log_n: usize,
+    i_stop: usize,
+    n_inv: F,
+) -> Vec<K> {
+    let n = 1 << log_n;
+    let omega_eff = omega_n.invert();          
+    let omega_2n_inv = omega_2n.invert();     
+
+    let mut A = vec![K::ZERO; n];
+    A[0] = K::ONE;
+
+    for i in 0..log_n {
+        let exponent = (n / (1 << (i + 1))) as u32;
+        let order = 1 << (i + 1);
+        let half  = 1 << i;
+
+        let omega_layer = omega_eff.power(exponent);             
+        let tau_i = omega_2n_inv.power((1u32 << i));      
+
+        for j in (0..order).rev() {
+            let omega_factor =
+                (K::ONE - u[log_n - 1 - i])
+                + u[log_n - 1 - i] * K::lift(omega_layer.power(j as u32));
+
+            let eta_factor = if j >= half { K::lift(tau_i) } else { K::ONE };
+
+            A[j] = A[j % (1 << i)] * omega_factor * eta_factor;
+        }
+
+        if i == i_stop { break; }
+    }
+
+    let n_inv_lifted = K::lift(n_inv);
+    for x in A.iter_mut() { *x *= n_inv_lifted; }
+
+    A
+}
+
 #[cfg(test)]
 #[allow(non_snake_case)]
 mod tests {
@@ -591,6 +643,53 @@ mod tests {
     };
 
     type K = OddPrimeTower16<Fp257>;
+
+
+    #[test]
+    fn test_eta_inv_closed_form() {
+        let mut rng = StdRng::seed_from_u64(0u64);
+
+        let log_n = N.ilog2() as usize;
+
+        let eta = (0..N).map(|i| OMEGA_2N.power(i as u32)).collect::<Vec<F>>();
+        let eta_inv = eta.iter().map(|x| x.invert()).collect::<Vec<F>>();
+        let eta_inv_lifted = eta_inv.iter().map(|x| K::lift(*x)).collect::<Vec<K>>();
+
+        let u = (0..log_n).map(|_| K::random(&mut rng)).collect::<Vec<K>>();
+        let eq_u = tensor_expand(&u);
+
+        let eta_inv_u = inner_product(&eta_inv_lifted, &eq_u);
+        let closed_form_eta_inv = eta_closed_form::<F, K>(OMEGA_2N, &u);
+
+        assert_eq!(eta_inv_u, closed_form_eta_inv);
+    }
+
+    #[test]
+    fn test_eta_inv_u_F_inv_u_x() {
+        let mut rng = StdRng::seed_from_u64(0u64);
+
+        let log_n = N.ilog2() as usize;
+
+        let eta = (0..N).map(|i| OMEGA_2N.power(i as u32)).collect::<Vec<F>>();
+        let eta_inv = eta.iter().map(|x| x.invert()).collect::<Vec<F>>();
+
+
+        let u = (0..log_n).map(|_| K::random(&mut rng)).collect::<Vec<K>>();
+        let eq_u = tensor_expand(&u);
+
+        let n_inv = Fp257(N as u16).invert();
+        let F_inv = intt_matrix(N, &omega_n_inv_powers(N, OMEGA_N), n_inv);
+
+        let mut F_inv_u = vec![K::ZERO; N];
+        for row in 0..N {
+          for col in 0..N {
+            F_inv_u[row] += K::lift(F_inv[row * N + col]) * eq_u[col] * K::lift(eta_inv[row]);
+          }
+        }
+
+        let eta_inv_u_F_inv_u_x = eta_inv_u_F_inv_u_x(OMEGA_N, OMEGA_2N, &u, log_n, log_n - 1, Fp257(N as u16).invert());
+        assert_eq!(eta_inv_u_F_inv_u_x, F_inv_u);
+    }
 
     #[test]
     fn test_ring_mul_sumcheck() {
