@@ -502,7 +502,7 @@ macro_rules! karatsuba_level {
         // 
         // (out_low, out_high) = out.split_at_mut(H);
         // out_low = z0 + 2 * z2
-        // out_high = z1 + reduce_by_modulus_x2(2 * z2)
+        // out_high = z1 + τ * (2 * z2), where τ is the previous tower generator
         #[inline(always)]
         pub fn $multiply_current<SF: Field>(out: &mut [SF; $N], a: &[SF; $N], b: &[SF; $N]) {
 
@@ -555,24 +555,23 @@ macro_rules! karatsuba_level {
                 two_z2[i] = two_z2[i] + two_z2[i]; 
             }
 
-            // determine which polynomial modulus reduction to use depending on H
-            let mut reduced = [SF::ZERO; $H];
+            // τ * (2 * z2): multiply by the previous extension generator
+            let mut tau_two_z2 = [SF::ZERO; $H];
             karatsuba_level!(
-                @reduce_by_modulus_x2 $H, 
-                reduced, 
+                @mul_by_prev_generator $H,
+                tau_two_z2,
                 two_z2
             );
 
-            // out_high = z1 + reduced
+            // out_high = z1 + τ * (2 * z2)
             for i in 0..$H { 
-                out_high[i] = z1[i] + reduced[i]; 
+                out_high[i] = z1[i] + tau_two_z2[i]; 
             }
         }
 
         // Karatsuba inversion:
         //
-        // t = reduce_by_modulus_x2(x1); 
-        // s = x0 + 2 * t
+        // t = τ * x1; s = x0 + 2 * t  (τ = previous tower generator)
         // x1^2 and x0 * s
         // denominator = x0 * s - 2 * x1^2
         // denominator^{-1}
@@ -591,10 +590,9 @@ macro_rules! karatsuba_level {
             let out_low:  &mut [SF; $H] = out_low_s.try_into().unwrap();
             let out_high: &mut [SF; $H] = out_high_s.try_into().unwrap();
 
-            // t = reduce_by_modulus_x2(x1); 
-            // s = x0 + 2 * t
+            // t = τ * x1; s = x0 + 2 * t
             let mut t = [SF::ZERO; $H];
-            karatsuba_level!(@reduce_by_modulus_x2 $H, t, x1);
+            karatsuba_level!(@mul_by_prev_generator $H, t, x1);
             let mut s = [SF::ZERO; $H];
             for i in 0..$H { 
                 s[i] = x0[i] + t[i] + t[i]; 
@@ -630,65 +628,53 @@ macro_rules! karatsuba_level {
         }
     };
 
-    // Depending on the value of H, the calls to karatsuba_level!
-    // within this macro will determine which of the following polynomial
-    // reduction is used
-    (@reduce_by_modulus_x2 $h:tt, $dst:ident, $src:ident) => {
-        karatsuba_level!(@reduce_impl $h, $dst, $src);
+    // Multiply by τ, the generator of the previous extension level in the tower.
+    // In coefficient form this is implemented via the trinomial reduction rules,
+    // but algebraically dst = τ * src.
+    (@mul_by_prev_generator $h:tt, $dst:ident, $src:ident) => {
+        karatsuba_level!(@mul_by_prev_generator_impl $h, $dst, $src);
     };
 
-    // if H = 1, no reduction is necessary
-    (@reduce_impl 1, $dst:ident, $src:ident) => {{
+    // H = 1: at the base level, multiplication by the previous generator is identity.
+    (@mul_by_prev_generator_impl 1, $dst:ident, $src:ident) => {{
         $dst[0] = $src[0];
     }};
 
-    // if H = 2, reduce the degree <= 2 polynomial by the polynomial modulus
-    (@reduce_impl 2, $dst:ident, $src:ident) => {{
+    // H = 2: multiply a0 + a1·τ by τ using τ² = 2 + 2τ.
+    // τ·(a0 + a1·τ) = 2a1 + (a0 + 2a1)τ.
+    (@mul_by_prev_generator_impl 2, $dst:ident, $src:ident) => {{
         $dst[0] = $src[1] + $src[1];
         $dst[1] = $src[0] + $dst[0];
     }};
 
-    // if H = 4, consider the degree <= 4 polynomial, split the coeff vector 
-    // in half, reduce the upper portion, and recombine the result as
-    // (2 * a1) || (a0 + 2 * reduced(a1))
-    (@reduce_impl 4, $dst:ident, $src:ident) => {{
+    // H = 4: split a = a0 + a1·τ̂ (τ̂ = generator at H=2), compute τ·a1 recursively,
+    // then τ·a = (2·a1) || (a0 + 2·(τ·a1))
+    (@mul_by_prev_generator_impl 4, $dst:ident, $src:ident) => {{
 
-        // a = a0 || a1
         let a0: &[SF; 2] = (&$src[0..2]).try_into().unwrap();
         let a1: &[SF; 2] = (&$src[2..4]).try_into().unwrap();
 
-        // reduce degree <= 2 polynomial a1 by the polynomial modulus
-        let mut tmp = [SF::ZERO; 2];
-        karatsuba_level!(@reduce_impl 2, tmp, a1);
+        let mut tau_a1 = [SF::ZERO; 2];
+        karatsuba_level!(@mul_by_prev_generator_impl 2, tau_a1, a1);
 
-        // recombine 
-        // low = 2 * a1
-        // high = a0 + 2 * reduced(a1)
-        for i in 0..2 { 
-            $dst[i] = $src[2+i] + $src[2+i]; 
-            $dst[2+i] = a0[i] + tmp[i] + tmp[i]; 
+        for i in 0..2 {
+            $dst[i] = $src[2+i] + $src[2+i];
+            $dst[2+i] = a0[i] + tau_a1[i] + tau_a1[i];
         }
     }};
 
-    // if H = 8, consider the degree <= 8 polynomial, split the coeff vector 
-    // in half, reduce the upper portion, and recombine the result as
-    // (2 * a1) || (a0 + 2 * reduced(a1))
-    (@reduce_impl 8, $dst:ident, $src:ident) => {{
+    // H = 8: same block structure as H = 4, with recursive τ on the upper half
+    (@mul_by_prev_generator_impl 8, $dst:ident, $src:ident) => {{
 
-        // a = a0 || a1
         let a1: &[SF; 4] = (&$src[4..8]).try_into().unwrap();
         let a0: &[SF; 4] = (&$src[0..4]).try_into().unwrap();
 
-        // reduce degree <= 4 polynomial a1 by the polynomial modulus
-        let mut tmp = [SF::ZERO; 4];
-        karatsuba_level!(@reduce_impl 4, tmp, a1);
+        let mut tau_a1 = [SF::ZERO; 4];
+        karatsuba_level!(@mul_by_prev_generator_impl 4, tau_a1, a1);
 
-        // recombine 
-        // low = 2 * a1
-        // high = a0 + 2 * reduced(a1)
-        for i in 0..4 { 
-            $dst[i] = $src[4+i] + $src[4+i]; 
-            $dst[4+i] = a0[i] + tmp[i] + tmp[i]; 
+        for i in 0..4 {
+            $dst[i] = $src[4+i] + $src[4+i];
+            $dst[4+i] = a0[i] + tau_a1[i] + tau_a1[i];
         }
     }};
 }

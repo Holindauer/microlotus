@@ -139,12 +139,6 @@ pub fn mod_257_u32(value: u32) -> u16 {
     (value % MODULUS_FERMAT_257 as u32) as u16
 }
 
-
-
-
-
-
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Fp65537(pub u32);
 
@@ -256,12 +250,6 @@ impl MulAssign for Fp65537 {
         *self = *self * other;
     }
 }
-
-// impl From<u3> for Fp65537 {
-//     fn from(value: u8) -> Self {
-//         Self(value as u16)
-//     }
-// }
 
 impl Display for Fp65537 {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
