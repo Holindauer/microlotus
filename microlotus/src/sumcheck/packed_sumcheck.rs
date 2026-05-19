@@ -1,13 +1,16 @@
 use crate::{
+    core::utils::{Error, inner_product},
     field::{extension_field::ExtensionField, field::Field},
-    core::utils::{inner_product, Error},
-    sumcheck::{bivariate_mlecheck::BivariateMLECheckProver, sumcheck::{FoldDirection, SumcheckProver}},
+    sumcheck::{
+        bivariate_mlecheck::BivariateMLECheckProver,
+        sumcheck::{FoldDirection, SumcheckProver},
+    },
 };
 use std::marker::PhantomData;
 
 /// Assumes a unviariate extension field
 #[derive(Clone, Debug)]
-pub struct PackedSumcheck<F, K> 
+pub struct PackedSumcheck<F, K>
 where
     F: Field,
     K: ExtensionField<F>,
@@ -24,32 +27,39 @@ where
     K: ExtensionField<F>,
 {
     pub fn new(
-        packed_mle_a: Vec<K>, 
+        packed_mle_a: Vec<K>,
         packed_mle_b: Vec<K>,
         unpacked_claim: F,
-        fold_direction: FoldDirection
+        fold_direction: FoldDirection,
     ) -> Self {
         // create mle b w/ negative powers for each ext field elm
         let three_inv = (F::ONE + F::ONE + F::ONE).invert();
         let mut packed_mle_b_negative_powers = packed_mle_b.clone();
         invert_powers_of_elements_in_mle_over_univariate_extension_field(
-            &mut packed_mle_b_negative_powers, three_inv);
+            &mut packed_mle_b_negative_powers,
+            three_inv,
+        );
 
-        // sanity check that the constant term of the packed sum where b has negative powers 
+        // sanity check that the constant term of the packed sum where b has negative powers
         // matches the original unpacked claim
-        let packed_sum_negative_powers: K = inner_product(&packed_mle_a, &packed_mle_b_negative_powers);
+        let packed_sum_negative_powers: K =
+            inner_product(&packed_mle_a, &packed_mle_b_negative_powers);
         let constant_term_sum_negative_powers = packed_sum_negative_powers.first_basis_element();
 
         assert_eq!(constant_term_sum_negative_powers, unpacked_claim);
 
         let mlecheck_prover = BivariateMLECheckProver::new(
-            packed_mle_a, 
-            packed_mle_b_negative_powers, 
-            packed_sum_negative_powers, 
-            fold_direction
+            packed_mle_a,
+            packed_mle_b_negative_powers,
+            packed_sum_negative_powers,
+            fold_direction,
         );
 
-        Self { mlecheck_prover, unpacked_claim, _phantom: PhantomData }
+        Self {
+            mlecheck_prover,
+            unpacked_claim,
+            _phantom: PhantomData,
+        }
     }
 
     pub fn unpacked_claim(&self) -> F {
@@ -80,12 +90,16 @@ where
     }
 }
 
-pub fn invert_powers_of_elements_in_mle_over_univariate_extension_field<F: Field, K: ExtensionField<F>>(
+pub fn invert_powers_of_elements_in_mle_over_univariate_extension_field<
+    F: Field,
+    K: ExtensionField<F>,
+>(
     mle: &mut Vec<K>,
-    inverse_binomial_modulus_constant_term: F
+    inverse_binomial_modulus_constant_term: F,
 ) {
     for i in 0..mle.len() {
-        mle[i] = K::invert_univariate_extension_powers(mle[i], inverse_binomial_modulus_constant_term);
+        mle[i] =
+            K::invert_univariate_extension_powers(mle[i], inverse_binomial_modulus_constant_term);
     }
 }
 
@@ -93,21 +107,23 @@ pub fn invert_powers_of_elements_in_mle_over_univariate_extension_field<F: Field
 mod tests {
     use super::*;
     use crate::{
-        field::{fermat::Fp257, univariate_extension::UnivariateExtension, extension_field::ExtensionField, field::Field},
+        core::{test_utils::random_mle, utils::inner_product},
+        field::{
+            extension_field::ExtensionField, fermat::Fp257, field::Field,
+            univariate_extension::UnivariateExtension,
+        },
         pcs::ring_switching::unpack_mle,
-        core::{utils::inner_product, test_utils::random_mle},
         sumcheck::sumcheck::check_round_msg_consistency_quadratic,
     };
-    use rand::{rngs::StdRng, SeedableRng};
+    use rand::{SeedableRng, rngs::StdRng};
 
     // K = Z_{257}[X]/(X^16-3), degree 16 extension of Z_{257} w/ |K|>2^128
     type F = Fp257;
-    type K = UnivariateExtension<F>; 
+    type K = UnivariateExtension<F>;
 
     const KAPPA: usize = K::LOG_DEGREE;
     const SMALL_FIELD_LOG_N: usize = 12;
     const PACKED_LOG_N: usize = SMALL_FIELD_LOG_N - KAPPA;
-
 
     // drives the sumcheck interactive protocol, returning the final round message
     fn run_packed_sumcheck_interactive(valid_claim: bool) {
@@ -122,22 +138,26 @@ mod tests {
         let unpacked_claim = inner_product(&unpacked_mle_a, &unpacked_mle_b);
 
         let mut prover = PackedSumcheck::new(
-            packed_mle_a, 
-            packed_mle_b, 
-            unpacked_claim, 
-            FoldDirection::HighToLow
+            packed_mle_a,
+            packed_mle_b,
+            unpacked_claim,
+            FoldDirection::HighToLow,
         );
 
         let packed_claim = prover.packed_claim();
         let packed_claim_constant_coeff = packed_claim.first_basis_element();
         let unpacked_claim = prover.unpacked_claim();
         assert_eq!(packed_claim_constant_coeff, unpacked_claim);
-        
-        let challenges = (0..PACKED_LOG_N).map(|_| K::random(&mut rng)).collect::<Vec<_>>();
 
-        let mut claim = 
-            if valid_claim { prover.packed_claim() }
-            else { prover.packed_claim() + K::ONE };
+        let challenges = (0..PACKED_LOG_N)
+            .map(|_| K::random(&mut rng))
+            .collect::<Vec<_>>();
+
+        let mut claim = if valid_claim {
+            prover.packed_claim()
+        } else {
+            prover.packed_claim() + K::ONE
+        };
 
         for round in 0..PACKED_LOG_N {
             let g = prover.execute().unwrap();
@@ -173,17 +193,24 @@ mod tests {
         let unpacked_mle_a = unpack_mle(&packed_mle_a);
         let unpacked_mle_b_positive_powers = unpack_mle(&packed_mle_b);
 
-        let sum_coeffs_positive_powers = inner_product(&unpacked_mle_a, &unpacked_mle_b_positive_powers);
+        let sum_coeffs_positive_powers =
+            inner_product(&unpacked_mle_a, &unpacked_mle_b_positive_powers);
 
         let three_inv = (F::ONE + F::ONE + F::ONE).invert();
         let mut packed_mle_b_negative_powers = packed_mle_b.clone();
         invert_powers_of_elements_in_mle_over_univariate_extension_field(
-            &mut packed_mle_b_negative_powers, three_inv);
+            &mut packed_mle_b_negative_powers,
+            three_inv,
+        );
 
-        let packed_sum_negative_powers: K = inner_product(&packed_mle_a, &packed_mle_b_negative_powers);
+        let packed_sum_negative_powers: K =
+            inner_product(&packed_mle_a, &packed_mle_b_negative_powers);
         let constant_term_sum_negative_powers = packed_sum_negative_powers.coeffs[0];
 
-        assert_eq!(constant_term_sum_negative_powers, sum_coeffs_positive_powers);
+        assert_eq!(
+            constant_term_sum_negative_powers,
+            sum_coeffs_positive_powers
+        );
     }
 
     #[test]
@@ -197,12 +224,13 @@ mod tests {
         let packed_sum: K = packed_mle.iter().fold(K::ZERO, |sum, x| sum + *x);
 
         // unpack sub field elements of the sum over the packed mle
-        let basis_decomposed_packed_sum: Vec<F> = 
+        let basis_decomposed_packed_sum: Vec<F> =
             UnivariateExtension::<F>::basis_decompose(packed_sum).collect();
 
         // sum this decomposition
-        let sum_of_basis_decomposed_packed_sum: F = 
-            basis_decomposed_packed_sum.iter().fold(F::ZERO, |sum, x| sum + *x);
+        let sum_of_basis_decomposed_packed_sum: F = basis_decomposed_packed_sum
+            .iter()
+            .fold(F::ZERO, |sum, x| sum + *x);
 
         // unpack the packed mle into its associated small field mle
         let small_field_mle: Vec<F> = unpack_mle(&packed_mle);
@@ -220,7 +248,7 @@ mod tests {
         // two univariate extension field elements
         let a = K::random(&mut rng);
         let b_positive_powers = K::random(&mut rng);
-    
+
         let three_inv = (F::ONE + F::ONE + F::ONE).invert();
         let b_negative_powers = K::invert_univariate_extension_powers(b_positive_powers, three_inv);
 
@@ -230,7 +258,7 @@ mod tests {
 
         // compute the dot product of the basefield coeffs of a and b
         let dot = inner_product(&a.coeffs.to_vec(), &b_positive_powers.coeffs.to_vec());
-    
+
         assert_eq!(const_term, dot);
     }
 }

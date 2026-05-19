@@ -19,5 +19,7 @@ pub trait ExtensionField<SF: Field>: Field {
 
     // only for univariate extension fields
     fn invert_univariate_extension_powers(
-        x: Self, inverse_binomial_modulus_constant_term: SF ) -> Self;
+        x: Self,
+        inverse_binomial_modulus_constant_term: SF,
+    ) -> Self;
 }

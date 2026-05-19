@@ -1,7 +1,11 @@
-use crate::field::{extension_field::ExtensionField, field::Field, fermat::{Fp257, Fp65537}};
+use crate::field::{
+    extension_field::ExtensionField,
+    fermat::{Fp257, Fp65537},
+    field::Field,
+};
+use core::convert::TryInto;
 use rand::Rng;
 use std::ops::{Add, AddAssign, Mul, MulAssign, Neg, Sub, SubAssign};
-use core::convert::TryInto;
 
 const EXTENSION_DEGREE_16: usize = 16;
 const EXTENSION_DEGREE_8: usize = 8;
@@ -23,7 +27,9 @@ impl<SF: Field> TrinomialTower16<SF> {
     }
 
     pub fn all_ones() -> Self {
-        Self { coeffs: [SF::ONE; EXTENSION_DEGREE_16] }
+        Self {
+            coeffs: [SF::ONE; EXTENSION_DEGREE_16],
+        }
     }
 
     const fn lift_subfield(f: SF) -> Self {
@@ -52,7 +58,9 @@ impl<SF: Field> TrinomialTower8<SF> {
     }
 
     pub fn all_ones() -> Self {
-        Self { coeffs: [SF::ONE; EXTENSION_DEGREE_8] }
+        Self {
+            coeffs: [SF::ONE; EXTENSION_DEGREE_8],
+        }
     }
 
     const fn lift_subfield(f: SF) -> Self {
@@ -77,7 +85,9 @@ impl<SF: Field> TrinomialTower8<SF> {
 
 /// Handle size/byte specific logic Fp257 independently
 impl Field for TrinomialTower16<Fp257> {
-    const ZERO: Self = TrinomialTower16 { coeffs: [Fp257::ZERO; EXTENSION_DEGREE_16] };
+    const ZERO: Self = TrinomialTower16 {
+        coeffs: [Fp257::ZERO; EXTENSION_DEGREE_16],
+    };
     const ONE: Self = {
         let mut coeffs = [Fp257::ZERO; EXTENSION_DEGREE_16];
         coeffs[0] = Fp257::ONE;
@@ -102,7 +112,9 @@ impl Field for TrinomialTower16<Fp257> {
 
     fn random(rng: &mut impl Rng) -> Self {
         let mut coeffs = [Fp257::ZERO; EXTENSION_DEGREE_16];
-        for i in 0..EXTENSION_DEGREE_16 { coeffs[i] = Fp257::random(rng); }
+        for i in 0..EXTENSION_DEGREE_16 {
+            coeffs[i] = Fp257::random(rng);
+        }
         Self { coeffs }
     }
 
@@ -125,7 +137,6 @@ impl Field for TrinomialTower16<Fp257> {
 
     /// to compressed representation: 9 bits per coeff, 1 byte low, 1 bit high
     fn to_bytes(&self) -> Vec<u8> {
-
         let mut lo = [0u8; 16];
         let mut hi: u16 = 0;
         for (i, &coeff) in self.coeffs.iter().enumerate() {
@@ -143,7 +154,9 @@ impl Field for TrinomialTower16<Fp257> {
 
 /// Handle size/byte specific logic Fp65537 independently
 impl Field for TrinomialTower16<Fp65537> {
-    const ZERO: Self = TrinomialTower16 { coeffs: [Fp65537::ZERO; EXTENSION_DEGREE_16] };
+    const ZERO: Self = TrinomialTower16 {
+        coeffs: [Fp65537::ZERO; EXTENSION_DEGREE_16],
+    };
     const ONE: Self = {
         let mut coeffs = [Fp65537::ZERO; EXTENSION_DEGREE_16];
         coeffs[0] = Fp65537::ONE;
@@ -216,10 +229,11 @@ impl Field for TrinomialTower16<Fp65537> {
     }
 }
 
-
 // Handle size/byte specific logic Fp257 independently
 impl Field for TrinomialTower8<Fp257> {
-    const ZERO: Self = TrinomialTower8 { coeffs: [Fp257::ZERO; EXTENSION_DEGREE_8] };
+    const ZERO: Self = TrinomialTower8 {
+        coeffs: [Fp257::ZERO; EXTENSION_DEGREE_8],
+    };
     const ONE: Self = {
         let mut coeffs = [Fp257::ZERO; EXTENSION_DEGREE_8];
         coeffs[0] = Fp257::ONE;
@@ -233,7 +247,7 @@ impl Field for TrinomialTower8<Fp257> {
 
     fn invert(&self) -> Self {
         debug_assert!(!self.is_zero(), "Cannot compute inverse of zero");
-        
+
         if self.coeffs[1..].iter().all(|&c| c.is_zero()) {
             let mut coeffs = [Fp257::ZERO; EXTENSION_DEGREE_8];
             coeffs[0] = self.coeffs[0].invert();
@@ -249,7 +263,6 @@ impl Field for TrinomialTower8<Fp257> {
         }
         TrinomialTower8 { coeffs }
     }
-
 
     /// from compressed representation: 9 bits per coeff, 1 byte low, 1 bit high
     fn from_bytes(bytes: &[u8]) -> Self {
@@ -285,7 +298,9 @@ impl Field for TrinomialTower8<Fp257> {
 
 /// Handle size/byte specific logic Fp65537 independently
 impl Field for TrinomialTower8<Fp65537> {
-    const ZERO: Self = TrinomialTower8 { coeffs: [Fp65537::ZERO; EXTENSION_DEGREE_8] };
+    const ZERO: Self = TrinomialTower8 {
+        coeffs: [Fp65537::ZERO; EXTENSION_DEGREE_8],
+    };
     const ONE: Self = {
         let mut coeffs = [Fp65537::ZERO; EXTENSION_DEGREE_8];
         coeffs[0] = Fp65537::ONE;
@@ -353,17 +368,29 @@ impl Field for TrinomialTower8<Fp65537> {
     }
 }
 
-impl<F: Field> ExtensionField<F> for TrinomialTower16<F> 
+impl<F: Field> ExtensionField<F> for TrinomialTower16<F>
 where
     TrinomialTower16<F>: Field,
 {
     const LOG_DEGREE: usize = 4;
 
-    fn lift(f: F) -> Self { Self::lift_subfield(f) }
-    fn basis_decompose(f: Self) -> impl Iterator<Item = F> { f.coeffs.into_iter() }
-    fn recombine_bases(bases: Vec<F>) -> Self { Self { coeffs: bases.try_into().unwrap() } }
-    fn first_basis_element(&self) -> F { self.coeffs[0] }
-    fn invert_univariate_extension_powers(_x: Self, _i: F) -> Self { unimplemented!() }
+    fn lift(f: F) -> Self {
+        Self::lift_subfield(f)
+    }
+    fn basis_decompose(f: Self) -> impl Iterator<Item = F> {
+        f.coeffs.into_iter()
+    }
+    fn recombine_bases(bases: Vec<F>) -> Self {
+        Self {
+            coeffs: bases.try_into().unwrap(),
+        }
+    }
+    fn first_basis_element(&self) -> F {
+        self.coeffs[0]
+    }
+    fn invert_univariate_extension_powers(_x: Self, _i: F) -> Self {
+        unimplemented!()
+    }
 }
 
 impl<F: Field> ExtensionField<F> for TrinomialTower8<F>
@@ -372,18 +399,32 @@ where
 {
     const LOG_DEGREE: usize = 3;
 
-    fn lift(f: F) -> Self { Self::lift_subfield(f) }
-    fn basis_decompose(f: Self) -> impl Iterator<Item = F> { f.coeffs.into_iter() }
-    fn recombine_bases(bases: Vec<F>) -> Self { Self { coeffs: bases.try_into().unwrap() } }
-    fn first_basis_element(&self) -> F { self.coeffs[0] }
-    fn invert_univariate_extension_powers(_x: Self, _i: F) -> Self { unimplemented!() }
+    fn lift(f: F) -> Self {
+        Self::lift_subfield(f)
+    }
+    fn basis_decompose(f: Self) -> impl Iterator<Item = F> {
+        f.coeffs.into_iter()
+    }
+    fn recombine_bases(bases: Vec<F>) -> Self {
+        Self {
+            coeffs: bases.try_into().unwrap(),
+        }
+    }
+    fn first_basis_element(&self) -> F {
+        self.coeffs[0]
+    }
+    fn invert_univariate_extension_powers(_x: Self, _i: F) -> Self {
+        unimplemented!()
+    }
 }
 
 impl<SF: Field> Neg for TrinomialTower16<SF> {
     type Output = Self;
     fn neg(self) -> Self {
         let mut coeffs = [SF::ZERO; EXTENSION_DEGREE_16];
-        for i in 0..EXTENSION_DEGREE_16 { coeffs[i] = -self.coeffs[i]; }
+        for i in 0..EXTENSION_DEGREE_16 {
+            coeffs[i] = -self.coeffs[i];
+        }
         Self { coeffs }
     }
 }
@@ -392,7 +433,9 @@ impl<SF: Field> Add for TrinomialTower16<SF> {
     type Output = Self;
     fn add(self, rhs: Self) -> Self {
         let mut coeffs = [SF::ZERO; EXTENSION_DEGREE_16];
-        for i in 0..EXTENSION_DEGREE_16 { coeffs[i] = self.coeffs[i] + rhs.coeffs[i]; }
+        for i in 0..EXTENSION_DEGREE_16 {
+            coeffs[i] = self.coeffs[i] + rhs.coeffs[i];
+        }
         Self { coeffs }
     }
 }
@@ -401,7 +444,9 @@ impl<SF: Field> Sub for TrinomialTower16<SF> {
     type Output = Self;
     fn sub(self, rhs: Self) -> Self {
         let mut coeffs = [SF::ZERO; EXTENSION_DEGREE_16];
-        for i in 0..EXTENSION_DEGREE_16 { coeffs[i] = self.coeffs[i] - rhs.coeffs[i]; }
+        for i in 0..EXTENSION_DEGREE_16 {
+            coeffs[i] = self.coeffs[i] - rhs.coeffs[i];
+        }
         Self { coeffs }
     }
 }
@@ -415,13 +460,17 @@ impl<SF: Field> Mul for TrinomialTower16<SF> {
 
 impl<SF: Field> AddAssign for TrinomialTower16<SF> {
     fn add_assign(&mut self, rhs: Self) {
-        for i in 0..EXTENSION_DEGREE_16 { self.coeffs[i] += rhs.coeffs[i]; }
+        for i in 0..EXTENSION_DEGREE_16 {
+            self.coeffs[i] += rhs.coeffs[i];
+        }
     }
 }
 
 impl<SF: Field> SubAssign for TrinomialTower16<SF> {
     fn sub_assign(&mut self, rhs: Self) {
-        for i in 0..EXTENSION_DEGREE_16 { self.coeffs[i] -= rhs.coeffs[i]; }
+        for i in 0..EXTENSION_DEGREE_16 {
+            self.coeffs[i] -= rhs.coeffs[i];
+        }
     }
 }
 
@@ -435,7 +484,9 @@ impl<SF: Field> Neg for TrinomialTower8<SF> {
     type Output = Self;
     fn neg(self) -> Self {
         let mut coeffs = [SF::ZERO; EXTENSION_DEGREE_8];
-        for i in 0..EXTENSION_DEGREE_8 { coeffs[i] = -self.coeffs[i]; }
+        for i in 0..EXTENSION_DEGREE_8 {
+            coeffs[i] = -self.coeffs[i];
+        }
         Self { coeffs }
     }
 }
@@ -444,7 +495,9 @@ impl<SF: Field> Add for TrinomialTower8<SF> {
     type Output = Self;
     fn add(self, rhs: Self) -> Self {
         let mut coeffs = [SF::ZERO; EXTENSION_DEGREE_8];
-        for i in 0..EXTENSION_DEGREE_8 { coeffs[i] = self.coeffs[i] + rhs.coeffs[i]; }
+        for i in 0..EXTENSION_DEGREE_8 {
+            coeffs[i] = self.coeffs[i] + rhs.coeffs[i];
+        }
         Self { coeffs }
     }
 }
@@ -453,7 +506,9 @@ impl<SF: Field> Sub for TrinomialTower8<SF> {
     type Output = Self;
     fn sub(self, rhs: Self) -> Self {
         let mut coeffs = [SF::ZERO; EXTENSION_DEGREE_8];
-        for i in 0..EXTENSION_DEGREE_8 { coeffs[i] = self.coeffs[i] - rhs.coeffs[i]; }
+        for i in 0..EXTENSION_DEGREE_8 {
+            coeffs[i] = self.coeffs[i] - rhs.coeffs[i];
+        }
         Self { coeffs }
     }
 }
@@ -467,13 +522,17 @@ impl<SF: Field> Mul for TrinomialTower8<SF> {
 
 impl<SF: Field> AddAssign for TrinomialTower8<SF> {
     fn add_assign(&mut self, rhs: Self) {
-        for i in 0..EXTENSION_DEGREE_8 { self.coeffs[i] += rhs.coeffs[i]; }
+        for i in 0..EXTENSION_DEGREE_8 {
+            self.coeffs[i] += rhs.coeffs[i];
+        }
     }
 }
 
 impl<SF: Field> SubAssign for TrinomialTower8<SF> {
     fn sub_assign(&mut self, rhs: Self) {
-        for i in 0..EXTENSION_DEGREE_8 { self.coeffs[i] -= rhs.coeffs[i]; }
+        for i in 0..EXTENSION_DEGREE_8 {
+            self.coeffs[i] -= rhs.coeffs[i];
+        }
     }
 }
 
@@ -487,7 +546,7 @@ impl<SF: Field> MulAssign for TrinomialTower8<SF> {
 /// to inline a stack based karatsuba without explicitly defining each layer.
 macro_rules! karatsuba_level {
     (
-        N = $N:literal, 
+        N = $N:literal,
         H = $H:tt,
         prev  = { multiply: $multiply_recursive:ident, invert: $invert_recursive:ident },
         names = { multiply: $multiply_current:ident,  invert: $invert_current:ident }
@@ -495,11 +554,11 @@ macro_rules! karatsuba_level {
 
         // Karatsuba multiplication:
         //
-        // z0=x0 * y0; 
-        // z2=x1 * y1; 
-        // z3=(x0 + x1) * (y0 + y1); 
+        // z0=x0 * y0;
+        // z2=x1 * y1;
+        // z3=(x0 + x1) * (y0 + y1);
         // z1= z3 -z2-z0
-        // 
+        //
         // (out_low, out_high) = out.split_at_mut(H);
         // out_low = z0 + 2 * z2
         // out_high = z1 + τ * (2 * z2), where τ is the previous tower generator
@@ -518,9 +577,9 @@ macro_rules! karatsuba_level {
             let (out_low_s, out_high_s) = out.split_at_mut($H);
             let out_low:  &mut [SF; $H] = out_low_s.try_into().unwrap();
             let out_high: &mut [SF; $H] = out_high_s.try_into().unwrap();
-            
 
-            let (mut z0, mut z2, mut z3) = 
+
+            let (mut z0, mut z2, mut z3) =
                 ([SF::ZERO; $H], [SF::ZERO; $H], [SF::ZERO; $H]);
 
             // z0 = x0 * y0
@@ -530,8 +589,8 @@ macro_rules! karatsuba_level {
             $multiply_recursive::<SF>(&mut z2, x1, y1);
             let (mut x0_plus_x1, mut y0_plus_y1) = ([SF::ZERO; $H], [SF::ZERO; $H]);
             for i in 0..$H {
-                 x0_plus_x1[i] = x0[i] + x1[i]; 
-                 y0_plus_y1[i] = y0[i] + y1[i]; 
+                 x0_plus_x1[i] = x0[i] + x1[i];
+                 y0_plus_y1[i] = y0[i] + y1[i];
             }
 
             // z3 = (x0 + x1) * (y0 + y1)
@@ -539,20 +598,20 @@ macro_rules! karatsuba_level {
             $multiply_recursive::<SF>(&mut z3, &x0_plus_x1, &y0_plus_y1);
 
             // low = z0 + 2 * z2
-            for i in 0..$H { 
-                out_low[i] = z0[i] + z2[i] + z2[i]; 
+            for i in 0..$H {
+                out_low[i] = z0[i] + z2[i] + z2[i];
             }
 
             // high = (z3 - z2 - z0)
             let mut z1 = [SF::ZERO; $H];
-            for i in 0..$H { 
-                z1[i] = z3[i] - z2[i] - z0[i]; 
+            for i in 0..$H {
+                z1[i] = z3[i] - z2[i] - z0[i];
             }
 
             // two_z2 = 2 * z2
             let mut two_z2 = z2;
-            for i in 0..$H { 
-                two_z2[i] = two_z2[i] + two_z2[i]; 
+            for i in 0..$H {
+                two_z2[i] = two_z2[i] + two_z2[i];
             }
 
             // τ * (2 * z2): multiply by the previous extension generator
@@ -564,8 +623,8 @@ macro_rules! karatsuba_level {
             );
 
             // out_high = z1 + τ * (2 * z2)
-            for i in 0..$H { 
-                out_high[i] = z1[i] + tau_two_z2[i]; 
+            for i in 0..$H {
+                out_high[i] = z1[i] + tau_two_z2[i];
             }
         }
 
@@ -594,8 +653,8 @@ macro_rules! karatsuba_level {
             let mut t = [SF::ZERO; $H];
             karatsuba_level!(@mul_by_prev_generator $H, t, x1);
             let mut s = [SF::ZERO; $H];
-            for i in 0..$H { 
-                s[i] = x0[i] + t[i] + t[i]; 
+            for i in 0..$H {
+                s[i] = x0[i] + t[i] + t[i];
             }
 
             // x1^2 and x0 * s
@@ -606,8 +665,8 @@ macro_rules! karatsuba_level {
 
             // denominator = x0 * s - 2 * x1^2
             let mut denominator = [SF::ZERO; $H];
-            for i in 0..$H { 
-                denominator[i] = x0_times_s[i] - x1_sq[i] - x1_sq[i]; 
+            for i in 0..$H {
+                denominator[i] = x0_times_s[i] - x1_sq[i] - x1_sq[i];
             }
 
             // denominator^{-1}
@@ -622,8 +681,8 @@ macro_rules! karatsuba_level {
             // out_high = - (denominator_inv * x1)
             let mut tmp = [SF::ZERO; $H];
             $multiply_recursive::<SF>(&mut tmp, &denominator_inv, x1);
-            for i in 0..$H { 
-                out_high[i] = -tmp[i]; 
+            for i in 0..$H {
+                out_high[i] = -tmp[i];
             }
         }
     };
@@ -681,12 +740,12 @@ macro_rules! karatsuba_level {
 
 // base cases karatsuba multiplication and inversion, N=1
 #[inline(always)]
-fn multiply_1<SF: Field>(out: &mut [SF; 1], a: &[SF; 1], b: &[SF; 1]) { 
-    out[0] = a[0] * b[0]; 
+fn multiply_1<SF: Field>(out: &mut [SF; 1], a: &[SF; 1], b: &[SF; 1]) {
+    out[0] = a[0] * b[0];
 }
 #[inline(always)]
-fn invert_1<SF: Field>(out: &mut [SF; 1], a: &[SF; 1]) { 
-    out[0] = a[0].invert(); 
+fn invert_1<SF: Field>(out: &mut [SF; 1], a: &[SF; 1]) {
+    out[0] = a[0].invert();
 }
 
 karatsuba_level!(
@@ -699,10 +758,10 @@ karatsuba_level!(
     prev  = { multiply: multiply_2, invert: invert_2 },
     names = { multiply: multiply_4, invert: invert_4 }
 );
-karatsuba_level!(    
+karatsuba_level!(
     N=8,  H=4,
     prev  = { multiply: multiply_4, invert: invert_4 },
-    names = { multiply: multiply_8, invert: invert_8 }  
+    names = { multiply: multiply_8, invert: invert_8 }
 );
 karatsuba_level!(
     N=16, H=8,
@@ -713,7 +772,10 @@ karatsuba_level!(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{field_unit_tests, field::{Fp257, Fp65537}};
+    use crate::{
+        field::{Fp257, Fp65537},
+        field_unit_tests,
+    };
 
     field_unit_tests!(
         mod fermat_257_tower_16_unit,

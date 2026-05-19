@@ -1,20 +1,27 @@
 use crate::{
-    core::{utils::{eq_r_eval, tensor_expand, Error}, transcript::{ProverTranscript, VerifierTranscript}},
-    field::{field::Field, extension_field::ExtensionField}, 
-    sumcheck::{sumcheck::{SumcheckProver, FoldDirection, check_round_msg_consistency_quadratic},zerocheck::ZerocheckProver},
-    pcs::basefold::BasefoldProver, 
-    iopp::{
-        rfc_prebuilt_table::RandomFoldableCode, merkle_tree::{MerkleTree, KeccakDigest},
-        fri::{FRI, FRIProver, verify_fri_queries, oracle_skip_by_target_increment}
+    core::{
+        transcript::{ProverTranscript, VerifierTranscript},
+        utils::{Error, eq_r_eval, tensor_expand},
     },
-    profile, 
+    field::{extension_field::ExtensionField, field::Field},
+    iopp::{
+        fri::{FRI, FRIProver, oracle_skip_by_target_increment, verify_fri_queries},
+        merkle_tree::{KeccakDigest, MerkleTree},
+        rfc_prebuilt_table::RandomFoldableCode,
+    },
+    pcs::basefold::BasefoldProver,
+    profile,
+    sumcheck::{
+        sumcheck::{FoldDirection, SumcheckProver, check_round_msg_consistency_quadratic},
+        zerocheck::ZerocheckProver,
+    },
 };
 
 /// Interleaved Zerocheck/FRI Prover
 /// Zerocheck composition: C(x) = (a(x) * b(x) - c(x)) * eq_r(x)
 #[derive(Clone, Debug)]
-pub struct InterleavedZerocheckFRIProver<F, K, MT> 
-where 
+pub struct InterleavedZerocheckFRIProver<F, K, MT>
+where
     F: Field,
     K: ExtensionField<F>,
     MT: MerkleTree,
@@ -28,8 +35,8 @@ where
     log_n: usize,
 }
 
-impl<F, K, MT> InterleavedZerocheckFRIProver<F, K, MT> 
-where 
+impl<F, K, MT> InterleavedZerocheckFRIProver<F, K, MT>
+where
     F: Field,
     K: ExtensionField<F>,
     MT: MerkleTree,
@@ -43,7 +50,7 @@ where
         target_oracle_skip_arity: usize,
         inv_log_rate: usize,
         encoding_scheme: &RandomFoldableCode<K>,
-        transcript: &mut ProverTranscript<K>
+        transcript: &mut ProverTranscript<K>,
     ) -> Self {
         profile!("InterleavedZerocheckFRIProver::new");
         assert_eq!(a.len(), b.len());
@@ -64,12 +71,20 @@ where
         fri_b.commit(&b, &encoding_scheme, transcript).unwrap();
         fri_c.commit(&c, &encoding_scheme, transcript).unwrap();
 
-        let zerocheck_prover = ZerocheckProver::new(
-            a, b, c, eq_zerocheck_challenge, fold_direction, K::ZERO);
-        
-        Self { fold_direction, zerocheck_prover,fri_a, fri_b, fri_c, log_n, num_fri_queries }
+        let zerocheck_prover =
+            ZerocheckProver::new(a, b, c, eq_zerocheck_challenge, fold_direction, K::ZERO);
+
+        Self {
+            fold_direction,
+            zerocheck_prover,
+            fri_a,
+            fri_b,
+            fri_c,
+            log_n,
+            num_fri_queries,
+        }
     }
-    
+
     pub fn sum_composition(a: &[F], b: &[F], c: &[F]) -> F {
         profile!("MleCheckProver::sum_composition");
         (0..a.len()).fold(F::ZERO, |sum, i| sum + (a[i] * b[i]) - c[i])
@@ -77,13 +92,17 @@ where
 
     pub fn sum_zerocheck_composition(a: &[K], b: &[K], c: &[K], eq_zerocheck_challenge: &[K]) -> K {
         profile!("MleCheckProver::sum_composition");
-        
+
         (0..a.len()).fold(K::ZERO, |sum, i| {
             sum + ((a[i] * b[i]) - c[i]) * eq_zerocheck_challenge[i]
         })
     }
 
-    pub fn prove(&mut self, encoding_scheme: &RandomFoldableCode<K>, transcript: &mut ProverTranscript<K>) -> Result<(), Error> {
+    pub fn prove(
+        &mut self,
+        encoding_scheme: &RandomFoldableCode<K>,
+        transcript: &mut ProverTranscript<K>,
+    ) -> Result<(), Error> {
         profile!("InterleavedZerocheckFRIProver::prove");
 
         let mut claim = K::ZERO;
@@ -102,9 +121,21 @@ where
         }
 
         // get the final fri oracle for each mle in the composition
-        let fri_a_final_oracle = self.fri_a.round_codewords.last().expect("codeword not found")[0];
-        let fri_b_final_oracle = self.fri_b.round_codewords.last().expect("codeword not found")[0];
-        let fri_c_final_oracle = self.fri_c.round_codewords.last().expect("codeword not found")[0];
+        let fri_a_final_oracle = self
+            .fri_a
+            .round_codewords
+            .last()
+            .expect("codeword not found")[0];
+        let fri_b_final_oracle = self
+            .fri_b
+            .round_codewords
+            .last()
+            .expect("codeword not found")[0];
+        let fri_c_final_oracle = self
+            .fri_c
+            .round_codewords
+            .last()
+            .expect("codeword not found")[0];
 
         // write the final fri oracle and sumcheck clm
         transcript.write_field_elm(fri_a_final_oracle);
@@ -112,16 +143,22 @@ where
         transcript.write_field_elm(fri_c_final_oracle);
 
         // prove FRI queries for each mle in the composition
-        self.fri_a.prove_queries(self.num_fri_queries, &encoding_scheme, transcript).unwrap();
-        self.fri_b.prove_queries(self.num_fri_queries, &encoding_scheme, transcript).unwrap();
-        self.fri_c.prove_queries(self.num_fri_queries, &encoding_scheme, transcript).unwrap();
+        self.fri_a
+            .prove_queries(self.num_fri_queries, &encoding_scheme, transcript)
+            .unwrap();
+        self.fri_b
+            .prove_queries(self.num_fri_queries, &encoding_scheme, transcript)
+            .unwrap();
+        self.fri_c
+            .prove_queries(self.num_fri_queries, &encoding_scheme, transcript)
+            .unwrap();
 
         Ok(())
     }
 }
 
-impl<F, K, MT> BasefoldProver<K> for InterleavedZerocheckFRIProver<F, K, MT> 
-where 
+impl<F, K, MT> BasefoldProver<K> for InterleavedZerocheckFRIProver<F, K, MT>
+where
     F: Field,
     K: ExtensionField<F>,
     MT: MerkleTree,
@@ -129,17 +166,21 @@ where
     fn execute(&mut self) -> Result<Vec<K>, Error> {
         Ok(self.zerocheck_prover.execute()?)
     }
-    
-    fn fold(&mut self, challenge: K, encoding_scheme: &RandomFoldableCode<K>, transcript: &mut ProverTranscript<K>) -> Result<(), Error> {
+
+    fn fold(
+        &mut self,
+        challenge: K,
+        encoding_scheme: &RandomFoldableCode<K>,
+        transcript: &mut ProverTranscript<K>,
+    ) -> Result<(), Error> {
         self.zerocheck_prover.fold(challenge)?;
         self.fri_a.fold(challenge, &encoding_scheme, transcript)?;
         self.fri_b.fold(challenge, &encoding_scheme, transcript)?;
         self.fri_c.fold(challenge, &encoding_scheme, transcript)?;
         Ok(())
     }
-    
-    fn finalize(self, transcript: &mut ProverTranscript<K>) -> Result<(Vec<K>, Vec<K>), Error>{
 
+    fn finalize(self, transcript: &mut ProverTranscript<K>) -> Result<(Vec<K>, Vec<K>), Error> {
         // finalize zerocheck sumcheck
         let zerocheck_final_claim = self.zerocheck_prover.finalize()?;
 
@@ -148,7 +189,10 @@ where
         let fri_b_final_oracle = self.fri_b.finalize(transcript)?;
         let fri_c_final_oracle = self.fri_c.finalize(transcript)?;
 
-        Ok((vec![fri_a_final_oracle, fri_b_final_oracle, fri_c_final_oracle], zerocheck_final_claim))
+        Ok((
+            vec![fri_a_final_oracle, fri_b_final_oracle, fri_c_final_oracle],
+            zerocheck_final_claim,
+        ))
     }
 }
 
@@ -162,13 +206,16 @@ pub fn verify_interleaved_zerocheck_fri_non_interactive_proof<F: Field, K: Exten
     target_oracle_skip_arity: usize,
     log_n: usize,
 ) {
+    let fri_oracle_skipping_arities =
+        oracle_skip_by_target_increment(log_n, target_oracle_skip_arity).unwrap();
 
-    let fri_oracle_skipping_arities = oracle_skip_by_target_increment(log_n, target_oracle_skip_arity).unwrap();
-    
     // Verify that fri_oracle_skipping_arities sums to log_n
     let total_folds: usize = fri_oracle_skipping_arities.iter().sum();
-    debug_assert_eq!(total_folds, log_n, "fri_oracle_skipping_arities must sum to log_n");
-    
+    debug_assert_eq!(
+        total_folds, log_n,
+        "fri_oracle_skipping_arities must sum to log_n"
+    );
+
     // sample zerocheck challenges from transcript
     let zerocheck_challenges = transcript.sample_field_vector(log_n);
 
@@ -212,18 +259,54 @@ pub fn verify_interleaved_zerocheck_fri_non_interactive_proof<F: Field, K: Exten
     }
 
     // Verify we read all expected commitments
-    debug_assert_eq!(fri_a_commits.len(), 1 + fri_oracle_skipping_arities.len(), "Should have read all FRI commitments for a");
-    debug_assert_eq!(fri_b_commits.len(), 1 + fri_oracle_skipping_arities.len(), "Should have read all FRI commitments for b");
-    debug_assert_eq!(fri_c_commits.len(), 1 + fri_oracle_skipping_arities.len(), "Should have read all FRI commitments for c");
+    debug_assert_eq!(
+        fri_a_commits.len(),
+        1 + fri_oracle_skipping_arities.len(),
+        "Should have read all FRI commitments for a"
+    );
+    debug_assert_eq!(
+        fri_b_commits.len(),
+        1 + fri_oracle_skipping_arities.len(),
+        "Should have read all FRI commitments for b"
+    );
+    debug_assert_eq!(
+        fri_c_commits.len(),
+        1 + fri_oracle_skipping_arities.len(),
+        "Should have read all FRI commitments for c"
+    );
 
     // read final sumcheck claim and fri oracle from transcript
     let fri_a_final_oracle = transcript.read_field_elm();
     let fri_b_final_oracle = transcript.read_field_elm();
     let fri_c_final_oracle = transcript.read_field_elm();
 
-    verify_fri_queries(transcript, &fri_a_commits, &basefold_challenges, num_fri_queries, log_n, &fri_oracle_skipping_arities, &encoding_scheme);
-    verify_fri_queries(transcript, &fri_b_commits, &basefold_challenges, num_fri_queries, log_n, &fri_oracle_skipping_arities, &encoding_scheme);
-    verify_fri_queries(transcript, &fri_c_commits, &basefold_challenges, num_fri_queries, log_n, &fri_oracle_skipping_arities, &encoding_scheme);
+    verify_fri_queries(
+        transcript,
+        &fri_a_commits,
+        &basefold_challenges,
+        num_fri_queries,
+        log_n,
+        &fri_oracle_skipping_arities,
+        &encoding_scheme,
+    );
+    verify_fri_queries(
+        transcript,
+        &fri_b_commits,
+        &basefold_challenges,
+        num_fri_queries,
+        log_n,
+        &fri_oracle_skipping_arities,
+        &encoding_scheme,
+    );
+    verify_fri_queries(
+        transcript,
+        &fri_c_commits,
+        &basefold_challenges,
+        num_fri_queries,
+        log_n,
+        &fri_oracle_skipping_arities,
+        &encoding_scheme,
+    );
 
     // verify basefold main loop from each round msg and challenge read
     let mut claim = K::ZERO;
@@ -245,12 +328,12 @@ pub fn verify_interleaved_zerocheck_fri_non_interactive_proof<F: Field, K: Exten
 mod tests {
     use super::*;
     use crate::{
+        core::{test_utils::random_mle, utils::tensor_expand},
         field::{fermat::Fp257, trinomial_tower::TrinomialTower16},
-        core::{utils::tensor_expand, test_utils::random_mle},
-        iopp::{merkle_tree::MerkleTreeKeccak, fri::DEFAULT_ORACLE_SKIP},
+        iopp::{fri::DEFAULT_ORACLE_SKIP, merkle_tree::MerkleTreeKeccak},
         pcs::ring_switching::lift_unpacked_mle_coeffs,
     };
-    use rand::{rngs::StdRng, SeedableRng};
+    use rand::{SeedableRng, rngs::StdRng};
 
     type F = Fp257;
     type K = TrinomialTower16<F>;
@@ -264,13 +347,17 @@ mod tests {
         fold_direction: FoldDirection,
         encoding_scheme: &RandomFoldableCode<K>,
         valid_claim: bool,
-    ) -> (InterleavedZerocheckFRIProver<F, K, MT>, Vec<K>, ProverTranscript<K>) {
+    ) -> (
+        InterleavedZerocheckFRIProver<F, K, MT>,
+        Vec<K>,
+        ProverTranscript<K>,
+    ) {
         let mut rng = StdRng::seed_from_u64(0);
 
         // valid r1cs composition: (a * b) - c = 0
         let a = random_mle::<F>(&mut rng, N_VARS);
         let b = match valid_claim {
-            true => vec![F::ONE; 1 << N_VARS],          // composition will eval to 0 across domain
+            true => vec![F::ONE; 1 << N_VARS], // composition will eval to 0 across domain
             false => random_mle::<F>(&mut rng, N_VARS), // composition wont eval to 0 across domain
         };
         let c = a.clone();
@@ -280,7 +367,8 @@ mod tests {
         let c_lifted = lift_unpacked_mle_coeffs(&c);
 
         // subfield composition is zero over all points in the domain
-        let sum_composition = InterleavedZerocheckFRIProver::<F, K, MT>::sum_composition(&a, &b, &c);
+        let sum_composition =
+            InterleavedZerocheckFRIProver::<F, K, MT>::sum_composition(&a, &b, &c);
         assert_eq!(sum_composition, F::ZERO);
 
         let zerocheck_challenges = (0..N_VARS).map(|_| K::random(&mut rng)).collect::<Vec<K>>();
@@ -288,9 +376,13 @@ mod tests {
 
         // evaluating the composition at a random point will also be 0 if the
         // the composition truly evaluates to the zero polynomial
-        let sum_zerocheck_composition = 
+        let sum_zerocheck_composition =
             InterleavedZerocheckFRIProver::<F, K, MT>::sum_zerocheck_composition(
-                &a_lifted, &b_lifted, &c_lifted, &eq_zerocheck_challenge);
+                &a_lifted,
+                &b_lifted,
+                &c_lifted,
+                &eq_zerocheck_challenge,
+            );
 
         assert_eq!(sum_zerocheck_composition, K::ZERO);
 
@@ -298,7 +390,16 @@ mod tests {
 
         let mut transcript = ProverTranscript::<K>::new();
         let prover = InterleavedZerocheckFRIProver::new(
-            a_lifted, b_lifted, c_lifted, fold_direction, NUM_FRI_QUERIES, DEFAULT_ORACLE_SKIP, INV_LOG_RATE, &encoding_scheme, &mut transcript);
+            a_lifted,
+            b_lifted,
+            c_lifted,
+            fold_direction,
+            NUM_FRI_QUERIES,
+            DEFAULT_ORACLE_SKIP,
+            INV_LOG_RATE,
+            &encoding_scheme,
+            &mut transcript,
+        );
 
         (prover, fold_challenges, transcript)
     }
@@ -307,7 +408,8 @@ mod tests {
         let mut rng = StdRng::seed_from_u64(0);
         let encoding_scheme = RandomFoldableCode::new(N_VARS, INV_LOG_RATE, &mut rng);
 
-        let (mut prover, _, mut transcript) =  setup_zerocheck(fold_direction, &encoding_scheme, valid_claim);
+        let (mut prover, _, mut transcript) =
+            setup_zerocheck(fold_direction, &encoding_scheme, valid_claim);
 
         prover.prove(&encoding_scheme, &mut transcript).unwrap();
 
@@ -318,12 +420,26 @@ mod tests {
             encoding_scheme,
             NUM_FRI_QUERIES,
             DEFAULT_ORACLE_SKIP,
-            N_VARS
+            N_VARS,
         );
     }
 
-    #[test] fn test_zerocheck_high_to_low_valid() { prove_and_verify(FoldDirection::HighToLow, true); }
-    #[test] fn test_zerocheck_low_to_high_valid() { prove_and_verify(FoldDirection::LowToHigh, true); }
-    #[test] #[should_panic] fn test_zerocheck_high_to_low_invalid() { prove_and_verify(FoldDirection::HighToLow, false); }
-    #[test] #[should_panic] fn test_zerocheck_low_to_high_invalid() { prove_and_verify(FoldDirection::LowToHigh, false); }
+    #[test]
+    fn test_zerocheck_high_to_low_valid() {
+        prove_and_verify(FoldDirection::HighToLow, true);
+    }
+    #[test]
+    fn test_zerocheck_low_to_high_valid() {
+        prove_and_verify(FoldDirection::LowToHigh, true);
+    }
+    #[test]
+    #[should_panic]
+    fn test_zerocheck_high_to_low_invalid() {
+        prove_and_verify(FoldDirection::HighToLow, false);
+    }
+    #[test]
+    #[should_panic]
+    fn test_zerocheck_low_to_high_invalid() {
+        prove_and_verify(FoldDirection::LowToHigh, false);
+    }
 }

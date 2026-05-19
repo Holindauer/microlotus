@@ -1,6 +1,6 @@
 use crate::{
     field::{fermat::Fp257, field::Field},
-    ring_iop::ntt::{ntt, intt, OMEGA_2N, OMEGA_N, N, F},
+    ring_iop::ntt::{F, N, OMEGA_2N, OMEGA_N, intt, ntt},
 };
 
 /// Builds an nxn f-circuit matrix for n-d vector a w/ f
@@ -13,10 +13,10 @@ pub fn f_circulant_matrix<F: Field>(a: &[F], f: F) -> Vec<Vec<F>> {
             // f-circulant matrix row indexing of (row, col) element of a
             let a_idx = match row >= col {
                 true => row - col,
-                false => n + row - col
+                false => n + row - col,
             };
 
-            // determine if we are in the f triangle, if so select 
+            // determine if we are in the f triangle, if so select
             // -1 for the skew matrix property
             match row >= col {
                 true => matrix[row][col] = a[a_idx],
@@ -42,10 +42,10 @@ pub fn circulant_matrix_ring_mul<F: Field>(a: &[F], b: &[F]) -> Vec<F> {
             // f-circulant matrix row indexing of (row, col) element of a
             let a_idx = match row >= col {
                 true => row - col,
-                false => n + row - col
+                false => n + row - col,
             };
 
-            // determine if we are in the f triangle, if so select 
+            // determine if we are in the f triangle, if so select
             // -1 for the skew matrix property
             let sign = if row >= col { F::ONE } else { -F::ONE };
 
@@ -61,7 +61,6 @@ pub fn circulant_matrix_ring_mul<F: Field>(a: &[F], b: &[F]) -> Vec<F> {
 
 /// Computes a ring multiplication via negacyclic convolution by ntt technique
 pub fn ring_mul_negacyclic_ntt(mut a: Vec<F>, mut b: Vec<F>) -> Vec<F> {
-
     // build twist vec for negacyclic convolution
     let mut twist_vector = vec![F::ONE];
     let mut acc = OMEGA_2N;
@@ -89,7 +88,7 @@ pub fn ring_mul_negacyclic_ntt(mut a: Vec<F>, mut b: Vec<F>) -> Vec<F> {
     // intt c
     intt(&mut c, OMEGA_N, Fp257(N as u16));
 
-    // untwist 
+    // untwist
     for i in 0..N {
         c[i] = c[i] * twist_vector[i].invert();
     }
@@ -101,7 +100,7 @@ pub fn ring_mul_negacyclic_ntt(mut a: Vec<F>, mut b: Vec<F>) -> Vec<F> {
 #[allow(non_snake_case)]
 mod tests {
     use super::*;
-    use rand::{rngs::StdRng, SeedableRng};
+    use rand::{SeedableRng, rngs::StdRng};
 
     #[test]
     fn test_ring_multiplications_match() {

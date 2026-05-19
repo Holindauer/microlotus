@@ -1,12 +1,23 @@
 use clap::Parser;
+use microlotus::{
+    core::{
+        test_utils::random_mle,
+        transcript::ProverTranscript,
+        utils::{inner_product, tensor_expand},
+    },
+    field::{
+        extension_field::ExtensionField, fermat::Fp257, field::Field,
+        odd_prime_tower::OddPrimeTower16,
+    },
+    iopp::{merkle_tree::MerkleTreeKeccak, rfc_prebuilt_table::RandomFoldableCode},
+    pcs::{
+        microlotus::{Microlotus, verify_microlotus_non_interactive},
+        pcs::PCSProver,
+        ring_switching::{lift_unpacked_mle_coeffs, unpack_mle},
+    },
+};
 use rand::{SeedableRng, rngs::StdRng};
 use std::time::Instant;
-use microlotus::{
-    field::{fermat::Fp257, odd_prime_tower::OddPrimeTower16, extension_field::ExtensionField, field::Field},
-    pcs::{microlotus::{Microlotus, verify_microlotus_non_interactive}, ring_switching::{unpack_mle, lift_unpacked_mle_coeffs}, pcs::PCSProver},
-    core::{transcript::ProverTranscript, utils::{inner_product, tensor_expand}, test_utils::random_mle},
-    iopp::{rfc_prebuilt_table::RandomFoldableCode, merkle_tree::MerkleTreeKeccak},
-};
 
 #[derive(Parser, Debug)]
 #[command(author, version, about, long_about = None)]
@@ -29,7 +40,7 @@ type MT = MerkleTreeKeccak;
 
 fn main() {
     let args = Args::parse();
-    
+
     let seed = 0u64;
     let mut rng = StdRng::seed_from_u64(seed);
 
@@ -57,10 +68,15 @@ fn main() {
 
     // init a tracing profile guard if rust flag parallel is enabled
     #[cfg(feature = "profile")]
-	let _guard = tracing_profile::init_tracing().unwrap();
+    let _guard = tracing_profile::init_tracing().unwrap();
 
-    let mut pcs = Microlotus::<F, K, MT>::new( // TODO: should this be outside of the commit span?
-        args.log_n, args.inv_log_rate, args.num_fri_queries, args.oracle_skip_arity);
+    let mut pcs = Microlotus::<F, K, MT>::new(
+        // TODO: should this be outside of the commit span?
+        args.log_n,
+        args.inv_log_rate,
+        args.num_fri_queries,
+        args.oracle_skip_arity,
+    );
 
     pcs.set_eval_claim(eval_claim);
     pcs.set_eval_point(eval_point);
@@ -70,7 +86,8 @@ fn main() {
 
     // Commit
     let commit_start = Instant::now();
-    pcs.commit(&packed_mle, &encoding_scheme, &mut transcript).unwrap();
+    pcs.commit(&packed_mle, &encoding_scheme, &mut transcript)
+        .unwrap();
     let commit_time = commit_start.elapsed();
 
     // prove
@@ -87,23 +104,31 @@ fn main() {
 
     // verify
     let verify_start = Instant::now();
-    
-    let packed_mle_commit = 
+
+    let packed_mle_commit =
         Microlotus::<F, K, MT>::read_commitment(&mut verifier_transcript).unwrap();
-    
+
     verify_microlotus_non_interactive::<F, K, MT>(
         packed_mle_commit,
-        &mut verifier_transcript, 
-        &encoding_scheme, 
+        &mut verifier_transcript,
+        &encoding_scheme,
         args.oracle_skip_arity,
         args.num_fri_queries,
-    ).unwrap();
+    )
+    .unwrap();
 
     let verify_time = verify_start.elapsed();
 
     // print output as a jsonl
     println!(
-        r#"{{"bench":"microlotus","log_n":{},"inv_log_rate":{},"num_fri_queries":{},"oracle_skip_arity":{},"proof_bytes":{},"commit":"{:?}","prove":"{:?}","verify":"{:?}"}}"#, 
-        args.log_n, args.inv_log_rate, args.num_fri_queries, args.oracle_skip_arity, proof_bytes, commit_time, prove_time, verify_time,
+        r#"{{"bench":"microlotus","log_n":{},"inv_log_rate":{},"num_fri_queries":{},"oracle_skip_arity":{},"proof_bytes":{},"commit":"{:?}","prove":"{:?}","verify":"{:?}"}}"#,
+        args.log_n,
+        args.inv_log_rate,
+        args.num_fri_queries,
+        args.oracle_skip_arity,
+        proof_bytes,
+        commit_time,
+        prove_time,
+        verify_time,
     );
 }

@@ -12,7 +12,7 @@
 // };
 // use std::marker::PhantomData;
 
-// pub struct RingMulSumcheck<F: Field,K: ExtensionField<F>> { 
+// pub struct RingMulSumcheck<F: Field,K: ExtensionField<F>> {
 //     log_n: usize,
 //     sumcheck_prover: BivariateMLECheckProver<K>,
 //     _phantom: PhantomData<(F, K)>,
@@ -20,12 +20,12 @@
 
 // #[allow(non_snake_case)]
 // impl<F: Field, K: ExtensionField<F>> RingMulSumcheck<F, K> {
-//     /// a, b, c are ring elements 
+//     /// a, b, c are ring elements
 //     /// c = ab
 //     pub fn new(
-//         a: Vec<F>, 
+//         a: Vec<F>,
 //         b: Vec<F>,
-//         c: Vec<F>, 
+//         c: Vec<F>,
 //         transcript: &mut ProverTranscript<K>
 //     ) -> Self {
 //         debug_assert_eq!(a.len(), b.len());
@@ -54,7 +54,7 @@
 //             }
 //         }
 
-//         // claim = c(alpha) 
+//         // claim = c(alpha)
 //         let claim = inner_product(&c_lifted, &eq_alpha);
 
 //         // write claim to transcript
@@ -91,8 +91,6 @@
 //         let final_claim = final_msg[0] * final_msg[1];
 //         debug_assert_eq!(final_claim, claim, "final product check failed");
 
-
-
 //         // // construct d
 //         // let eq_beta = tensor_expand(&beta);
 //         // let eq_beta_neg_one_circulant_matrix: Vec<Vec<F>> = f_circulant_matrix(&eq_beta, -F::ONE);
@@ -104,8 +102,6 @@
 //         //         d[row] += eq_beta_neg_one_circulant_matrix[col][row] * eq_alpha[col]; // transpose
 //         //     }
 //         // }
-
-
 
 //         Ok(transcript.clone())
 //     }
@@ -128,17 +124,22 @@
 //     }
 // }
 
-
 #[cfg(test)]
 #[allow(non_snake_case)]
 mod tests {
-    use rand::{rngs::StdRng, SeedableRng};
     use crate::{
-        field::{field::Field, fermat::Fp257},
-        core::utils::{tensor_expand, inner_product}, ring_iop::ntt::N,
-        ring_iop::ring_ops::{circulant_matrix_ring_mul, f_circulant_matrix, ring_mul_negacyclic_ntt},
-        sumcheck::{sumcheck::{SumcheckProver, FoldDirection, check_round_msg_consistency_quadratic}, bivariate_mlecheck::BivariateMLECheckProver},
+        core::utils::{inner_product, tensor_expand},
+        field::{fermat::Fp257, field::Field},
+        ring_iop::ntt::N,
+        ring_iop::ring_ops::{
+            circulant_matrix_ring_mul, f_circulant_matrix, ring_mul_negacyclic_ntt,
+        },
+        sumcheck::{
+            bivariate_mlecheck::BivariateMLECheckProver,
+            sumcheck::{FoldDirection, SumcheckProver, check_round_msg_consistency_quadratic},
+        },
     };
+    use rand::{SeedableRng, rngs::StdRng};
 
     type F = Fp257;
     // type K = OddPrimeTower16<F>;
@@ -167,7 +168,7 @@ mod tests {
 
     //     // verify
     //     let mut verifier_transcript = transcript.to_verifier();
-    //     let (claim, alpha, folding_challenges) = 
+    //     let (claim, alpha, folding_challenges) =
     //         RingMulSumcheck::verify(log_n, &mut verifier_transcript).unwrap();
 
     //     // next check that final claim is consistent w/ the actual eval
@@ -176,7 +177,7 @@ mod tests {
 
     //     // build -1 circulant matrix of a
     //     let neg_one_circulant_matrix: Vec<Vec<F>> = f_circulant_matrix(&a, -F::ONE);
-    
+
     //     // e_A = Z_{-1}(a).T * [eq(i, alpha)]_{i \in \{0,1\}^v}
     //     let mut e_A = vec![K::ZERO; N];
     //     for row in 0..N {
@@ -184,7 +185,7 @@ mod tests {
     //             e_A[row] += K::lift(neg_one_circulant_matrix[col][row]) * eq_alpha[col];
     //         }
     //     }
-        
+
     //     // evaluate e_A at folding challenges
     //     let e_A_at_folding_challenges = inner_product(&e_A, &eq_folding_challenges);
 
@@ -198,7 +199,6 @@ mod tests {
 
     // #[test] fn test_ring_mul_iop_valid() { run_ring_mul_iop(true); }
     // #[test] #[should_panic] fn test_ring_mul_iop_invalid() { run_ring_mul_iop(false); }
-    
 
     #[test]
     fn test_ring_multiplications_match() {
@@ -241,19 +241,15 @@ mod tests {
 
         // sumcheck folding challenges (this would be sampled during the sumcheck in a real impl)
         let beta = (0..log_n).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
-        
+
         // claim = c(alpha)
         let initial_claim = inner_product(&c, &eq_alpha);
 
         let mut claim = initial_claim;
 
         // init ring mul sumcheck prover
-        let mut ring_mul_sumcheck_prover = BivariateMLECheckProver::new(
-            e_A.clone(), 
-            b.clone(), 
-            claim, 
-            FoldDirection::LowToHigh
-        );
+        let mut ring_mul_sumcheck_prover =
+            BivariateMLECheckProver::new(e_A.clone(), b.clone(), claim, FoldDirection::LowToHigh);
 
         // run ring mul sumcheck
         for round in 0..log_n {
@@ -266,7 +262,6 @@ mod tests {
         let first_final_msg = ring_mul_sumcheck_prover.finalize().unwrap();
         let final_claim = first_final_msg[0] * first_final_msg[1];
         assert_eq!(final_claim, claim, "final product check failed");
-
 
         // ! new part
 
@@ -281,15 +276,11 @@ mod tests {
                 d[row] += eq_beta_neg_one_circulant_matrix[col][row] * eq_alpha[col]; // transpose
             }
         }
-    
+
         let mut claim_2 = first_final_msg[0];
 
-        let mut second_sumcheck_prover = BivariateMLECheckProver::new(
-            a.clone(),
-            d.clone(),
-            claim_2,
-            FoldDirection::LowToHigh
-        );
+        let mut second_sumcheck_prover =
+            BivariateMLECheckProver::new(a.clone(), d.clone(), claim_2, FoldDirection::LowToHigh);
 
         // folding challenges for the second sumcheck
         let gamma = (0..log_n).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
@@ -303,8 +294,10 @@ mod tests {
         // final sumcheck check
         let second_final_msg = second_sumcheck_prover.finalize().unwrap();
         let second_final_claim = second_final_msg[0] * second_final_msg[1];
-        assert_eq!(second_final_claim, claim_2, "second final product check failed");
-
+        assert_eq!(
+            second_final_claim, claim_2,
+            "second final product check failed"
+        );
 
         let eq_gamma = tensor_expand(&gamma);
 
@@ -313,11 +306,20 @@ mod tests {
         let a_at_gamma_opening = inner_product(&a, &eq_gamma);
 
         // verifier computes this
-        let d_at_gamma_opening = inner_product(&d, &eq_gamma); 
+        let d_at_gamma_opening = inner_product(&d, &eq_gamma);
 
         assert_eq!(c_alpha_opening, initial_claim, "c(alpha) opening failed");
-        assert_eq!(b_at_beta_opening, first_final_msg[1], "b(beta) opening failed");
-        assert_eq!(a_at_gamma_opening, second_final_msg[0], "a(gamma) opening failed");
-        assert_eq!(d_at_gamma_opening, second_final_msg[1], "d(gamma) opening failed");
+        assert_eq!(
+            b_at_beta_opening, first_final_msg[1],
+            "b(beta) opening failed"
+        );
+        assert_eq!(
+            a_at_gamma_opening, second_final_msg[0],
+            "a(gamma) opening failed"
+        );
+        assert_eq!(
+            d_at_gamma_opening, second_final_msg[1],
+            "d(gamma) opening failed"
+        );
     }
 }

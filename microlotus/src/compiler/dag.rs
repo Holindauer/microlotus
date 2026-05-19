@@ -1,4 +1,7 @@
-use crate::{field::{extension_field::ExtensionField, field::Field}, compiler::{circuit::Circuit, gate::Gate}};
+use crate::{
+    compiler::{circuit::Circuit, gate::Gate},
+    field::{extension_field::ExtensionField, field::Field},
+};
 use std::marker::PhantomData;
 
 #[derive(Debug, Clone, Copy)]
@@ -12,7 +15,11 @@ pub struct CircuitDAG<F: Field, K: ExtensionField<F> + Field> {
 
 impl<F: Field, K: ExtensionField<F> + Field> CircuitDAG<F, K> {
     pub fn new() -> Self {
-        Self { nodes: vec![], num_witness_contributing_nodes: 0, _phantom: PhantomData }
+        Self {
+            nodes: vec![],
+            num_witness_contributing_nodes: 0,
+            _phantom: PhantomData,
+        }
     }
 
     pub fn build(&mut self) -> Circuit<F, K> {
@@ -31,7 +38,7 @@ impl<F: Field, K: ExtensionField<F> + Field> CircuitDAG<F, K> {
         circuit
     }
 
-    #[inline] 
+    #[inline]
     fn new_id(&mut self) -> Wire {
         let w = Wire(self.num_witness_contributing_nodes);
         self.num_witness_contributing_nodes += 1;
@@ -40,7 +47,10 @@ impl<F: Field, K: ExtensionField<F> + Field> CircuitDAG<F, K> {
 
     pub fn one(&mut self) -> Wire {
         let out = self.new_id().0;
-        assert!(out == 0, "first wire must be IO(ONE) for symbolic execution in assert gates");
+        assert!(
+            out == 0,
+            "first wire must be IO(ONE) for symbolic execution in assert gates"
+        );
         self.nodes.push(Gate::io_with_out(out, F::ONE));
         Wire(out)
     }
@@ -50,7 +60,7 @@ impl<F: Field, K: ExtensionField<F> + Field> CircuitDAG<F, K> {
         self.nodes.push(Gate::io_with_out(out, F::ZERO));
         Wire(out)
     }
-    
+
     pub fn input(&mut self, value: F) -> Wire {
         let out = self.new_id().0;
         self.nodes.push(Gate::io_with_out(out, value));
@@ -77,7 +87,8 @@ impl<F: Field, K: ExtensionField<F> + Field> CircuitDAG<F, K> {
 
     pub fn assert_eq_wire_const(&mut self, address: Wire, value: F) -> Wire {
         let out = self.new_id().0;
-        self.nodes.push(Gate::assert_eq_wire_const(out, address.0, value));
+        self.nodes
+            .push(Gate::assert_eq_wire_const(out, address.0, value));
         Wire(out)
     }
 
@@ -90,8 +101,8 @@ impl<F: Field, K: ExtensionField<F> + Field> CircuitDAG<F, K> {
 mod tests {
     use super::*;
     use crate::{
-        field::{fermat::Fp257, trinomial_tower::TrinomialTower16}, 
-        compiler::circuit::circuit_satisfiability_check
+        compiler::circuit::circuit_satisfiability_check,
+        field::{fermat::Fp257, trinomial_tower::TrinomialTower16},
     };
 
     type F = Fp257;
@@ -99,40 +110,37 @@ mod tests {
 
     #[test]
     fn test_circuit_dag_assert_eq_wire_const_valid() {
-        
         let mut c = CircuitDAG::<F, K>::new();
 
         let _one = c.one();
         let _three = c.input(F::from(3));
         let two = c.input(F::from(2));
         c.assert_eq_wire_const(two, F::from(2));
- 
+
         assert!(circuit_satisfiability_check(&c.build()));
     }
 
     #[test]
     fn test_circuit_dag_assert_eq_wire_const_invalid() {
-        
         let mut c = CircuitDAG::<F, K>::new();
 
         let _one = c.one();
         let _three = c.input(F::from(3));
         let two = c.input(F::from(2));
         c.assert_eq_wire_const(two, F::from(3));
- 
+
         assert!(!circuit_satisfiability_check(&c.build()));
     }
 
     #[test]
     fn test_circuit_dag_assert_eq_wire_wire_valid() {
-        
         let mut c = CircuitDAG::<F, K>::new();
 
         let _one = c.one();
         let _three = c.input(F::from(3));
         let two = c.input(F::from(2));
         c.assert_eq_wire_wire(two, two);
- 
+
         assert!(circuit_satisfiability_check(&c.build()));
     }
 }

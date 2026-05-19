@@ -1,11 +1,17 @@
-use microlotus::{
-    field::{fermat::Fp257, field::Field, extension_field::ExtensionField, univariate_extension::UnivariateExtension},
-    pcs::ring_switching::unpack_mle,
-    sumcheck::{packed_sumcheck::PackedSumcheck, sumcheck::{SumcheckProver, FoldDirection, check_round_msg_consistency_quadratic}},
-    core::{utils::inner_product, test_utils::random_mle},
-};
 use clap::Parser;
-use rand::{rngs::StdRng, SeedableRng};
+use microlotus::{
+    core::{test_utils::random_mle, utils::inner_product},
+    field::{
+        extension_field::ExtensionField, fermat::Fp257, field::Field,
+        univariate_extension::UnivariateExtension,
+    },
+    pcs::ring_switching::unpack_mle,
+    sumcheck::{
+        packed_sumcheck::PackedSumcheck,
+        sumcheck::{FoldDirection, SumcheckProver, check_round_msg_consistency_quadratic},
+    },
+};
+use rand::{SeedableRng, rngs::StdRng};
 use std::time::Instant;
 
 #[derive(Parser, Debug)]
@@ -46,14 +52,9 @@ fn main() {
     let compute_sum_claim_start = Instant::now();
     let unpacked_claim = inner_product(&unpacked_mle_a, &unpacked_mle_b);
 
-    let mut prover = PackedSumcheck::new(
-        packed_mle_a, 
-        packed_mle_b, 
-        unpacked_claim, 
-        fold_direction
-    );
+    let mut prover =
+        PackedSumcheck::new(packed_mle_a, packed_mle_b, unpacked_claim, fold_direction);
     let compute_sum_claim_time = compute_sum_claim_start.elapsed();
-    
 
     let relate_packed_and_unpacked_claims_start = Instant::now();
     let packed_claim = prover.packed_claim();
@@ -62,11 +63,13 @@ fn main() {
     assert_eq!(packed_claim_constant_coeff, unpacked_claim);
     let relate_packed_and_unpacked_claims_time = relate_packed_and_unpacked_claims_start.elapsed();
 
-    let challenges = (0..packed_log_n).map(|_| K::random(&mut rng)).collect::<Vec<_>>();
+    let challenges = (0..packed_log_n)
+        .map(|_| K::random(&mut rng))
+        .collect::<Vec<_>>();
 
     let prove_start = Instant::now();
 
-    let mut claim =  prover.packed_claim();
+    let mut claim = prover.packed_claim();
     for round in 0..packed_log_n {
         let g = prover.execute().unwrap();
         let next_claim = check_round_msg_consistency_quadratic(&g, claim, challenges[round]);
@@ -83,7 +86,11 @@ fn main() {
 
     // print output as a jsonl
     println!(
-        r#"{{"bench":"packed_sumcheck","unpacked_log_n":{},"fold_direction":"{}","compute_sum_claim":"{:?}","relate_packed_and_unpacked_claims":"{:?}","prove":"{:?}"}}"#, 
-        args.unpacked_log_n, args.fold_direction, compute_sum_claim_time, relate_packed_and_unpacked_claims_time, prove_time,
+        r#"{{"bench":"packed_sumcheck","unpacked_log_n":{},"fold_direction":"{}","compute_sum_claim":"{:?}","relate_packed_and_unpacked_claims":"{:?}","prove":"{:?}"}}"#,
+        args.unpacked_log_n,
+        args.fold_direction,
+        compute_sum_claim_time,
+        relate_packed_and_unpacked_claims_time,
+        prove_time,
     );
 }

@@ -18,7 +18,7 @@
 
 // fn run<F: Field,K: ExtensionField<F>>(args: Args) {
 //     let mut rng = StdRng::seed_from_u64(0u64);
-    
+
 //     let log_n = args.log_ring_degree;
 //     let n = 1 << log_n;
 
@@ -45,14 +45,14 @@
 //     // verify
 //     let verify_start = Instant::now();
 //     let mut verifier_transcript = transcript.to_verifier();
-//     let (claim, alpha, folding_challenges) = 
+//     let (claim, alpha, folding_challenges) =
 //         RingMulSumcheck::verify(log_n, &mut verifier_transcript).unwrap();
 //     let verify_time = verify_start.elapsed();
 
 //     check_sumcheck_reduction::<F, K>(&a, &b, &alpha, &folding_challenges, claim);
 
 //     println!(
-//         r#"{{"log_ring_degree":{}, extension_field:"{:?}", "setup":"{:?}","prove":"{:?}","verify":"{:?}"}}"#, 
+//         r#"{{"log_ring_degree":{}, extension_field:"{:?}", "setup":"{:?}","prove":"{:?}","verify":"{:?}"}}"#,
 //         args.log_ring_degree, args.extension_field, setup_time, prove_time, verify_time,
 //     );
 // }
@@ -69,7 +69,7 @@
 
 //     // build -1 circulant matrix of a
 //     let neg_one_circulant_matrix: Vec<Vec<F>> = f_circulant_matrix(&a, -F::ONE);
-    
+
 //     // e_A = Z_{-1}(a).T * [eq(i, alpha)]_{i \in \{0,1\}^v}
 //     let mut e_A = vec![K::ZERO; n];
 //     for row in 0..n {
@@ -77,7 +77,7 @@
 //             e_A[row] += K::lift(neg_one_circulant_matrix[col][row]) * eq_alpha[col];
 //         }
 //     }
-        
+
 //     // evaluate e_A at folding challenges
 //     let e_A_at_folding_challenges = inner_product(&e_A, &eq_folding_challenges);
 

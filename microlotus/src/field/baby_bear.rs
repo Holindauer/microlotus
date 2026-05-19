@@ -1,6 +1,9 @@
-use super::{field::Field, extension_field::ExtensionField};
-use std::{fmt::Debug, ops::{Add, AddAssign, Mul, MulAssign, Neg, Sub, SubAssign}};
+use super::{extension_field::ExtensionField, field::Field};
 use rand::Rng;
+use std::{
+    fmt::Debug,
+    ops::{Add, AddAssign, Mul, MulAssign, Neg, Sub, SubAssign},
+};
 
 const MODULUS: u64 = (1 << 31) - (1 << 27) + 1;
 
@@ -112,15 +115,25 @@ impl MulAssign for BabyBearField {
     }
 }
 
-// Occasionally, for testing purposes, it is useful to have a degree 
+// Occasionally, for testing purposes, it is useful to have a degree
 // 0 extension field with simple arithmetic for development.
 impl ExtensionField<BabyBearField> for BabyBearField {
     const LOG_DEGREE: usize = 0;
-    fn lift(f: BabyBearField) -> Self { f }
-    fn basis_decompose(f: Self) -> impl Iterator<Item = BabyBearField> { vec![f].into_iter() }
-    fn recombine_bases(bases: Vec<BabyBearField>) -> Self { bases[0] }
-    fn first_basis_element(&self) -> BabyBearField { *self }
-    fn invert_univariate_extension_powers(_x: Self, _i: BabyBearField) -> Self { unimplemented!() }
+    fn lift(f: BabyBearField) -> Self {
+        f
+    }
+    fn basis_decompose(f: Self) -> impl Iterator<Item = BabyBearField> {
+        vec![f].into_iter()
+    }
+    fn recombine_bases(bases: Vec<BabyBearField>) -> Self {
+        bases[0]
+    }
+    fn first_basis_element(&self) -> BabyBearField {
+        *self
+    }
+    fn invert_univariate_extension_powers(_x: Self, _i: BabyBearField) -> Self {
+        unimplemented!()
+    }
 }
 
 #[cfg(test)]

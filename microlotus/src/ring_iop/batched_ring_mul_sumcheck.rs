@@ -12,7 +12,7 @@
 // };
 // use std::marker::PhantomData;
 
-// pub struct BatchedRingMulSumcheck<F: Field, K: ExtensionField<F>> { 
+// pub struct BatchedRingMulSumcheck<F: Field, K: ExtensionField<F>> {
 //     aggregate_claim: K,
 //     sumcheck_provers: Vec<BivariateMLECheckProver<K>>,
 //     batching_scalars: Vec<K>,
@@ -41,7 +41,7 @@
 //         let mut e_As = Vec::with_capacity(m);
 //         for i in 0..m {
 //             let a_i_neg_one_circulant_mat: Vec<Vec<F>> = f_circulant_matrix(&a_vec[i], -F::ONE);
-        
+
 //             // e_A = Z_{-1}(a).T * [eq(i, alpha)]_{i \in \{0,1\}^v}
 //             let mut e_A = vec![K::ZERO; n];
 //             for row in 0..n {
@@ -83,13 +83,13 @@
 //             })
 //             .collect();
 
-//         Self { 
-//             aggregate_claim, 
+//         Self {
+//             aggregate_claim,
 //             sumcheck_provers,
 //             batching_scalars,
 //             log_n,
 //             m,
-//             _phantom: PhantomData 
+//             _phantom: PhantomData
 //         }
 //     }
 
@@ -116,8 +116,8 @@
 
 //             // compute next round claim
 //             aggregate_claim = check_round_msg_consistency_quadratic(
-//                 &aggregate_round_msg, 
-//                 aggregate_claim, 
+//                 &aggregate_round_msg,
+//                 aggregate_claim,
 //                 folding_challenges[round]
 //             );
 
@@ -127,22 +127,19 @@
 //             }
 //         }
 
-
 //         let mut fully_folded_mles = Vec::with_capacity(self.m);
 
 //         // after all rounds:
 //         let mut final_claim = K::ZERO;
 //         for (i, mut prover) in self.sumcheck_provers.into_iter().enumerate() {
-//             let mle = prover.mle.clone();             
-//             let final_msg = prover.finalize()?;   
-        
+//             let mle = prover.mle.clone();
+//             let final_msg = prover.finalize()?;
+
 //             final_claim += self.batching_scalars[i] * final_msg[0] * final_msg[1];
 //             fully_folded_mles.push(final_msg);
 //         }
 
-
 //         debug_assert_eq!(final_claim, aggregate_claim);
-
 
 //         Ok((final_claim, fully_folded_mles, folding_challenges))
 //     }
@@ -168,7 +165,6 @@
 //         Ok((aggregate_claim, alpha, folding_challenges))
 //     }
 // }
-
 
 // #[cfg(test)]
 // #[allow(non_snake_case)]
@@ -226,7 +222,7 @@
 //         let binary_input = binary_input(&mut rng);
 //         let fixed_multipliers = fixed_multipliers(&mut rng);
 
-//         // true individual ring muls 
+//         // true individual ring muls
 //         let mut ring_products = Vec::with_capacity(SWIFFT_M);
 //         for i in 0..SWIFFT_M {
 //             ring_products.push(
@@ -234,7 +230,7 @@
 //             );
 //         }
 
-//         // setup sumcheck 
+//         // setup sumcheck
 //         let mut transcript = ProverTranscript::<K>::new();
 //         let mut batched_sumcheck_prover = BatchedRingMulSumcheck::new(
 //             binary_input.clone(),
@@ -243,12 +239,12 @@
 //             &mut transcript
 //         );
 
-//        let (final_claim, fully_folded_mles, folding_challenges) = 
+//        let (final_claim, fully_folded_mles, folding_challenges) =
 //             batched_sumcheck_prover.prove(&mut transcript).unwrap();
 
 //         let mut verifier_transcript = transcript.to_verifier();
 
-//         let (aggregate_claim, alpha, folding_challenges) = 
+//         let (aggregate_claim, alpha, folding_challenges) =
 //             BatchedRingMulSumcheck::verify(SWIFFT_LOG_N, SWIFFT_M, &mut verifier_transcript).unwrap();
 //     }
 
@@ -261,7 +257,7 @@
 //         assert_eq!(binary_input.len(), SWIFFT_M);
 //         assert_eq!(fixed_multipliers.len(), SWIFFT_M);
 
-//         // true individual ring muls 
+//         // true individual ring muls
 //         let mut ring_products = Vec::with_capacity(SWIFFT_M);
 //         for i in 0..SWIFFT_M {
 //             let c = circulant_matrix_ring_mul(&binary_input[i], &fixed_multipliers[i]);
@@ -309,9 +305,9 @@
 //         for i in 0..SWIFFT_M {
 //             sumcheck_provers.push(
 //                 BivariateMLECheckProver::new(
-//                     e_As[i].clone(), 
-//                     binary_input[i].clone(), 
-//                     individual_product_claims[i], 
+//                     e_As[i].clone(),
+//                     binary_input[i].clone(),
+//                     individual_product_claims[i],
 //                     FoldDirection::LowToHigh)
 //                 );
 //         }
@@ -320,9 +316,8 @@
 
 //         for round in 0..SWIFFT_LOG_N {
 //             println!("round = {:?}", round);
-//             // let individual_round_msgs = 
+//             // let individual_round_msgs =
 //             // prover.execute().unwrap();
-
 
 //             let mut aggregate_round_msg = vec![F::ZERO; 3];
 
@@ -335,16 +330,12 @@
 //                 aggregate_round_msg[2] += batching_scalars[i] * round_msg_i[2];
 //             }
 
-
 //             claim = check_round_msg_consistency_quadratic(&aggregate_round_msg, claim, folding_challenges[round]);
-
 
 //             for i in 0..SWIFFT_M {
 //                 sumcheck_provers[i].fold(folding_challenges[round]).unwrap();
 //             }
 //         }
-
-
 
 //         let mut final_msgs = Vec::with_capacity(SWIFFT_M);
 //         for i in 0..SWIFFT_M {

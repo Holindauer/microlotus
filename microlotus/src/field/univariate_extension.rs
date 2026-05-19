@@ -1,7 +1,10 @@
-use super::field::Field;
 use super::extension_field::ExtensionField;
+use super::field::Field;
 use rand::Rng;
-use std::{fmt::Debug, ops::{Add, AddAssign, Mul, MulAssign, Neg, Sub, SubAssign}};
+use std::{
+    fmt::Debug,
+    ops::{Add, AddAssign, Mul, MulAssign, Neg, Sub, SubAssign},
+};
 
 const EXTENSION_DEGREE: usize = 16;
 
@@ -23,12 +26,11 @@ impl<SF: Field> UnivariateExtension<SF> {
         Self { coeffs }
     }
 
-    /// Naive polynomial multiplication modulo x^16 - 3. With modulus x^16 = 3, the 
+    /// Naive polynomial multiplication modulo x^16 - 3. With modulus x^16 = 3, the
     /// reduction is performed by substituting x^16 with 3 for the higher degree terms
     /// following the full product computation.
     fn mul_univariate(&self, rhs: &Self) -> Self {
-
-         // full poly product up to deg 30
+        // full poly product up to deg 30
         let mut product = [SF::ZERO; 2 * EXTENSION_DEGREE - 1];
         for i in 0..EXTENSION_DEGREE {
             for j in 0..EXTENSION_DEGREE {
@@ -38,7 +40,9 @@ impl<SF: Field> UnivariateExtension<SF> {
 
         // Reduce modulo x^16 - 3
         let mut result = [SF::ZERO; EXTENSION_DEGREE];
-        for i in 0..EXTENSION_DEGREE { result[i] = product[i]; }
+        for i in 0..EXTENSION_DEGREE {
+            result[i] = product[i];
+        }
 
         // Use substituion w/
         // x^i - 3 = 0
@@ -50,7 +54,7 @@ impl<SF: Field> UnivariateExtension<SF> {
             if reduced_degree < EXTENSION_DEGREE {
                 // substitute (i+16)'th term into the (i+16)'th term of the result
                 // based the identity x^i = 3 * x^(i-16)
-                result[reduced_degree] += three * product[i]; 
+                result[reduced_degree] += three * product[i];
             }
         }
 
@@ -63,11 +67,10 @@ impl<SF: Field> UnivariateExtension<SF> {
     /// the irreduicble modulus x^16 - 3, gcd(self, x^16 - 3) = 1. Then we find polynomials a, b
     /// that satisfy a * self + b * (x^16 - 3) = 1. Where a is the inverse of self.
     fn inv_univariate(&self) -> Self {
-
         // The modulus polynomial x^16 - 3 has coefficients: [-3, 0, 0, ..., 0, 1]
         let mut modulus = [SF::ZERO; EXTENSION_DEGREE + 1];
         let three = SF::ONE + SF::ONE + SF::ONE;
-        modulus[0] = -three; 
+        modulus[0] = -three;
         modulus[EXTENSION_DEGREE] = SF::ONE;
 
         let (gcd, inverse) = self.extended_gcd(&self.coeffs, &modulus);
@@ -139,7 +142,11 @@ impl<SF: Field> UnivariateExtension<SF> {
 
             // Remove leading zeros
             while let Some(&last) = remainder.last() {
-                if last.is_zero() { remainder.pop(); } else { break; }
+                if last.is_zero() {
+                    remainder.pop();
+                } else {
+                    break;
+                }
             }
         }
 
@@ -163,8 +170,12 @@ impl<SF: Field> UnivariateExtension<SF> {
         let max_len = a.len().max(b.len());
         let mut result = vec![SF::ZERO; max_len];
 
-        for i in 0..a.len() { result[i] += a[i]; }
-        for i in 0..b.len() { result[i] -= b[i]; }
+        for i in 0..a.len() {
+            result[i] += a[i];
+        }
+        for i in 0..b.len() {
+            result[i] -= b[i];
+        }
 
         // Remove leading zeros
         while let Some(&last) = result.last() {
@@ -229,8 +240,8 @@ impl<SF: Field> Field for UnivariateExtension<SF> {
 impl<SF: Field> ExtensionField<SF> for UnivariateExtension<SF> {
     const LOG_DEGREE: usize = 4; // GF(257^16)
 
-    fn lift(f: SF) -> Self { 
-        Self::lift_subfield(f) 
+    fn lift(f: SF) -> Self {
+        Self::lift_subfield(f)
     }
 
     fn basis_decompose(f: Self) -> impl Iterator<Item = SF> {
@@ -238,7 +249,9 @@ impl<SF: Field> ExtensionField<SF> for UnivariateExtension<SF> {
     }
 
     fn recombine_bases(bases: Vec<SF>) -> Self {
-        Self { coeffs: bases.try_into().unwrap() }
+        Self {
+            coeffs: bases.try_into().unwrap(),
+        }
     }
 
     fn first_basis_element(&self) -> SF {
@@ -268,8 +281,8 @@ impl<SF: Field> ExtensionField<SF> for UnivariateExtension<SF> {
     // x^i = x^(-i mod 16) * 3^-1
     #[inline(always)]
     fn invert_univariate_extension_powers(
-        x: Self, 
-        inverse_binomial_modulus_constant_term: SF, 
+        x: Self,
+        inverse_binomial_modulus_constant_term: SF,
     ) -> Self {
         let mut coeffs = x.coeffs.clone(); // TODO less memory. Maybe an &mut Self?
         coeffs[0] = x.coeffs[0]; // Y^0 term unaffected
@@ -284,7 +297,9 @@ impl<SF: Field> Neg for UnivariateExtension<SF> {
     type Output = Self;
     fn neg(self) -> Self {
         let mut coeffs = [SF::ZERO; EXTENSION_DEGREE];
-        for i in 0..EXTENSION_DEGREE { coeffs[i] = -self.coeffs[i]; }
+        for i in 0..EXTENSION_DEGREE {
+            coeffs[i] = -self.coeffs[i];
+        }
         Self { coeffs }
     }
 }
@@ -293,7 +308,9 @@ impl<SF: Field> Add for UnivariateExtension<SF> {
     type Output = Self;
     fn add(self, rhs: Self) -> Self {
         let mut coeffs = [SF::ZERO; EXTENSION_DEGREE];
-        for i in 0..EXTENSION_DEGREE { coeffs[i] = self.coeffs[i] + rhs.coeffs[i]; }
+        for i in 0..EXTENSION_DEGREE {
+            coeffs[i] = self.coeffs[i] + rhs.coeffs[i];
+        }
         Self { coeffs }
     }
 }
@@ -302,7 +319,9 @@ impl<SF: Field> Sub for UnivariateExtension<SF> {
     type Output = Self;
     fn sub(self, rhs: Self) -> Self {
         let mut coeffs = [SF::ZERO; EXTENSION_DEGREE];
-        for i in 0..EXTENSION_DEGREE { coeffs[i] = self.coeffs[i] - rhs.coeffs[i]; }
+        for i in 0..EXTENSION_DEGREE {
+            coeffs[i] = self.coeffs[i] - rhs.coeffs[i];
+        }
         Self { coeffs }
     }
 }
@@ -316,13 +335,17 @@ impl<SF: Field> Mul for UnivariateExtension<SF> {
 
 impl<SF: Field> AddAssign for UnivariateExtension<SF> {
     fn add_assign(&mut self, rhs: Self) {
-        for i in 0..EXTENSION_DEGREE { self.coeffs[i] += rhs.coeffs[i]; }
+        for i in 0..EXTENSION_DEGREE {
+            self.coeffs[i] += rhs.coeffs[i];
+        }
     }
 }
 
 impl<SF: Field> SubAssign for UnivariateExtension<SF> {
     fn sub_assign(&mut self, rhs: Self) {
-        for i in 0..EXTENSION_DEGREE { self.coeffs[i] -= rhs.coeffs[i]; }
+        for i in 0..EXTENSION_DEGREE {
+            self.coeffs[i] -= rhs.coeffs[i];
+        }
     }
 }
 

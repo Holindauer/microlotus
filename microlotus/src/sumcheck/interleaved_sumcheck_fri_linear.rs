@@ -1,27 +1,34 @@
 use crate::{
-    profile, field::{field::Field, extension_field::ExtensionField}, 
-    sumcheck::sumcheck::{SumcheckProver, FoldDirection, check_round_msg_consistency_quadratic},
-    pcs::basefold::BasefoldProver, 
-    core::{transcript::{ProverTranscript, VerifierTranscript}, utils::Error},
-    iopp::{
-        rfc_prebuilt_table::RandomFoldableCode,
-        fri::{FRI, FRIProver, verify_fri_queries, oracle_skip_by_target_increment, fold_codeword_high_to_low},
-        merkle_tree::{MerkleTree, KeccakDigest},
+    core::{
+        transcript::{ProverTranscript, VerifierTranscript},
+        utils::Error,
     },
+    field::{extension_field::ExtensionField, field::Field},
+    iopp::{
+        fri::{
+            FRI, FRIProver, fold_codeword_high_to_low, oracle_skip_by_target_increment,
+            verify_fri_queries,
+        },
+        merkle_tree::{KeccakDigest, MerkleTree},
+        rfc_prebuilt_table::RandomFoldableCode,
+    },
+    pcs::basefold::BasefoldProver,
+    profile,
     sumcheck::bivariate_mlecheck::BivariateMLECheckProver,
+    sumcheck::sumcheck::{FoldDirection, SumcheckProver, check_round_msg_consistency_quadratic},
 };
 use std::marker::PhantomData;
 
 /// Interleaved Sumcheck/FRI Prover w/ Commitment Batching
 ///
 /// Zerocheck composition: C(x) = p(x) * q(x)
-/// 
+///
 /// Commitment is made to r(x, z) = p(x) * z + q(x)
-/// 
+///
 /// And q(alpha), p(alpha) are extracted from r(alpha, z) by interpolation
 #[derive(Clone, Debug)]
-pub struct BatchedInterleavedSumcheckProver<F, K, MT> 
-where 
+pub struct BatchedInterleavedSumcheckProver<F, K, MT>
+where
     F: Field,
     K: ExtensionField<F>,
     MT: MerkleTree,
@@ -35,8 +42,8 @@ where
     _phantom: PhantomData<F>,
 }
 
-impl<F, K, MT> BatchedInterleavedSumcheckProver<F, K, MT> 
-where 
+impl<F, K, MT> BatchedInterleavedSumcheckProver<F, K, MT>
+where
     F: Field,
     K: ExtensionField<F>,
     MT: MerkleTree,
@@ -50,7 +57,7 @@ where
         target_oracle_skip_arity: usize,
         inv_log_rate: usize,
         encoding_scheme: &RandomFoldableCode<K>,
-        transcript: &mut ProverTranscript<K>
+        transcript: &mut ProverTranscript<K>,
     ) -> Self {
         profile!("BatchedInterleavedSumcheck::new");
         assert_eq!(p.len(), q.len());
@@ -69,18 +76,29 @@ where
         fri.commit(&r, &encoding_scheme, transcript).unwrap();
 
         // setup mle check prover for sumcheck over p(x) * q(x)
-        let mlecheck_prover = BivariateMLECheckProver::new(
-            p, q, claim, fold_direction);
+        let mlecheck_prover = BivariateMLECheckProver::new(p, q, claim, fold_direction);
 
-        Self { fold_direction, fri, mlecheck_prover, claim, log_n, num_fri_queries, _phantom: PhantomData }
+        Self {
+            fold_direction,
+            fri,
+            mlecheck_prover,
+            claim,
+            log_n,
+            num_fri_queries,
+            _phantom: PhantomData,
+        }
     }
-    
+
     pub fn sum_composition(p: &[K], q: &[K]) -> K {
         profile!("BatchedInterleavedSumcheck::sum_composition");
         (0..p.len()).fold(K::ZERO, |sum, i| sum + p[i] * q[i])
     }
 
-    pub fn prove(&mut self, encoding_scheme: &RandomFoldableCode<K>, transcript: &mut ProverTranscript<K>) -> Result<(), Error> {
+    pub fn prove(
+        &mut self,
+        encoding_scheme: &RandomFoldableCode<K>,
+        transcript: &mut ProverTranscript<K>,
+    ) -> Result<(), Error> {
         profile!("BatchedInterleavedSumcheck::prove");
 
         let mut claim = self.claim;
@@ -97,23 +115,31 @@ where
         }
         // Gather the codeword 1 round prior to the final round on r(x, z),
         // At this point, all variables x are folded, and only z remains.
-        let round_codeword = self.fri.round_codewords.last().expect("codeword not found").clone();
+        let round_codeword = self
+            .fri
+            .round_codewords
+            .last()
+            .expect("codeword not found")
+            .clone();
         transcript.write_field_vec(&round_codeword);
         assert_eq!(round_codeword.len(), 2 * (1 << self.fri.inv_log_rate));
 
         // ! todo: remove this, may require refactor to FRI
         let final_challenge = transcript.sample_field_elm();
-        self.fold(final_challenge, &encoding_scheme, transcript).unwrap();
+        self.fold(final_challenge, &encoding_scheme, transcript)
+            .unwrap();
 
         // prove FRI queries for each mle in the composition
-        self.fri.prove_queries(self.num_fri_queries, &encoding_scheme, transcript).unwrap();
+        self.fri
+            .prove_queries(self.num_fri_queries, &encoding_scheme, transcript)
+            .unwrap();
 
         Ok(())
     }
 }
 
-impl<F, K, MT> BasefoldProver<K> for BatchedInterleavedSumcheckProver<F, K, MT> 
-where 
+impl<F, K, MT> BasefoldProver<K> for BatchedInterleavedSumcheckProver<F, K, MT>
+where
     F: Field,
     K: ExtensionField<F>,
     MT: MerkleTree,
@@ -121,15 +147,19 @@ where
     fn execute(&mut self) -> Result<Vec<K>, Error> {
         Ok(self.mlecheck_prover.execute()?)
     }
-    
-    fn fold(&mut self, challenge: K, encoding_scheme: &RandomFoldableCode<K>, transcript: &mut ProverTranscript<K>) -> Result<(), Error> {
+
+    fn fold(
+        &mut self,
+        challenge: K,
+        encoding_scheme: &RandomFoldableCode<K>,
+        transcript: &mut ProverTranscript<K>,
+    ) -> Result<(), Error> {
         self.mlecheck_prover.fold(challenge)?;
         self.fri.fold(challenge, &encoding_scheme, transcript)?;
         Ok(())
     }
-    
-    fn finalize(self, transcript: &mut ProverTranscript<K>) -> Result<(Vec<K>, Vec<K>), Error>{
 
+    fn finalize(self, transcript: &mut ProverTranscript<K>) -> Result<(Vec<K>, Vec<K>), Error> {
         let zerocheck_final_claim = self.mlecheck_prover.finalize()?;
         let fri_final_oracle = self.fri.finalize(transcript)?;
 
@@ -169,8 +199,17 @@ pub fn verify_interleaved_sumcheck_fri_batched<F: Field, K: ExtensionField<F>>(
     fri_commits.push(KeccakDigest(transcript.read_bytes().try_into().unwrap()));
 
     // verify FRI queries for the r(x, z) commitment
-    let fri_oracle_skipping_arities = oracle_skip_by_target_increment(log_n + 1, target_oracle_skip_arity).unwrap();
-    verify_fri_queries(transcript, &fri_commits, &challenges, num_fri_queries, log_n + 1, &fri_oracle_skipping_arities, &encoding_scheme);
+    let fri_oracle_skipping_arities =
+        oracle_skip_by_target_increment(log_n + 1, target_oracle_skip_arity).unwrap();
+    verify_fri_queries(
+        transcript,
+        &fri_commits,
+        &challenges,
+        num_fri_queries,
+        log_n + 1,
+        &fri_oracle_skipping_arities,
+        &encoding_scheme,
+    );
 
     // verify basefold main loop from each round msg and challenge read
     let mut claim = claim;
@@ -180,13 +219,9 @@ pub fn verify_interleaved_sumcheck_fri_batched<F: Field, K: ExtensionField<F>>(
     }
 
     // extract p(alpha) and q(alpha) from the univariate r(alpha, z)
-    let (p_extracted, q_extracted) = extract_p_q_from_univariate_encoded(
-        &fri_final_oracle, 
-        log_n, 
-        &encoding_scheme,
-        log_n + 1
-    );
-    
+    let (p_extracted, q_extracted) =
+        extract_p_q_from_univariate_encoded(&fri_final_oracle, log_n, &encoding_scheme, log_n + 1);
+
     assert_eq!(p_extracted * q_extracted, claim);
 }
 
@@ -195,32 +230,44 @@ fn construct_r_lsb<K: Field>(q: &[K], p: &[K]) -> Vec<K> {
     let n_vars = p.len().ilog2() as usize;
     let mut r = vec![K::ZERO; 1 << (n_vars + 1)];
     for x in 0..(1 << n_vars) {
-        let base = x << 1;            
-        r[base] = p[x];               // z = 0, p(x)
-        r[base | 1] = p[x] + q[x];    // z = 1, p(x) + q(x)
+        let base = x << 1;
+        r[base] = p[x]; // z = 0, p(x)
+        r[base | 1] = p[x] + q[x]; // z = 1, p(x) + q(x)
     }
     r
 }
 
 fn extract_p_q_from_univariate_encoded<K: Field>(
-    r_z: &[K], 
+    r_z: &[K],
     fold_round: usize,
     encoding_scheme: &RandomFoldableCode<K>,
     preimage_log_n: usize, // log n of the pre image of the unfolded codeword
 ) -> (K, K) {
     // The mle that has been encoded should only have 2 elms
-    assert_eq!(r_z.len(), 2 * (1 << encoding_scheme.log_rate)); 
+    assert_eq!(r_z.len(), 2 * (1 << encoding_scheme.log_rate));
 
     // evaluate r(alpha, 0) and r(alpha, 1)
     let mut r_0 = r_z.to_vec();
-    fold_codeword_high_to_low(&mut r_0, K::ZERO, &encoding_scheme, fold_round, preimage_log_n);
+    fold_codeword_high_to_low(
+        &mut r_0,
+        K::ZERO,
+        &encoding_scheme,
+        fold_round,
+        preimage_log_n,
+    );
 
     let mut r_1 = r_z.to_vec();
-    fold_codeword_high_to_low(&mut r_1, K::ONE, &encoding_scheme, fold_round, preimage_log_n);
+    fold_codeword_high_to_low(
+        &mut r_1,
+        K::ONE,
+        &encoding_scheme,
+        fold_round,
+        preimage_log_n,
+    );
 
     let p_at = r_0[0];
     let q_at = r_1[0] - r_0[0];
-    
+
     (p_at, q_at)
 }
 
@@ -228,11 +275,14 @@ fn extract_p_q_from_univariate_encoded<K: Field>(
 mod tests {
     use super::*;
     use crate::{
-        field::{fermat::Fp257, trinomial_tower::TrinomialTower16, field::Field},
-        core::{utils::{fold_mle_low_to_high, fold_mle_high_to_low}, test_utils::random_mle},
+        core::{
+            test_utils::random_mle,
+            utils::{fold_mle_high_to_low, fold_mle_low_to_high},
+        },
+        field::{fermat::Fp257, field::Field, trinomial_tower::TrinomialTower16},
         iopp::merkle_tree::MerkleTreeKeccak,
     };
-    use rand::{rngs::StdRng, SeedableRng};
+    use rand::{SeedableRng, rngs::StdRng};
 
     type F = Fp257;
     type K = TrinomialTower16<F>;
@@ -258,28 +308,31 @@ mod tests {
         // encoding scheme for the r(x, z) commitment, which is +1 variable more than p and q
         let encoding_scheme = RandomFoldableCode::new(N_VARS + 1, INV_LOG_RATE, &mut rng);
 
-        let mut prover: BatchedInterleavedSumcheckProver<F, K, MT> = BatchedInterleavedSumcheckProver::new(
-            q, 
-            p, 
-            claim,
-            FoldDirection::HighToLow, 
-            NUM_FRI_QUERIES, 
-            target_oracle_skip_arity, 
-            INV_LOG_RATE, 
-            &encoding_scheme, 
-            &mut prover_transcript
-        );
+        let mut prover: BatchedInterleavedSumcheckProver<F, K, MT> =
+            BatchedInterleavedSumcheckProver::new(
+                q,
+                p,
+                claim,
+                FoldDirection::HighToLow,
+                NUM_FRI_QUERIES,
+                target_oracle_skip_arity,
+                INV_LOG_RATE,
+                &encoding_scheme,
+                &mut prover_transcript,
+            );
 
-        prover.prove(&encoding_scheme, &mut prover_transcript).unwrap();
+        prover
+            .prove(&encoding_scheme, &mut prover_transcript)
+            .unwrap();
 
         let mut verifier_transcript = prover_transcript.to_verifier();
 
         verify_interleaved_sumcheck_fri_batched::<F, K>(
-            &mut verifier_transcript, 
-            &encoding_scheme, 
-            NUM_FRI_QUERIES, 
+            &mut verifier_transcript,
+            &encoding_scheme,
+            NUM_FRI_QUERIES,
             target_oracle_skip_arity,
-            N_VARS
+            N_VARS,
         );
     }
 
@@ -300,28 +353,31 @@ mod tests {
         // encoding scheme for the r(x, z) commitment, which is +1 variable more than p and q
         let encoding_scheme = RandomFoldableCode::new(N_VARS + 1, INV_LOG_RATE, &mut rng);
 
-        let mut prover: BatchedInterleavedSumcheckProver<F, K, MT> = BatchedInterleavedSumcheckProver::new(
-            q,
-            p, 
-            claim,
-            FoldDirection::HighToLow, 
-            NUM_FRI_QUERIES, 
-            target_oracle_skip_arity, 
-            INV_LOG_RATE, 
-            &encoding_scheme, 
-            &mut prover_transcript
-        );
+        let mut prover: BatchedInterleavedSumcheckProver<F, K, MT> =
+            BatchedInterleavedSumcheckProver::new(
+                q,
+                p,
+                claim,
+                FoldDirection::HighToLow,
+                NUM_FRI_QUERIES,
+                target_oracle_skip_arity,
+                INV_LOG_RATE,
+                &encoding_scheme,
+                &mut prover_transcript,
+            );
 
-        prover.prove(&encoding_scheme, &mut prover_transcript).unwrap();
+        prover
+            .prove(&encoding_scheme, &mut prover_transcript)
+            .unwrap();
 
         let mut verifier_transcript = prover_transcript.to_verifier();
 
         verify_interleaved_sumcheck_fri_batched::<F, K>(
-            &mut verifier_transcript, 
-            &encoding_scheme, 
-            NUM_FRI_QUERIES, 
+            &mut verifier_transcript,
+            &encoding_scheme,
+            NUM_FRI_QUERIES,
             target_oracle_skip_arity,
-            N_VARS
+            N_VARS,
         );
     }
 
@@ -331,7 +387,7 @@ mod tests {
         let mut r = vec![K::ZERO; 1 << (n_vars + 1)];
         for x in 0..(1 << n_vars) {
             for z in 0..=1 {
-                let idx = x | (z << n_vars);  // Z is MSB
+                let idx = x | (z << n_vars); // Z is MSB
                 r[idx] = if z == 0 { p[x] } else { p[x] + q[x] };
             }
         }
@@ -351,14 +407,13 @@ mod tests {
         let n = 1 << N_VARS;
         for i in 0..r.len() {
             let z = (i >> N_VARS) & 1; // extract Z (MSB)
-            let x = i & (n - 1);       // extract X (lower N_VARS bits)
+            let x = i & (n - 1); // extract X (lower N_VARS bits)
             match z {
                 0 => assert_eq!(r[i], p[x]),
                 1 => assert_eq!(r[i], p[x] + q[x]),
                 _ => unreachable!(),
             }
         }
-
     }
 
     #[test]
@@ -372,7 +427,7 @@ mod tests {
 
         // verify the relationship between p, q, and r
         for i in 0..r.len() {
-            let z = i & 1;  // Z is LSB
+            let z = i & 1; // Z is LSB
             let x = i >> 1; // X in the high bits
             match z {
                 0 => assert_eq!(r[i], p[x]),
@@ -390,11 +445,11 @@ mod tests {
         let p = random_mle::<K>(&mut rng, N_VARS);
         let q = random_mle::<K>(&mut rng, N_VARS);
         let r = construct_r_lsb(&q, &p);
-        
+
         // challenges for the x vars
         let challenges: Vec<K> = (0..N_VARS).map(|_| K::random(&mut rng)).collect();
 
-        // Fold p and q separately 
+        // Fold p and q separately
         let mut p_folded = p.clone();
         let mut q_folded = q.clone();
         for &c in &challenges {
@@ -404,17 +459,23 @@ mod tests {
         assert_eq!(p_folded.len(), 1);
         assert_eq!(q_folded.len(), 1);
 
-        let encoding_scheme: RandomFoldableCode<K> = 
+        let encoding_scheme: RandomFoldableCode<K> =
             RandomFoldableCode::new(N_VARS + 1, INV_LOG_RATE, &mut rng);
 
         // Fold r through the N_VARS challenges high to low up to Z
         let mut r_codeword = encoding_scheme.encode(&r);
         for (i, &c) in challenges.iter().enumerate() {
-            fold_codeword_high_to_low(&mut r_codeword, c, &encoding_scheme, i, N_VARS + 1); }
+            fold_codeword_high_to_low(&mut r_codeword, c, &encoding_scheme, i, N_VARS + 1);
+        }
         assert_eq!(r_codeword.len(), 2 * (1 << INV_LOG_RATE));
 
         // Ensure p(chal) and q(chal) can be extracted from the univariate r(Z)
-        let (p_extracted, q_extracted) = extract_p_q_from_univariate_encoded(&r_codeword, challenges.len(), &encoding_scheme, N_VARS + 1);
+        let (p_extracted, q_extracted) = extract_p_q_from_univariate_encoded(
+            &r_codeword,
+            challenges.len(),
+            &encoding_scheme,
+            N_VARS + 1,
+        );
         assert_eq!(p_extracted, p_folded[0]);
         assert_eq!(q_extracted, q_folded[0]);
     }
@@ -459,8 +520,9 @@ mod tests {
         // Fold r through the SAME X challenges (high→low). Z (LSB) remains.
         let mut r_folded = r.clone();
         for &c in &challenges {
-            fold_mle_high_to_low(&mut r_folded, c); }
-        assert_eq!(r_folded.len(), 2); 
+            fold_mle_high_to_low(&mut r_folded, c);
+        }
+        assert_eq!(r_folded.len(), 2);
 
         // Ensure p(chal) and q(chal) can be extracted from the univariate r(Z)
         let (p_extracted, q_extracted) = extract_p_q_from_univariate_mle(&r_folded);
@@ -493,7 +555,8 @@ mod tests {
         // Fold r into a univariate, Z being the remaining free variable
         let mut r_folded = r.clone();
         for &c in &challenges {
-            fold_mle_low_to_high(&mut r_folded, c); }
+            fold_mle_low_to_high(&mut r_folded, c);
+        }
         assert_eq!(r_folded.len(), 2);
 
         // Ensure p(chal) and q(chal) can be extracted from the univariate r(Z)

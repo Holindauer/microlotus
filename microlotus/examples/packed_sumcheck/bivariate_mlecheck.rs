@@ -1,10 +1,16 @@
-use microlotus::{
-    field::{fermat::Fp257, trinomial_tower::TrinomialTower16, field::Field, univariate_extension::UnivariateExtension},
-    sumcheck::{bivariate_mlecheck::BivariateMLECheckProver, sumcheck::{SumcheckProver, FoldDirection, check_round_msg_consistency_quadratic}},
-    core::test_utils::random_mle,
-};
 use clap::Parser;
-use rand::{rngs::StdRng, SeedableRng};
+use microlotus::{
+    core::test_utils::random_mle,
+    field::{
+        fermat::Fp257, field::Field, trinomial_tower::TrinomialTower16,
+        univariate_extension::UnivariateExtension,
+    },
+    sumcheck::{
+        bivariate_mlecheck::BivariateMLECheckProver,
+        sumcheck::{FoldDirection, SumcheckProver, check_round_msg_consistency_quadratic},
+    },
+};
+use rand::{SeedableRng, rngs::StdRng};
 use std::time::Instant;
 
 #[derive(Parser, Debug)]
@@ -32,7 +38,9 @@ fn run_bivariate_mlecheck<F: Field>(args: Args) {
     let compute_sum_claim_time = compute_sum_claim_start.elapsed();
 
     // in a non interactive proof, this would be sampled from the transcript
-    let challenges = (0..args.log_n).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
+    let challenges = (0..args.log_n)
+        .map(|_| F::random(&mut rng))
+        .collect::<Vec<F>>();
 
     let fold_direction = match args.fold_direction.as_str() {
         "high_to_low" => FoldDirection::HighToLow,
@@ -59,14 +67,14 @@ fn run_bivariate_mlecheck<F: Field>(args: Args) {
 
     // print output as a jsonl
     println!(
-        r#"{{"bench":"bivariate_mlecheck","log_n":{},"fold_direction":"{}","field":"{}","compute_sum_claim":"{:?}","prove":"{:?}"}}"#, 
+        r#"{{"bench":"bivariate_mlecheck","log_n":{},"fold_direction":"{}","field":"{}","compute_sum_claim":"{:?}","prove":"{:?}"}}"#,
         args.log_n, args.fold_direction, args.field, compute_sum_claim_time, prove_time,
     );
 }
 
 fn main() {
     let args = Args::parse();
-    
+
     match args.field.as_str() {
         "fermat_tower" => run_bivariate_mlecheck::<TrinomialTower16<Fp257>>(args),
         "univariate_extension" => run_bivariate_mlecheck::<UnivariateExtension<Fp257>>(args),
