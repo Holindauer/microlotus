@@ -1,12 +1,21 @@
 use clap::Parser;
+use microlotus::{
+    core::{
+        test_utils::random_mle,
+        transcript::ProverTranscript,
+        utils::{eq_r_eval, inner_product, tensor_expand},
+    },
+    field::goldilocks_cubic::GoldilocksCubic,
+    iopp::{merkle_tree::MerkleTreeKeccak, rfc_prebuilt_table::RandomFoldableCode},
+    pcs::{
+        basefold::{
+            Basefold, check_fri_sumcheck_consistency, verify_basefold_non_interactive_proof,
+        },
+        pcs::PCSProver,
+    },
+};
 use rand::{SeedableRng, rngs::StdRng};
 use std::time::Instant;
-use microlotus::{
-    field::{goldilocks_cubic::GoldilocksCubic},
-    pcs::{basefold::{Basefold, verify_basefold_non_interactive_proof, check_fri_sumcheck_consistency}, pcs::PCSProver},
-    iopp::{rfc_prebuilt_table::RandomFoldableCode, merkle_tree::MerkleTreeKeccak},
-    core::{transcript::ProverTranscript, utils::{inner_product, tensor_expand, eq_r_eval}, test_utils::random_mle},
-};
 
 #[derive(Parser, Debug)]
 #[command(author, version, about, long_about = None)]
@@ -47,27 +56,35 @@ fn main() {
 
     // init a tracing profile guard if rust flag parallel is enabled
     #[cfg(feature = "profile")]
-	let _guard = tracing_profile::init_tracing().unwrap();
+    let _guard = tracing_profile::init_tracing().unwrap();
 
     let mut transcript: ProverTranscript<L> = ProverTranscript::new();
 
     let mut basefold_prover = Basefold::<L, MerkleTreeKeccak>::new(
-        args.log_n, args.inv_log_rate, args.num_fri_queries, args.oracle_skip_arity);
+        args.log_n,
+        args.inv_log_rate,
+        args.num_fri_queries,
+        args.oracle_skip_arity,
+    );
 
     // commit
     let commit_start = Instant::now();
-    basefold_prover.commit(&mle, &encoding_scheme, &mut transcript).unwrap();
+    basefold_prover
+        .commit(&mle, &encoding_scheme, &mut transcript)
+        .unwrap();
     let commit_time = commit_start.elapsed();
 
     basefold_prover.setup_sumcheck(eval_claim, mle, eval_point_tensor);
-    
+
     // prove
     let prove_start = Instant::now();
-    basefold_prover.prove(&encoding_scheme, &mut transcript).unwrap();
+    basefold_prover
+        .prove(&encoding_scheme, &mut transcript)
+        .unwrap();
     let prove_time = prove_start.elapsed();
 
     let mut verifier_transcript = transcript.to_verifier();
-    
+
     // Save the proof to a file
     verifier_transcript.save_proof(&args.proof_file).unwrap();
 
@@ -76,18 +93,19 @@ fn main() {
     // verify basefold
     let verify_start = Instant::now();
 
-    let commitment = Basefold::<L, MerkleTreeKeccak>::read_commitment(&mut verifier_transcript).unwrap();
-    let (fri_final_oracle, sumcheck_final_claim, basefold_challenges) = 
+    let commitment =
+        Basefold::<L, MerkleTreeKeccak>::read_commitment(&mut verifier_transcript).unwrap();
+    let (fri_final_oracle, sumcheck_final_claim, basefold_challenges) =
         verify_basefold_non_interactive_proof(
-            eval_claim, 
-            args.log_n, 
+            eval_claim,
+            args.log_n,
             args.num_fri_queries,
             args.oracle_skip_arity,
-            &encoding_scheme, 
+            &encoding_scheme,
             &mut verifier_transcript,
             commitment,
         );
-    
+
     // fri folds high to low atm so we need to reverse the challenges
     let mut rev_basefold_challenges: Vec<L> = basefold_challenges.to_vec();
     rev_basefold_challenges.reverse();
@@ -95,12 +113,19 @@ fn main() {
     // verify sumcheck/fri consistency
     let eq_at_r = eq_r_eval(&eval_point, &rev_basefold_challenges);
     check_fri_sumcheck_consistency(fri_final_oracle, sumcheck_final_claim, eq_at_r);
-    
-   let verify_time = verify_start.elapsed();
 
-   // print output as a jsonl
+    let verify_time = verify_start.elapsed();
+
+    // print output as a jsonl
     println!(
-        r#"{{"bench":"basefold","log_n":{},"inv_log_rate":{},"num_fri_queries":{},"oracle_skip_arity":{},"proof_bytes":{},"commit":"{:?}","prove":"{:?}","verify":"{:?}"}}"#, 
-        args.log_n, args.inv_log_rate, args.num_fri_queries, args.oracle_skip_arity, proof_bytes, commit_time, prove_time, verify_time,
+        r#"{{"bench":"basefold","log_n":{},"inv_log_rate":{},"num_fri_queries":{},"oracle_skip_arity":{},"proof_bytes":{},"commit":"{:?}","prove":"{:?}","verify":"{:?}"}}"#,
+        args.log_n,
+        args.inv_log_rate,
+        args.num_fri_queries,
+        args.oracle_skip_arity,
+        proof_bytes,
+        commit_time,
+        prove_time,
+        verify_time,
     );
 }

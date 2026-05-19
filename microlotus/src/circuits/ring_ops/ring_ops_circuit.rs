@@ -1,7 +1,7 @@
 use crate::{
+    circuits::swifft::ntt_gadget::{intt_gadget, ntt_gadget},
     compiler::dag::{CircuitDAG, Wire},
-    field::{fermat::Fp257, odd_prime_tower::OddPrimeTower16, field::Field},
-    circuits::swifft::ntt_gadget::{ntt_gadget, intt_gadget},
+    field::{fermat::Fp257, field::Field, odd_prime_tower::OddPrimeTower16},
 };
 
 // TODO maybe we should also have a version that does a bunch of ring muls in one gadget?
@@ -15,7 +15,6 @@ pub struct FCirculantRingMul {}
 impl FCirculantRingMul {
     // includes a, b into the witness
     pub fn ring_mul(circuit: &mut CircuitDAG<F, K>, a: Vec<F>, b: Vec<F>) -> Vec<Wire> {
-
         let _one = circuit.one();
         let zero = circuit.zero();
 
@@ -36,10 +35,10 @@ impl FCirculantRingMul {
                 // f-circulant matrix row indexing of (row, col) element of a
                 let a_idx = match row >= col {
                     true => row - col,
-                    false => n + row - col
+                    false => n + row - col,
                 };
 
-                // if we are in the f triangle, make negative the a element to 
+                // if we are in the f triangle, make negative the a element to
                 // achieve a skew matrix
                 if row >= col {
                     let a_times_b = circuit.mul(a_wires[a_idx], b_wires[col]);
@@ -62,11 +61,11 @@ pub struct NTTRingMul {}
 impl NTTRingMul {
     // includes a, b into the witness
     pub fn ring_mul(
-        circuit: &mut CircuitDAG<F, K>, 
-        a: Vec<F>, 
+        circuit: &mut CircuitDAG<F, K>,
+        a: Vec<F>,
         b: Vec<F>,
         omega_n: F,
-        omega_2n: F
+        omega_2n: F,
     ) -> Vec<Wire> {
         let n = a.len();
 
@@ -119,9 +118,14 @@ impl NTTRingMul {
             c_wires.push(circuit.mul(a_wires[i], b_wires[i]));
         }
 
-        
         // intt c
-        intt_gadget(circuit, &mut c_wires, &omega_inv_powers_wires, n_inv_wire, n);
+        intt_gadget(
+            circuit,
+            &mut c_wires,
+            &omega_inv_powers_wires,
+            n_inv_wire,
+            n,
+        );
 
         // untwist c
         for i in 0..n {
@@ -137,8 +141,11 @@ pub struct SumcheckRingMul {}
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rand::{rngs::StdRng, SeedableRng};
-    use crate::{field::field::Field, ring_iop::ntt::{OMEGA_2N, OMEGA_N, N, F}};
+    use crate::{
+        field::field::Field,
+        ring_iop::ntt::{F, N, OMEGA_2N, OMEGA_N},
+    };
+    use rand::{SeedableRng, rngs::StdRng};
 
     #[test]
     fn test_negacyclic_ntt_ring_mul_gadget() {

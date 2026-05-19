@@ -1,18 +1,22 @@
 use crate::{
-    core::{utils::{fold_mle_high_to_low, fold_mle_low_to_high, Error}, transcript::{ProverTranscript, VerifierTranscript}},
-    field::{field::Field, extension_field::ExtensionField}, profile,
-    sumcheck::sumcheck::{SumcheckProver, FoldDirection, check_round_msg_consistency_quadratic},
+    core::{
+        transcript::{ProverTranscript, VerifierTranscript},
+        utils::{Error, fold_mle_high_to_low, fold_mle_low_to_high},
+    },
+    field::{extension_field::ExtensionField, field::Field},
+    profile,
+    sumcheck::sumcheck::{FoldDirection, SumcheckProver, check_round_msg_consistency_quadratic},
 };
 use std::marker::PhantomData;
 
 /// Multilinear Zerocheck over an Extension Field for a(x) * b(x) - c(x)
-/// 
-/// It is assumed that if a, b, c are over the subfield, that they have been lifted to 
+///
+/// It is assumed that if a, b, c are over the subfield, that they have been lifted to
 /// the extension field for the zerocheck to ensure a large enough field for challenge
 /// security.
 #[derive(Clone, Debug)]
-pub struct ZerocheckProver<F, K> 
-where 
+pub struct ZerocheckProver<F, K>
+where
     F: Field,
     K: ExtensionField<F>,
 {
@@ -26,8 +30,8 @@ where
     _phantom: PhantomData<(F, K)>,
 }
 
-impl<F, K> ZerocheckProver<F, K> 
-where 
+impl<F, K> ZerocheckProver<F, K>
+where
     F: Field,
     K: ExtensionField<F>,
 {
@@ -37,16 +41,25 @@ where
         c: Vec<K>,
         eq_zerocheck_challenge: Vec<K>,
         fold_direction: FoldDirection,
-        claim: K
+        claim: K,
     ) -> Self {
         profile!("ZerocheckProver::new");
         assert_eq!(a.len(), b.len());
         assert_eq!(a.len(), c.len());
         assert_eq!(a.len(), eq_zerocheck_challenge.len());
 
-        Self {a, b, c, eq_zerocheck_challenge, fold_direction, round: 0, claim, _phantom: PhantomData}
+        Self {
+            a,
+            b,
+            c,
+            eq_zerocheck_challenge,
+            fold_direction,
+            round: 0,
+            claim,
+            _phantom: PhantomData,
+        }
     }
-    
+
     // sum subfield composition a * b - c
     pub fn sum_composition(a: &[F], b: &[F], c: &[F]) -> F {
         profile!("ZerocheckProver::sum_composition");
@@ -58,12 +71,17 @@ where
     // are lifted to the extension field for multiplication with challenges
     pub fn sum_zerocheck_composition(a: &[K], b: &[K], c: &[K], eq_zerocheck_challenge: &[K]) -> K {
         profile!("ZerocheckProver::sum_zerocheck_composition");
-        (0..a.len()).fold(K::ZERO, |sum, i| sum + ((a[i] * b[i]) - c[i]) * eq_zerocheck_challenge[i] )
+        (0..a.len()).fold(K::ZERO, |sum, i| {
+            sum + ((a[i] * b[i]) - c[i]) * eq_zerocheck_challenge[i]
+        })
     }
 
     /// Assumes polynomials are committed to prior to this call
     /// Returns (final_message, fold_challenges)
-    pub fn prove(mut self, transcript: &mut ProverTranscript<K>) -> Result<(Vec<K>, Vec<K>), Error> {
+    pub fn prove(
+        mut self,
+        transcript: &mut ProverTranscript<K>,
+    ) -> Result<(Vec<K>, Vec<K>), Error> {
         profile!("ZerocheckProver::prove");
 
         let log_n = self.eq_zerocheck_challenge.len().ilog2() as usize;
@@ -86,7 +104,7 @@ where
         }
 
         let final_msg = self.finalize().unwrap();
-        
+
         // write final msg to transcript
         transcript.write_field_vec(&final_msg);
 
@@ -98,8 +116,8 @@ where
     }
 }
 
-impl<F, K> SumcheckProver<K> for ZerocheckProver<F, K> 
-where 
+impl<F, K> SumcheckProver<K> for ZerocheckProver<F, K>
+where
     F: Field,
     K: ExtensionField<F>,
 {
@@ -107,7 +125,7 @@ where
     /// round message, requiring 3 evaluations for the round message
     fn execute(&mut self) -> Result<Vec<K>, Error> {
         profile!("ZerocheckProver::execute");
-        
+
         let cur_len = self.a.len();
         let n_half = cur_len >> 1;
 
@@ -144,7 +162,7 @@ where
                 }
             }
             FoldDirection::LowToHigh => {
-                for i in 0..n_half {              
+                for i in 0..n_half {
                     let a_lo = self.a[i << 1];
                     let b_lo = self.b[i << 1];
                     let c_lo = self.c[i << 1];
@@ -168,17 +186,17 @@ where
                     let c_two = c_lo + two * dc;
                     let eq_two = eq_zerocheck_challenge_lo + two * deq;
 
-                    g_at_2 += (a_two * b_two - c_two) * eq_two;      
+                    g_at_2 += (a_two * b_two - c_two) * eq_two;
                 }
             }
         }
 
         Ok(vec![g_at_0, g_at_1, g_at_2])
     }
-    
+
     fn fold(&mut self, challenge: K) -> Result<(), Error> {
         profile!("ZerocheckProver::fold");
-        
+
         match self.fold_direction {
             FoldDirection::HighToLow => {
                 fold_mle_high_to_low(&mut self.a, challenge);
@@ -193,11 +211,11 @@ where
                 fold_mle_low_to_high(&mut self.eq_zerocheck_challenge, challenge);
             }
         }
-        
+
         self.round += 1;
         Ok(())
     }
-    
+
     fn finalize(self) -> Result<Vec<K>, Error> {
         profile!("ZerocheckProver::finalize");
 
@@ -206,14 +224,19 @@ where
         assert_eq!(self.c.len(), 1);
         assert_eq!(self.eq_zerocheck_challenge.len(), 1);
 
-        Ok(vec![self.a[0], self.b[0], self.c[0], self.eq_zerocheck_challenge[0]])
+        Ok(vec![
+            self.a[0],
+            self.b[0],
+            self.c[0],
+            self.eq_zerocheck_challenge[0],
+        ])
     }
 }
 
 pub fn verify_zerocheck_non_interactive_proof<F, K>(
     transcript: &mut VerifierTranscript<K>,
     num_vars: usize,
-) -> Result<(Vec<K>, Vec<K>), Error> 
+) -> Result<(Vec<K>, Vec<K>), Error>
 where
     F: Field,
     K: ExtensionField<F>,
@@ -222,23 +245,27 @@ where
 
     let mut claim = K::ZERO;
     let mut fold_challenges = Vec::new();
-    
+
     // Read round messages and challenges from transcript
     for _ in 0..num_vars {
         let round_msg = transcript.read_field_vec();
         let challenge = transcript.sample_field_elm();
         fold_challenges.push(challenge);
-        
+
         let next_claim = check_round_msg_consistency_quadratic(&round_msg, claim, challenge);
         claim = next_claim;
     }
-    
+
     // Read final message
     let final_msg = transcript.read_field_vec();
-    
+
     // Verify final claim is zero
     let final_claim = ((final_msg[0] * final_msg[1]) - final_msg[2]) * final_msg[3];
-    assert_eq!(final_claim, K::ZERO, "Invalid proof: final claim is not zero");
+    assert_eq!(
+        final_claim,
+        K::ZERO,
+        "Invalid proof: final claim is not zero"
+    );
 
     Ok((final_msg, fold_challenges))
 }
@@ -247,11 +274,14 @@ where
 mod tests {
     use super::*;
     use crate::{
+        core::{
+            test_utils::random_mle,
+            utils::{inner_product, tensor_expand},
+        },
         field::{fermat::Fp257, trinomial_tower::TrinomialTower16},
-        core::{utils::{inner_product, tensor_expand}, test_utils::random_mle},
         pcs::ring_switching::lift_unpacked_mle_coeffs,
-    }; 
-    use rand::{rngs::StdRng, SeedableRng};
+    };
+    use rand::{SeedableRng, rngs::StdRng};
 
     type F = Fp257;
     type K = TrinomialTower16<F>;
@@ -259,7 +289,11 @@ mod tests {
     const N_VARS: usize = 8;
 
     // drives the sumcheck interactive protocol, returning the final round message
-    fn drive_sumcheck_interactive(prover: ZerocheckProver<F, K>, n_vars: usize, challenges: &[K]) -> K {
+    fn drive_sumcheck_interactive(
+        prover: ZerocheckProver<F, K>,
+        n_vars: usize,
+        challenges: &[K],
+    ) -> K {
         let mut claim = prover.claim;
         let mut prover = prover;
 
@@ -279,10 +313,9 @@ mod tests {
     }
 
     fn setup_zerocheck_valid(fold_direction: FoldDirection) -> (ZerocheckProver<F, K>, Vec<K>) {
-
         let mut rng = StdRng::seed_from_u64(0);
 
-        // subfield polynomials 
+        // subfield polynomials
         let a = vec![F::ONE; 1 << N_VARS];
         let b = vec![F::ONE; 1 << N_VARS];
         let c = vec![F::ONE; 1 << N_VARS];
@@ -301,16 +334,25 @@ mod tests {
 
         // evaluating the zerocheck composition at a random point will also be 0 if the
         // the composition truly evaluates to the zero polynomial
-        let sum_zerocheck_composition = 
-            ZerocheckProver::<F, K>::sum_zerocheck_composition(
-                &a_lifted, &b_lifted, &c_lifted, &eq_zerocheck_challenge);
+        let sum_zerocheck_composition = ZerocheckProver::<F, K>::sum_zerocheck_composition(
+            &a_lifted,
+            &b_lifted,
+            &c_lifted,
+            &eq_zerocheck_challenge,
+        );
 
         assert_eq!(sum_zerocheck_composition, K::ZERO);
 
         let fold_challenges = (0..N_VARS).map(|_| K::random(&mut rng)).collect::<Vec<K>>();
 
         let prover = ZerocheckProver::new(
-            a_lifted, b_lifted, c_lifted, eq_zerocheck_challenge, fold_direction, sum_zerocheck_composition);
+            a_lifted,
+            b_lifted,
+            c_lifted,
+            eq_zerocheck_challenge,
+            fold_direction,
+            sum_zerocheck_composition,
+        );
 
         (prover, fold_challenges)
     }
@@ -319,7 +361,7 @@ mod tests {
         let mut rng = StdRng::seed_from_u64(0);
 
         // subfield polynomials
-        // forms an invalid zerocheck claim: 
+        // forms an invalid zerocheck claim:
         let a = random_mle::<F>(&mut rng, N_VARS);
         let b = vec![F::ONE; 1 << N_VARS];
         let c = vec![F::ONE; 1 << N_VARS];
@@ -337,14 +379,23 @@ mod tests {
 
         // evaluating the composition at a random point will also be 0 if the
         // the composition truly evaluates to the zero polynomial
-        let sum_zerocheck_composition = 
-            ZerocheckProver::<F, K>::sum_zerocheck_composition(
-                &a_lifted, &b_lifted, &c_lifted, &eq_zerocheck_challenge);
+        let sum_zerocheck_composition = ZerocheckProver::<F, K>::sum_zerocheck_composition(
+            &a_lifted,
+            &b_lifted,
+            &c_lifted,
+            &eq_zerocheck_challenge,
+        );
 
         let fold_challenges = (0..N_VARS).map(|_| K::random(&mut rng)).collect::<Vec<K>>();
 
         let prover = ZerocheckProver::new(
-            a_lifted, b_lifted, c_lifted, eq_zerocheck_challenge, fold_direction, sum_zerocheck_composition);
+            a_lifted,
+            b_lifted,
+            c_lifted,
+            eq_zerocheck_challenge,
+            fold_direction,
+            sum_zerocheck_composition,
+        );
 
         (prover, fold_challenges)
     }
@@ -379,12 +430,18 @@ mod tests {
 
         let final_claim = drive_sumcheck_interactive(prover.clone(), N_VARS, &challenges);
 
-        let manual_eval =
-            manual_sum_evaluation(&prover.a, &prover.b, &prover.c, &prover.eq_zerocheck_challenge, &challenges, FoldDirection::HighToLow);
+        let manual_eval = manual_sum_evaluation(
+            &prover.a,
+            &prover.b,
+            &prover.c,
+            &prover.eq_zerocheck_challenge,
+            &challenges,
+            FoldDirection::HighToLow,
+        );
 
         // sum check reduction matches eval
         assert_eq!(final_claim, manual_eval);
-        
+
         // A valid zerocheck claim has final claim 0
         assert_eq!(final_claim, K::ZERO);
     }
@@ -394,14 +451,13 @@ mod tests {
         let (prover, _challenges) = setup_zerocheck_valid(FoldDirection::HighToLow);
 
         let mut transcript = ProverTranscript::<K>::new();
-        let (final_msg, fold_challenges) = 
-            prover.prove(&mut transcript).unwrap();
-        
+        let (final_msg, fold_challenges) = prover.prove(&mut transcript).unwrap();
+
         // Verify the proof
         let mut verifier_transcript = transcript.to_verifier();
-        let (verified_final_msg, verified_fold_challenges) = 
+        let (verified_final_msg, verified_fold_challenges) =
             verify_zerocheck_non_interactive_proof(&mut verifier_transcript, N_VARS).unwrap();
-        
+
         // Verify that the verifier extracted the same values as the prover
         assert_eq!(final_msg, verified_final_msg);
         assert_eq!(fold_challenges, verified_fold_challenges);
@@ -413,12 +469,18 @@ mod tests {
 
         let final_claim = drive_sumcheck_interactive(prover.clone(), N_VARS, &challenges);
 
-        let manual_eval =
-            manual_sum_evaluation(&prover.a, &prover.b, &prover.c, &prover.eq_zerocheck_challenge, &challenges, FoldDirection::LowToHigh);
+        let manual_eval = manual_sum_evaluation(
+            &prover.a,
+            &prover.b,
+            &prover.c,
+            &prover.eq_zerocheck_challenge,
+            &challenges,
+            FoldDirection::LowToHigh,
+        );
 
         // sum check reduction matches eval
         assert_eq!(final_claim, manual_eval);
-        
+
         // A valid zerocheck claim has final claim 0
         assert_eq!(final_claim, K::ZERO);
     }
@@ -429,12 +491,18 @@ mod tests {
 
         let final_claim = drive_sumcheck_interactive(prover.clone(), N_VARS, &challenges);
 
-        let manual_eval =
-            manual_sum_evaluation(&prover.a, &prover.b, &prover.c, &prover.eq_zerocheck_challenge, &challenges, FoldDirection::HighToLow);
+        let manual_eval = manual_sum_evaluation(
+            &prover.a,
+            &prover.b,
+            &prover.c,
+            &prover.eq_zerocheck_challenge,
+            &challenges,
+            FoldDirection::HighToLow,
+        );
 
         // sum check reduction matches eval
         assert_eq!(final_claim, manual_eval);
-        
+
         // An invalid zerocheck claim does not have final claim 0
         assert_ne!(final_claim, K::ZERO);
     }
@@ -445,12 +513,18 @@ mod tests {
 
         let final_claim = drive_sumcheck_interactive(prover.clone(), N_VARS, &challenges);
 
-        let manual_eval =
-            manual_sum_evaluation(&prover.a, &prover.b, &prover.c, &prover.eq_zerocheck_challenge, &challenges, FoldDirection::LowToHigh);
+        let manual_eval = manual_sum_evaluation(
+            &prover.a,
+            &prover.b,
+            &prover.c,
+            &prover.eq_zerocheck_challenge,
+            &challenges,
+            FoldDirection::LowToHigh,
+        );
 
         // sum check reduction matches eval
         assert_eq!(final_claim, manual_eval);
-        
+
         // An invalid zerocheck claim does not have final claim 0
         assert_ne!(final_claim, K::ZERO);
     }

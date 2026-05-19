@@ -1,8 +1,11 @@
 use crate::{field::field::Field, profile};
-use chacha20::{ChaCha20, cipher::{KeyIvInit, StreamCipher, StreamCipherSeek}};
 use blake3::Hasher;
-use std::marker::PhantomData;
+use chacha20::{
+    ChaCha20,
+    cipher::{KeyIvInit, StreamCipher, StreamCipherSeek},
+};
 use rayon::prelude::*;
+use std::marker::PhantomData;
 
 #[derive(Clone, Copy, Debug)]
 pub struct RandomFoldableCode<F: Field> {
@@ -13,7 +16,11 @@ pub struct RandomFoldableCode<F: Field> {
 
 impl<F: Field> RandomFoldableCode<F> {
     pub fn new(log_rate: usize, seed: u64) -> Self {
-        Self { log_rate, seed, _phantom: PhantomData }
+        Self {
+            log_rate,
+            seed,
+            _phantom: PhantomData,
+        }
     }
 
     pub fn encode(&self, coeffs: &[F]) -> Vec<F> {
@@ -22,7 +29,7 @@ impl<F: Field> RandomFoldableCode<F> {
 
     pub fn encode_seq(&self, coeffs: &[F]) -> Vec<F> {
         profile!("RandomFoldableCode::encode");
-        
+
         let k = coeffs.len();
 
         assert!(k.is_power_of_two());
@@ -53,14 +60,12 @@ impl<F: Field> RandomFoldableCode<F> {
 
             // perform in place butterfly
             for j in 0..half_chunk {
-
                 // progress to next field elm position in chacha20 cipher
-                tmp_bytes.fill(0);                         
+                tmp_bytes.fill(0);
                 cipher.apply_keystream(&mut tmp_bytes);
                 let level_j = F::from_bytes(&tmp_bytes);
 
                 for chunk_offset in (0..cl).step_by(chunk_size) {
-
                     let idx_low = chunk_offset + j;
                     let idx_high = chunk_offset + half_chunk + j;
 
@@ -85,34 +90,38 @@ impl<F: Field> RandomFoldableCode<F> {
     /// multi-threaded encoder
     pub fn encode_par(&self, coeffs: &[F]) -> Vec<F> {
         let k = coeffs.len();
-    
+
         let cl = k << self.log_rate;
         let rate = 1 << self.log_rate;
         let log_k = k.ilog2() as usize;
-    
+
         // repetition
         let mut code = vec![F::ZERO; cl];
         code.par_chunks_mut(rate)
             .zip(coeffs.par_iter().copied())
-            .for_each(|(chunk, v)| for x in chunk { *x = v; });
-    
+            .for_each(|(chunk, v)| {
+                for x in chunk {
+                    *x = v;
+                }
+            });
+
         // butterfly
         let mut chunk_size = rate;
         for stage in 0..log_k {
             // chunk size doubles each stage
             chunk_size <<= 1;
             let half_chunk = chunk_size >> 1;
-    
+
             // init chacha20 cipher stream
             let mut c = chacha20_init::<F>(stage + self.log_rate, self.seed);
             let mut tmp_bytes = vec![0u8; F::N_BYTES];
-    
+
             for j in 0..half_chunk {
                 // move stream forward, retrieving elm
-                tmp_bytes.fill(0);  
+                tmp_bytes.fill(0);
                 c.apply_keystream(&mut tmp_bytes);
                 let level_j = F::from_bytes(&tmp_bytes);
-    
+
                 // parallelize butterfly ops across disjoint chunks of the final output
                 code.par_chunks_mut(chunk_size).for_each(|chunk| {
                     let (lo, hi) = chunk.split_at_mut(half_chunk);
@@ -124,7 +133,7 @@ impl<F: Field> RandomFoldableCode<F> {
                 });
             }
         }
-    
+
         code
     }
 
@@ -132,7 +141,9 @@ impl<F: Field> RandomFoldableCode<F> {
     pub fn get_full_level(&self, stage_idx: usize) -> Vec<F> {
         let mut out = vec![0u8; (1 << stage_idx) * F::N_BYTES];
         chacha20_fill::<F>(stage_idx, self.seed, &mut out);
-        out.chunks(F::N_BYTES).map(|chunk| F::from_bytes(&chunk)).collect::<Vec<F>>()
+        out.chunks(F::N_BYTES)
+            .map(|chunk| F::from_bytes(&chunk))
+            .collect::<Vec<F>>()
     }
 
     // instantiate the j-th element of the table at the specified stage
@@ -164,10 +175,9 @@ fn chacha20_init<F: Field>(level_idx: usize, seed: u64) -> ChaCha20 {
     ChaCha20::new(&key.into(), &nonce.into())
 }
 
-/// fills a buffer of bytes for a given row of the rfc table w/ chacha20 
+/// fills a buffer of bytes for a given row of the rfc table w/ chacha20
 /// stream cipher deterministically based on level idx and seed
 fn chacha20_fill<F: Field>(level_idx: usize, seed: u64, out: &mut [u8]) {
-
     let key = level_key(level_idx, seed);
 
     // set nonce nonce the level index
@@ -181,8 +191,8 @@ fn chacha20_fill<F: Field>(level_idx: usize, seed: u64, out: &mut [u8]) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{field::BabyBearField, core::test_utils::random_mle};
-    use rand::{rngs::StdRng, SeedableRng};
+    use crate::{core::test_utils::random_mle, field::BabyBearField};
+    use rand::{SeedableRng, rngs::StdRng};
 
     type F = BabyBearField;
     const RFC_SEED: u64 = 0;
@@ -246,7 +256,10 @@ mod tests {
         let mut out = vec![0u8; (1 << level) * F::N_BYTES];
         chacha20_fill::<F>(level, seed, &mut out);
 
-        let row = out.chunks(F::N_BYTES).map(|chunk| F::from_bytes(&chunk)).collect::<Vec<F>>();
+        let row = out
+            .chunks(F::N_BYTES)
+            .map(|chunk| F::from_bytes(&chunk))
+            .collect::<Vec<F>>();
         assert_eq!(row.len(), 1 << level);
 
         // reading directly from the cipher stream should be the same as the filled buffer
@@ -264,7 +277,13 @@ mod tests {
     fn test_rfc_can_encode_multiple_sizes() {
         let mut rng = StdRng::seed_from_u64(0u64);
         let code = RandomFoldableCode::<F>::new(2, RFC_SEED);
-        assert_eq!(code.encode(&random_mle::<F>(&mut rng, 8)).len(), 1 << (8 + 2));
-        assert_eq!(code.encode(&random_mle::<F>(&mut rng, 7)).len(), 1 << (7 + 2));
+        assert_eq!(
+            code.encode(&random_mle::<F>(&mut rng, 8)).len(),
+            1 << (8 + 2)
+        );
+        assert_eq!(
+            code.encode(&random_mle::<F>(&mut rng, 7)).len(),
+            1 << (7 + 2)
+        );
     }
 }

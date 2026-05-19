@@ -1,4 +1,7 @@
-use super::{field::Field as MicrolotusField, goldilocks::{GoldilocksField, ArkGoldilocks}};
+use super::{
+    field::Field as MicrolotusField,
+    goldilocks::{ArkGoldilocks, GoldilocksField},
+};
 use ark_ff::{AdditiveGroup, Field, Fp3, Fp3Config, MontFp, Zero};
 use rand::Rng;
 use std::{
@@ -16,14 +19,14 @@ impl Fp3Config for F3Config64 {
 
     const FROBENIUS_COEFF_FP3_C1: &'static [Self::Fp] = &[
         MontFp!("1"),
-        MontFp!("4294967295"),           
-        MontFp!("18446744065119617025"), 
+        MontFp!("4294967295"),
+        MontFp!("18446744065119617025"),
     ];
 
     const FROBENIUS_COEFF_FP3_C2: &'static [Self::Fp] = &[
         MontFp!("1"),
-        MontFp!("18446744065119617025"), 
-        MontFp!("4294967295"),         
+        MontFp!("18446744065119617025"),
+        MontFp!("4294967295"),
     ];
 
     const TWO_ADICITY: u32 = 32;
@@ -80,7 +83,11 @@ impl GoldilocksCubic {
 
     #[inline(always)]
     pub fn lift(f: GoldilocksField) -> Self {
-        Self(ArkGoldilocksCubic::new(f.into_inner(), AdditiveGroup::ZERO, AdditiveGroup::ZERO))
+        Self(ArkGoldilocksCubic::new(
+            f.into_inner(),
+            AdditiveGroup::ZERO,
+            AdditiveGroup::ZERO,
+        ))
     }
 }
 

@@ -2,7 +2,7 @@ use crate::field::field::Field;
 
 pub type Error = Box<dyn std::error::Error>;
 
-/// Macro to conditionally compile call stack instrumentation 
+/// Macro to conditionally compile call stack instrumentation
 /// depending on if the "profile" feature is enabled.
 #[macro_export]
 macro_rules! profile {
@@ -13,8 +13,8 @@ macro_rules! profile {
 }
 
 #[inline(always)]
-pub fn lerp<F: Field>(lo: F, hi: F, x: F) -> F { 
-    lo + x * (hi - lo) 
+pub fn lerp<F: Field>(lo: F, hi: F, x: F) -> F {
+    lo + x * (hi - lo)
 }
 
 #[inline(always)]
@@ -33,7 +33,9 @@ pub fn kronecker_product<F: Field>(a: &[F], b: &[F]) -> Vec<F> {
 
     let mut out = Vec::with_capacity(a.len() * b.len());
     for &ai in a {
-        for &bj in b { out.push(ai * bj); }
+        for &bj in b {
+            out.push(ai * bj);
+        }
     }
     out
 }
@@ -53,7 +55,7 @@ pub fn n_ary_kronecker_product<F: Field>(slices: &Vec<Vec<F>>) -> Vec<F> {
 #[inline(always)]
 pub fn d_dimensional_one_hot<F: Field>(k_total: usize, d: usize, index: usize) -> Vec<Vec<F>> {
     profile!("d_dimensional_one_hot");
-    
+
     assert!(k_total.is_power_of_two());
     assert!(d > 0);
     assert!(index < k_total);
@@ -78,12 +80,12 @@ pub fn d_dimensional_one_hot<F: Field>(k_total: usize, d: usize, index: usize) -
 ///
 /// k is the upper bound on indices
 /// d is the dimension of each one hot encoding
-/// 
+///
 /// m := 1 << (k.ilog2() as usize / d)
 ///
-/// Along the first dimension of the returned matrix, at each i in 0..d, matrix[i] contains 
-/// an n x m matrix. The slice matrix[:, i, j] refers to the j-th one hot vector component 
-/// of the d-dimensional one hot vector for the i-th index. The kronecker product of these 
+/// Along the first dimension of the returned matrix, at each i in 0..d, matrix[i] contains
+/// an n x m matrix. The slice matrix[:, i, j] refers to the j-th one hot vector component
+/// of the d-dimensional one hot vector for the i-th index. The kronecker product of these
 /// slices will reconstruct the one hot vector for the overall index at the j'th cycle.
 pub fn d_dim_one_hot_matrix<F: Field>(indices: &[usize], k: usize, d: usize) -> Vec<Vec<Vec<F>>> {
     profile!("d_dim_one_hot_matrix");
@@ -99,13 +101,15 @@ pub fn d_dim_one_hot_matrix<F: Field>(indices: &[usize], k: usize, d: usize) -> 
     let n = indices.len();
 
     // allocate once
-    let mut out: Vec<Vec<Vec<F>>> = (0..d).map(|_| {
-        let mut rows = Vec::with_capacity(n);
-        rows.resize_with(n, || vec![F::ZERO; radix]);
-        rows
-    }).collect();
+    let mut out: Vec<Vec<Vec<F>>> = (0..d)
+        .map(|_| {
+            let mut rows = Vec::with_capacity(n);
+            rows.resize_with(n, || vec![F::ZERO; radix]);
+            rows
+        })
+        .collect();
 
-    // Construct d dim one hot by setting a 1 in each slice, row, digit such that the kronecker 
+    // Construct d dim one hot by setting a 1 in each slice, row, digit such that the kronecker
     // product method will reconstruct the one hot vector for the index.
     for (j, &idx) in indices.iter().enumerate() {
         let mut tmp = idx;
@@ -130,18 +134,20 @@ pub fn flatten_matrix<F: Field>(matrix: &Vec<Vec<F>>) -> Vec<F> {
     profile!("flatten_matrix");
 
     // 1 allocation
-    let size_flat = matrix.iter().map(|row| row.len()).sum(); 
+    let size_flat = matrix.iter().map(|row| row.len()).sum();
     let mut flat = Vec::with_capacity(size_flat);
 
     // fill w/ slices
-    for row in matrix { flat.extend(row); }
+    for row in matrix {
+        flat.extend(row);
+    }
     flat
 }
 
 #[inline(always)]
 pub fn interpolate2<F: Field>(points: &[(F, F)], x: F) -> F {
     profile!("interpolate2");
-    
+
     let (a0, a1) = points[0];
     let (b0, b1) = points[1];
     debug_assert!(a0 != b0);
@@ -152,7 +158,7 @@ pub fn interpolate2<F: Field>(points: &[(F, F)], x: F) -> F {
 #[inline(always)]
 pub fn eq_r_eval<F: Field>(x: &[F], r: &[F]) -> F {
     profile!("eq_r_eval");
-    
+
     debug_assert_eq!(x.len(), r.len());
     let mut acc = F::ONE;
     for (xi, ri) in x.iter().zip(r) {
@@ -179,7 +185,9 @@ pub fn tensor_expand_in_place<F: Field>(challenges: &[F], eq: &mut [F]) {
     debug_assert_eq!(eq.len(), 1 << n);
 
     // start with all ones
-    for x in eq.iter_mut() { *x = F::ONE; }
+    for x in eq.iter_mut() {
+        *x = F::ONE;
+    }
 
     for (i, &c_i) in challenges.iter().enumerate() {
         let shift = 1 << i;
@@ -194,11 +202,11 @@ pub fn tensor_expand_in_place<F: Field>(challenges: &[F], eq: &mut [F]) {
 #[inline(always)]
 pub fn tensor_expand<F: Field>(challenges: &[F]) -> Vec<F> {
     profile!("tensor_expand");
-    
+
     let mut eq_r = vec![F::ONE; 1 << challenges.len()];
     for i in 0..challenges.len() {
         let challenge_i = challenges[i];
-        let shift = 1 << i; 
+        let shift = 1 << i;
         for h in 0..shift {
             let temp = eq_r[h] * challenge_i;
             eq_r[shift | h] = temp;
@@ -211,27 +219,29 @@ pub fn tensor_expand<F: Field>(challenges: &[F]) -> Vec<F> {
 #[inline(always)]
 pub fn fold_mle_low_to_high<F: Field>(mle: &mut Vec<F>, challenge: F) {
     profile!("fold_mle_low_to_high_seq");
-    
+
     let n_half = mle.len() >> 1;
 
-    *mle = (0..n_half).map(|i| {
-        let low_i = mle[i << 1];
-        let high_i = mle[(i << 1) | 1];
-        low_i + challenge * (high_i - low_i)
-    }).collect()
+    *mle = (0..n_half)
+        .map(|i| {
+            let low_i = mle[i << 1];
+            let high_i = mle[(i << 1) | 1];
+            low_i + challenge * (high_i - low_i)
+        })
+        .collect()
 }
 
 #[inline(always)]
 pub fn fold_mle_high_to_low<F: Field>(mle: &mut Vec<F>, challenge: F) {
     profile!("fold_mle_high_to_low");
-    
+
     let n_half = mle.len() >> 1;
     let (low_half, high_half) = mle.split_at_mut(n_half);
 
     for i in 0..n_half {
         low_half[i] = low_half[i] + challenge * (high_half[i] - low_half[i]);
     }
-    
+
     // deallocate the upper half
     mle.truncate(n_half);
 }
@@ -239,7 +249,7 @@ pub fn fold_mle_high_to_low<F: Field>(mle: &mut Vec<F>, challenge: F) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{field::baby_bear::BabyBearField, compiler::circuit::example_circuit_log_k_valid};
+    use crate::{compiler::circuit::example_circuit_log_k_valid, field::baby_bear::BabyBearField};
 
     #[test]
     fn test_d_dimensional_one_hot_encoding() {
@@ -264,7 +274,7 @@ mod tests {
 
         let (m, n) = (c.m, c.n);
         let d = 4;
-        
+
         let indices = c.raw_addresses_A;
         let slices = d_dim_one_hot_matrix::<F>(&indices, n, d);
 
@@ -277,7 +287,11 @@ mod tests {
             assert_eq!(full.len(), n);
 
             // ensure there is exactly one 1 at the correct index
-            let ones: Vec<_> = full.iter().enumerate().filter(|(_, v)| **v == F::ONE).collect();
+            let ones: Vec<_> = full
+                .iter()
+                .enumerate()
+                .filter(|(_, v)| **v == F::ONE)
+                .collect();
             assert_eq!(ones.len(), 1);
             assert_eq!(ones[0].0, indices[j]);
         }

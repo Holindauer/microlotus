@@ -1,4 +1,7 @@
-use crate::{field::{extension_field::ExtensionField, field::Field}, profile};
+use crate::{
+    field::{extension_field::ExtensionField, field::Field},
+    profile,
+};
 
 /// Tensor Algebra element for an extension field F over a subfield SF
 /// represented as a square matrix of subfield elements in the SF basis of F
@@ -15,7 +18,7 @@ impl<SF: Field> TensorAlgebra<SF> {
         relative_degree: usize,
     ) -> Self {
         profile!("TensorAlgebra::from_row_representation");
-        
+
         assert_eq!(row.len(), relative_degree, "row length mismatch");
 
         let matrix: Vec<Vec<SF>> = row
@@ -44,7 +47,7 @@ impl<SF: Field> TensorAlgebra<SF> {
     /// Transpose the underlying matrix.
     fn transpose(&self) -> Self {
         profile!("TensorAlgebra::transpose");
-        
+
         let n = self.matrix.len();
         let mut m = vec![vec![SF::ZERO; n]; n];
         for i in 0..n {
@@ -64,7 +67,7 @@ impl<SF: Field> TensorAlgebra<SF> {
     /// d x d identity matrix to tensor algebra element
     pub fn identity(d: usize) -> Self {
         profile!("TensorAlgebra::identity");
-        
+
         let mut matrix = vec![vec![SF::ZERO; d]; d];
         for i in 0..d {
             matrix[i][i] = SF::ONE;
@@ -130,7 +133,7 @@ impl<SF: Field> TensorAlgebra<SF> {
 
     pub fn fold_vertical<F: ExtensionField<SF>>(&self, coeffs: &[F]) -> F {
         profile!("TensorAlgebra::fold_vertical");
-        
+
         let t = self.transpose();
         let mut acc = F::ZERO;
         for (col, &c) in t.matrix.iter().zip(coeffs.iter()) {
@@ -140,7 +143,7 @@ impl<SF: Field> TensorAlgebra<SF> {
 
         acc
     }
-    
+
     /// contruct tensor algebra element in from extension field elm in vertical sub ring
     pub fn from_vertical<F: ExtensionField<SF>>(x: F, d: usize) -> Self {
         profile!("TensorAlgebra::from_vertical");
@@ -166,15 +169,16 @@ fn basis_unit_local<SF: Field, F: ExtensionField<SF>>(j: usize) -> F {
 
 #[allow(non_snake_case)]
 fn left_mul_matrix<SF: Field, F: ExtensionField<SF>>(a: &F) -> Vec<Vec<SF>> {
-
     let d = 1 << F::LOG_DEGREE;
     let mut matrix = vec![vec![SF::ZERO; d]; d];
-    
+
     for j in 0..d {
         let col: Vec<SF> = F::basis_decompose(*a * basis_unit_local::<SF, F>(j)).collect();
-        for i in 0..d { matrix[i][j] = col[i]; }
+        for i in 0..d {
+            matrix[i][j] = col[i];
+        }
     }
-    
+
     matrix
 }
 
@@ -183,15 +187,17 @@ fn matmul_left<SF: Field>(l: &Vec<Vec<SF>>, r: &Vec<Vec<SF>>) -> TensorAlgebra<S
 
     let n = l.len();
     let mut result = vec![vec![SF::ZERO; n]; n];
-    
+
     for i in 0..n {
         for j in 0..n {
             let mut dot = SF::ZERO;
-            for k in 0..n { dot = dot + l[i][k] * r[k][j]; }
+            for k in 0..n {
+                dot = dot + l[i][k] * r[k][j];
+            }
             result[i][j] = dot;
         }
     }
-    
+
     TensorAlgebra { matrix: result }
 }
 
@@ -199,7 +205,7 @@ fn matmul_left<SF: Field>(l: &Vec<Vec<SF>>, r: &Vec<Vec<SF>>) -> TensorAlgebra<S
 mod tests {
     use super::*;
     use crate::field::{fermat::Fp257, trinomial_tower::TrinomialTower16};
-    use rand::{rngs::StdRng, SeedableRng};
+    use rand::{SeedableRng, rngs::StdRng};
 
     type F = Fp257;
     type K = TrinomialTower16<F>;
@@ -212,19 +218,18 @@ mod tests {
         let (a, b) = (K::random(&mut rng), K::random(&mut rng));
 
         let (ma, mb, mab) = (
-            left_mul_matrix::<F, K>(&a), 
-            left_mul_matrix::<F, K>(&b), 
-            left_mul_matrix::<F, K>(&(a * b))
+            left_mul_matrix::<F, K>(&a),
+            left_mul_matrix::<F, K>(&b),
+            left_mul_matrix::<F, K>(&(a * b)),
         );
 
         // dense mul ma*mb
         let mut prod = vec![vec![F::ZERO; 1 << K::LOG_DEGREE]; 1 << K::LOG_DEGREE];
         for i in 0..(1 << K::LOG_DEGREE) {
             for j in 0..(1 << K::LOG_DEGREE) {
-
                 let mut dot = F::ZERO;
-                for k in 0..(1 << K::LOG_DEGREE) { 
-                    dot = dot + ma[i][k] * mb[k][j]; 
+                for k in 0..(1 << K::LOG_DEGREE) {
+                    dot = dot + ma[i][k] * mb[k][j];
                 }
                 prod[i][j] = dot;
             }
@@ -237,12 +242,19 @@ mod tests {
         let mut rng = StdRng::seed_from_u64(0);
 
         let tensor_alg_elm = TensorAlgebra::from_row_representation::<K>(
-            (0..(1 << K::LOG_DEGREE)).map(|_| K::random(&mut rng)).collect(), 1 << K::LOG_DEGREE);
+            (0..(1 << K::LOG_DEGREE))
+                .map(|_| K::random(&mut rng))
+                .collect(),
+            1 << K::LOG_DEGREE,
+        );
 
         let h = K::random(&mut rng);
         let h_scale_horizontal = tensor_alg_elm.scale_horizontal::<K>(&h);
 
-        let expected_from_transpose = tensor_alg_elm.transpose().scale_vertical::<K>(&h).transpose();
+        let expected_from_transpose = tensor_alg_elm
+            .transpose()
+            .scale_vertical::<K>(&h)
+            .transpose();
 
         assert_eq!(h_scale_horizontal.matrix, expected_from_transpose.matrix);
     }
@@ -252,13 +264,23 @@ mod tests {
         let mut rng = StdRng::seed_from_u64(0);
 
         let tensor_alg_elm = TensorAlgebra::from_row_representation::<K>(
-            (0..(1 << K::LOG_DEGREE)).map(|_| K::random(&mut rng)).collect(), 1 << K::LOG_DEGREE);
+            (0..(1 << K::LOG_DEGREE))
+                .map(|_| K::random(&mut rng))
+                .collect(),
+            1 << K::LOG_DEGREE,
+        );
 
         let (a, b) = (K::random(&mut rng), K::random(&mut rng));
 
         assert_eq!(
-            tensor_alg_elm.scale_vertical::<K>(&a).scale_horizontal::<K>(&b).matrix, 
-            tensor_alg_elm.scale_horizontal::<K>(&b).scale_vertical::<K>(&a).matrix
+            tensor_alg_elm
+                .scale_vertical::<K>(&a)
+                .scale_horizontal::<K>(&b)
+                .matrix,
+            tensor_alg_elm
+                .scale_horizontal::<K>(&b)
+                .scale_vertical::<K>(&a)
+                .matrix
         );
     }
 
@@ -274,7 +296,9 @@ mod tests {
         // ensure first column is x, all others are zero
         let cols = tensor_alg_elm.column_representation::<K>();
         assert_eq!(cols[0], x);
-        for i in 1..(1 << K::LOG_DEGREE) { assert_eq!(cols[i], K::ZERO); }
+        for i in 1..(1 << K::LOG_DEGREE) {
+            assert_eq!(cols[i], K::ZERO);
+        }
     }
 
     #[test]
@@ -282,15 +306,23 @@ mod tests {
         let mut rng = StdRng::seed_from_u64(0);
 
         let tensor_alg_elm = TensorAlgebra::from_row_representation::<K>(
-            (0..(1 << K::LOG_DEGREE)).map(|_| K::random(&mut rng)).collect(), 1 << K::LOG_DEGREE);
+            (0..(1 << K::LOG_DEGREE))
+                .map(|_| K::random(&mut rng))
+                .collect(),
+            1 << K::LOG_DEGREE,
+        );
 
-        let coeffs: Vec<K> = (0..(1 << K::LOG_DEGREE)).map(|_| K::random(&mut rng)).collect();
+        let coeffs: Vec<K> = (0..(1 << K::LOG_DEGREE))
+            .map(|_| K::random(&mut rng))
+            .collect();
 
         let fold = tensor_alg_elm.fold_vertical::<K>(&coeffs);
         let cols = tensor_alg_elm.column_representation::<K>();
 
         let mut expected = K::ZERO;
-        for (col, &c) in cols.iter().zip(coeffs.iter()) { expected = expected + *col * c; }
+        for (col, &c) in cols.iter().zip(coeffs.iter()) {
+            expected = expected + *col * c;
+        }
 
         assert_eq!(fold, expected);
     }

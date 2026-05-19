@@ -1,7 +1,10 @@
 use super::{extension_field::ExtensionField, field::Field as MicrolotusField};
-use ark_ff::{AdditiveGroup, Field as ArkField, MontBackend, MontConfig, PrimeField, Zero, Fp64};
-use std::{fmt::Debug, ops::{Add, AddAssign, Mul, MulAssign, Neg, Sub, SubAssign}};
+use ark_ff::{AdditiveGroup, Field as ArkField, Fp64, MontBackend, MontConfig, PrimeField, Zero};
 use rand::Rng;
+use std::{
+    fmt::Debug,
+    ops::{Add, AddAssign, Mul, MulAssign, Neg, Sub, SubAssign},
+};
 
 // 2^64 - 2^32 + 1
 pub const GOLDILOCKS_MODULUS_U64: u64 = 0xFFFF_FFFF_0000_0001;
@@ -137,11 +140,25 @@ impl MulAssign for GoldilocksField {
 // trivial ext
 impl ExtensionField<GoldilocksField> for GoldilocksField {
     const LOG_DEGREE: usize = 0;
-    #[inline(always)] fn lift(f: GoldilocksField) -> Self { f }
-    #[inline(always)] fn basis_decompose(f: Self) -> impl Iterator<Item = GoldilocksField> { vec![f].into_iter() }
-    #[inline(always)] fn recombine_bases(bases: Vec<GoldilocksField>) -> Self { bases[0] }
-    #[inline(always)] fn first_basis_element(&self) -> GoldilocksField { *self }
-    fn invert_univariate_extension_powers(_x: Self, _i: GoldilocksField) -> Self { unimplemented!() }
+    #[inline(always)]
+    fn lift(f: GoldilocksField) -> Self {
+        f
+    }
+    #[inline(always)]
+    fn basis_decompose(f: Self) -> impl Iterator<Item = GoldilocksField> {
+        vec![f].into_iter()
+    }
+    #[inline(always)]
+    fn recombine_bases(bases: Vec<GoldilocksField>) -> Self {
+        bases[0]
+    }
+    #[inline(always)]
+    fn first_basis_element(&self) -> GoldilocksField {
+        *self
+    }
+    fn invert_univariate_extension_powers(_x: Self, _i: GoldilocksField) -> Self {
+        unimplemented!()
+    }
 }
 
 #[cfg(test)]

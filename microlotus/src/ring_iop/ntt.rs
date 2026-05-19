@@ -20,7 +20,7 @@ pub fn ntt(vector: &mut [F], omega: F) {
     assert!(n.is_power_of_two());
 
     // bit rev perm
-    let bits = (n as u64).ilog2() as u32; 
+    let bits = (n as u64).ilog2() as u32;
     for i in 0..n {
         let j = bit_reverse(i, bits);
         if i < j {
@@ -36,7 +36,7 @@ pub fn ntt(vector: &mut [F], omega: F) {
 
     // ntt
     let mut size = 2;
-    while size <= n {   
+    while size <= n {
         let half = size / 2;
         let step = n / size;
         let mut k = 0;
@@ -44,8 +44,8 @@ pub fn ntt(vector: &mut [F], omega: F) {
             for j in 0..half {
                 let u = vector[k + j];
                 let v = vector[k + j + half] * omega_pows[j * step];
-                vector[k + j] = u + v; 
-                vector[k + j + half]  = u - v;
+                vector[k + j] = u + v;
+                vector[k + j + half] = u - v;
             }
             k += size;
         }
@@ -62,7 +62,9 @@ pub fn intt(vector: &mut [F], omega: F, n: F) {
 
     // scale
     let n_inv = n.invert();
-    for x in vector.iter_mut() { *x = *x * n_inv; }
+    for x in vector.iter_mut() {
+        *x = *x * n_inv;
+    }
 }
 
 pub fn dft_matrix(n: usize, omega_n: F) -> Vec<F> {
@@ -92,17 +94,21 @@ pub fn matmul(a: &Vec<F>, b: &Vec<F>, a_rows: usize, a_cols: usize, b_cols: usiz
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rand::{rngs::StdRng, SeedableRng};
+    use rand::{SeedableRng, rngs::StdRng};
 
     #[test]
     fn test_primitive_2n_root_of_unity() {
-        for i in 1..(2 * N - 1) { assert!(OMEGA_2N.power(i as u32) != F::ONE); }
+        for i in 1..(2 * N - 1) {
+            assert!(OMEGA_2N.power(i as u32) != F::ONE);
+        }
         assert!(OMEGA_2N.power(2 * N as u32) == F::ONE);
     }
 
     #[test]
     fn test_primitive_n_root_of_unity() {
-        for i in 1..(N - 1) { assert!(OMEGA_N.power(i as u32) != F::ONE); }
+        for i in 1..(N - 1) {
+            assert!(OMEGA_N.power(i as u32) != F::ONE);
+        }
         assert!(OMEGA_N.power(N as u32) == F::ONE);
     }
 
@@ -115,8 +121,8 @@ mod tests {
 
         // compute ntt of poly by direct dft matrix mul
         let poly_freq_dft_matrix = matmul(&dft_matrix, &poly, N, N, 1);
-        
-        // compute ntt of poly using cooley-tukey 
+
+        // compute ntt of poly using cooley-tukey
         let mut poly_freq_cooley_tukey = poly.clone();
         ntt(&mut poly_freq_cooley_tukey, OMEGA_N);
 

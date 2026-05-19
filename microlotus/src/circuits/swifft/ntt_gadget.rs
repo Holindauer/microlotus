@@ -7,19 +7,26 @@ use crate::{
 type F = Fp257;
 type K = OddPrimeTower16<F>;
 
-pub fn ntt_gadget(c: &mut CircuitDAG<F, K>, vector: &mut Vec<Wire>, omega_pows: &Vec<Wire>, n: usize) {
+pub fn ntt_gadget(
+    c: &mut CircuitDAG<F, K>,
+    vector: &mut Vec<Wire>,
+    omega_pows: &Vec<Wire>,
+    n: usize,
+) {
     assert!(n.is_power_of_two());
 
     // bit rev perm, note this does not add gates
-    let bits = (n as u64).ilog2() as u32; 
+    let bits = (n as u64).ilog2() as u32;
     for i in 0..n {
         let j = bit_reverse(i, bits);
-        if i < j { vector.swap(i, j); }
+        if i < j {
+            vector.swap(i, j);
+        }
     }
 
     // ntt
     let mut size = 2;
-    while size <= n {   
+    while size <= n {
         let half = size / 2;
         let step = n / size;
         let mut k = 0;
@@ -38,11 +45,11 @@ pub fn ntt_gadget(c: &mut CircuitDAG<F, K>, vector: &mut Vec<Wire>, omega_pows: 
 }
 
 pub fn intt_gadget(
-    c: &mut CircuitDAG<F, K>, 
-    vector: &mut Vec<Wire>, 
-    omega_inv_pows: &Vec<Wire>, 
+    c: &mut CircuitDAG<F, K>,
+    vector: &mut Vec<Wire>,
+    omega_inv_pows: &Vec<Wire>,
     n_inv: Wire,
-    n: usize
+    n: usize,
 ) {
     assert!(vector.len().is_power_of_two());
 

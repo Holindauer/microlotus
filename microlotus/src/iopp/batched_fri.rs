@@ -1,8 +1,14 @@
 use crate::{
-    field::field::Field, core::{utils::Error, transcript::{ProverTranscript, VerifierTranscript}},
+    core::{
+        transcript::{ProverTranscript, VerifierTranscript},
+        utils::Error,
+    },
+    field::field::Field,
     iopp::{
-        fri::{commit_codeword, interp_from_challenge_points, determine_interp_indices, FRI, FRIProver}, 
-        merkle_tree::{MerkleTree, MultiInclusionProof, KeccakDigest, MerkleTreeKeccak},
+        fri::{
+            FRI, FRIProver, commit_codeword, determine_interp_indices, interp_from_challenge_points,
+        },
+        merkle_tree::{KeccakDigest, MerkleTree, MerkleTreeKeccak, MultiInclusionProof},
         rfc_prebuilt_table::RandomFoldableCode,
     },
     profile,
@@ -10,47 +16,48 @@ use crate::{
 
 pub trait BatchedFRIProver<F: Field, MT: MerkleTree> {
     fn commit(
-        &mut self, polynomials: &Vec<Vec<F>>, 
+        &mut self,
+        polynomials: &Vec<Vec<F>>,
         encoding_scheme: &RandomFoldableCode<F>,
-        transcript: &mut ProverTranscript<F>
+        transcript: &mut ProverTranscript<F>,
     ) -> Result<(), Error>;
 
     fn accept_commitments(
-        &mut self, 
-        polynomials: &Vec<Vec<F>>, 
-        commitments: Vec<(Vec<u8>, Vec<F>, MT)>, 
+        &mut self,
+        polynomials: &Vec<Vec<F>>,
+        commitments: Vec<(Vec<u8>, Vec<F>, MT)>,
         encoding_scheme: &RandomFoldableCode<F>,
-        transcript: &mut ProverTranscript<F>
+        transcript: &mut ProverTranscript<F>,
     ) -> Result<(), Error>;
 
-    fn fold(&mut self, challenge: F, 
+    fn fold(
+        &mut self,
+        challenge: F,
         encoding_scheme: &RandomFoldableCode<F>,
-        transcript: &mut ProverTranscript<F>
+        transcript: &mut ProverTranscript<F>,
     ) -> Result<(), Error>;
 
     fn prove_queries(
-        &mut self, num_queries: usize, 
+        &mut self,
+        num_queries: usize,
         encoding_scheme: &RandomFoldableCode<F>,
-        transcript: &mut ProverTranscript<F>
+        transcript: &mut ProverTranscript<F>,
     ) -> Result<(), Error>;
 
-    fn finalize(
-        &self, 
-        transcript: &mut ProverTranscript<F>
-    ) -> Result<F, Error>;
+    fn finalize(&self, transcript: &mut ProverTranscript<F>) -> Result<F, Error>;
 }
 
 /// Batched FRI Prover Using Techniques Described In:
 /// https://eprint.iacr.org/2023/1071.pdf
-/// 
+///
 /// The difference between this prover and that in fri.rs is that this implementation
-/// accepts multiple polynomials. It commites to each polynomial seperately. Then it 
-/// samples a batching scalar, to which it computes the powers of. Each codeword is 
+/// accepts multiple polynomials. It commites to each polynomial seperately. Then it
+/// samples a batching scalar, to which it computes the powers of. Each codeword is
 /// aggregated into a single codeword that is also committed to as a linear combination
 /// of these scalars. FRI is run on the aggregate polynomial. The verifier checks at the
-/// first round that the aggregate codeword matches the linear combination with the 
+/// first round that the aggregate codeword matches the linear combination with the
 /// batching scalars.
-/// 
+///
 /// The batched prover owns a FRI instance for the aggregate poly. It handles the consistency
 /// check for the aggregation directly.
 #[derive(Clone, Debug)]
@@ -65,11 +72,7 @@ pub struct BatchedFRI<F: Field, MT: MerkleTree> {
 
 impl<'a, F: Field, MT: MerkleTree> BatchedFRI<F, MT> {
     /// If no oracle skipping arities are provided, it is assumed the default arity is 1 across rounds
-    pub fn new(
-        log_n: usize,  
-        inv_log_rate: usize,  
-        target_oracle_skip_arity: usize,
-    ) -> Self {
+    pub fn new(log_n: usize, inv_log_rate: usize, target_oracle_skip_arity: usize) -> Self {
         profile!("BatchedFRI::new");
 
         // init fri instance for the aggregate polynomial
@@ -85,16 +88,28 @@ impl<'a, F: Field, MT: MerkleTree> BatchedFRI<F, MT> {
         }
     }
 
-    // set batching scalars as powers of a random field elm 
-    pub fn set_lambda_powers(&mut self, transcript: &mut ProverTranscript<F>, num_polynomials: usize) {
+    // set batching scalars as powers of a random field elm
+    pub fn set_lambda_powers(
+        &mut self,
+        transcript: &mut ProverTranscript<F>,
+        num_polynomials: usize,
+    ) {
         let lambda = transcript.sample_field_elm();
-        let lambda_powers = (0..num_polynomials).fold(vec![lambda], |mut acc, i| { acc.push(acc[i] * lambda); acc });
+        let lambda_powers = (0..num_polynomials).fold(vec![lambda], |mut acc, i| {
+            acc.push(acc[i] * lambda);
+            acc
+        });
         self.lambda_powers = Some(lambda_powers);
     }
 
     #[allow(unused)] // cargo wont recognize this w/o conditional comp w/ --features parallel
     #[inline(always)]
-    fn commit_aggregate_seq(&mut self, polynomials: &Vec<Vec<F>>, encoding_scheme: &RandomFoldableCode<F>, transcript: &mut ProverTranscript<F>) {
+    fn commit_aggregate_seq(
+        &mut self,
+        polynomials: &Vec<Vec<F>>,
+        encoding_scheme: &RandomFoldableCode<F>,
+        transcript: &mut ProverTranscript<F>,
+    ) {
         // commit to unaggregated polynomials
         for polynomial in polynomials {
             let codeword = encoding_scheme.encode(polynomial);
@@ -107,54 +122,19 @@ impl<'a, F: Field, MT: MerkleTree> BatchedFRI<F, MT> {
     }
 
     #[inline(always)]
-    fn commit_maybe_par(&mut self, polynomials: &Vec<Vec<F>>, encoding_scheme: &RandomFoldableCode<F>, transcript: &mut ProverTranscript<F>) -> Result<(), Error> {
-            profile!("BatchedFRI::commit");
-    
-            self.commit_aggregate_seq(polynomials, encoding_scheme, transcript);
-    
-            // set batching scalars
-            self.set_lambda_powers(transcript, self.unaggregated_codewords.len());
-    
-            // aggregate polynomials with batching scalar powers into a single poly
-            let n = 1 << self.log_n;
-            let mut aggregate_polynomial = vec![F::ZERO; n];
-            let lambda_powers = self.lambda_powers.as_ref().unwrap();
-            for (i, polynomial) in polynomials.iter().enumerate() {
-                for j in 0..n {
-                    aggregate_polynomial[j] += lambda_powers[i] * polynomial[j];
-                }
-            }
-            
-            // commit to the aggregate polynomial
-            self.fri.commit(&aggregate_polynomial, encoding_scheme, transcript)?;
-        
-        Ok(())
-    }
-}
-
-impl<'a, F: Field, MT: MerkleTree> BatchedFRIProver<F, MT> for BatchedFRI<F, MT> 
-{
-    fn commit(&mut self, polynomials: &Vec<Vec<F>>, encoding_scheme: &RandomFoldableCode<F>, transcript: &mut ProverTranscript<F>) -> Result<(), Error> {
-        self.commit_maybe_par(polynomials, encoding_scheme, transcript)?;
-        Ok(())
-    }
-
-    fn accept_commitments(
-        &mut self, polynomials: &Vec<Vec<F>>, 
-        commitments: Vec<(Vec<u8>, Vec<F>, MT)>, 
-        encoding_scheme: &RandomFoldableCode<F>, 
-        transcript: &mut ProverTranscript<F>
+    fn commit_maybe_par(
+        &mut self,
+        polynomials: &Vec<Vec<F>>,
+        encoding_scheme: &RandomFoldableCode<F>,
+        transcript: &mut ProverTranscript<F>,
     ) -> Result<(), Error> {
+        profile!("BatchedFRI::commit");
 
-        for (root_bytes, codeword, merkle_tree) in commitments {
-            transcript.write_bytes(&root_bytes);
-            self.unaggregated_merkle_trees.push(merkle_tree);
-            self.unaggregated_codewords.push(codeword);
-        }
+        self.commit_aggregate_seq(polynomials, encoding_scheme, transcript);
 
         // set batching scalars
         self.set_lambda_powers(transcript, self.unaggregated_codewords.len());
-    
+
         // aggregate polynomials with batching scalar powers into a single poly
         let n = 1 << self.log_n;
         let mut aggregate_polynomial = vec![F::ZERO; n];
@@ -166,41 +146,91 @@ impl<'a, F: Field, MT: MerkleTree> BatchedFRIProver<F, MT> for BatchedFRI<F, MT>
         }
 
         // commit to the aggregate polynomial
-        self.fri.commit(&aggregate_polynomial, encoding_scheme, transcript)?;
+        self.fri
+            .commit(&aggregate_polynomial, encoding_scheme, transcript)?;
+
+        Ok(())
+    }
+}
+
+impl<'a, F: Field, MT: MerkleTree> BatchedFRIProver<F, MT> for BatchedFRI<F, MT> {
+    fn commit(
+        &mut self,
+        polynomials: &Vec<Vec<F>>,
+        encoding_scheme: &RandomFoldableCode<F>,
+        transcript: &mut ProverTranscript<F>,
+    ) -> Result<(), Error> {
+        self.commit_maybe_par(polynomials, encoding_scheme, transcript)?;
+        Ok(())
+    }
+
+    fn accept_commitments(
+        &mut self,
+        polynomials: &Vec<Vec<F>>,
+        commitments: Vec<(Vec<u8>, Vec<F>, MT)>,
+        encoding_scheme: &RandomFoldableCode<F>,
+        transcript: &mut ProverTranscript<F>,
+    ) -> Result<(), Error> {
+        for (root_bytes, codeword, merkle_tree) in commitments {
+            transcript.write_bytes(&root_bytes);
+            self.unaggregated_merkle_trees.push(merkle_tree);
+            self.unaggregated_codewords.push(codeword);
+        }
+
+        // set batching scalars
+        self.set_lambda_powers(transcript, self.unaggregated_codewords.len());
+
+        // aggregate polynomials with batching scalar powers into a single poly
+        let n = 1 << self.log_n;
+        let mut aggregate_polynomial = vec![F::ZERO; n];
+        let lambda_powers = self.lambda_powers.as_ref().unwrap();
+        for (i, polynomial) in polynomials.iter().enumerate() {
+            for j in 0..n {
+                aggregate_polynomial[j] += lambda_powers[i] * polynomial[j];
+            }
+        }
+
+        // commit to the aggregate polynomial
+        self.fri
+            .commit(&aggregate_polynomial, encoding_scheme, transcript)?;
 
         Ok(())
     }
 
     fn fold(
-        &mut self, 
-        challenge: F, 
-        encoding_scheme: &RandomFoldableCode<F>, 
-        transcript: &mut ProverTranscript<F>
+        &mut self,
+        challenge: F,
+        encoding_scheme: &RandomFoldableCode<F>,
+        transcript: &mut ProverTranscript<F>,
     ) -> Result<(), Error> {
         profile!("BatchedFRI::fold");
         self.fri.fold(challenge, encoding_scheme, transcript)
     }
 
     fn prove_queries(
-        &mut self, 
-        num_queries: usize, 
-        encoding_scheme: &RandomFoldableCode<F>, 
-        transcript: &mut ProverTranscript<F>
-    ) -> Result<(), Error> { 
+        &mut self,
+        num_queries: usize,
+        encoding_scheme: &RandomFoldableCode<F>,
+        transcript: &mut ProverTranscript<F>,
+    ) -> Result<(), Error> {
         profile!("BatchedFRI::prove_queries");
 
-        // init multi inclusion proofs 
-        let mut aggregate_multi_proofs: Vec<MultiInclusionProof<MT>> = 
-            (0..self.fri.merkle_trees.len()).map(|_| MultiInclusionProof::<MT>::new()).collect::<Vec<_>>();
-        
-        let mut unaggregated_multi_proofs: Vec<MultiInclusionProof<MT>> = 
-            (0..self.unaggregated_merkle_trees.len()).map(|_| MultiInclusionProof::<MT>::new()).collect::<Vec<_>>();
+        // init multi inclusion proofs
+        let mut aggregate_multi_proofs: Vec<MultiInclusionProof<MT>> =
+            (0..self.fri.merkle_trees.len())
+                .map(|_| MultiInclusionProof::<MT>::new())
+                .collect::<Vec<_>>();
+
+        let mut unaggregated_multi_proofs: Vec<MultiInclusionProof<MT>> =
+            (0..self.unaggregated_merkle_trees.len())
+                .map(|_| MultiInclusionProof::<MT>::new())
+                .collect::<Vec<_>>();
 
         for _ in 0..num_queries {
             let (mut codeword_idx, mut round_idx, mut commit_round) = (0, 0, 0);
 
             // sample challenge index
-            let mut challenge_idx = transcript.sample_usize(); 
+            let mut challenge_idx = transcript.sample_usize();
 
             for &arity_i in &self.fri.oracle_skipping_arities {
                 let codeword_curr = &self.fri.round_codewords[codeword_idx];
@@ -210,30 +240,40 @@ impl<'a, F: Field, MT: MerkleTree> BatchedFRIProver<F, MT> for BatchedFRI<F, MT>
                 challenge_idx = challenge_idx % (codeword_curr_len >> arity_i);
 
                 // indices needed for interpolation at this round
-                let interp_indices = determine_interp_indices(challenge_idx, codeword_curr_len, arity_i);
-                let interp_vals: Vec<F> = interp_indices.iter().map(|&k| codeword_curr[k]).collect();
+                let interp_indices =
+                    determine_interp_indices(challenge_idx, codeword_curr_len, arity_i);
+                let interp_vals: Vec<F> =
+                    interp_indices.iter().map(|&k| codeword_curr[k]).collect();
 
                 // send interpolant values and multi inclusion proofs under aggregate tree
                 transcript.write_field_vec(&interp_vals);
                 for &k in &interp_indices {
                     aggregate_multi_proofs[commit_round].append_proof_by_index(
-                        &mut self.fri.merkle_trees[commit_round], k, transcript);
+                        &mut self.fri.merkle_trees[commit_round],
+                        k,
+                        transcript,
+                    );
                 }
 
                 // check aggregate codeword matches expected linear combo
                 if commit_round == 0 {
                     // for each index k, send all g_j[k] + multi inclusion proofs under unaggregated_merkle_trees[j]
                     for &k in &interp_indices {
-                        for (j, unaggregated_value) in self.unaggregated_codewords.iter().enumerate() {
+                        for (j, unaggregated_value) in
+                            self.unaggregated_codewords.iter().enumerate()
+                        {
                             transcript.write_field_elm(unaggregated_value[k]);
                             unaggregated_multi_proofs[j].append_proof_by_index(
-                                &mut self.unaggregated_merkle_trees[j], k, transcript);
+                                &mut self.unaggregated_merkle_trees[j],
+                                k,
+                                transcript,
+                            );
                         }
                     }
                 }
 
                 // fold those points to compute expected v_next
-                let challenges_i = &self.fri.fold_challenges[round_idx .. round_idx + arity_i];
+                let challenges_i = &self.fri.fold_challenges[round_idx..round_idx + arity_i];
                 let interpolated_value = interp_from_challenge_points(
                     interp_vals,
                     &interp_indices,
@@ -250,7 +290,10 @@ impl<'a, F: Field, MT: MerkleTree> BatchedFRIProver<F, MT> for BatchedFRI<F, MT>
                 let claimed_next_value = codeword_next[challenge_idx];
                 transcript.write_field_elm(claimed_next_value);
                 aggregate_multi_proofs[commit_round + 1].append_proof_by_index(
-                    &mut self.fri.merkle_trees[commit_round + 1], challenge_idx, transcript);
+                    &mut self.fri.merkle_trees[commit_round + 1],
+                    challenge_idx,
+                    transcript,
+                );
                 debug_assert_eq!(interpolated_value, claimed_next_value);
 
                 codeword_idx += arity_i;
@@ -261,18 +304,15 @@ impl<'a, F: Field, MT: MerkleTree> BatchedFRIProver<F, MT> for BatchedFRI<F, MT>
         Ok(())
     }
 
-    fn finalize(
-        &self, 
-        transcript: &mut ProverTranscript<F>
-    ) -> Result<F, Error> {
+    fn finalize(&self, transcript: &mut ProverTranscript<F>) -> Result<F, Error> {
         profile!("BatchedFRI::finalize");
         let final_fri_oracle = self.fri.round_codewords.last().unwrap();
-        
+
         assert!(final_fri_oracle.len() == 1 << self.inv_log_rate);
         assert!(final_fri_oracle.iter().all(|&x| x == final_fri_oracle[0]));
-        
+
         transcript.write_field_vec(final_fri_oracle);
-        
+
         Ok(final_fri_oracle[0])
     }
 }
@@ -283,7 +323,7 @@ pub fn verify_batched_fri_non_interactive<F: Field>(
     inv_log_rate: usize,
     oracle_skipping_arities: &[usize],
     encoding_scheme: &RandomFoldableCode<F>,
-    num_polynomials: usize, 
+    num_polynomials: usize,
     num_queries: usize,
 ) {
     profile!("verify_batched_fri_non_interactive");
@@ -295,7 +335,10 @@ pub fn verify_batched_fri_non_interactive<F: Field>(
     }
 
     let lambda = transcript.sample_field_elm();
-    let lambda_powers = (0..num_polynomials).fold(vec![lambda], |mut acc, i| { acc.push(acc[i] * lambda); acc });
+    let lambda_powers = (0..num_polynomials).fold(vec![lambda], |mut acc, i| {
+        acc.push(acc[i] * lambda);
+        acc
+    });
 
     // read aggregate commitments
     let mut aggregate_commitments = Vec::new();
@@ -312,7 +355,11 @@ pub fn verify_batched_fri_non_interactive<F: Field>(
     let final_fri_oracle_codeword = transcript.read_field_vec();
     let final_codeword_len = 1 << inv_log_rate;
     assert_eq!(final_fri_oracle_codeword.len(), final_codeword_len);
-    assert!(final_fri_oracle_codeword.iter().all(|&x| x == final_fri_oracle_codeword[0]));
+    assert!(
+        final_fri_oracle_codeword
+            .iter()
+            .all(|&x| x == final_fri_oracle_codeword[0])
+    );
     let final_fri_oracle = final_fri_oracle_codeword[0];
 
     verify_batched_fri_queries(
@@ -344,50 +391,57 @@ pub fn verify_batched_fri_queries<F: Field>(
     final_fri_oracle: F,
 ) {
     profile!("verify_batched_fri_queries");
-    
+
     let initial_codeword_len = 1 << (log_n + encoding_scheme.log_rate);
     let initial_oracle_skip_arity = *oracle_skipping_arities.get(0).unwrap_or(&1);
 
-    // init multi inclusion proofs 
-    let mut aggregate_multi_proofs: Vec<MultiInclusionProof<MerkleTreeKeccak>> = 
-        (0..aggregate_commitments.len()).map(|_| MultiInclusionProof::<MerkleTreeKeccak>::new()).collect::<Vec<_>>();
-    
-    let mut unaggregated_multi_proofs: Vec<MultiInclusionProof<MerkleTreeKeccak>> = 
-        (0..num_polynomials).map(|_| MultiInclusionProof::<MerkleTreeKeccak>::new()).collect::<Vec<_>>();
+    // init multi inclusion proofs
+    let mut aggregate_multi_proofs: Vec<MultiInclusionProof<MerkleTreeKeccak>> = (0
+        ..aggregate_commitments.len())
+        .map(|_| MultiInclusionProof::<MerkleTreeKeccak>::new())
+        .collect::<Vec<_>>();
 
-    // Collect data and indices 
-    let mut aggregate_leaf_data_by_round: Vec<Vec<Vec<u8>>> = vec![Vec::new(); aggregate_commitments.len()];
-    let mut aggregate_leaf_idx_by_round: Vec<Vec<usize>> = vec![Vec::new(); aggregate_commitments.len()];
-    
+    let mut unaggregated_multi_proofs: Vec<MultiInclusionProof<MerkleTreeKeccak>> = (0
+        ..num_polynomials)
+        .map(|_| MultiInclusionProof::<MerkleTreeKeccak>::new())
+        .collect::<Vec<_>>();
+
+    // Collect data and indices
+    let mut aggregate_leaf_data_by_round: Vec<Vec<Vec<u8>>> =
+        vec![Vec::new(); aggregate_commitments.len()];
+    let mut aggregate_leaf_idx_by_round: Vec<Vec<usize>> =
+        vec![Vec::new(); aggregate_commitments.len()];
+
     let mut unaggregated_leaf_data: Vec<Vec<Vec<u8>>> = vec![Vec::new(); num_polynomials];
     let mut unaggregated_leaf_idx: Vec<Vec<usize>> = vec![Vec::new(); num_polynomials];
 
     for _ in 0..num_queries {
         let mut round_idx = 0usize;
         let mut commit_round = 0usize;
-        let mut challenge_idx = transcript.sample_usize() % (initial_codeword_len >> initial_oracle_skip_arity);
+        let mut challenge_idx =
+            transcript.sample_usize() % (initial_codeword_len >> initial_oracle_skip_arity);
         let mut final_value = None;
 
         for &arity_i in oracle_skipping_arities {
-
             // update challenge index for next round
             let codeword_curr_len = initial_codeword_len >> round_idx;
             challenge_idx = challenge_idx % (codeword_curr_len >> arity_i);
 
-            // determine the indices and points necessary for this rounds interpolation 
-            let interp_indices = determine_interp_indices(challenge_idx, codeword_curr_len, arity_i);
+            // determine the indices and points necessary for this rounds interpolation
+            let interp_indices =
+                determine_interp_indices(challenge_idx, codeword_curr_len, arity_i);
             let interp_vals = transcript.read_field_vec();
 
             // read multi inclusion proofs for aggregate tree at layer commit_round
             for j in 0..interp_indices.len() {
                 aggregate_multi_proofs[commit_round].read_next(interp_indices[j], transcript);
-                
+
                 // Collect data and indices for later verification
                 aggregate_leaf_data_by_round[commit_round].push(interp_vals[j].to_bytes());
                 aggregate_leaf_idx_by_round[commit_round].push(interp_indices[j]);
             }
 
-            // At the initial commitment round, check that the committed aggregate 
+            // At the initial commitment round, check that the committed aggregate
             // codeword matches the linear combo of unaggregated codewords
             if commit_round == 0 {
                 for pos in 0..interp_indices.len() {
@@ -398,11 +452,11 @@ pub fn verify_batched_fri_queries<F: Field>(
 
                         // read next inclusion proof
                         unaggregated_multi_proofs[j].read_next(interp_indices[pos], transcript);
-                        
+
                         // Collect data and indices for later verification
                         unaggregated_leaf_data[j].push(unnagregated_value.to_bytes());
                         unaggregated_leaf_idx[j].push(interp_indices[pos]);
-                        
+
                         // build linear combination
                         linear_combo += lambda_powers[j] * unnagregated_value;
                     }
@@ -411,7 +465,7 @@ pub fn verify_batched_fri_queries<F: Field>(
             }
 
             // interpolate the expected next value from the fold challenge
-            let challenges_i = &fold_challenges[round_idx .. round_idx + arity_i];
+            let challenges_i = &fold_challenges[round_idx..round_idx + arity_i];
             let interpolated_value = interp_from_challenge_points(
                 interp_vals,
                 &interp_indices,
@@ -425,22 +479,26 @@ pub fn verify_batched_fri_queries<F: Field>(
             );
 
             let claimed_next_value = transcript.read_field_elm();
-            
+
             // read next inclusion proof for next value
             aggregate_multi_proofs[commit_round + 1].read_next(challenge_idx, transcript);
-            
+
             // Collect data and indices for later verification
             aggregate_leaf_data_by_round[commit_round + 1].push(claimed_next_value.to_bytes());
             aggregate_leaf_idx_by_round[commit_round + 1].push(challenge_idx);
-            
+
             assert_eq!(interpolated_value, claimed_next_value);
 
             round_idx += arity_i;
             commit_round += 1;
             final_value = Some(claimed_next_value);
         }
-        
-        assert_eq!(final_value.unwrap(), final_fri_oracle, "inconsistent final FRI oracle");
+
+        assert_eq!(
+            final_value.unwrap(),
+            final_fri_oracle,
+            "inconsistent final FRI oracle"
+        );
     }
 
     // Verify all multi inclusion proofs for aggregate and unaggregate codewords
@@ -470,7 +528,10 @@ pub fn verify_batched_fri_queries<F: Field>(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{field::baby_bear::BabyBearField, iopp::{merkle_tree::MerkleTreeKeccak}, core::test_utils::random_mle};
+    use crate::{
+        core::test_utils::random_mle, field::baby_bear::BabyBearField,
+        iopp::merkle_tree::MerkleTreeKeccak,
+    };
     use rand::{SeedableRng, rngs::StdRng};
 
     type F = BabyBearField;
@@ -479,12 +540,18 @@ mod tests {
     const NUM_MLES: usize = 3;
     const LOG_N: usize = 5;
 
-    fn run_batched_fri_composable(log_n: usize, target_oracle_skip_arity: usize, valid_proof: bool) {
+    fn run_batched_fri_composable(
+        log_n: usize,
+        target_oracle_skip_arity: usize,
+        valid_proof: bool,
+    ) {
         let mut rng = StdRng::seed_from_u64(0);
         let inv_log_rate = 2;
 
         // setup input and challenges
-        let polynomials = (0..NUM_MLES).map(|_| random_mle(&mut rng, log_n)).collect::<Vec<Vec<F>>>();
+        let polynomials = (0..NUM_MLES)
+            .map(|_| random_mle(&mut rng, log_n))
+            .collect::<Vec<Vec<F>>>();
 
         // setup protocol
         let encoding_scheme = RandomFoldableCode::new(log_n, inv_log_rate, &mut rng);
@@ -492,17 +559,19 @@ mod tests {
         let mut transcript = ProverTranscript::new();
 
         // FRI commit phase
-        fri.commit(&polynomials, &encoding_scheme, &mut transcript).unwrap();
+        fri.commit(&polynomials, &encoding_scheme, &mut transcript)
+            .unwrap();
 
         // Corrupt the aggregate if testing invalid proof
         if !valid_proof {
             // Corrupt the aggregate layer-0 codeword at index 0
             // This will cause the aggregation check to fail when index 0 is queried
             fri.fri.round_codewords[0][0] = fri.fri.round_codewords[0][0] + F::ONE;
-            
+
             // Update the aggregate Merkle tree to match the invalid aggregate
             // (The commitment in transcript is still for original, so verification will fail)
-            let serialized = crate::core::utils::serialize_field_elements(&fri.fri.round_codewords[0]);
+            let serialized =
+                crate::core::utils::serialize_field_elements(&fri.fri.round_codewords[0]);
             let merkle_input: Vec<&[u8]> = serialized.iter().map(|x| x.as_slice()).collect();
             fri.fri.merkle_trees[0] = MT::new();
             fri.fri.merkle_trees[0].ingest_data(&merkle_input);
@@ -512,13 +581,15 @@ mod tests {
         // The fold function internally determines commit rounds based on oracle_skipping_arities
         for &a_i in &fri.fri.oracle_skipping_arities.clone() {
             for _arity_idx in 0..a_i {
-            let challenge = transcript.sample_field_elm();
-            fri.fold(challenge, &encoding_scheme, &mut transcript).unwrap();
+                let challenge = transcript.sample_field_elm();
+                fri.fold(challenge, &encoding_scheme, &mut transcript)
+                    .unwrap();
             }
         }
         let _output = fri.finalize(&mut transcript).unwrap();
 
-        fri.prove_queries(NUM_QUERIES, &encoding_scheme, &mut transcript).unwrap();
+        fri.prove_queries(NUM_QUERIES, &encoding_scheme, &mut transcript)
+            .unwrap();
 
         //  FRI query phase
         let mut verifier_transcript = transcript.to_verifier();
@@ -534,13 +605,41 @@ mod tests {
         );
     }
 
-    #[test] fn test_batched_fri_composable_arity_1() { run_batched_fri_composable(LOG_N, 1, true); }
-    #[test] fn test_batched_fri_composable_arity_2() { run_batched_fri_composable(LOG_N, 2, true); }
-    #[test] fn test_batched_fri_composable_arity_3() { run_batched_fri_composable(LOG_N, 3, true); }
-    #[test] fn test_batched_fri_composable_arity_4() { run_batched_fri_composable(LOG_N, 4, true); }
+    #[test]
+    fn test_batched_fri_composable_arity_1() {
+        run_batched_fri_composable(LOG_N, 1, true);
+    }
+    #[test]
+    fn test_batched_fri_composable_arity_2() {
+        run_batched_fri_composable(LOG_N, 2, true);
+    }
+    #[test]
+    fn test_batched_fri_composable_arity_3() {
+        run_batched_fri_composable(LOG_N, 3, true);
+    }
+    #[test]
+    fn test_batched_fri_composable_arity_4() {
+        run_batched_fri_composable(LOG_N, 4, true);
+    }
 
-    #[test] #[should_panic] fn test_batched_fri_composable_arity_1_invalid() { run_batched_fri_composable(LOG_N, 1, false); }
-    #[test] #[should_panic] fn test_batched_fri_composable_arity_2_invalid() { run_batched_fri_composable(LOG_N, 2, false); }
-    #[test] #[should_panic] fn test_batched_fri_composable_arity_3_invalid() { run_batched_fri_composable(LOG_N, 3, false); }
-    #[test] #[should_panic] fn test_batched_fri_composable_arity_4_invalid() { run_batched_fri_composable(LOG_N, 4, false); }
+    #[test]
+    #[should_panic]
+    fn test_batched_fri_composable_arity_1_invalid() {
+        run_batched_fri_composable(LOG_N, 1, false);
+    }
+    #[test]
+    #[should_panic]
+    fn test_batched_fri_composable_arity_2_invalid() {
+        run_batched_fri_composable(LOG_N, 2, false);
+    }
+    #[test]
+    #[should_panic]
+    fn test_batched_fri_composable_arity_3_invalid() {
+        run_batched_fri_composable(LOG_N, 3, false);
+    }
+    #[test]
+    #[should_panic]
+    fn test_batched_fri_composable_arity_4_invalid() {
+        run_batched_fri_composable(LOG_N, 4, false);
+    }
 }

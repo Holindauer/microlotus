@@ -1,12 +1,13 @@
-
-
-use microlotus::{   
-    field::{fermat::Fp257, odd_prime_tower::OddPrimeTower16, extension_field::ExtensionField},
-    ring_iop::{ring_ops::circulant_matrix_ring_mul, swifft_sumcheck::{SWIFFTCheck, binary_input, fixed_multipliers}},
+use microlotus::{
     core::transcript::ProverTranscript,
+    field::{extension_field::ExtensionField, fermat::Fp257, odd_prime_tower::OddPrimeTower16},
     iopp::rfc_prebuilt_table::RandomFoldableCode,
+    ring_iop::{
+        ring_ops::circulant_matrix_ring_mul,
+        swifft_sumcheck::{SWIFFTCheck, binary_input, fixed_multipliers},
+    },
 };
-use rand::{rngs::StdRng, SeedableRng};
+use rand::{SeedableRng, rngs::StdRng};
 use std::time::Instant;
 
 const SWIFFT_LOG_N: usize = 6;
@@ -31,11 +32,13 @@ fn main() {
     let fixed_multipliers = fixed_multipliers(&mut rng);
     let binary_input = binary_input();
 
-    // swifft output 
+    // swifft output
     let mut output = Vec::with_capacity(SWIFFT_M);
     for i in 0..SWIFFT_M {
-        output.push(
-            circulant_matrix_ring_mul(&binary_input[i], &fixed_multipliers[i]));
+        output.push(circulant_matrix_ring_mul(
+            &binary_input[i],
+            &fixed_multipliers[i],
+        ));
     }
 
     let mut transcript = ProverTranscript::<K>::new();
@@ -50,12 +53,14 @@ fn main() {
         NUM_FRI_QUERIES,
         ORACLE_SKIP_ARITY,
         &encoding_scheme,
-        &mut transcript, 
+        &mut transcript,
     );
     let commit_time = commit_start.elapsed();
 
     let prove_start = Instant::now();
-    swifft_check.prove(&encoding_scheme, &mut transcript).unwrap();
+    swifft_check
+        .prove(&encoding_scheme, &mut transcript)
+        .unwrap();
     let prove_time = prove_start.elapsed();
 
     let verify_start = Instant::now();
@@ -66,18 +71,19 @@ fn main() {
 
     SWIFFTCheck::verify(
         &mut verifier_transcript,
-        SWIFFT_LOG_N, 
-        SWIFFT_M, 
-        &encoding_scheme, 
-        INV_LOG_RATE, 
-        ORACLE_SKIP_ARITY, 
+        SWIFFT_LOG_N,
+        SWIFFT_M,
+        &encoding_scheme,
+        INV_LOG_RATE,
+        ORACLE_SKIP_ARITY,
         NUM_FRI_QUERIES,
-    ).unwrap();
+    )
+    .unwrap();
 
     let verify_time = verify_start.elapsed();
-  
+
     println!(
-        r#"{{"bench: "prove_swifft", commit":"{:?}","prove":"{:?}","verify":"{:?}","proof_kib":{}}}"#, 
+        r#"{{"bench: "prove_swifft", commit":"{:?}","prove":"{:?}","verify":"{:?}","proof_kib":{}}}"#,
         commit_time, prove_time, verify_time, proof_kib,
     );
 }

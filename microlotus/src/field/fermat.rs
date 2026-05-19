@@ -1,6 +1,9 @@
 use super::field::Field;
-use std::{fmt::{Debug, Display}, ops::{Add, AddAssign, Mul, MulAssign, Neg, Sub, SubAssign}};
 use rand::Rng;
+use std::{
+    fmt::{Debug, Display},
+    ops::{Add, AddAssign, Mul, MulAssign, Neg, Sub, SubAssign},
+};
 
 const MODULUS_FERMAT_257: u16 = 257;
 const MODULUS_FERMAT_65537: u32 = 65537;
@@ -86,7 +89,11 @@ impl Sub for Fp257 {
         if self.0 >= other.0 {
             Self(self.0.wrapping_sub(other.0))
         } else {
-            Self(self.0.wrapping_add(MODULUS_FERMAT_257).wrapping_sub(other.0))
+            Self(
+                self.0
+                    .wrapping_add(MODULUS_FERMAT_257)
+                    .wrapping_sub(other.0),
+            )
         }
     }
 }
@@ -138,12 +145,6 @@ pub fn mod_257_u16(value: u16) -> u16 {
 pub fn mod_257_u32(value: u32) -> u16 {
     (value % MODULUS_FERMAT_257 as u32) as u16
 }
-
-
-
-
-
-
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Fp65537(pub u32);
@@ -226,7 +227,11 @@ impl Sub for Fp65537 {
         if self.0 >= other.0 {
             Self(self.0.wrapping_sub(other.0))
         } else {
-            Self(self.0.wrapping_add(MODULUS_FERMAT_65537).wrapping_sub(other.0))
+            Self(
+                self.0
+                    .wrapping_add(MODULUS_FERMAT_65537)
+                    .wrapping_sub(other.0),
+            )
         }
     }
 }
@@ -256,12 +261,6 @@ impl MulAssign for Fp65537 {
         *self = *self * other;
     }
 }
-
-// impl From<u3> for Fp65537 {
-//     fn from(value: u8) -> Self {
-//         Self(value as u16)
-//     }
-// }
 
 impl Display for Fp65537 {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
