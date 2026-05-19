@@ -53,7 +53,7 @@ impl OddPrimeTower16<Fp257> {
     #[inline(always)]
     fn mul_impl(&self, rhs: &Self) -> Self {
         let mut out = [Fp257::ZERO; EXT_DEGREE_16];
-        tau4_mul_karatsuba_set(&self.coeffs, &rhs.coeffs, &mut out);
+        tau4_mul_dense_set(&self.coeffs, &rhs.coeffs, &mut out);
         Self { coeffs: out }
     }
 }
@@ -283,6 +283,282 @@ fn tau3_mul_karatsuba_set(x: &[Fp257; 8], y: &[Fp257; 8], out: &mut [Fp257; 8]) 
 
         out_x2.copy_from_slice(&z1);
     }
+}
+
+/// Fully expanded, zero-alloc non-recursive degree-16 tower mul
+#[inline(always)]
+pub fn tau4_mul_dense_set(a: &[Fp257; 16], b: &[Fp257; 16], out: &mut [Fp257; 16]) {
+    out[0] = a[0] * b[0]
+        + a[9] * ALPHA * b[14]
+        + a[10] * ALPHA * b[13]
+        + a[11] * ALPHA * b[12]
+        + a[12] * ALPHA * b[11]
+        + a[13] * ALPHA * b[10]
+        + a[14] * ALPHA * b[9]
+        + a[15] * ALPHA * b[8]
+        + a[1] * ALPHA * b[1]
+        + a[2] * ALPHA * b[3]
+        + a[3] * ALPHA * b[2]
+        + a[4] * ALPHA * b[7]
+        + a[5] * ALPHA * b[6]
+        + a[6] * ALPHA * b[5]
+        + a[7] * ALPHA * b[4]
+        + a[8] * ALPHA * b[15];
+
+    out[1] = a[0] * b[1]
+        + a[9] * ALPHA * b[15]
+        + a[10] * b[12]
+        + a[11] * ALPHA * b[13]
+        + a[12] * b[10]
+        + a[13] * ALPHA * b[11]
+        + a[14] * b[8]
+        + a[15] * ALPHA * b[9]
+        + a[1] * b[0]
+        + a[2] * b[2]
+        + a[3] * ALPHA * b[3]
+        + a[4] * b[6]
+        + a[5] * ALPHA * b[7]
+        + a[6] * b[4]
+        + a[7] * ALPHA * b[5]
+        + a[8] * b[14];
+
+    out[2] = a[0] * b[2]
+        + a[9] * ALPHA * b[13]
+        + a[10] * ALPHA * b[15]
+        + a[11] * ALPHA * b[14]
+        + a[12] * b[8]
+        + a[13] * ALPHA * b[9]
+        + a[14] * ALPHA * b[11]
+        + a[15] * ALPHA * b[10]
+        + a[1] * ALPHA * b[3]
+        + a[2] * b[0]
+        + a[3] * ALPHA * b[1]
+        + a[4] * b[4]
+        + a[5] * ALPHA * b[5]
+        + a[6] * ALPHA * b[7]
+        + a[7] * ALPHA * b[6]
+        + a[8] * b[12];
+
+    out[3] = a[0] * b[3]
+        + a[9] * b[12]
+        + a[10] * b[14]
+        + a[11] * ALPHA * b[15]
+        + a[12] * b[9]
+        + a[13] * b[8]
+        + a[14] * b[10]
+        + a[15] * ALPHA * b[11]
+        + a[1] * b[2]
+        + a[2] * b[1]
+        + a[3] * b[0]
+        + a[4] * b[5]
+        + a[5] * b[4]
+        + a[6] * b[6]
+        + a[7] * ALPHA * b[7]
+        + a[8] * b[13];
+
+    out[4] = a[0] * b[4]
+        + a[9] * ALPHA * b[9]
+        + a[10] * ALPHA * b[11]
+        + a[11] * ALPHA * b[10]
+        + a[12] * ALPHA * b[15]
+        + a[13] * ALPHA * b[14]
+        + a[14] * ALPHA * b[13]
+        + a[15] * ALPHA * b[12]
+        + a[1] * ALPHA * b[5]
+        + a[2] * ALPHA * b[7]
+        + a[3] * ALPHA * b[6]
+        + a[4] * b[0]
+        + a[5] * ALPHA * b[1]
+        + a[6] * ALPHA * b[3]
+        + a[7] * ALPHA * b[2]
+        + a[8] * b[8];
+
+    out[5] = a[0] * b[5]
+        + a[9] * b[8]
+        + a[10] * b[10]
+        + a[11] * ALPHA * b[11]
+        + a[12] * b[14]
+        + a[13] * ALPHA * b[15]
+        + a[14] * b[12]
+        + a[15] * ALPHA * b[13]
+        + a[1] * b[4]
+        + a[2] * b[6]
+        + a[3] * ALPHA * b[7]
+        + a[4] * b[1]
+        + a[5] * b[0]
+        + a[6] * b[2]
+        + a[7] * ALPHA * b[3]
+        + a[8] * b[9];
+
+    out[6] = a[0] * b[6]
+        + a[9] * ALPHA * b[11]
+        + a[10] * b[8]
+        + a[11] * ALPHA * b[9]
+        + a[12] * b[12]
+        + a[13] * ALPHA * b[13]
+        + a[14] * ALPHA * b[15]
+        + a[15] * ALPHA * b[14]
+        + a[1] * ALPHA * b[7]
+        + a[2] * b[4]
+        + a[3] * ALPHA * b[5]
+        + a[4] * b[2]
+        + a[5] * ALPHA * b[3]
+        + a[6] * b[0]
+        + a[7] * ALPHA * b[1]
+        + a[8] * b[10];
+
+    out[7] = a[0] * b[7]
+        + a[9] * b[10]
+        + a[10] * b[9]
+        + a[11] * b[8]
+        + a[12] * b[13]
+        + a[13] * b[12]
+        + a[14] * b[14]
+        + a[15] * ALPHA * b[15]
+        + a[1] * b[6]
+        + a[2] * b[5]
+        + a[3] * b[4]
+        + a[4] * b[3]
+        + a[5] * b[2]
+        + a[6] * b[1]
+        + a[7] * b[0]
+        + a[8] * b[11];
+
+    out[8] = a[0] * b[8]
+        + a[9] * ALPHA * b[1]
+        + a[10] * ALPHA * b[3]
+        + a[11] * ALPHA * b[2]
+        + a[12] * ALPHA * b[7]
+        + a[13] * ALPHA * b[6]
+        + a[14] * ALPHA * b[5]
+        + a[15] * ALPHA * b[4]
+        + a[1] * ALPHA * b[9]
+        + a[2] * ALPHA * b[11]
+        + a[3] * ALPHA * b[10]
+        + a[4] * ALPHA * b[15]
+        + a[5] * ALPHA * b[14]
+        + a[6] * ALPHA * b[13]
+        + a[7] * ALPHA * b[12]
+        + a[8] * b[0];
+
+    out[9] = a[0] * b[9]
+        + a[9] * b[0]
+        + a[10] * b[2]
+        + a[11] * ALPHA * b[3]
+        + a[12] * b[6]
+        + a[13] * ALPHA * b[7]
+        + a[14] * b[4]
+        + a[15] * ALPHA * b[5]
+        + a[1] * b[8]
+        + a[2] * b[10]
+        + a[3] * ALPHA * b[11]
+        + a[4] * b[14]
+        + a[5] * ALPHA * b[15]
+        + a[6] * b[12]
+        + a[7] * ALPHA * b[13]
+        + a[8] * b[1];
+
+    out[10] = a[0] * b[10]
+        + a[9] * ALPHA * b[3]
+        + a[10] * b[0]
+        + a[11] * ALPHA * b[1]
+        + a[12] * b[4]
+        + a[13] * ALPHA * b[5]
+        + a[14] * ALPHA * b[7]
+        + a[15] * ALPHA * b[6]
+        + a[1] * ALPHA * b[11]
+        + a[2] * b[8]
+        + a[3] * ALPHA * b[9]
+        + a[4] * b[12]
+        + a[5] * ALPHA * b[13]
+        + a[6] * ALPHA * b[15]
+        + a[7] * ALPHA * b[14]
+        + a[8] * b[2];
+
+    out[11] = a[0] * b[11]
+        + a[9] * b[2]
+        + a[10] * b[1]
+        + a[11] * b[0]
+        + a[12] * b[5]
+        + a[13] * b[4]
+        + a[14] * b[6]
+        + a[15] * ALPHA * b[7]
+        + a[1] * b[10]
+        + a[2] * b[9]
+        + a[3] * b[8]
+        + a[4] * b[13]
+        + a[5] * b[12]
+        + a[6] * b[14]
+        + a[7] * ALPHA * b[15]
+        + a[8] * b[3];
+
+    out[12] = a[0] * b[12]
+        + a[9] * ALPHA * b[5]
+        + a[10] * ALPHA * b[7]
+        + a[11] * ALPHA * b[6]
+        + a[12] * b[0]
+        + a[13] * ALPHA * b[1]
+        + a[14] * ALPHA * b[3]
+        + a[15] * ALPHA * b[2]
+        + a[1] * ALPHA * b[13]
+        + a[2] * ALPHA * b[15]
+        + a[3] * ALPHA * b[14]
+        + a[4] * b[8]
+        + a[5] * ALPHA * b[9]
+        + a[6] * ALPHA * b[11]
+        + a[7] * ALPHA * b[10]
+        + a[8] * b[4];
+
+    out[13] = a[0] * b[13]
+        + a[9] * b[4]
+        + a[10] * b[6]
+        + a[11] * ALPHA * b[7]
+        + a[12] * b[1]
+        + a[13] * b[0]
+        + a[14] * b[2]
+        + a[15] * ALPHA * b[3]
+        + a[1] * b[12]
+        + a[2] * b[14]
+        + a[3] * ALPHA * b[15]
+        + a[4] * b[9]
+        + a[5] * b[8]
+        + a[6] * b[10]
+        + a[7] * ALPHA * b[11]
+        + a[8] * b[5];
+
+    out[14] = a[0] * b[14]
+        + a[9] * ALPHA * b[7]
+        + a[10] * b[4]
+        + a[11] * ALPHA * b[5]
+        + a[12] * b[2]
+        + a[13] * ALPHA * b[3]
+        + a[14] * b[0]
+        + a[15] * ALPHA * b[1]
+        + a[1] * ALPHA * b[15]
+        + a[2] * b[12]
+        + a[3] * ALPHA * b[13]
+        + a[4] * b[10]
+        + a[5] * ALPHA * b[11]
+        + a[6] * b[8]
+        + a[7] * ALPHA * b[9]
+        + a[8] * b[6];
+
+    out[15] = a[0] * b[15]
+        + a[9] * b[6]
+        + a[10] * b[5]
+        + a[11] * b[4]
+        + a[12] * b[3]
+        + a[13] * b[2]
+        + a[14] * b[1]
+        + a[15] * b[0]
+        + a[1] * b[14]
+        + a[2] * b[13]
+        + a[3] * b[12]
+        + a[4] * b[11]
+        + a[5] * b[10]
+        + a[6] * b[9]
+        + a[7] * b[8]
+        + a[8] * b[7];
 }
 
 #[inline(always)]
@@ -788,6 +1064,24 @@ mod tests {
 
         assert_eq!(prod1, one);
         assert_eq!(prod2, one);
+    }
+
+    #[test]
+    fn test_tau4_mul_dense_matches_karatsuba() {
+        let mut rng = StdRng::seed_from_u64(42);
+        for _ in 0..512 {
+            let mut x = [Fp257::ZERO; 16];
+            let mut y = [Fp257::ZERO; 16];
+            for i in 0..16 {
+                x[i] = Fp257::random(&mut rng);
+                y[i] = Fp257::random(&mut rng);
+            }
+            let mut out_dense = [Fp257::ZERO; 16];
+            let mut out_kara = [Fp257::ZERO; 16];
+            tau4_mul_dense_set(&x, &y, &mut out_dense);
+            tau4_mul_karatsuba_set(&x, &y, &mut out_kara);
+            assert_eq!(out_dense, out_kara);
+        }
     }
 
     #[test]
