@@ -1,5 +1,6 @@
 pub mod baby_bear;
 pub mod extension_field;
+pub mod falcon;
 pub mod fermat;
 pub mod field;
 pub mod goldilocks;
@@ -11,6 +12,7 @@ pub mod univariate_extension;
 
 pub use baby_bear::BabyBearField;
 pub use extension_field::ExtensionField;
+pub use falcon::{Fp12289, Fp12289Mont};
 pub use fermat::{Fp257, Fp65537};
 pub use field::Field;
 pub use goldilocks::GoldilocksField;

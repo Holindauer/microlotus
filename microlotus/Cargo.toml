@@ -60,6 +60,11 @@ path = "benches/fermat_prime_field.rs"
 harness = false
 
 [[bench]]
+name = "falcon_prime_field"
+path = "benches/falcon_prime_field.rs"
+harness = false
+
+[[bench]]
 name = "transcript"
 path = "benches/micro_bench/transcript.rs"
 harness = false
