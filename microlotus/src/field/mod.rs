@@ -17,6 +17,6 @@ pub use fermat::{Fp257, Fp65537};
 pub use field::Field;
 pub use goldilocks::GoldilocksField;
 pub use goldilocks_cubic::GoldilocksCubic;
-pub use odd_prime_tower::OddPrimeTower16;
+pub use odd_prime_tower::{OddPrimeTower16, tau4_mul_dense_set, tau4_mul_karatsuba_set};
 pub use trinomial_tower::{TrinomialTower8, TrinomialTower16};
 pub use univariate_extension::UnivariateExtension;
