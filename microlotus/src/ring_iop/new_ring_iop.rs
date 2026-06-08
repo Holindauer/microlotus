@@ -1,14 +1,14 @@
 use crate::{
     core::{
         transcript::{ProverTranscript, VerifierTranscript},
-        utils::{Error, fold_mle_high_to_low, fold_mle_low_to_high, tensor_expand},
+        utils::{Error, fold_mle_high_to_low, fold_mle_low_to_high, inner_product, tensor_expand},
     },
     field::{extension_field::ExtensionField, field::Field},
     iopp::{merkle_tree::MerkleTree, rfc_prebuilt_table::RandomFoldableCode},
     pcs::{
         microlotus::{Microlotus, verify_microlotus_non_interactive},
         pcs::PCSProver,
-        ring_switching::{pack_mle, unlift_mle_coeffs},
+        ring_switching::{lift_unpacked_mle_coeffs, pack_mle, unlift_mle_coeffs},
     },
     sumcheck::sumcheck::check_round_msg_consistency_deg_generic,
 };
@@ -30,7 +30,7 @@ use std::marker::PhantomData;
 /// s0 + s1 * h = t
 /// ```
 ///
-/// Where t is the message hash, (s0, s2) is the signature, h is the public key.
+/// Where t is the shared message hash, (s0, s1) is the signature, and h is the public key.
 ///
 /// The l2 norm check will return sumcheck claims
 ///
@@ -46,39 +46,37 @@ use std::marker::PhantomData;
 ///
 /// ```text
 /// w + tau * v1 = sum_{sigma,k} eq(rho0,sigma) * C_inv(rho1,k) * (tau + h_c[sigma,k]) * s1_c[sigma,k]
-///              = sum_{sigma,k} eq(rho0,sigma) * C_inv(rho1,k) * (tau + h_c[sigma,k]) * C(k, i) s1(sigma, i)
+///              = sum_{sigma,k,i} eq(rho0,sigma) * C_inv(rho1,k) * (tau + h_c[sigma,k]) * C(k,i) * s1(sigma,i)
 /// ```
 ///
-/// Where w = t - v0
+/// where s1_c(sigma,k) = sum_i C(k,i) * s1(sigma,i), and w = t(rho1) - v0.
 ///
 /// The prover provides an oracle for the s1 mle table. At the end of the IOP, the verifier queries the
 /// s1 MLE table, and directly queries the t and C polynomials. Note there is only one t.
 #[allow(non_snake_case)]
 pub struct FalconAlgebraicCheckIOP<F: Field, K: ExtensionField<F>, MT: MerkleTree> {
-    n: usize,
-    N: usize,
     nu: usize,
     mu: usize,
+    t: Vec<F>,
     rho0: Vec<K>,
     rho1: Vec<K>,
+    v0: K,
     v1: K,
-    w: K,
     s1_pcs: Option<Microlotus<F, K, MT>>,
     _phantom: PhantomData<(F, K, MT)>,
 }
 
 #[allow(non_snake_case)]
 impl<F: Field, K: ExtensionField<F>, MT: MerkleTree> FalconAlgebraicCheckIOP<F, K, MT> {
-    pub fn new(n: usize, N: usize, rho0: Vec<K>, rho1: Vec<K>, v1: K, w: K) -> Self {
+    pub fn new(n: usize, N: usize, t: Vec<F>, rho0: Vec<K>, rho1: Vec<K>, v0: K, v1: K) -> Self {
         Self {
-            n,
-            N,
             nu: n.ilog2() as usize,
             mu: N.ilog2() as usize,
+            t,
             rho0,
             rho1,
+            v0,
             v1,
-            w,
             s1_pcs: None,
             _phantom: PhantomData,
         }
@@ -127,7 +125,10 @@ impl<F: Field, K: ExtensionField<F>, MT: MerkleTree> FalconAlgebraicCheckIOP<F, 
     ) -> Result<(), Error> {
         // sample batching scalar tau
         let tau = transcript.sample_field_elm();
-        let mut running_claim = self.w + tau * self.v1;
+        let w = compute_shared_target_w(&self.t, &self.rho1, self.v0);
+        let sc_claim = w + tau * self.v1;
+        transcript.write_field_elm(sc_claim);
+        let mut running_claim = sc_claim;
 
         // make mutable mle tables for sumcheck folding
         let mut eq_rho0 = tensor_expand(&self.rho0);
@@ -198,7 +199,6 @@ impl<F: Field, K: ExtensionField<F>, MT: MerkleTree> FalconAlgebraicCheckIOP<F, 
             fold_mle_low_to_high(&mut s1_c, r_sigma[sigma]);
         }
 
-        // sanity check
         let eq_scalar = eq_rho0[0];
         let h_eval = h_c[0];
         let common = eq_scalar * c_inv_scalar * (tau + h_eval);
@@ -230,7 +230,6 @@ impl<F: Field, K: ExtensionField<F>, MT: MerkleTree> FalconAlgebraicCheckIOP<F, 
             fold_mle_low_to_high(&mut s1_i, r_i[i]);
         }
 
-        // sanity check
         let c_eval = c_i[0];
         let s1_eval = s1_i[0];
         assert_eq!(running_claim, common * c_eval * s1_eval);
@@ -257,8 +256,6 @@ impl<F: Field, K: ExtensionField<F>, MT: MerkleTree> FalconAlgebraicCheckIOP<F, 
         h_c: &[K],
         c_matrix: &[K],
         c_inv: &[K],
-        v1: K,
-        w: K,
         encoding_scheme: &RandomFoldableCode<K>,
         target_oracle_skip_arity: usize,
         num_fri_queries: usize,
@@ -270,8 +267,7 @@ impl<F: Field, K: ExtensionField<F>, MT: MerkleTree> FalconAlgebraicCheckIOP<F, 
         // sample batching scalar tau
         let tau = transcript.sample_field_elm();
 
-        // build batchhed sumcheck claim
-        let mut running_claim = w + tau * v1;
+        let mut running_claim = transcript.read_field_elm();
 
         let mut r_k = Vec::with_capacity(nu);
         let mut r_sigma = Vec::with_capacity(mu);
@@ -297,28 +293,16 @@ impl<F: Field, K: ExtensionField<F>, MT: MerkleTree> FalconAlgebraicCheckIOP<F, 
             r_i.push(r);
         }
 
-        let mut c_inv_cur = partial_eval_c_inv_rho1(&rho1, c_inv, 1 << nu);
-        let mut h_fold = h_c.to_vec();
-        for &r in &r_k {
-            fold_mle_low_to_high(&mut c_inv_cur, r);
-            fold_mle_low_to_high(&mut h_fold, r);
-        }
-        let c_inv_scalar = c_inv_cur[0];
-
-        let mut eq_rho0 = tensor_expand(&rho0);
-        for &r in &r_sigma {
-            fold_mle_low_to_high(&mut eq_rho0, r);
-            fold_mle_low_to_high(&mut h_fold, r);
-        }
-        let eq_scalar = eq_rho0[0];
-        let h_eval = h_fold[0];
+        let c_inv_rho1 = partial_eval_c_inv_rho1(&rho1, c_inv, 1 << nu);
+        let c_inv_scalar = inner_product(&tensor_expand(&r_k), &c_inv_rho1);
+        let eq_scalar = inner_product(&tensor_expand(&r_sigma), &tensor_expand(&rho0));
+        let mut h_eval_point = r_k.clone();
+        h_eval_point.extend(r_sigma.iter().cloned());
+        let h_eval = inner_product(&tensor_expand(&h_eval_point), h_c);
         let common = eq_scalar * c_inv_scalar * (tau + h_eval);
 
-        let (mut c_i, _) = falcon_crt_rebuild_c_i(c_matrix, &r_k);
-        for &r in &r_i {
-            fold_mle_low_to_high(&mut c_i, r);
-        }
-        let c_eval = c_i[0];
+        let (c_i, _) = falcon_crt_rebuild_c_i(c_matrix, &r_k);
+        let c_eval = inner_product(&tensor_expand(&r_i), &c_i);
 
         let (verified_claim, verified_point, _) = verify_microlotus_non_interactive::<F, K, MT>(
             s1_commitment,
@@ -336,6 +320,12 @@ impl<F: Field, K: ExtensionField<F>, MT: MerkleTree> FalconAlgebraicCheckIOP<F, 
 
         Ok(())
     }
+}
+
+pub fn compute_shared_target_w<F: Field, K: ExtensionField<F>>(t: &[F], rho1: &[K], v0: K) -> K {
+    let t_lift = lift_unpacked_mle_coeffs(t);
+    let eq_rho1 = tensor_expand(rho1);
+    inner_product(&eq_rho1, &t_lift) - v0
 }
 
 #[inline(always)]
@@ -656,7 +646,6 @@ mod tests {
         let s1_lift = lift_unpacked_mle_coeffs(&s1.into_iter().flatten().collect::<Vec<F>>());
         let s1_c = lift_unpacked_mle_coeffs(&s1_c.into_iter().flatten().collect::<Vec<F>>());
         let h_c = lift_unpacked_mle_coeffs(&h_c.into_iter().flatten().collect::<Vec<F>>());
-        let t = lift_unpacked_mle_coeffs(&t);
         let C_inv = lift_unpacked_mle_coeffs(&C_inv);
 
         let rho0 = (0..mu).map(|_| K::random(&mut rng)).collect::<Vec<K>>();
@@ -668,9 +657,7 @@ mod tests {
 
         let v0 = inner_product(&eq_eval_point, &s0);
         let v1 = inner_product(&eq_eval_point, &s1_lift);
-        let eq_rho1 = tensor_expand(&rho1);
-        let t_rho1 = inner_product(&eq_rho1, &t);
-        let w = t_rho1 - v0;
+        let w = compute_shared_target_w(&t, &rho1, v0);
 
         let eq_rho0 = tensor_expand(&rho0);
         let C_inv_rho1 = partial_eval_c_inv_rho1(&rho1, &C_inv, n);
@@ -703,7 +690,6 @@ mod tests {
         let s1_lift = lift_unpacked_mle_coeffs(&s1_flat);
         let s1_c = lift_unpacked_mle_coeffs(&s1_c.into_iter().flatten().collect::<Vec<F>>());
         let h_c = lift_unpacked_mle_coeffs(&h_c.into_iter().flatten().collect::<Vec<F>>());
-        let t = lift_unpacked_mle_coeffs(&t);
         let C = lift_unpacked_mle_coeffs(&C);
         let C_inv = lift_unpacked_mle_coeffs(&C_inv);
 
@@ -715,7 +701,6 @@ mod tests {
         let eq_eval_point = tensor_expand(&eval_point);
         let v0 = inner_product(&eq_eval_point, &s0);
         let v1 = inner_product(&eq_eval_point, &s1_lift);
-        let w = inner_product(&tensor_expand(&rho1), &t) - v0;
 
         let rho0_v = rho0.clone();
         let rho1_v = rho1.clone();
@@ -725,7 +710,7 @@ mod tests {
 
         let mut transcript = ProverTranscript::<K>::new();
         let mut iop =
-            FalconAlgebraicCheckIOP::<F, K, MerkleTreeKeccak>::new(n, N, rho0, rho1, v1, w);
+            FalconAlgebraicCheckIOP::<F, K, MerkleTreeKeccak>::new(n, N, t, rho0, rho1, v0, v1);
 
         let s1_packed = pack_mle(&s1_flat);
         let unpacked_log_n = s1_packed.len().ilog2() as usize + K::LOG_DEGREE;
@@ -764,8 +749,6 @@ mod tests {
             &h_c_v,
             &C_v,
             &C_inv_v,
-            v1,
-            w,
             &encoding_scheme,
             target_oracle_skip_arity,
             num_fri_queries,
