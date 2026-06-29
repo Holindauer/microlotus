@@ -4,11 +4,15 @@ pub mod falcon;
 pub mod fermat;
 pub mod field;
 pub mod goldilocks;
-pub mod goldilocks_cubic;
-pub mod odd_prime_tower;
 pub mod test_macros;
-pub mod trinomial_tower;
-pub mod univariate_extension;
+pub mod tower;
+pub mod univariate;
+
+// backward-compatible module paths
+pub use tower::odd_prime as odd_prime_tower;
+pub use tower::trinomial as trinomial_tower;
+pub use univariate::univariate_extension as univariate_extension;
+pub use univariate::goldilocks_cubic as goldilocks_cubic;
 
 pub use baby_bear::BabyBearField;
 pub use extension_field::ExtensionField;
@@ -16,7 +20,5 @@ pub use falcon::{Fp12289, Fp12289Mont};
 pub use fermat::{Fp257, Fp65537};
 pub use field::Field;
 pub use goldilocks::GoldilocksField;
-pub use goldilocks_cubic::GoldilocksCubic;
-pub use odd_prime_tower::OddPrimeTower16;
-pub use trinomial_tower::{TrinomialTower8, TrinomialTower16};
-pub use univariate_extension::UnivariateExtension;
+pub use tower::{FalconOddPrimeTower16, OddPrimeTower16, TrinomialTower8, TrinomialTower16};
+pub use univariate::{GoldilocksCubic, UnivariateExtension};

@@ -1,30 +1,50 @@
-use crate::field::{extension_field::ExtensionField, fermat::Fp257, field::Field};
+use crate::field::{
+    extension_field::ExtensionField, falcon::Fp12289, fermat::Fp257, field::Field,
+};
 use core::convert::TryInto;
 use rand::Rng;
 use std::ops::{Add, AddAssign, Mul, MulAssign, Neg, Sub, SubAssign};
 
-/// Deg 16 Tower Ext over Fp257
+/// Subfield parameters for the degree-16 odd-prime tower.
 ///
-/// tau_0 = Fp257
-/// tau_1 = tau_0[X_0] / (X_0^2 - ALPHA)
+/// `tau_1 = tau_0[X_0] / (X_0^2 - TOWER_ALPHA)` with `TOWER_ALPHA` a non-quadratic
+/// residue in the subfield. `COEFF_HI_BITS` is the number of high bits packed per
+/// coefficient beyond the low byte in the tower's compressed encoding.
+pub trait OddPrimeTowerSubfield: Field {
+    const TOWER_ALPHA: Self;
+    const COEFF_HI_BITS: usize;
+}
+
+impl OddPrimeTowerSubfield for Fp257 {
+    const TOWER_ALPHA: Self = Fp257(3);
+    const COEFF_HI_BITS: usize = 1;
+}
+
+impl OddPrimeTowerSubfield for Fp12289 {
+    const TOWER_ALPHA: Self = Fp12289(11);
+    const COEFF_HI_BITS: usize = 6;
+}
+
+/// Degree-16 tower extension over an odd prime subfield.
+///
+/// ```text
+/// tau_0 = SF
+/// tau_1 = tau_0[X_0] / (X_0^2 - TOWER_ALPHA)
 /// tau_2 = tau_1[X_1] / (X_1^2 - X_0)
 /// tau_3 = tau_2[X_2] / (X_2^2 - X_1)
 /// tau_4 = tau_3[X_3] / (X_3^2 - X_2)
+/// ```
 ///
-/// ALPHA = 3 \in Fp257
-///
-/// mul by karatsuba (tau 1)
-/// (ax + b)(cx + d) = (z1)x + (z0 + z2 * ALPHA)
-/// z0 = bd
-/// z2 = ac
-/// z1 = (a+b)(c+d) - z2 - z0
-///
-/// inv (tau 1)
-/// (b + a*x)^-1 = (b^2 - a^2* ALPHA)^-1 * (b - a*x)
-///
-/// higher tower levels follow similar pattern...
+/// Karatsuba multiply at `tau_1`:
+/// `(ax + b)(cx + d) = (z1)x + (z0 + z2 * TOWER_ALPHA)` with `z0 = bd`, `z2 = ac`,
+/// `z1 = (a+b)(c+d) - z2 - z0`. Higher levels follow the same pattern.
 const EXT_DEGREE_16: usize = 16;
-const ALPHA: Fp257 = Fp257(3);
+
+const fn hi_storage_bytes(n_coeffs: usize, hi_bits: usize) -> usize {
+    (n_coeffs * hi_bits + 7) / 8
+}
+
+pub type FalconOddPrimeTower16 = OddPrimeTower16<Fp12289>;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct OddPrimeTower16<SF: Field> {
@@ -49,25 +69,25 @@ impl<SF: Field> OddPrimeTower16<SF> {
     }
 }
 
-impl OddPrimeTower16<Fp257> {
+impl<SF: OddPrimeTowerSubfield> OddPrimeTower16<SF> {
     #[inline(always)]
     fn mul_impl(&self, rhs: &Self) -> Self {
-        let mut out = [Fp257::ZERO; EXT_DEGREE_16];
+        let mut out = [SF::ZERO; EXT_DEGREE_16];
         tau4_mul_karatsuba_set(&self.coeffs, &rhs.coeffs, &mut out);
         Self { coeffs: out }
     }
 }
 
-impl Field for OddPrimeTower16<Fp257> {
+impl<SF: OddPrimeTowerSubfield> Field for OddPrimeTower16<SF> {
     const ZERO: Self = OddPrimeTower16 {
-        coeffs: [Fp257::ZERO; EXT_DEGREE_16],
+        coeffs: [SF::ZERO; EXT_DEGREE_16],
     };
     const ONE: Self = {
-        let mut coeffs = [Fp257::ZERO; EXT_DEGREE_16];
-        coeffs[0] = Fp257::ONE;
+        let mut coeffs = [SF::ZERO; EXT_DEGREE_16];
+        coeffs[0] = SF::ONE;
         OddPrimeTower16 { coeffs }
     };
-    const N_BYTES: usize = 18;
+    const N_BYTES: usize = EXT_DEGREE_16 + hi_storage_bytes(EXT_DEGREE_16, SF::COEFF_HI_BITS);
 
     fn is_zero(&self) -> bool {
         *self == Self::ZERO
@@ -75,50 +95,47 @@ impl Field for OddPrimeTower16<Fp257> {
 
     fn invert(&self) -> Self {
         debug_assert!(!self.is_zero(), "Cannot compute inverse of zero");
-        let mut out = [Fp257::ZERO; EXT_DEGREE_16];
+        let mut out = [SF::ZERO; EXT_DEGREE_16];
         tau4_inv(&self.coeffs, &mut out);
         Self { coeffs: out }
     }
 
     fn random(rng: &mut impl Rng) -> Self {
-        let mut coeffs = [Fp257::ZERO; EXT_DEGREE_16];
+        let mut coeffs = [SF::ZERO; EXT_DEGREE_16];
         for i in 0..EXT_DEGREE_16 {
-            coeffs[i] = Fp257::random(rng);
+            coeffs[i] = SF::random(rng);
         }
         Self { coeffs }
     }
 
-    /// from compressed representation: 9 bits per coeff, 1 byte low, 1 bit high
     fn from_bytes(bytes: &[u8]) -> Self {
         debug_assert_eq!(bytes.len(), Self::N_BYTES);
 
-        // lo
-        let mut lo = [0u8; 16];
-        lo.copy_from_slice(&bytes[..16]);
+        let mut lo = [0u8; EXT_DEGREE_16];
+        lo.copy_from_slice(&bytes[..EXT_DEGREE_16]);
 
-        // hi
-        let hi = u16::from_le_bytes([bytes[16], bytes[17]]);
-        let mut coeffs = [Fp257::ZERO; 16];
-        for i in 0..16 {
-            let hi_bit = ((hi >> i) & 1) as u8;
-            coeffs[i] = Fp257::from_bytes(&[lo[i], hi_bit]);
+        let hi = &bytes[EXT_DEGREE_16..];
+        let mut coeffs = [SF::ZERO; EXT_DEGREE_16];
+        for i in 0..EXT_DEGREE_16 {
+            let high = unpack_hi_bits(hi, i, SF::COEFF_HI_BITS);
+            coeffs[i] = SF::from_bytes(&(lo[i] as u16 | (high << 8)).to_le_bytes());
         }
         OddPrimeTower16 { coeffs }
     }
 
-    /// to compressed representation: 9 bits per coeff, 1 byte low, 1 bit high
     fn to_bytes(&self) -> Vec<u8> {
-        let mut lo = [0u8; 16];
-        let mut hi: u16 = 0;
+        let hi_len = hi_storage_bytes(EXT_DEGREE_16, SF::COEFF_HI_BITS);
+        let mut lo = [0u8; EXT_DEGREE_16];
+        let mut hi = vec![0u8; hi_len];
         for (i, &coeff) in self.coeffs.iter().enumerate() {
             let bytes = coeff.to_bytes();
+            let v = u16::from_le_bytes([bytes[0], bytes[1]]);
             lo[i] = bytes[0];
-            hi |= (((bytes[1] & 1) as u16) << i) as u16;
+            pack_hi_bits(&mut hi, i, SF::COEFF_HI_BITS, (v >> 8) & ((1 << SF::COEFF_HI_BITS) - 1));
         }
-        let hi_bytes = hi.to_le_bytes();
-        let mut out = Vec::with_capacity(18);
+        let mut out = Vec::with_capacity(Self::N_BYTES);
         out.extend_from_slice(&lo);
-        out.extend_from_slice(&hi_bytes);
+        out.extend_from_slice(&hi);
         out
     }
 }
@@ -156,7 +173,7 @@ impl<SF: Field> Sub for OddPrimeTower16<SF> {
     }
 }
 
-impl Mul for OddPrimeTower16<Fp257> {
+impl<SF: OddPrimeTowerSubfield> Mul for OddPrimeTower16<SF> {
     type Output = Self;
 
     #[inline(always)]
@@ -181,7 +198,7 @@ impl<SF: Field> SubAssign for OddPrimeTower16<SF> {
     }
 }
 
-impl MulAssign for OddPrimeTower16<Fp257> {
+impl<SF: OddPrimeTowerSubfield> MulAssign for OddPrimeTower16<SF> {
     #[inline(always)]
     fn mul_assign(&mut self, rhs: Self) {
         *self = self.mul_impl(&rhs);
@@ -213,9 +230,35 @@ where
     }
 }
 
+#[inline(always)]
+fn unpack_hi_bits(hi: &[u8], idx: usize, hi_bits: usize) -> u16 {
+    let bit_base = idx * hi_bits;
+    let mut high = 0u16;
+    for bit in 0..hi_bits {
+        let pos = bit_base + bit;
+        high |= (((hi[pos / 8] >> (pos % 8)) & 1) as u16) << bit;
+    }
+    high
+}
+
+#[inline(always)]
+fn pack_hi_bits(hi: &mut [u8], idx: usize, hi_bits: usize, high: u16) {
+    let bit_base = idx * hi_bits;
+    for bit in 0..hi_bits {
+        if (high >> bit) & 1 == 1 {
+            let pos = bit_base + bit;
+            hi[pos / 8] |= 1 << (pos % 8);
+        }
+    }
+}
+
 /// karatsuba multiplication for tau1, writes over out buf
 #[inline(always)]
-fn tau1_mul_karatsuba_set(a: &[Fp257; 2], b: &[Fp257; 2], out: &mut [Fp257; 2]) {
+fn tau1_mul_karatsuba_set<SF: OddPrimeTowerSubfield>(
+    a: &[SF; 2],
+    b: &[SF; 2],
+    out: &mut [SF; 2],
+) {
     let b0 = a[0];
     let a0 = a[1];
     let d0 = b[0];
@@ -225,20 +268,20 @@ fn tau1_mul_karatsuba_set(a: &[Fp257; 2], b: &[Fp257; 2], out: &mut [Fp257; 2]) 
     let z2 = a0 * c0;
     let z1 = (a0 + b0) * (c0 + d0) - z2 - z0;
 
-    out[0] = z0 + z2 * ALPHA;
+    out[0] = z0 + z2 * SF::TOWER_ALPHA;
     out[1] = z1;
 }
 
 #[inline(always)]
-fn tau2_mul_karatsuba_set(x: &[Fp257; 4], y: &[Fp257; 4], out: &mut [Fp257; 4]) {
+fn tau2_mul_karatsuba_set<SF: OddPrimeTowerSubfield>(x: &[SF; 4], y: &[SF; 4], out: &mut [SF; 4]) {
     unsafe {
         let (b, a) = as_tau1_pair(x);
         let (d, c) = as_tau1_pair(y);
         let (out_c, out_x1) = as_tau1_pair_mut(out);
 
-        let mut z0 = [Fp257::ZERO; 2];
-        let mut z2 = [Fp257::ZERO; 2];
-        let mut z1 = [Fp257::ZERO; 2];
+        let mut z0 = [SF::ZERO; 2];
+        let mut z2 = [SF::ZERO; 2];
+        let mut z1 = [SF::ZERO; 2];
 
         tau1_mul_karatsuba_set(b, d, &mut z0);
         tau1_mul_karatsuba_set(a, c, &mut z2);
@@ -257,15 +300,15 @@ fn tau2_mul_karatsuba_set(x: &[Fp257; 4], y: &[Fp257; 4], out: &mut [Fp257; 4]) 
 }
 
 #[inline(always)]
-fn tau3_mul_karatsuba_set(x: &[Fp257; 8], y: &[Fp257; 8], out: &mut [Fp257; 8]) {
+fn tau3_mul_karatsuba_set<SF: OddPrimeTowerSubfield>(x: &[SF; 8], y: &[SF; 8], out: &mut [SF; 8]) {
     unsafe {
         let (b, a) = as_tau2_pair(x);
         let (d, c) = as_tau2_pair(y);
         let (out_c, out_x2) = as_tau2_pair_mut(out);
 
-        let mut z0 = [Fp257::ZERO; 4];
-        let mut z2 = [Fp257::ZERO; 4];
-        let mut z1 = [Fp257::ZERO; 4];
+        let mut z0 = [SF::ZERO; 4];
+        let mut z2 = [SF::ZERO; 4];
+        let mut z1 = [SF::ZERO; 4];
 
         tau2_mul_karatsuba_set(b, d, &mut z0);
         tau2_mul_karatsuba_set(a, c, &mut z2);
@@ -286,21 +329,21 @@ fn tau3_mul_karatsuba_set(x: &[Fp257; 8], y: &[Fp257; 8], out: &mut [Fp257; 8]) 
 }
 
 #[inline(always)]
-pub fn tau4_mul_karatsuba_set(x: &[Fp257; 16], y: &[Fp257; 16], out: &mut [Fp257; 16]) {
+pub fn tau4_mul_karatsuba_set<SF: OddPrimeTowerSubfield>(x: &[SF; 16], y: &[SF; 16], out: &mut [SF; 16]) {
     unsafe {
         let (b, a) = as_tau3_pair(x);
         let (d, c) = as_tau3_pair(y);
         let (out_c, out_x3) = as_tau3_pair_mut(out);
 
-        let mut z0 = [Fp257::ZERO; 8];
-        let mut z2 = [Fp257::ZERO; 8];
-        let mut z1 = [Fp257::ZERO; 8];
+        let mut z0 = [SF::ZERO; 8];
+        let mut z2 = [SF::ZERO; 8];
+        let mut z1 = [SF::ZERO; 8];
 
         tau3_mul_karatsuba_set(b, d, &mut z0);
         tau3_mul_karatsuba_set(a, c, &mut z2);
 
-        let mut ab = [Fp257::ZERO; 8];
-        let mut cd = [Fp257::ZERO; 8];
+        let mut ab = [SF::ZERO; 8];
+        let mut cd = [SF::ZERO; 8];
         for i in 0..8 {
             ab[i] = b[i] + a[i];
             cd[i] = d[i] + c[i];
@@ -319,21 +362,21 @@ pub fn tau4_mul_karatsuba_set(x: &[Fp257; 16], y: &[Fp257; 16], out: &mut [Fp257
 }
 
 #[inline(always)]
-pub fn tau4_mul_karatsuba_add(x: &[Fp257; 16], y: &[Fp257; 16], out: &mut [Fp257; 16]) {
+pub fn tau4_mul_karatsuba_add<SF: OddPrimeTowerSubfield>(x: &[SF; 16], y: &[SF; 16], out: &mut [SF; 16]) {
     unsafe {
         let (b, a) = as_tau3_pair(x);
         let (d, c) = as_tau3_pair(y);
         let (out_c, out_x3) = as_tau3_pair_mut(out);
 
-        let mut z0 = [Fp257::ZERO; 8];
-        let mut z2 = [Fp257::ZERO; 8];
-        let mut z1 = [Fp257::ZERO; 8];
+        let mut z0 = [SF::ZERO; 8];
+        let mut z2 = [SF::ZERO; 8];
+        let mut z1 = [SF::ZERO; 8];
 
         tau3_mul_karatsuba_set(b, d, &mut z0);
         tau3_mul_karatsuba_set(a, c, &mut z2);
 
-        let mut ab = [Fp257::ZERO; 8];
-        let mut cd = [Fp257::ZERO; 8];
+        let mut ab = [SF::ZERO; 8];
+        let mut cd = [SF::ZERO; 8];
         for i in 0..8 {
             ab[i] = b[i] + a[i];
             cd[i] = d[i] + c[i];
@@ -353,11 +396,11 @@ pub fn tau4_mul_karatsuba_add(x: &[Fp257; 16], y: &[Fp257; 16], out: &mut [Fp257
 }
 
 #[inline(always)]
-fn tau1_inv(elm: &[Fp257; 2], out: &mut [Fp257; 2]) {
+fn tau1_inv<SF: OddPrimeTowerSubfield>(elm: &[SF; 2], out: &mut [SF; 2]) {
     let b = elm[0];
     let a = elm[1];
 
-    let den = (b * b) - (ALPHA * (a * a));
+    let den = (b * b) - (SF::TOWER_ALPHA * (a * a));
     let inv = den.invert();
 
     out[0] = b * inv;
@@ -365,21 +408,21 @@ fn tau1_inv(elm: &[Fp257; 2], out: &mut [Fp257; 2]) {
 }
 
 #[inline(always)]
-fn tau2_inv(x: &[Fp257; 4], out: &mut [Fp257; 4]) {
+fn tau2_inv<SF: OddPrimeTowerSubfield>(x: &[SF; 4], out: &mut [SF; 4]) {
     unsafe {
         let (b, a) = as_tau1_pair(x);
         let (out_b, out_a) = as_tau1_pair_mut(out);
 
-        let mut b2 = [Fp257::ZERO; 2];
-        let mut a2 = [Fp257::ZERO; 2];
+        let mut b2 = [SF::ZERO; 2];
+        let mut a2 = [SF::ZERO; 2];
         tau1_mul_karatsuba_set(b, b, &mut b2);
         tau1_mul_karatsuba_set(a, a, &mut a2);
 
-        let mut a2x0 = [Fp257::ZERO; 2];
+        let mut a2x0 = [SF::ZERO; 2];
         tau1_mul_x0_add(&mut a2x0, &a2);
 
         let den = [b2[0] - a2x0[0], b2[1] - a2x0[1]];
-        let mut den_inv = [Fp257::ZERO; 2];
+        let mut den_inv = [SF::ZERO; 2];
         tau1_inv(&den, &mut den_inv);
 
         tau1_mul_karatsuba_set(b, &den_inv, out_b);
@@ -391,17 +434,17 @@ fn tau2_inv(x: &[Fp257; 4], out: &mut [Fp257; 4]) {
 }
 
 #[inline(always)]
-fn tau3_inv(x: &[Fp257; 8], out: &mut [Fp257; 8]) {
+fn tau3_inv<SF: OddPrimeTowerSubfield>(x: &[SF; 8], out: &mut [SF; 8]) {
     unsafe {
         let (b, a) = as_tau2_pair(x);
         let (out_c, out_x2) = as_tau2_pair_mut(out);
 
-        let mut b2 = [Fp257::ZERO; 4];
-        let mut a2 = [Fp257::ZERO; 4];
+        let mut b2 = [SF::ZERO; 4];
+        let mut a2 = [SF::ZERO; 4];
         tau2_mul_karatsuba_set(b, b, &mut b2);
         tau2_mul_karatsuba_set(a, a, &mut a2);
 
-        let mut a2x1 = [Fp257::ZERO; 4];
+        let mut a2x1 = [SF::ZERO; 4];
         tau2_mul_x1_add(&mut a2x1, &a2);
 
         let den = [
@@ -411,7 +454,7 @@ fn tau3_inv(x: &[Fp257; 8], out: &mut [Fp257; 8]) {
             b2[3] - a2x1[3],
         ];
 
-        let mut den_inv = [Fp257::ZERO; 4];
+        let mut den_inv = [SF::ZERO; 4];
         tau2_inv(&den, &mut den_inv);
 
         tau2_mul_karatsuba_set(b, &den_inv, out_c);
@@ -423,25 +466,25 @@ fn tau3_inv(x: &[Fp257; 8], out: &mut [Fp257; 8]) {
 }
 
 #[inline(always)]
-pub fn tau4_inv(x: &[Fp257; 16], out: &mut [Fp257; 16]) {
+pub fn tau4_inv<SF: OddPrimeTowerSubfield>(x: &[SF; 16], out: &mut [SF; 16]) {
     unsafe {
         let (b, a) = as_tau3_pair(x);
         let (out_c, out_x3) = as_tau3_pair_mut(out);
 
-        let mut b2 = [Fp257::ZERO; 8];
-        let mut a2 = [Fp257::ZERO; 8];
+        let mut b2 = [SF::ZERO; 8];
+        let mut a2 = [SF::ZERO; 8];
         tau3_mul_karatsuba_set(b, b, &mut b2);
         tau3_mul_karatsuba_set(a, a, &mut a2);
 
-        let mut a2x2 = [Fp257::ZERO; 8];
+        let mut a2x2 = [SF::ZERO; 8];
         tau3_mul_x2_add(&mut a2x2, &a2);
 
-        let mut den = [Fp257::ZERO; 8];
+        let mut den = [SF::ZERO; 8];
         for i in 0..8 {
             den[i] = b2[i] - a2x2[i];
         }
 
-        let mut den_inv = [Fp257::ZERO; 8];
+        let mut den_inv = [SF::ZERO; 8];
         tau3_inv(&den, &mut den_inv);
 
         tau3_mul_karatsuba_set(b, &den_inv, out_c);
@@ -453,13 +496,13 @@ pub fn tau4_inv(x: &[Fp257; 16], out: &mut [Fp257; 16]) {
 }
 
 #[inline(always)]
-fn tau1_mul_x0_add(out: &mut [Fp257; 2], p: &[Fp257; 2]) {
-    out[0] += p[1] * ALPHA;
+fn tau1_mul_x0_add<SF: OddPrimeTowerSubfield>(out: &mut [SF; 2], p: &[SF; 2]) {
+    out[0] += p[1] * SF::TOWER_ALPHA;
     out[1] += p[0];
 }
 
 #[inline(always)]
-fn tau2_mul_x1_add(out: &mut [Fp257; 4], p: &[Fp257; 4]) {
+fn tau2_mul_x1_add<SF: OddPrimeTowerSubfield>(out: &mut [SF; 4], p: &[SF; 4]) {
     unsafe {
         let (out_c, out_x1) = as_tau1_pair_mut(out);
         let (p_c, p_x1) = as_tau1_pair(p);
@@ -472,7 +515,7 @@ fn tau2_mul_x1_add(out: &mut [Fp257; 4], p: &[Fp257; 4]) {
 }
 
 #[inline(always)]
-fn tau3_mul_x2_add(out: &mut [Fp257; 8], p: &[Fp257; 8]) {
+fn tau3_mul_x2_add<SF: OddPrimeTowerSubfield>(out: &mut [SF; 8], p: &[SF; 8]) {
     unsafe {
         let (out_c, out_x2) = as_tau2_pair_mut(out);
         let (p_c, p_x2) = as_tau2_pair(p);
@@ -486,38 +529,38 @@ fn tau3_mul_x2_add(out: &mut [Fp257; 8], p: &[Fp257; 8]) {
 }
 
 #[inline(always)]
-unsafe fn as_tau1_pair(x: &[Fp257; 4]) -> (&[Fp257; 2], &[Fp257; 2]) {
-    let p = x.as_ptr() as *const [Fp257; 2];
+unsafe fn as_tau1_pair<SF>(x: &[SF; 4]) -> (&[SF; 2], &[SF; 2]) {
+    let p = x.as_ptr() as *const [SF; 2];
     unsafe { (&*p.add(0), &*p.add(1)) }
 }
 
 #[inline(always)]
-unsafe fn as_tau1_pair_mut(x: &mut [Fp257; 4]) -> (&mut [Fp257; 2], &mut [Fp257; 2]) {
-    let p = x.as_mut_ptr() as *mut [Fp257; 2];
+unsafe fn as_tau1_pair_mut<SF>(x: &mut [SF; 4]) -> (&mut [SF; 2], &mut [SF; 2]) {
+    let p = x.as_mut_ptr() as *mut [SF; 2];
     unsafe { (&mut *p.add(0), &mut *p.add(1)) }
 }
 
 #[inline(always)]
-unsafe fn as_tau2_pair(x: &[Fp257; 8]) -> (&[Fp257; 4], &[Fp257; 4]) {
-    let p = x.as_ptr() as *const [Fp257; 4];
+unsafe fn as_tau2_pair<SF>(x: &[SF; 8]) -> (&[SF; 4], &[SF; 4]) {
+    let p = x.as_ptr() as *const [SF; 4];
     unsafe { (&*p.add(0), &*p.add(1)) }
 }
 
 #[inline(always)]
-unsafe fn as_tau2_pair_mut(x: &mut [Fp257; 8]) -> (&mut [Fp257; 4], &mut [Fp257; 4]) {
-    let p = x.as_mut_ptr() as *mut [Fp257; 4];
+unsafe fn as_tau2_pair_mut<SF>(x: &mut [SF; 8]) -> (&mut [SF; 4], &mut [SF; 4]) {
+    let p = x.as_mut_ptr() as *mut [SF; 4];
     unsafe { (&mut *p.add(0), &mut *p.add(1)) }
 }
 
 #[inline(always)]
-unsafe fn as_tau3_pair(x: &[Fp257; 16]) -> (&[Fp257; 8], &[Fp257; 8]) {
-    let p = x.as_ptr() as *const [Fp257; 8];
+unsafe fn as_tau3_pair<SF>(x: &[SF; 16]) -> (&[SF; 8], &[SF; 8]) {
+    let p = x.as_ptr() as *const [SF; 8];
     unsafe { (&*p.add(0), &*p.add(1)) }
 }
 
 #[inline(always)]
-unsafe fn as_tau3_pair_mut(x: &mut [Fp257; 16]) -> (&mut [Fp257; 8], &mut [Fp257; 8]) {
-    let p = x.as_mut_ptr() as *mut [Fp257; 8];
+unsafe fn as_tau3_pair_mut<SF>(x: &mut [SF; 16]) -> (&mut [SF; 8], &mut [SF; 8]) {
+    let p = x.as_mut_ptr() as *mut [SF; 8];
     unsafe { (&mut *p.add(0), &mut *p.add(1)) }
 }
 
@@ -531,6 +574,12 @@ mod tests {
         mod tower_16_field_unit,
         F = OddPrimeTower16<Fp257>,
         n_bytes = 18
+    );
+
+    field_unit_tests!(
+        mod falcon_tower_16_field_unit,
+        F = FalconOddPrimeTower16,
+        n_bytes = 28
     );
 
     type F = Fp257;

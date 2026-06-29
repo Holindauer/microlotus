@@ -1,4 +1,4 @@
-use super::{
+use crate::field::{
     field::Field as MicrolotusField,
     goldilocks::{ArkGoldilocks, GoldilocksField},
 };
