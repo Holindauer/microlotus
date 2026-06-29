@@ -1,5 +1,4 @@
-use super::extension_field::ExtensionField;
-use super::field::Field;
+use crate::field::{extension_field::ExtensionField, field::Field};
 use rand::Rng;
 use std::{
     fmt::Debug,
