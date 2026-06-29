@@ -142,8 +142,8 @@ pub struct SumcheckRingMul {}
 mod tests {
     use super::*;
     use crate::{
+        circuits::swifft::reference::{N, OMEGA_2N, OMEGA_N},
         field::field::Field,
-        ring_iop::ntt::{F, N, OMEGA_2N, OMEGA_N},
     };
     use rand::{SeedableRng, rngs::StdRng};
 

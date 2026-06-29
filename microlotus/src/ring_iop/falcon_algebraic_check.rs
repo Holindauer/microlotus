@@ -566,16 +566,16 @@ mod tests {
             transcript::ProverTranscript,
             utils::{inner_product, tensor_expand},
         },
-        field::{fermat::Fp257, field::Field, odd_prime_tower::OddPrimeTower16},
+        field::{falcon::Fp12289, field::Field, FalconOddPrimeTower16},
         iopp::merkle_tree::MerkleTreeKeccak,
         pcs::ring_switching::{lift_unpacked_mle_coeffs, pack_mle},
-        ring_iop::ntt::{OMEGA_2N, OMEGA_N, matmul, ntt},
-        ring_iop::ring_ops::ring_mul_negacyclic_ntt,
+        ring_iop::ntt::{falcon, matmul, ntt},
+        ring_iop::ring_ops::ring_mul_negacyclic_ntt_with_omegas,
     };
     use rand::{SeedableRng, rngs::StdRng};
 
-    type F = Fp257;
-    type K = OddPrimeTower16<F>;
+    type F = Fp12289;
+    type K = FalconOddPrimeTower16;
 
     /// returns the flattened CRT matrix
     /// C_{k, \ell} = omega_2n^{(2k + 1) * ell}
@@ -591,7 +591,7 @@ mod tests {
 
     fn inverse_crt_matrix(n: usize, omega_2n: F) -> Vec<F> {
         let omega_2n_inv = omega_2n.invert();
-        let n_inv = Fp257(n as u16).invert();
+        let n_inv = Fp12289(n as u16).invert();
         let mut c_inv = vec![F::ZERO; n * n];
         for ell in 0..n {
             for k in 0..n {
@@ -626,9 +626,9 @@ mod tests {
             .map(|s1_sigma| {
                 let mut row = s1_sigma.clone();
                 for i in 0..n {
-                    row[i] *= OMEGA_2N.power(i as u32);
+                    row[i] *= falcon::OMEGA_2N.power(i as u32);
                 }
-                ntt(&mut row, OMEGA_N);
+                ntt(&mut row, falcon::OMEGA_N);
                 row
             })
             .collect();
@@ -636,12 +636,19 @@ mod tests {
             .iter()
             .enumerate()
             .map(|(sigma, s1_sigma)| {
-                let h_times_s1 = ring_mul_negacyclic_ntt(h[sigma].clone(), s1_sigma.clone());
+                let h_times_s1 = ring_mul_negacyclic_ntt_with_omegas(
+                    h[sigma].clone(),
+                    s1_sigma.clone(),
+                    n,
+                    falcon::OMEGA_2N,
+                    falcon::OMEGA_N,
+                    falcon::N_FIELD,
+                );
                 (0..n).map(|j| t[j] - h_times_s1[j]).collect()
             })
             .collect();
-        let C = crt_matrix(n, OMEGA_2N);
-        let C_inv = inverse_crt_matrix(n, OMEGA_2N);
+        let C = crt_matrix(n, falcon::OMEGA_2N);
+        let C_inv = inverse_crt_matrix(n, falcon::OMEGA_2N);
         let h_c: Vec<Vec<F>> = h.iter().map(|hi| matmul(&C, hi, n, n, 1)).collect();
         (t, s0, s1, s1_c, C, C_inv, h_c)
     }
@@ -780,14 +787,14 @@ mod tests {
         let n = 64;
         let mut rng = StdRng::seed_from_u64(0);
         let s1_sigma: Vec<F> = (0..n).map(|_| F::random(&mut rng)).collect();
-        let C = crt_matrix(n, OMEGA_2N);
+        let C = crt_matrix(n, falcon::OMEGA_2N);
 
         // twisty ntt
         let mut ntt_row = s1_sigma.clone();
         for i in 0..n {
-            ntt_row[i] *= OMEGA_2N.power(i as u32);
+            ntt_row[i] *= falcon::OMEGA_2N.power(i as u32);
         }
-        ntt(&mut ntt_row, OMEGA_N);
+        ntt(&mut ntt_row, falcon::OMEGA_N);
 
         let matmul_row = matmul(&C, &s1_sigma, n, n, 1);
 

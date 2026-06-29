@@ -1,9 +1,26 @@
-use crate::field::{fermat::Fp257, field::Field};
+use crate::field::field::Field;
 
-pub type F = Fp257;
-pub const N: usize = 64;
-pub const OMEGA_2N: F = Fp257(42 as u16);
-pub const OMEGA_N: F = Fp257(222 as u16);
+#[cfg(test)]
+pub mod fermat {
+    use crate::field::fermat::Fp257;
+
+    pub type F = Fp257;
+    pub const N: usize = 64;
+    pub const OMEGA_2N: F = Fp257(42);
+    pub const OMEGA_N: F = Fp257(222);
+    pub const N_FIELD: F = Fp257(N as u16);
+}
+
+#[cfg(test)]
+pub mod falcon {
+    use crate::field::falcon::Fp12289;
+
+    pub type F = Fp12289;
+    pub const N: usize = 64;
+    pub const OMEGA_2N: F = Fp12289(12149);
+    pub const OMEGA_N: F = Fp12289(7311);
+    pub const N_FIELD: F = Fp12289(N as u16);
+}
 
 #[inline]
 pub fn bit_reverse(mut x: usize, bits: u32) -> usize {
@@ -15,7 +32,7 @@ pub fn bit_reverse(mut x: usize, bits: u32) -> usize {
     r
 }
 
-pub fn ntt(vector: &mut [F], omega: F) {
+pub fn ntt<F: Field>(vector: &mut [F], omega: F) {
     let n = vector.len();
     assert!(n.is_power_of_two());
 
@@ -54,7 +71,7 @@ pub fn ntt(vector: &mut [F], omega: F) {
     }
 }
 
-pub fn intt(vector: &mut [F], omega: F, n: F) {
+pub fn intt<F: Field>(vector: &mut [F], omega: F, n: F) {
     assert!(vector.len().is_power_of_two());
 
     // ntt w/ inverse omega
@@ -67,7 +84,7 @@ pub fn intt(vector: &mut [F], omega: F, n: F) {
     }
 }
 
-pub fn dft_matrix(n: usize, omega_n: F) -> Vec<F> {
+pub fn dft_matrix<F: Field>(n: usize, omega_n: F) -> Vec<F> {
     let mut dft_matrix = vec![vec![F::ZERO; n]; n];
     for i in 0..n {
         for j in 0..n {
@@ -78,7 +95,13 @@ pub fn dft_matrix(n: usize, omega_n: F) -> Vec<F> {
     dft_matrix.into_iter().flatten().collect()
 }
 
-pub fn matmul(a: &Vec<F>, b: &Vec<F>, a_rows: usize, a_cols: usize, b_cols: usize) -> Vec<F> {
+pub fn matmul<F: Field>(
+    a: &Vec<F>,
+    b: &Vec<F>,
+    a_rows: usize,
+    a_cols: usize,
+    b_cols: usize,
+) -> Vec<F> {
     let mut result = vec![F::ZERO; a_rows * b_cols];
     for i in 0..a_rows {
         for j in 0..b_cols {
@@ -96,49 +119,83 @@ mod tests {
     use super::*;
     use rand::{SeedableRng, rngs::StdRng};
 
-    #[test]
-    fn test_primitive_2n_root_of_unity() {
-        for i in 1..(2 * N - 1) {
-            assert!(OMEGA_2N.power(i as u32) != F::ONE);
+    fn assert_primitive_2n_root<F: Field>(omega_2n: F, two_n: usize) {
+        for i in 1..(two_n - 1) {
+            assert!(omega_2n.power(i as u32) != F::ONE);
         }
-        assert!(OMEGA_2N.power(2 * N as u32) == F::ONE);
+        assert!(omega_2n.power(two_n as u32) == F::ONE);
     }
 
-    #[test]
-    fn test_primitive_n_root_of_unity() {
-        for i in 1..(N - 1) {
-            assert!(OMEGA_N.power(i as u32) != F::ONE);
+    fn assert_primitive_n_root<F: Field>(omega_n: F, n: usize) {
+        for i in 1..(n - 1) {
+            assert!(omega_n.power(i as u32) != F::ONE);
         }
-        assert!(OMEGA_N.power(N as u32) == F::ONE);
+        assert!(omega_n.power(n as u32) == F::ONE);
     }
 
-    #[test]
-    fn test_dft_matrix() {
+    fn assert_dft_matrix_matches_ntt<F: Field>(omega_n: F, n: usize) {
         let mut rng = StdRng::seed_from_u64(0u64);
 
-        let dft_matrix = dft_matrix(N, OMEGA_N);
-        let poly = (0..N).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
+        let dft = dft_matrix(n, omega_n);
+        let poly = (0..n).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
 
-        // compute ntt of poly by direct dft matrix mul
-        let poly_freq_dft_matrix = matmul(&dft_matrix, &poly, N, N, 1);
+        let poly_freq_dft_matrix = matmul(&dft, &poly, n, n, 1);
 
-        // compute ntt of poly using cooley-tukey
         let mut poly_freq_cooley_tukey = poly.clone();
-        ntt(&mut poly_freq_cooley_tukey, OMEGA_N);
+        ntt(&mut poly_freq_cooley_tukey, omega_n);
 
         assert_eq!(poly_freq_cooley_tukey, poly_freq_dft_matrix);
     }
 
-    #[test]
-    fn test_ntt_intt_roundtrip() {
+    fn assert_ntt_intt_roundtrip<F: Field>(omega_n: F, n_field: F, n: usize) {
         let mut rng = StdRng::seed_from_u64(0u64);
 
-        let mut input = (0..(N)).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
+        let mut input = (0..n).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
         let original_input = input.clone();
 
-        ntt(&mut input, OMEGA_N);
-        intt(&mut input, OMEGA_N, Fp257(N as u16));
+        ntt(&mut input, omega_n);
+        intt(&mut input, omega_n, n_field);
 
         assert_eq!(input, original_input);
+    }
+
+    #[test]
+    fn test_fermat_primitive_2n_root_of_unity() {
+        assert_primitive_2n_root(fermat::OMEGA_2N, 2 * fermat::N);
+    }
+
+    #[test]
+    fn test_fermat_primitive_n_root_of_unity() {
+        assert_primitive_n_root(fermat::OMEGA_N, fermat::N);
+    }
+
+    #[test]
+    fn test_fermat_dft_matrix() {
+        assert_dft_matrix_matches_ntt(fermat::OMEGA_N, fermat::N);
+    }
+
+    #[test]
+    fn test_fermat_ntt_intt_roundtrip() {
+        assert_ntt_intt_roundtrip(fermat::OMEGA_N, fermat::N_FIELD, fermat::N);
+    }
+
+    #[test]
+    fn test_falcon_primitive_2n_root_of_unity() {
+        assert_primitive_2n_root(falcon::OMEGA_2N, 2 * falcon::N);
+    }
+
+    #[test]
+    fn test_falcon_primitive_n_root_of_unity() {
+        assert_primitive_n_root(falcon::OMEGA_N, falcon::N);
+    }
+
+    #[test]
+    fn test_falcon_dft_matrix() {
+        assert_dft_matrix_matches_ntt(falcon::OMEGA_N, falcon::N);
+    }
+
+    #[test]
+    fn test_falcon_ntt_intt_roundtrip() {
+        assert_ntt_intt_roundtrip(falcon::OMEGA_N, falcon::N_FIELD, falcon::N);
     }
 }
