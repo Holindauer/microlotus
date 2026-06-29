@@ -68,6 +68,7 @@ pub struct FalconAlgebraicCheckIOP<F: Field, K: ExtensionField<F>, MT: MerkleTre
 
 #[allow(non_snake_case)]
 impl<F: Field, K: ExtensionField<F>, MT: MerkleTree> FalconAlgebraicCheckIOP<F, K, MT> {
+    /// Constructs the FalconAlgebraicCheckIOP struct for the given parameters.
     pub fn new(n: usize, N: usize, t: Vec<F>, rho0: Vec<K>, rho1: Vec<K>, v0: K, v1: K) -> Self {
         Self {
             nu: n.ilog2() as usize,
@@ -82,7 +83,7 @@ impl<F: Field, K: ExtensionField<F>, MT: MerkleTree> FalconAlgebraicCheckIOP<F, 
         }
     }
 
-    /// Commits to the packed s1 mle table using Microlotus PCS. The s1 mle contains N values
+    /// Commits to the packed s1 MLE table using Microlotus PCS. The s1 mle contains N values
     /// s1_sigma each of size n. The coefficients of s1 are natrually over F, but are expected
     /// to be provided in their packed form (where [K : F] = 2^kappa F elements are packed into
     /// a single K element). Microlotus PCS is used to then open the s1 MLE over F at an extension
@@ -96,9 +97,11 @@ impl<F: Field, K: ExtensionField<F>, MT: MerkleTree> FalconAlgebraicCheckIOP<F, 
         encoding_scheme: &RandomFoldableCode<K>,
         transcript: &mut ProverTranscript<K>,
     ) -> Result<(), Error> {
+        // get packed, unpacked sizes
         let packed_log_n = s1_packed.len().ilog2() as usize;
         let unpacked_log_n = packed_log_n + K::LOG_DEGREE;
 
+        // initialized PCS object
         let mut pcs = Microlotus::<F, K, MT>::new(
             unpacked_log_n,
             inv_log_rate,
@@ -106,12 +109,15 @@ impl<F: Field, K: ExtensionField<F>, MT: MerkleTree> FalconAlgebraicCheckIOP<F, 
             target_oracle_skip_arity,
         );
 
+        // commit to the packed MLE table
         pcs.commit(s1_packed, encoding_scheme, transcript)?;
         self.s1_pcs = Some(pcs);
 
         Ok(())
     }
 
+    /// Runs the Falcon algbraic check IOP
+    ///
     /// Assumes the prover has already committed to the s1 mle table
     pub fn prove(
         &mut self,
@@ -127,7 +133,6 @@ impl<F: Field, K: ExtensionField<F>, MT: MerkleTree> FalconAlgebraicCheckIOP<F, 
         let tau = transcript.sample_field_elm();
         let w = compute_shared_target_w(&self.t, &self.rho1, self.v0);
         let sc_claim = w + tau * self.v1;
-        transcript.write_field_elm(sc_claim);
         let mut running_claim = sc_claim;
 
         // make mutable mle tables for sumcheck folding
@@ -248,14 +253,18 @@ impl<F: Field, K: ExtensionField<F>, MT: MerkleTree> FalconAlgebraicCheckIOP<F, 
         Ok(())
     }
 
+    /// Verifies the Falcon algebraic check IOP proof stored in the transcrip
     pub fn verify(
         nu: usize,
         mu: usize,
+        t: &[F],
         rho0: Vec<K>,
         rho1: Vec<K>,
         h_c: &[K],
         c_matrix: &[K],
         c_inv: &[K],
+        v0: K,
+        v1: K,
         encoding_scheme: &RandomFoldableCode<K>,
         target_oracle_skip_arity: usize,
         num_fri_queries: usize,
@@ -267,7 +276,8 @@ impl<F: Field, K: ExtensionField<F>, MT: MerkleTree> FalconAlgebraicCheckIOP<F, 
         // sample batching scalar tau
         let tau = transcript.sample_field_elm();
 
-        let mut running_claim = transcript.read_field_elm();
+        let w = compute_shared_target_w(t, &rho1, v0);
+        let mut running_claim = w + tau * v1;
 
         let mut r_k = Vec::with_capacity(nu);
         let mut r_sigma = Vec::with_capacity(mu);
@@ -315,8 +325,12 @@ impl<F: Field, K: ExtensionField<F>, MT: MerkleTree> FalconAlgebraicCheckIOP<F, 
         let mut expected_point = r_i.clone();
         expected_point.extend(r_sigma.iter().cloned());
 
-        assert_eq!(verified_point, expected_point);
-        assert_eq!(running_claim, common * c_eval * verified_claim);
+        if verified_point != expected_point {
+            return Err("falcon algebraic check: s1 eval point mismatch".into());
+        }
+        if running_claim != common * c_eval * verified_claim {
+            return Err("falcon algebraic check: final sumcheck claim mismatch".into());
+        }
 
         Ok(())
     }
@@ -702,6 +716,7 @@ mod tests {
         let v0 = inner_product(&eq_eval_point, &s0);
         let v1 = inner_product(&eq_eval_point, &s1_lift);
 
+        let t_v = t.clone();
         let rho0_v = rho0.clone();
         let rho1_v = rho1.clone();
         let h_c_v = h_c.clone();
@@ -744,11 +759,14 @@ mod tests {
         FalconAlgebraicCheckIOP::<F, K, MerkleTreeKeccak>::verify(
             nu as usize,
             mu as usize,
+            &t_v,
             rho0_v,
             rho1_v,
             &h_c_v,
             &C_v,
             &C_inv_v,
+            v0,
+            v1,
             &encoding_scheme,
             target_oracle_skip_arity,
             num_fri_queries,
