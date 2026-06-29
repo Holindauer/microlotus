@@ -8,7 +8,7 @@ use microlotus::{
     iopp::{merkle_tree::MerkleTreeKeccak, rfc_prebuilt_table::RandomFoldableCode},
     ring_iop::{
         falcon_algebraic_check::FalconAlgebraicCheckIOP,
-        falcon_witness::{load_from_test_vectors, MAX_NUM_SIGNATURES},
+        falcon_witness::load_from_test_vectors,
     },
     pcs::ring_switching::{lift_unpacked_mle_coeffs, pack_mle},
 };
@@ -44,11 +44,6 @@ fn main() {
     assert!(
         args.num_signatures.is_power_of_two(),
         "num_signatures must be a power of two"
-    );
-
-    assert!(
-        args.num_signatures <= MAX_NUM_SIGNATURES,
-        "num_signatures must be at most {MAX_NUM_SIGNATURES}"
     );
 
     let witness = load_from_test_vectors(args.num_signatures);

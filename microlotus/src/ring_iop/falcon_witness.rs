@@ -17,7 +17,7 @@ pub const FALCON_OMEGA_2N: F = Fp12289(tv::OMEGA_2N);
 pub const FALCON_OMEGA_N: F = Fp12289(tv::OMEGA_N);
 pub const FALCON_N_FIELD: F = Fp12289(tv::RING_DEGREE as u16);
 
-/// Maximum batch size N = 2^mu; equals the number of committed Falcon signatures.
+/// Number of Falcon signatures committed in test vectors.
 pub const MAX_NUM_SIGNATURES: usize = tv::NUM_SIGNERS;
 
 const OMEGA_2N: F = FALCON_OMEGA_2N;
@@ -72,24 +72,17 @@ pub fn load_from_test_vectors(num_signatures: usize) -> FalconAlgebraicCheckWitn
         num_signatures.is_power_of_two(),
         "num_signatures must be a power of two, got {num_signatures}"
     );
-    assert!(
-        num_signatures <= MAX_NUM_SIGNATURES,
-        "test vectors contain {MAX_NUM_SIGNATURES} signatures, requested {num_signatures}"
-    );
 
     let n = tv::RING_DEGREE;
     let t = coeffs_from_row(&tv::T);
-    let h: Vec<Vec<F>> = tv::H[..num_signatures]
-        .iter()
-        .map(|row| coeffs_from_row(row))
+    let h: Vec<Vec<F>> = (0..num_signatures)
+        .map(|sigma| coeffs_from_row(&tv::H[sigma % MAX_NUM_SIGNATURES]))
         .collect();
-    let s0: Vec<Vec<F>> = tv::S0[..num_signatures]
-        .iter()
-        .map(|row| coeffs_from_row(row))
+    let s0: Vec<Vec<F>> = (0..num_signatures)
+        .map(|sigma| coeffs_from_row(&tv::S0[sigma % MAX_NUM_SIGNATURES]))
         .collect();
-    let s1: Vec<Vec<F>> = tv::S1[..num_signatures]
-        .iter()
-        .map(|row| coeffs_from_row(row))
+    let s1: Vec<Vec<F>> = (0..num_signatures)
+        .map(|sigma| coeffs_from_row(&tv::S1[sigma % MAX_NUM_SIGNATURES]))
         .collect();
 
     for sigma in 0..num_signatures {
