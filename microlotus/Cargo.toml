@@ -122,3 +122,7 @@ path = "examples/packed_sumcheck/packed_sumcheck.rs"
 [[example]]
 name = "swifft_ring_iop"
 path = "examples/ring_iop/swifft_prove.rs"
+
+[[example]]
+name = "falcon_multisig"
+path = "examples/ring_iop/falcon_multisig.rs"

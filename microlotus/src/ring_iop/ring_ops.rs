@@ -1,9 +1,9 @@
 use crate::{
-    field::{fermat::Fp257, field::Field},
-    ring_iop::ntt::{F, N, OMEGA_2N, OMEGA_N, intt, ntt},
+    field::field::Field,
+    ring_iop::ntt::{intt, ntt},
 };
 
-/// Builds an nxn f-circuit matrix for n-d vector a w/ f
+/// Builds an nxn f-circulant matrix for n-d vector a w/ f
 pub fn f_circulant_matrix<F: Field>(a: &[F], f: F) -> Vec<Vec<F>> {
     let n = a.len();
     let mut matrix = vec![vec![F::ZERO; n]; n];
@@ -59,37 +59,44 @@ pub fn circulant_matrix_ring_mul<F: Field>(a: &[F], b: &[F]) -> Vec<F> {
     out
 }
 
-/// Computes a ring multiplication via negacyclic convolution by ntt technique
-pub fn ring_mul_negacyclic_ntt(mut a: Vec<F>, mut b: Vec<F>) -> Vec<F> {
+/// Negacyclic ring multiply via NTT with caller-supplied roots.
+pub fn ring_mul_negacyclic_ntt_with_omegas<F: Field>(
+    mut a: Vec<F>,
+    mut b: Vec<F>,
+    n: usize,
+    omega_2n: F,
+    omega_n: F,
+    n_field: F,
+) -> Vec<F> {
     // build twist vec for negacyclic convolution
     let mut twist_vector = vec![F::ONE];
-    let mut acc = OMEGA_2N;
-    for _ in 0..(N - 1) {
+    let mut acc = omega_2n;
+    for _ in 0..(n - 1) {
         twist_vector.push(acc);
-        acc *= OMEGA_2N;
+        acc *= omega_2n;
     }
 
     // apply twist to a, b
-    let mut c = vec![F::ZERO; N];
-    for i in 0..N {
+    let mut c = vec![F::ZERO; n];
+    for i in 0..n {
         a[i] = a[i] * twist_vector[i];
         b[i] = b[i] * twist_vector[i];
     }
 
     // ntt, a, b
-    ntt(&mut a, OMEGA_N);
-    ntt(&mut b, OMEGA_N);
+    ntt(&mut a, omega_n);
+    ntt(&mut b, omega_n);
 
     // hadamard product a and b in frequency domain, producing c = ab in freq domain
-    for i in 0..N {
+    for i in 0..n {
         c[i] = a[i] * b[i];
     }
 
     // intt c
-    intt(&mut c, OMEGA_N, Fp257(N as u16));
+    intt(&mut c, omega_n, n_field);
 
     // untwist
-    for i in 0..N {
+    for i in 0..n {
         c[i] = c[i] * twist_vector[i].invert();
     }
 
@@ -100,19 +107,47 @@ pub fn ring_mul_negacyclic_ntt(mut a: Vec<F>, mut b: Vec<F>) -> Vec<F> {
 #[allow(non_snake_case)]
 mod tests {
     use super::*;
+    use crate::ring_iop::ntt;
     use rand::{SeedableRng, rngs::StdRng};
 
-    #[test]
-    fn test_ring_multiplications_match() {
-        let mut rng = StdRng::seed_from_u64(0u64);
+    fn assert_ring_multiplications_match<F: Field>(
+        n: usize,
+        omega_2n: F,
+        omega_n: F,
+        n_field: F,
+        seed: u64,
+    ) {
+        let mut rng = StdRng::seed_from_u64(seed);
 
-        let a = (0..N).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
-        let b = (0..N).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
+        let a = (0..n).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
+        let b = (0..n).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
 
-        // compute c = a*b both ways
-        let c_by_ntt = ring_mul_negacyclic_ntt(a.clone(), b.clone());
+        let c_by_ntt =
+            ring_mul_negacyclic_ntt_with_omegas(a.clone(), b.clone(), n, omega_2n, omega_n, n_field);
         let a_times_b = circulant_matrix_ring_mul(&a, &b);
 
         assert_eq!(a_times_b, c_by_ntt);
+    }
+
+    #[test]
+    fn test_fermat_ring_multiplications_match() {
+        assert_ring_multiplications_match(
+            ntt::fermat::N,
+            ntt::fermat::OMEGA_2N,
+            ntt::fermat::OMEGA_N,
+            ntt::fermat::N_FIELD,
+            0,
+        );
+    }
+
+    #[test]
+    fn test_falcon_ring_multiplications_match() {
+        assert_ring_multiplications_match(
+            ntt::falcon::N,
+            ntt::falcon::OMEGA_2N,
+            ntt::falcon::OMEGA_N,
+            ntt::falcon::N_FIELD,
+            0,
+        );
     }
 }

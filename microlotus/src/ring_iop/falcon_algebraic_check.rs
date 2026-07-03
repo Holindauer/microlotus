@@ -566,16 +566,21 @@ mod tests {
             transcript::ProverTranscript,
             utils::{inner_product, tensor_expand},
         },
-        field::{fermat::Fp257, field::Field, odd_prime_tower::OddPrimeTower16},
+        field::{falcon::Fp12289, field::Field, FalconOddPrimeTower16},
         iopp::merkle_tree::MerkleTreeKeccak,
         pcs::ring_switching::{lift_unpacked_mle_coeffs, pack_mle},
-        ring_iop::ntt::{OMEGA_2N, OMEGA_N, matmul, ntt},
-        ring_iop::ring_ops::ring_mul_negacyclic_ntt,
+        ring_iop::{
+            falcon_witness::{load_from_test_vectors, FALCON_OMEGA_2N, FALCON_OMEGA_N},
+            ntt::{matmul, ntt},
+            test_vectors::falcon_multisig::NUM_SIGNERS,
+        },
     };
     use rand::{SeedableRng, rngs::StdRng};
 
-    type F = Fp257;
-    type K = OddPrimeTower16<F>;
+    const TEST_NUM_SIGNATURES: usize = 128;
+
+    type F = Fp12289;
+    type K = FalconOddPrimeTower16;
 
     /// returns the flattened CRT matrix
     /// C_{k, \ell} = omega_2n^{(2k + 1) * ell}
@@ -589,78 +594,20 @@ mod tests {
         c
     }
 
-    fn inverse_crt_matrix(n: usize, omega_2n: F) -> Vec<F> {
-        let omega_2n_inv = omega_2n.invert();
-        let n_inv = Fp257(n as u16).invert();
-        let mut c_inv = vec![F::ZERO; n * n];
-        for ell in 0..n {
-            for k in 0..n {
-                c_inv[ell * n + k] = n_inv * omega_2n_inv.power(((2 * k + 1) * ell) as u32);
-            }
-        }
-        c_inv
-    }
-
-    fn crt_witness_setup(
-        rng: &mut StdRng,
-        n: usize,
-        N: usize,
-    ) -> (
-        Vec<F>,
-        Vec<Vec<F>>,
-        Vec<Vec<F>>,
-        Vec<Vec<F>>,
-        Vec<F>,
-        Vec<F>,
-        Vec<Vec<F>>,
-    ) {
-        let t: Vec<F> = (0..n).map(|_| F::random(rng)).collect();
-        let h: Vec<Vec<F>> = (0..N)
-            .map(|_| (0..n).map(|_| F::random(rng)).collect())
-            .collect();
-        let s1: Vec<Vec<F>> = (0..N)
-            .map(|_| (0..n).map(|_| F::random(rng)).collect())
-            .collect();
-        let s1_c: Vec<Vec<F>> = s1
-            .iter()
-            .map(|s1_sigma| {
-                let mut row = s1_sigma.clone();
-                for i in 0..n {
-                    row[i] *= OMEGA_2N.power(i as u32);
-                }
-                ntt(&mut row, OMEGA_N);
-                row
-            })
-            .collect();
-        let s0: Vec<Vec<F>> = s1
-            .iter()
-            .enumerate()
-            .map(|(sigma, s1_sigma)| {
-                let h_times_s1 = ring_mul_negacyclic_ntt(h[sigma].clone(), s1_sigma.clone());
-                (0..n).map(|j| t[j] - h_times_s1[j]).collect()
-            })
-            .collect();
-        let C = crt_matrix(n, OMEGA_2N);
-        let C_inv = inverse_crt_matrix(n, OMEGA_2N);
-        let h_c: Vec<Vec<F>> = h.iter().map(|hi| matmul(&C, hi, n, n, 1)).collect();
-        (t, s0, s1, s1_c, C, C_inv, h_c)
-    }
-
     #[test]
     fn test_falcon_terminal_claim_check_algebra_new() {
         let mut rng = StdRng::seed_from_u64(0u64);
-        let n = 64usize;
+        let witness = load_from_test_vectors(TEST_NUM_SIGNATURES);
+        let n = witness.ring_degree;
         let nu = n.ilog2();
-        let N = 128usize;
-        let mu = N.ilog2();
+        let mu = witness.num_signers.ilog2();
 
-        let (t, s0, s1, s1_c, _C, C_inv, h_c) = crt_witness_setup(&mut rng, n, N);
-
-        let s0 = lift_unpacked_mle_coeffs(&s0.into_iter().flatten().collect::<Vec<F>>());
-        let s1_lift = lift_unpacked_mle_coeffs(&s1.into_iter().flatten().collect::<Vec<F>>());
-        let s1_c = lift_unpacked_mle_coeffs(&s1_c.into_iter().flatten().collect::<Vec<F>>());
-        let h_c = lift_unpacked_mle_coeffs(&h_c.into_iter().flatten().collect::<Vec<F>>());
-        let C_inv = lift_unpacked_mle_coeffs(&C_inv);
+        let t = witness.t;
+        let s0 = lift_unpacked_mle_coeffs(&witness.s0.into_iter().flatten().collect::<Vec<F>>());
+        let s1_lift = lift_unpacked_mle_coeffs(&witness.s1.into_iter().flatten().collect::<Vec<F>>());
+        let s1_c = lift_unpacked_mle_coeffs(&witness.s1_c.into_iter().flatten().collect::<Vec<F>>());
+        let h_c = lift_unpacked_mle_coeffs(&witness.h_c.into_iter().flatten().collect::<Vec<F>>());
+        let C_inv = lift_unpacked_mle_coeffs(&witness.c_inv);
 
         let rho0 = (0..mu).map(|_| K::random(&mut rng)).collect::<Vec<K>>();
         let rho1 = (0..nu).map(|_| K::random(&mut rng)).collect::<Vec<K>>();
@@ -692,20 +639,20 @@ mod tests {
     #[test]
     fn test_falcon_algebraic_check_iop() {
         let mut rng = StdRng::seed_from_u64(1u64);
-        let n = 64usize;
+        let witness = load_from_test_vectors(TEST_NUM_SIGNATURES);
+        let n = witness.ring_degree;
         let nu = n.ilog2();
-        let N = 128usize;
+        let N = witness.num_signers;
         let mu = N.ilog2();
 
-        let (t, s0, s1, s1_c, C, C_inv, h_c) = crt_witness_setup(&mut rng, n, N);
-
-        let s0 = lift_unpacked_mle_coeffs(&s0.into_iter().flatten().collect::<Vec<F>>());
-        let s1_flat: Vec<F> = s1.into_iter().flatten().collect();
+        let t = witness.t;
+        let s0 = lift_unpacked_mle_coeffs(&witness.s0.into_iter().flatten().collect::<Vec<F>>());
+        let s1_flat: Vec<F> = witness.s1.into_iter().flatten().collect();
         let s1_lift = lift_unpacked_mle_coeffs(&s1_flat);
-        let s1_c = lift_unpacked_mle_coeffs(&s1_c.into_iter().flatten().collect::<Vec<F>>());
-        let h_c = lift_unpacked_mle_coeffs(&h_c.into_iter().flatten().collect::<Vec<F>>());
-        let C = lift_unpacked_mle_coeffs(&C);
-        let C_inv = lift_unpacked_mle_coeffs(&C_inv);
+        let s1_c = lift_unpacked_mle_coeffs(&witness.s1_c.into_iter().flatten().collect::<Vec<F>>());
+        let h_c = lift_unpacked_mle_coeffs(&witness.h_c.into_iter().flatten().collect::<Vec<F>>());
+        let C = lift_unpacked_mle_coeffs(&witness.c);
+        let C_inv = lift_unpacked_mle_coeffs(&witness.c_inv);
 
         let rho0 = (0..mu).map(|_| K::random(&mut rng)).collect::<Vec<K>>();
         let rho1 = (0..nu).map(|_| K::random(&mut rng)).collect::<Vec<K>>();
@@ -777,17 +724,16 @@ mod tests {
 
     #[test]
     fn test_s1_c_matches_crt_matmul() {
-        let n = 64;
-        let mut rng = StdRng::seed_from_u64(0);
-        let s1_sigma: Vec<F> = (0..n).map(|_| F::random(&mut rng)).collect();
-        let C = crt_matrix(n, OMEGA_2N);
+        let witness = load_from_test_vectors(TEST_NUM_SIGNATURES);
+        let n = witness.ring_degree;
+        let s1_sigma = witness.s1[0].clone();
+        let C = crt_matrix(n, FALCON_OMEGA_2N);
 
-        // twisty ntt
         let mut ntt_row = s1_sigma.clone();
         for i in 0..n {
-            ntt_row[i] *= OMEGA_2N.power(i as u32);
+            ntt_row[i] *= FALCON_OMEGA_2N.power(i as u32);
         }
-        ntt(&mut ntt_row, OMEGA_N);
+        ntt(&mut ntt_row, FALCON_OMEGA_N);
 
         let matmul_row = matmul(&C, &s1_sigma, n, n, 1);
 
