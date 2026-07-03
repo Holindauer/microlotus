@@ -4,3 +4,4 @@ pub mod interleaved_zerocheck_fri;
 pub mod packed_sumcheck;
 pub mod sumcheck;
 pub mod zerocheck;
+pub mod logup;

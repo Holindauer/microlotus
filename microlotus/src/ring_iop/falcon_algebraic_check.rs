@@ -572,7 +572,6 @@ mod tests {
         ring_iop::{
             falcon_witness::{load_from_test_vectors, FALCON_OMEGA_2N, FALCON_OMEGA_N},
             ntt::{matmul, ntt},
-            test_vectors::falcon_multisig::NUM_SIGNERS,
         },
     };
     use rand::{SeedableRng, rngs::StdRng};
