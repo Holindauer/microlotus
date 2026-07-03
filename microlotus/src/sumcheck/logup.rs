@@ -28,6 +28,43 @@ mod tests {
     }
 
     #[test]
+    fn test_logup_rational_identity() {
+        const FALCON_MODULUS: u32 = 12289;
+        let mut rng = StdRng::seed_from_u64(0);
+
+        let n = 10;
+        let witness = random_mle::<F>(&mut rng, n);
+
+        // the table in this case is just the enumeration of field elements
+        // the field used for this test is small enough that this is feasible
+        let table = (0..FALCON_MODULUS)
+            .map(|i| Fp12289(i as u16))
+            .collect::<Vec<F>>();
+
+        let m = multiplicity_table(&witness, &table);
+
+
+        let gamma = F::random(&mut rng);
+
+        // sum_{i in 2^n} 1 / (gamma + w_i)
+        let mut lddx_sum_from_witness = F::ZERO;
+        for w in witness {
+            lddx_sum_from_witness += (gamma + w).invert();
+        }
+
+        // sum_{x in H} m(x) / (gamma + t(x))
+        let mut lddx_sum_from_table = F::ZERO;
+        for x in 0..table.len() {
+            if m[x] == F::ZERO {
+                continue;
+            }
+            lddx_sum_from_table += m[x] * (gamma + table[x]).invert();
+        }
+
+        assert_eq!(lddx_sum_from_witness, lddx_sum_from_table);
+    }
+
+    #[test]
     fn test_multiplicity_function() {
         const FALCON_MODULUS: u32 = 12289;
         let mut rng = StdRng::seed_from_u64(0);
