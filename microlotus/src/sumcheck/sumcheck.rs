@@ -71,9 +71,14 @@ pub fn check_round_msg_consistency_quartic<F: Field>(g: &[F], claim: F, challeng
 /// checks the round msg is consisten w/ claim and interpolates the evaluation at r
 /// works generically over univariate round messages
 pub fn check_round_msg_consistency_deg_generic<F: Field>(g: &[F], claim: F, r: F) -> F {
-    let m = g.len();
-
     assert_eq!(g[0] + g[1], claim);
+    interp_round_msg(g, r)
+}
+
+/// Lagrange-interpolates a univariate round message given as evaluations
+/// [g(0), ..., g(deg)] at the challenge r, without any claim consistency check.
+pub fn interp_round_msg<F: Field>(g: &[F], r: F) -> F {
+    let m = g.len();
 
     let mut xs = Vec::with_capacity(m);
     let mut x = F::ZERO;
