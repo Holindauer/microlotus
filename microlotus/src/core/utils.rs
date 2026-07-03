@@ -177,6 +177,36 @@ pub fn inner_product<F: Field>(a: &[F], b: &[F]) -> F {
     (0..a.len()).fold(F::ZERO, |acc, i| acc + a[i] * b[i])
 }
 
+/// Batch inversion with montgomery's trick
+pub fn batch_invert<F: Field>(values: &[F]) -> Vec<F> {
+    profile!("batch_invert");
+
+    if values.is_empty() {
+        return Vec::new();
+    }
+
+    let mut products = Vec::with_capacity(values.len());
+    let mut prod = F::ONE;
+    for &val in values {
+        prod *= val;
+        products.push(prod);
+    }
+
+    let mut inv_prod = products.last().unwrap().invert();
+    let mut inverses = Vec::with_capacity(values.len());
+    for i in (0..values.len()).rev() {
+        if i == 0 {
+            inverses.push(inv_prod);
+        } else {
+            inverses.push(inv_prod * products[i - 1]);
+            inv_prod *= values[i];
+        }
+    }
+
+    inverses.reverse();
+    inverses
+}
+
 #[inline(always)]
 pub fn tensor_expand_in_place<F: Field>(challenges: &[F], eq: &mut [F]) {
     profile!("tensor_expand_in_place");
@@ -250,6 +280,16 @@ pub fn fold_mle_high_to_low<F: Field>(mle: &mut Vec<F>, challenge: F) {
 mod tests {
     use super::*;
     use crate::{compiler::circuit::example_circuit_log_k_valid, field::baby_bear::BabyBearField};
+
+    #[test]
+    fn test_batch_invert() {
+        type F = BabyBearField;
+
+        let values: Vec<F> = (1..=8).map(|i| BabyBearField(i)).collect();
+        let expected: Vec<F> = values.iter().map(|x| x.invert()).collect();
+        assert_eq!(batch_invert(&values), expected);
+        assert!(batch_invert::<F>(&[]).is_empty());
+    }
 
     #[test]
     fn test_d_dimensional_one_hot_encoding() {
