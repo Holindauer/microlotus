@@ -1,6 +1,4 @@
-use crate::field::{
-    extension_field::ExtensionField, falcon::Fp12289, fermat::Fp257, field::Field,
-};
+use crate::field::{extension_field::ExtensionField, falcon::Fp12289, fermat::Fp257, field::Field};
 use core::convert::TryInto;
 use rand::Rng;
 use std::ops::{Add, AddAssign, Mul, MulAssign, Neg, Sub, SubAssign};
@@ -131,7 +129,12 @@ impl<SF: OddPrimeTowerSubfield> Field for OddPrimeTower16<SF> {
             let bytes = coeff.to_bytes();
             let v = u16::from_le_bytes([bytes[0], bytes[1]]);
             lo[i] = bytes[0];
-            pack_hi_bits(&mut hi, i, SF::COEFF_HI_BITS, (v >> 8) & ((1 << SF::COEFF_HI_BITS) - 1));
+            pack_hi_bits(
+                &mut hi,
+                i,
+                SF::COEFF_HI_BITS,
+                (v >> 8) & ((1 << SF::COEFF_HI_BITS) - 1),
+            );
         }
         let mut out = Vec::with_capacity(Self::N_BYTES);
         out.extend_from_slice(&lo);
@@ -254,11 +257,7 @@ fn pack_hi_bits(hi: &mut [u8], idx: usize, hi_bits: usize, high: u16) {
 
 /// karatsuba multiplication for tau1, writes over out buf
 #[inline(always)]
-fn tau1_mul_karatsuba_set<SF: OddPrimeTowerSubfield>(
-    a: &[SF; 2],
-    b: &[SF; 2],
-    out: &mut [SF; 2],
-) {
+fn tau1_mul_karatsuba_set<SF: OddPrimeTowerSubfield>(a: &[SF; 2], b: &[SF; 2], out: &mut [SF; 2]) {
     let b0 = a[0];
     let a0 = a[1];
     let d0 = b[0];
@@ -329,7 +328,11 @@ fn tau3_mul_karatsuba_set<SF: OddPrimeTowerSubfield>(x: &[SF; 8], y: &[SF; 8], o
 }
 
 #[inline(always)]
-pub fn tau4_mul_karatsuba_set<SF: OddPrimeTowerSubfield>(x: &[SF; 16], y: &[SF; 16], out: &mut [SF; 16]) {
+pub fn tau4_mul_karatsuba_set<SF: OddPrimeTowerSubfield>(
+    x: &[SF; 16],
+    y: &[SF; 16],
+    out: &mut [SF; 16],
+) {
     unsafe {
         let (b, a) = as_tau3_pair(x);
         let (d, c) = as_tau3_pair(y);
@@ -362,7 +365,11 @@ pub fn tau4_mul_karatsuba_set<SF: OddPrimeTowerSubfield>(x: &[SF; 16], y: &[SF; 
 }
 
 #[inline(always)]
-pub fn tau4_mul_karatsuba_add<SF: OddPrimeTowerSubfield>(x: &[SF; 16], y: &[SF; 16], out: &mut [SF; 16]) {
+pub fn tau4_mul_karatsuba_add<SF: OddPrimeTowerSubfield>(
+    x: &[SF; 16],
+    y: &[SF; 16],
+    out: &mut [SF; 16],
+) {
     unsafe {
         let (b, a) = as_tau3_pair(x);
         let (d, c) = as_tau3_pair(y);

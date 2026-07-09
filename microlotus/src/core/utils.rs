@@ -249,7 +249,10 @@ pub fn fold_mle_high_to_low<F: Field>(mle: &mut Vec<F>, challenge: F) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{compiler::circuit::example_circuit_log_k_valid, field::baby_bear::BabyBearField};
+    use crate::{
+        field::baby_bear::BabyBearField,
+        speedyspartan::compiler::circuit::example_circuit_log_k_valid,
+    };
 
     #[test]
     fn test_d_dimensional_one_hot_encoding() {

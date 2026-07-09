@@ -18,7 +18,7 @@ use crate::{
         ring_switching::{lift_unpacked_mle_coeffs, unpack_mle},
     },
     sumcheck::{
-        bivariate_mlecheck::BivariateMLECheckProver,
+        evaluation_sumcheck::EvaluationSumcheck,
         sumcheck::{FoldDirection, SumcheckProver, check_round_msg_consistency_quadratic},
     },
 };
@@ -41,7 +41,7 @@ where
     BatchedPCS: BatchedPCSProver<K, MT>,
 {
     s: K,
-    mlecheck_prover: BivariateMLECheckProver<K>,
+    mlecheck_prover: EvaluationSumcheck<K>,
     log_n_aggregate_mle: usize,
     _phantom: PhantomData<(BatchedPCS, F, MT)>,
 }
@@ -55,7 +55,7 @@ where
     BatchedPCS: BatchedPCSProver<K, MT>,
 {
     s: K,
-    mlecheck_prover: BivariateMLECheckProver<K>,
+    mlecheck_prover: EvaluationSumcheck<K>,
     log_n_aggregate_mle: usize,
     _phantom: PhantomData<(BatchedPCS, F, MT)>,
 }
@@ -232,8 +232,7 @@ where
 
         let log_n_aggregate_mle = g_i_b.len().ilog2() as usize;
 
-        let mlecheck_prover =
-            BivariateMLECheckProver::new(g_i_b, eq_constructed, s, fold_direction);
+        let mlecheck_prover = EvaluationSumcheck::new(g_i_b, eq_constructed, s, fold_direction);
 
         // MultiOpen::new(polynomials, eval_points, eval_claims, fold_direction, transcript)
         Self {
@@ -402,8 +401,7 @@ where
 
         let log_n_aggregate_mle = g_i_b.len().ilog2() as usize;
 
-        let mlecheck_prover =
-            BivariateMLECheckProver::new(g_i_b, eq_constructed, s, fold_direction);
+        let mlecheck_prover = EvaluationSumcheck::new(g_i_b, eq_constructed, s, fold_direction);
 
         // MultiOpen::new(polynomials, eval_points, eval_claims, fold_direction, transcript)
         Self {
@@ -535,7 +533,7 @@ where
 /// Proves the sumcheck for the multi-open routine.
 /// NOTE: openings must be proven after this sumcheck
 fn prove_sumcheck<F, K, MT, BatchedPCS, MultiOpen>(
-    mlecheck_prover: BivariateMLECheckProver<K>,
+    mlecheck_prover: EvaluationSumcheck<K>,
     s: K,
     log_n_aggregate_mle: usize,
     transcript: &mut ProverTranscript<K>,

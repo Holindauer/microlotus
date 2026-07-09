@@ -171,7 +171,10 @@ pub fn reduce_rem(x: u32) -> u16 {
 /// compile-time constant, or as a building block for vectorized code.
 #[inline(always)]
 pub fn barrett_reduce(x: u32) -> u16 {
-    debug_assert!((x as u64) < (1u64 << 28), "barrett_reduce: input must be < 2^28");
+    debug_assert!(
+        (x as u64) < (1u64 << 28),
+        "barrett_reduce: input must be < 2^28"
+    );
     let est = ((x as u64 * BARRETT_M) >> BARRETT_SHIFT) as u32; // approx floor(x/q)
     let r = x - est * Q; // in [0, 2q)
     let r = r.wrapping_sub(Q); // in [-q, q) as i32-via-u32
@@ -237,8 +240,8 @@ pub fn kred_2x(c: i32) -> i32 {
 /// of `M`/`S` versus the SIMD-tuned `v = 5461, i = 11`.
 #[inline(always)]
 pub fn barrett_reduce_signed(a: i32) -> i32 {
-    let t = (a as i64 * BARRETT_SIGNED_MUL + (1 << (BARRETT_SIGNED_SHIFT - 1)))
-        >> BARRETT_SIGNED_SHIFT; // round(a/q)
+    let t =
+        (a as i64 * BARRETT_SIGNED_MUL + (1 << (BARRETT_SIGNED_SHIFT - 1))) >> BARRETT_SIGNED_SHIFT; // round(a/q)
     // t*q can exceed i32 near the extremes, so finish in i64; |r| <= q/2 fits i32.
     (a as i64 - t * MODULUS as i64) as i32
 }
@@ -624,7 +627,10 @@ mod tests {
             let x = rng.random_range(0..MODULUS);
             let y = rng.random_range(0..MODULUS);
             let (a, b) = (Fp12289(x), Fp12289(y));
-            let (am, bm) = (Fp12289Mont::from_canonical(x), Fp12289Mont::from_canonical(y));
+            let (am, bm) = (
+                Fp12289Mont::from_canonical(x),
+                Fp12289Mont::from_canonical(y),
+            );
 
             assert_eq!((a + b).0, (am + bm).to_canonical());
             assert_eq!((a - b).0, (am - bm).to_canonical());

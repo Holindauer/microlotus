@@ -1,0 +1,74 @@
+use crate::{
+    falcon::ntt::ntt,
+    field::{fermat::Fp257, field::Field},
+};
+
+type F = Fp257;
+
+pub const N: usize = 64;
+pub const M: usize = 16;
+pub const OMEGA_2N: F = Fp257(42 as u16); // primitive 2nth root of unity in Z_257
+pub const OMEGA_N: F = Fp257(222 as u16); // primitive nth root of unity in Z_257
+
+// SWIFFT compression function
+pub fn swifft(input: &[F], fixed_multipliers: &[F]) -> Vec<F> {
+    let mut input = input.to_vec();
+    let mut output = vec![F::ZERO; N];
+
+    // twiddle mul on each M length row
+    let mut twiddle = F::ONE; // omega^0
+    for i in 0..N {
+        for j in 0..M {
+            let idx = i * M + j;
+            input[idx] = input[idx] * twiddle;
+        }
+        twiddle = twiddle * OMEGA_2N;
+    }
+
+    // ntt on each col
+    for j in 0..M {
+        let mut col = vec![F::ZERO; N];
+        for i in 0..N {
+            col[i] = input[i * M + j];
+        }
+        ntt(&mut col, OMEGA_N); // nth root of unity of n-point ntt
+        for i in 0..N {
+            input[i * M + j] = col[i];
+        }
+    }
+
+    // fixed multipliers
+    for i in 0..N {
+        let mut acc = F::ZERO;
+        for j in 0..M {
+            let idx = i * M + j;
+            acc += input[idx] * fixed_multipliers[idx];
+        }
+        output[i] = acc;
+    }
+
+    output
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use rand::{SeedableRng, rngs::StdRng};
+
+    #[test]
+    fn test_swifft() {
+        let mut rng = StdRng::seed_from_u64(0u64);
+
+        // these values will depend on the instantiation
+        let fixed_multipliers = (0..(M * N))
+            .map(|_| F::random(&mut rng))
+            .collect::<Vec<F>>();
+
+        // input msg is some NxM binary matrix, this matrix is arbitrary
+        let input: Vec<F> = (0..(N * M))
+            .map(|i| if i % 2 == 0 { F::ONE } else { F::ZERO })
+            .collect();
+
+        let _output = swifft(&input, &fixed_multipliers);
+    }
+}
