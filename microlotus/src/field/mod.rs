@@ -11,8 +11,8 @@ pub mod univariate;
 // backward-compatible module paths
 pub use tower::odd_prime as odd_prime_tower;
 pub use tower::trinomial as trinomial_tower;
-pub use univariate::univariate_extension as univariate_extension;
-pub use univariate::goldilocks_cubic as goldilocks_cubic;
+pub use univariate::goldilocks_cubic;
+pub use univariate::univariate_extension;
 
 pub use baby_bear::BabyBearField;
 pub use extension_field::ExtensionField;

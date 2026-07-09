@@ -1,9 +1,7 @@
-pub mod circuits;
-pub mod compiler;
 pub mod core;
+pub mod falcon;
 pub mod field;
 pub mod iopp;
 pub mod pcs;
-pub mod ring_iop;
-pub mod snark;
+pub mod speedyspartan;
 pub mod sumcheck;

@@ -66,17 +66,17 @@ harness = false
 
 [[bench]]
 name = "transcript"
-path = "benches/micro_bench/transcript.rs"
+path = "benches/transcript.rs"
 harness = false
 
 [[bench]]
 name = "merkle_tree"
-path = "benches/micro_bench/merkle_tree.rs"
+path = "benches/merkle_tree.rs"
 harness = false
 
 [[bench]]
 name = "fri"
-path = "benches/micro_bench/fri.rs"
+path = "benches/fri.rs"
 harness = false
 
 [[example]]
@@ -88,41 +88,13 @@ name = "basefold"
 path = "examples/pcs/basefold.rs"
 
 [[example]]
-name = "swifft_snark"
-path = "examples/snark/swifft_snark.rs"
+name = "swifft"
+path = "examples/snark/swifft.rs"
 
 [[example]]
-name = "swifft_gadget_snark"
-path = "examples/snark/swifft_gadget_snark.rs"
+name = "example_circuit"
+path = "examples/snark/example_circuit.rs"
 
 [[example]]
-name = "ring_mul_f_circulant_snark"
-path = "examples/snark/ring_mul_f_circulant_snark.rs"
-
-[[example]]
-name = "ring_mul_ntt_snark"
-path = "examples/snark/ring_mul_ntt_snark.rs"
-
-[[example]]
-name = "snark_example_circuit"
-path = "examples/snark/snark_example_circuit.rs"
-
-[[example]]
-name = "ring_iop"
-path = "examples/ring_iop/ring_iop.rs"
-
-[[example]]
-name = "bivariate_mlecheck"
-path = "examples/packed_sumcheck/bivariate_mlecheck.rs"
-
-[[example]]
-name = "packed_sumcheck"
-path = "examples/packed_sumcheck/packed_sumcheck.rs"
-
-[[example]]
-name = "swifft_ring_iop"
-path = "examples/ring_iop/swifft_prove.rs"
-
-[[example]]
-name = "falcon_multisig"
-path = "examples/ring_iop/falcon_multisig.rs"
+name = "falcon"
+path = "examples/falcon/multisig.rs"

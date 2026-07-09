@@ -11,7 +11,7 @@ use crate::{
     },
     pcs::pcs::PCSProver,
     profile,
-    sumcheck::bivariate_mlecheck::BivariateMLECheckProver,
+    sumcheck::evaluation_sumcheck::EvaluationSumcheck,
     sumcheck::sumcheck::{FoldDirection, SumcheckProver, check_round_msg_consistency_quadratic},
 };
 
@@ -45,7 +45,7 @@ pub struct Basefold<F: Field, MT: MerkleTree> {
     target_oracle_skip_arity: usize,
     eval_claim: Option<F>,
     fri: Option<FRI<F, MT>>,
-    sumcheck: Option<BivariateMLECheckProver<F>>,
+    sumcheck: Option<EvaluationSumcheck<F>>,
 }
 
 impl<F: Field, MT: MerkleTree> Basefold<F, MT> {
@@ -108,7 +108,7 @@ impl<F: Field, MT: MerkleTree> PCSProver<F, MT> for Basefold<F, MT> {
         assert!(self.sumcheck.is_none(), "sumcheck already initialized");
 
         self.eval_claim = Some(eval_claim);
-        self.sumcheck = Some(BivariateMLECheckProver::new(
+        self.sumcheck = Some(EvaluationSumcheck::new(
             mle,
             transparent_mle,
             eval_claim,

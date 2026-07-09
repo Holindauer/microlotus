@@ -12,7 +12,7 @@ use crate::{
     },
     pcs::{basefold::BasefoldProver, pcs::BatchedPCSProver},
     profile,
-    sumcheck::bivariate_mlecheck::BivariateMLECheckProver,
+    sumcheck::evaluation_sumcheck::EvaluationSumcheck,
     sumcheck::sumcheck::{FoldDirection, SumcheckProver, check_round_msg_consistency_quadratic},
 };
 
@@ -25,7 +25,7 @@ pub struct BatchedBasefold<F: Field, MT: MerkleTree> {
     num_fri_queries: usize,
     eval_claim: Option<F>,
     batched_fri: BatchedFRI<F, MT>,
-    aggregate_sumcheck: Option<BivariateMLECheckProver<F>>,
+    aggregate_sumcheck: Option<EvaluationSumcheck<F>>,
     num_polynomials: Option<usize>,
 }
 
@@ -116,9 +116,9 @@ impl<F: Field, MT: MerkleTree> BatchedPCSProver<F, MT> for BatchedBasefold<F, MT
             }
         }
 
-        // setup bivariate mlecheck for the aggregate polynomial
+        // setup evaluation sumcheck for the aggregate polynomial
         self.eval_claim = Some(aggregate_eval_claim);
-        self.aggregate_sumcheck = Some(BivariateMLECheckProver::new(
+        self.aggregate_sumcheck = Some(EvaluationSumcheck::new(
             aggregate_polynomial,
             transparent_mle,
             aggregate_eval_claim,
