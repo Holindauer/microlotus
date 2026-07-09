@@ -2,66 +2,11 @@
 
 ![Nelumbo nucifera](nelumbo-nucifera.jpg)
 
-Microlotus is a high-performance Rust library for hash-based SNARKs and novel IOPs over tiny fields. Applications defined over polynomial rings can be arithmetized directly over the same field as their coefficients. As well, implementations of IOPs for proving tiny-field witnesses and ring-multiplications are provided.
+Microlotus is a high-performance Rust library for hash-based SNARKs and novel IOPs over tiny fields of characteristic $`\not=2`$. Lattice primitives defined over polynomial rings are arithmetized over the native field of their coefficients.
 
-# Features
+The implementation is optimized for single threaded performance, with minimal multithreading available.
 
-Fields:
-- [x] Fermat Prime $\mathbb{Z_{257}}, \mathbb{Z_{65537}}$
-    - [x] Odd Prime Tower (Karatsuba, degree 16)
-    - [x] Tower Field Extension (Karatsuba, degree 8, 16)
-    - [x] Univiarate Extension (degree 16)
-- [x] Baby Bear
-- [x] Goldilocks
-    - [x] Cubic Extension
-
-IOP:
-- [x] Sumcheck
-    - [x] Zerocheck
-- [x] Packed Sumcheck
-- [x] SHOUT
-    - [x] General d
-    - [x] Prefix-Suffix Table
-- [x] Ring Multiplication IOP
-
-IOPP:
-- [x] FRI
-  - [x] Oracle Skipping
-  - [x] Batching
-
-PCS:
-- [x] Basefold
-- [x] Microlotus
-- [x] Batched Openings
-    - [x] Distinct MLEs, Same Point
-    - [x] Distinct MLEs, Distinct Points
-
-SNARK
-- [x] Speedy Spartan
-    - [x] Basefold PCS Backend
-    - [x] Microlotus PCS Backend
-
-Codes:
-- [x] Random Foldable Code
-    - [x] Pre-built Table
-    - [x] ChaCha20 Streaming of Table
-
-Merkle Tree:
-- [x] Keccak
-- [x] Tree Caching
-- [x] Multi-Openings
-
-Compiler
-- [x] Circuit DAG Compiler for Tiny Field Circuits
-
-Gadgets
-- [x] SWIFFT Compression Function
-- [x] Ring Multiplications 
-    - [x] $-1$ circulant matrix-vector product
-    - [x] NTT
-
-Non Interactive Transcript
-- [x] Fiat Shamir
+**Microlotus is an academic prototype, it should not be used in production.**
 
 # Build
 
@@ -108,8 +53,3 @@ There are also Criterion benchmarks for various utilities.
 
     cargo bench
 
-# Project Status
-
-- Microlotus is an academic prototype, it should not be used in production.
-
-- Microlotus is currently optimized for single threaded asymptotic performance. Minimal multithreading is supported, however, parallelism is not fully taken advantage of.
