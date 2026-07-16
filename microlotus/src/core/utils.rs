@@ -246,6 +246,43 @@ pub fn fold_mle_high_to_low<F: Field>(mle: &mut Vec<F>, challenge: F) {
     mle.truncate(n_half);
 }
 
+/// Batch inversion via Montgomery's trick (one inversion, then O(n) multiplies).
+#[inline(always)]
+pub fn batch_invert<F: Field>(values: &[F]) -> Vec<F> {
+    if values.is_empty() {
+        return Vec::new();
+    }
+
+    // products
+    let mut products = Vec::with_capacity(values.len());
+    let mut prod = F::ONE;
+    for &val in values {
+        prod = prod * val;
+        products.push(prod);
+    }
+
+    // invert the last product
+    let mut inv_prod = products.last().unwrap().invert();
+
+    // inverse i is inv_prod * all before
+    let mut inverses = Vec::with_capacity(values.len());
+    for i in (0..values.len()).rev() {
+        match i {
+            0 => {
+                inverses.push(inv_prod);
+            } // ith is the one computed directly
+            _ => {
+                inverses.push(inv_prod * products[i - 1]); // multiply all before by inv of ith
+                inv_prod = inv_prod * values[i];
+            }
+        }
+    }
+
+    // rev to correct order
+    inverses.reverse();
+    inverses
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

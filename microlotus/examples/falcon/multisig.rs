@@ -5,7 +5,7 @@ use microlotus::{
         utils::{inner_product, tensor_expand},
     },
     falcon::{
-        falcon_algebraic_check::FalconAlgebraicCheckIOP, falcon_witness::load_from_test_vectors,
+        algebraic_check::FalconAlgebraicCheckIOP, witness::load_from_test_vectors,
     },
     field::{
         FalconOddPrimeTower16, extension_field::ExtensionField, falcon::Fp12289, field::Field,
