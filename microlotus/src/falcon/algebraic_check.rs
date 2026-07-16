@@ -567,7 +567,7 @@ mod tests {
             utils::{inner_product, tensor_expand},
         },
         falcon::{
-            falcon_witness::{FALCON_OMEGA_2N, FALCON_OMEGA_N, load_from_test_vectors},
+            witness::{FALCON_OMEGA_2N, FALCON_OMEGA_N, load_from_test_vectors},
             ntt::{matmul, ntt},
         },
         field::{FalconOddPrimeTower16, falcon::Fp12289, field::Field},
