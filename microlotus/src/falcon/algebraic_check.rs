@@ -567,8 +567,8 @@ mod tests {
             utils::{inner_product, tensor_expand},
         },
         falcon::{
-            witness::{FALCON_OMEGA_2N, FALCON_OMEGA_N, load_from_test_vectors},
             ntt::{matmul, ntt},
+            witness::{FALCON_OMEGA_2N, FALCON_OMEGA_N, load_from_test_vectors},
         },
         field::{FalconOddPrimeTower16, falcon::Fp12289, field::Field},
         iopp::merkle_tree::MerkleTreeKeccak,

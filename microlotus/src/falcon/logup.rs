@@ -2,22 +2,23 @@
 use crate::{
     core::{
         transcript::{ProverTranscript, VerifierTranscript},
-        utils::{Error, batch_invert, eq_r_eval, fold_mle_low_to_high, inner_product, tensor_expand},
+        utils::{
+            Error, batch_invert, eq_r_eval, fold_mle_low_to_high, inner_product, tensor_expand,
+        },
     },
-    field::{FalconOddPrimeTower16, extension_field::ExtensionField, falcon::Fp12289, field::Field},
+    falcon::lookup_table::{CEIL_LOG_Q, FALCON_Q, build_decomp_squared_norm_lookup_tables},
+    field::{
+        FalconOddPrimeTower16, extension_field::ExtensionField, falcon::Fp12289, field::Field,
+    },
     sumcheck::sumcheck::check_round_msg_consistency_deg_generic,
 };
 
 type K = FalconOddPrimeTower16;
 
-pub const FALCON_Q: u16 = 12289;
-pub const CEIL_LOG_Q: usize = 14;
-pub const LOG_B: u32 = 9;
 pub const N_SIGNATURES: usize = 1024;
 pub const RING_DEGREE: usize = 512;
 pub const MU: usize = N_SIGNATURES.ilog2() as usize;
 pub const NU: usize = RING_DEGREE.ilog2() as usize;
-pub const BETA_SQUARED: usize = 34034726;
 
 /// bit selecting between s0 (x=1) and s1 (x=0).
 pub const LOG_X: usize = 1;
@@ -31,21 +32,19 @@ pub const LOGUP_ROUND_MSG_LEN: usize = 4;
 
 /// Committed oracles
 pub struct FalconLogUpOracles {
-
     // evaluations of the MLE of signature coefficients
     pub s: Vec<Fp12289>,
 
-    // evaluations of the MLE of limb-decomposed 
+    // evaluations of the MLE of limb-decomposed
     pub a0: Vec<Fp12289>,
     pub a1: Vec<Fp12289>,
     pub a2: Vec<Fp12289>,
 
     // evaluations of the MLE of the multiplicity function
     pub m: Vec<Fp12289>,
-
     // Add h polys here once applicable, maybe as an Option<> since they come after the gamma is sampled?
-    // TODO however, I am not entirely sure what I want to do with this struct just yet. It currently contains 
-    // TODO witness information but probably its name suggests it should be the commitments. Not sure, but I 
+    // TODO however, I am not entirely sure what I want to do with this struct just yet. It currently contains
+    // TODO witness information but probably its name suggests it should be the commitments. Not sure, but I
     // TODO feel like it should probably be changed or removed.
 }
 
@@ -109,7 +108,7 @@ pub fn flatten_s0_s1(s0: &[Vec<Fp12289>], s1: &[Vec<Fp12289>]) -> Vec<Fp12289> {
 ///
 /// The prover commits to s_0, s_1, a_0, a_1, a_2, (and h_t, h_s), where
 /// for each (x, σ, i) ∈ {0,1}^{1+μ+ν}, a_j(x,σ,i) = T_j[s(x,σ,i)].
-/// 
+///
 /// The verifier sends \gamma, \alpha, for defining... // TODO finish this doc
 #[derive(Clone, Debug)]
 pub struct FalconLogUp {
@@ -207,27 +206,20 @@ impl FalconLogUp {
         let mut r = Vec::with_capacity(num_sc_rounds);
 
         // The sumcheck has different MLEs over disjoint subsets of the hypercube
-        // (The y indices vs the (x, σ, i) indices). Because of this we can just 
+        // (The y indices vs the (x, σ, i) indices). Because of this we can just
         // fold the MLEs over (x, σ, i) indices first, then the y variables after.
-        // Because we are seperating the sumcheck into rounds in this way, during 
-        // the round-message computaiton, we can interpolate the round message for 
-        // the MLEs over each disjoint subdomain independently, then add them 
+        // Because we are seperating the sumcheck into rounds in this way, during
+        // the round-message computaiton, we can interpolate the round message for
+        // the MLEs over each disjoint subdomain independently, then add them
         // together so long as they are over the same lagrange interpolation basis.
-        // Once one subdomain is collapsed, the MLE has been folded to a scalar c, 
-        // place c at Boolean index 0 of every remaining variable using the Lagrange 
-        // basis χ₀(X) = 1−X. Its round contribution is therefore g(u) = c·χ₀(u), 
+        // Once one subdomain is collapsed, the MLE has been folded to a scalar c,
+        // place c at Boolean index 0 of every remaining variable using the Lagrange
+        // basis χ₀(X) = 1−X. Its round contribution is therefore g(u) = c·χ₀(u),
         // preserving g(0) + g(1) = c without materializing a padded MLE or scaled MLE.
         for round in 0..num_sc_rounds {
             // table-side sumcheck claim
             let g_t = if round < log_table {
-                logup_table_round_msg(
-                    &fold_h_t,
-                    &fold_t_fp,
-                    &fold_m,
-                    &fold_eq_t,
-                    gamma,
-                    lambda_t,
-                )
+                logup_table_round_msg(&fold_h_t, &fold_t_fp, &fold_m, &fold_eq_t, gamma, lambda_t)
             } else {
                 lagrange_zero_extension_round_msg(table_claim.expect("table claim"))
             };
@@ -239,7 +231,7 @@ impl FalconLogUp {
                 lagrange_zero_extension_round_msg(witness_claim.expect("witness claim"))
             };
 
-            // combined sumcheck claim 
+            // combined sumcheck claim
             let g: Vec<K> = (0..LOGUP_ROUND_MSG_LEN).map(|u| g_t[u] + g_s[u]).collect();
             transcript.write_field_vec(&g);
 
@@ -247,7 +239,7 @@ impl FalconLogUp {
             let r_j = transcript.sample_field_elm();
             claim = check_round_msg_consistency_deg_generic(&g, claim, r_j);
 
-            // save round msg and challenge 
+            // save round msg and challenge
             round_polys.push(g);
             r.push(r_j);
 
@@ -296,7 +288,7 @@ impl FalconLogUp {
         let q_s = witness_claim.unwrap();
         debug_assert_eq!(claim, q_t + q_s);
 
-        // terminal claims 
+        // terminal claims
         // TODO we can probably avoid this by just folding differently, keeping them independent
         // TODO However, it may be more efficient to do this if we can find a fast way to do this eval
         let r_s = &r[..log_witness];
@@ -317,11 +309,7 @@ impl FalconLogUp {
         let m_r = fold_m[0];
         debug_assert_eq!(
             q_t,
-            ext_t
-                * (h_t_r
-                    + lambda_t
-                        * fold_eq_t[0]
-                        * (h_t_r * (gamma + fold_t_fp[0]) - m_r))
+            ext_t * (h_t_r + lambda_t * fold_eq_t[0] * (h_t_r * (gamma + fold_t_fp[0]) - m_r))
         );
 
         transcript.write_field_elm(s_r);
@@ -408,9 +396,8 @@ impl FalconLogUp {
             .iter()
             .fold(K::ONE, |acc, ri| acc * (K::ONE - *ri));
 
-
-        // TODO this is kind of a hack, and totally unsound. But it is unclear how 
-        // TODO openings will fit into the IOR chain so I am waiting to do the pcs 
+        // TODO this is kind of a hack, and totally unsound. But it is unclear how
+        // TODO openings will fit into the IOR chain so I am waiting to do the pcs
         // TODO component for a bit
 
         assert_eq!(ext_t * q_t + ext_s * q_s, claim);
@@ -496,7 +483,12 @@ fn lagrange_zero_extension_round_msg(c: K) -> [K; LOGUP_ROUND_MSG_LEN] {
     let one = K::ONE;
     let two = one + one;
     let three = two + one;
-    [c * (one - K::ZERO), c * (one - one), c * (one - two), c * (one - three)]
+    [
+        c * (one - K::ZERO),
+        c * (one - one),
+        c * (one - two),
+        c * (one - three),
+    ]
 }
 
 /// Builds the LogUp multiplicity table of a witness vector with respect to a lookup table.
@@ -514,46 +506,6 @@ pub fn multiplicity_table<F: Field>(witness: &[F], table: &[F]) -> Vec<F> {
     multiplicity_table
 }
 
-/// center coefficients over the range [0, q/2), taking their absolute value
-pub fn falcon_signature_coeff_unsigned_magnitude(coeff_int_value: u16) -> u16 {
-    match coeff_int_value <= FALCON_Q / 2 {
-        true => coeff_int_value,
-        false => FALCON_Q - coeff_int_value,
-    }
-}
-
-/// decompose into 3 u16 limbs from a maximum 26 bit unsigned integer
-pub fn limb_decompose(x: u32) -> [u16; 3] {
-    [
-        (x % (1 << LOG_B)) as u16,
-        ((x / (1 << LOG_B)) % (1 << LOG_B)) as u16,
-        ((x / (1 << LOG_B)) / (1 << LOG_B)) as u16,
-    ]
-}
-
-/// converts an Fp12289 coefficient into a 3-limb decomposition
-/// representing the squared normalized unsigned magnitude
-pub fn squared_norm_decomp(coeff: Fp12289) -> [Fp12289; 3] {
-    let limbs = limb_decompose((falcon_signature_coeff_unsigned_magnitude(coeff.0) as u32).pow(2));
-    [Fp12289(limbs[0]), Fp12289(limbs[1]), Fp12289(limbs[2])]
-}
-
-#[allow(non_snake_case)]
-pub fn build_decomp_squared_norm_lookup_tables() -> (Vec<Fp12289>, Vec<Fp12289>, Vec<Fp12289>) {
-    let mut T1 = Vec::with_capacity(FALCON_Q as usize);
-    let mut T2 = Vec::with_capacity(FALCON_Q as usize);
-    let mut T3 = Vec::with_capacity(FALCON_Q as usize);
-
-    for i in 0..FALCON_Q {
-        let limbs = squared_norm_decomp(Fp12289(i as u16));
-        T1.push(limbs[0]);
-        T2.push(limbs[1]);
-        T3.push(limbs[2]);
-    }
-
-    (T1, T2, T3)
-}
-
 #[cfg(test)]
 #[allow(non_snake_case)]
 mod tests {
@@ -563,7 +515,9 @@ mod tests {
             test_utils::random_mle,
             utils::{batch_invert, tensor_expand},
         },
-        falcon::witness::load_from_test_vectors,
+        falcon::{
+            lookup_table::build_decomp_squared_norm_lookup_tables, witness::load_from_test_vectors,
+        },
         field::{
             FalconOddPrimeTower16, extension_field::ExtensionField, falcon::Fp12289, field::Field,
         },
@@ -591,7 +545,10 @@ mod tests {
         let witness = load_from_test_vectors(TEST_NUM_SIGNATURES);
         let s = flatten_s0_s1(&witness.s0, &witness.s1);
         assert_eq!(s.len(), 2 * TEST_NUM_SIGNATURES * RING_DEGREE);
-        assert_eq!(s.len().ilog2() as usize, LOG_X + TEST_NUM_SIGNATURES.ilog2() as usize + NU);
+        assert_eq!(
+            s.len().ilog2() as usize,
+            LOG_X + TEST_NUM_SIGNATURES.ilog2() as usize + NU
+        );
         run_logup(&s);
     }
 
@@ -732,44 +689,5 @@ mod tests {
         original_witness.sort_by_key(|x| x.0);
         reproduced_witness.sort_by_key(|x| x.0);
         assert_eq!(original_witness, reproduced_witness);
-    }
-
-    #[test]
-    fn test_squared_norm_table_read_inverse() {
-        let (T1, T2, T3) = build_decomp_squared_norm_lookup_tables();
-
-        for i in 0..FALCON_Q {
-            let coeff = Fp12289(i as u16);
-
-            let recovered_coeff = recover_coeff_from_squared_norm_table_limbs(
-                T1[i as usize].0,
-                T2[i as usize].0,
-                T3[i as usize].0,
-                i as u16,
-            );
-            assert_eq!(recovered_coeff, coeff);
-
-            let [l0, l1, l2] = squared_norm_decomp(coeff);
-            assert_eq!(
-                [T1[i as usize], T2[i as usize], T3[i as usize]],
-                [l0, l1, l2]
-            );
-        }
-    }
-
-    fn recover_coeff_from_squared_norm_table_limbs(
-        l0: u16,
-        l1: u16,
-        l2: u16,
-        raw_coeff: u16,
-    ) -> Fp12289 {
-        const LIMB_UNIT: u32 = 1 << LOG_B;
-        let squared = l0 as u32 + LIMB_UNIT * l1 as u32 + LIMB_UNIT * LIMB_UNIT * l2 as u32;
-        let unsigned_magnitude = (squared as f64).sqrt() as u32;
-        if raw_coeff <= FALCON_Q / 2 {
-            Fp12289(unsigned_magnitude as u16)
-        } else {
-            Fp12289(FALCON_Q - unsigned_magnitude as u16)
-        }
     }
 }
