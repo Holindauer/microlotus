@@ -12,6 +12,8 @@ use crate::{
     },
     sumcheck::sumcheck::check_round_msg_consistency_deg_generic,
 };
+#[cfg(feature = "parallel")]
+use rayon::prelude::*;
 use std::marker::PhantomData;
 
 /// An IOP for proving aggregation of the Falcon algebraic check from l2-norm check terminal claim.
@@ -400,10 +402,9 @@ pub fn falcon_crt_k_round_msg_deg_3<F: Field>(
     let two = F::ONE + F::ONE;
     let three = two + F::ONE;
 
-    let (mut g_at_0, mut g_at_1, mut g_at_2, mut g_at_3) = (F::ZERO, F::ZERO, F::ZERO, F::ZERO);
-
-    for sigma in 0..sigma_len {
+    let eval_sigma = |sigma: usize| {
         let eq = eq_rho0[sigma];
+        let (mut p0, mut p1, mut p2, mut p3) = (F::ZERO, F::ZERO, F::ZERO, F::ZERO);
 
         for j in 0..k_half {
             let k_lo = j << 1;
@@ -444,12 +445,24 @@ pub fn falcon_crt_k_round_msg_deg_3<F: Field>(
             let s_at_2 = s_lo + two * d_s;
             let s_at_3 = s_lo + three * d_s;
 
-            g_at_0 += eq * c_inv_at_0 * th_0 * s_at_0;
-            g_at_1 += eq * c_inv_at_1 * th_1 * s_at_1;
-            g_at_2 += eq * c_inv_at_2 * th_2 * s_at_2;
-            g_at_3 += eq * c_inv_at_3 * th_3 * s_at_3;
+            p0 += eq * c_inv_at_0 * th_0 * s_at_0;
+            p1 += eq * c_inv_at_1 * th_1 * s_at_1;
+            p2 += eq * c_inv_at_2 * th_2 * s_at_2;
+            p3 += eq * c_inv_at_3 * th_3 * s_at_3;
         }
-    }
+        (p0, p1, p2, p3)
+    };
+    let combine = |x: (F, F, F, F), y: (F, F, F, F)| (x.0 + y.0, x.1 + y.1, x.2 + y.2, x.3 + y.3);
+    #[cfg(feature = "parallel")]
+    let (g_at_0, g_at_1, g_at_2, g_at_3) = (0..sigma_len)
+        .into_par_iter()
+        .with_min_len(8)
+        .map(eval_sigma)
+        .reduce(|| (F::ZERO, F::ZERO, F::ZERO, F::ZERO), combine);
+    #[cfg(not(feature = "parallel"))]
+    let (g_at_0, g_at_1, g_at_2, g_at_3) = (0..sigma_len)
+        .map(eval_sigma)
+        .fold((F::ZERO, F::ZERO, F::ZERO, F::ZERO), combine);
 
     Ok(vec![g_at_0, g_at_1, g_at_2, g_at_3])
 }
@@ -469,9 +482,7 @@ pub fn falcon_crt_sigma_round_msg_deg_3<F: Field>(
     let two = F::ONE + F::ONE;
     let three = two + F::ONE;
 
-    let (mut g_at_0, mut g_at_1, mut g_at_2, mut g_at_3) = (F::ZERO, F::ZERO, F::ZERO, F::ZERO);
-
-    for j in 0..sigma_half {
+    let eval_pair = |j: usize| {
         let sigma_lo = j << 1;
         let sigma_hi = (j << 1) | 1;
 
@@ -507,11 +518,24 @@ pub fn falcon_crt_sigma_round_msg_deg_3<F: Field>(
         let s_at_2 = s_lo + two * d_s;
         let s_at_3 = s_lo + three * d_s;
 
-        g_at_0 += c_inv_scalar * eq_at_0 * th_0 * s_at_0;
-        g_at_1 += c_inv_scalar * eq_at_1 * th_1 * s_at_1;
-        g_at_2 += c_inv_scalar * eq_at_2 * th_2 * s_at_2;
-        g_at_3 += c_inv_scalar * eq_at_3 * th_3 * s_at_3;
-    }
+        (
+            c_inv_scalar * eq_at_0 * th_0 * s_at_0,
+            c_inv_scalar * eq_at_1 * th_1 * s_at_1,
+            c_inv_scalar * eq_at_2 * th_2 * s_at_2,
+            c_inv_scalar * eq_at_3 * th_3 * s_at_3,
+        )
+    };
+    let combine = |x: (F, F, F, F), y: (F, F, F, F)| (x.0 + y.0, x.1 + y.1, x.2 + y.2, x.3 + y.3);
+    #[cfg(feature = "parallel")]
+    let (g_at_0, g_at_1, g_at_2, g_at_3) = (0..sigma_half)
+        .into_par_iter()
+        .with_min_len(64)
+        .map(eval_pair)
+        .reduce(|| (F::ZERO, F::ZERO, F::ZERO, F::ZERO), combine);
+    #[cfg(not(feature = "parallel"))]
+    let (g_at_0, g_at_1, g_at_2, g_at_3) = (0..sigma_half)
+        .map(eval_pair)
+        .fold((F::ZERO, F::ZERO, F::ZERO, F::ZERO), combine);
 
     Ok(vec![g_at_0, g_at_1, g_at_2, g_at_3])
 }
@@ -546,15 +570,21 @@ pub fn falcon_crt_rebuild_coeff_tables<F: Field>(
 /// Partial evaluation `C_inv(rho1, k) = sum_ell eq(rho1, ell) * C_inv(ell, k)`.
 pub fn partial_eval_c_inv_rho1<F: Field>(rho1: &[F], c_inv: &[F], n: usize) -> Vec<F> {
     let eq_rho1 = tensor_expand(rho1);
-    let mut c_inv_rho1 = vec![F::ZERO; n];
-    for k in 0..n {
+    let eval_k = |k: usize| {
         let mut acc = F::ZERO;
         for ell in 0..n {
             acc += eq_rho1[ell] * c_inv[ell * n + k];
         }
-        c_inv_rho1[k] = acc;
+        acc
+    };
+    #[cfg(feature = "parallel")]
+    {
+        (0..n).into_par_iter().with_min_len(8).map(eval_k).collect()
     }
-    c_inv_rho1
+    #[cfg(not(feature = "parallel"))]
+    {
+        (0..n).map(eval_k).collect()
+    }
 }
 
 #[cfg(test)]
