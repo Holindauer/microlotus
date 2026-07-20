@@ -1,11 +1,9 @@
 //! Public squared-normalized radix-B limb decomposition lookup tables.
 
-use crate::field::falcon::Fp12289;
-
-pub const FALCON_Q: u16 = 12289;
-pub const CEIL_LOG_Q: usize = 14;
-pub const LOG_B: u32 = 9;
-pub const BETA_SQUARED: usize = 34034726;
+use crate::{
+    falcon::constants::{FALCON_Q, LOG_B},
+    field::tower::odd_prime::OddPrimeTowerSubfield,
+};
 
 /// Center coefficients over the range `[0, q/2)`, taking their absolute value.
 pub fn falcon_signature_coeff_unsigned_magnitude(coeff_int_value: u16) -> u16 {
@@ -24,22 +22,30 @@ pub fn limb_decompose(x: u32) -> [u16; 3] {
     ]
 }
 
-/// Convert an `Fp12289` coefficient into a 3-limb decomposition representing
-/// the squared normalized unsigned magnitude.
-pub fn squared_norm_decomp(coeff: Fp12289) -> [Fp12289; 3] {
-    let limbs = limb_decompose((falcon_signature_coeff_unsigned_magnitude(coeff.0) as u32).pow(2));
-    [Fp12289(limbs[0]), Fp12289(limbs[1]), Fp12289(limbs[2])]
+/// Convert a Falcon residue into a 3-limb decomposition representing the
+/// squared normalized unsigned magnitude.
+pub fn squared_norm_decomp<F: OddPrimeTowerSubfield>(coeff: F) -> [F; 3] {
+    let raw = coeff.to_u64();
+    assert!(raw < FALCON_Q as u64);
+    let limbs =
+        limb_decompose((falcon_signature_coeff_unsigned_magnitude(raw as u16) as u32).pow(2));
+    [
+        F::from_canonical_u64(limbs[0] as u64),
+        F::from_canonical_u64(limbs[1] as u64),
+        F::from_canonical_u64(limbs[2] as u64),
+    ]
 }
 
-/// Build the public tables `T₀, T₁, T₂` for squared-normalized limb reads.
+/// Field-generic representation of Falcon's public squared-norm tables.
 #[allow(non_snake_case)]
-pub fn build_decomp_squared_norm_lookup_tables() -> (Vec<Fp12289>, Vec<Fp12289>, Vec<Fp12289>) {
+pub fn build_decomp_squared_norm_lookup_tables<F: OddPrimeTowerSubfield>()
+-> (Vec<F>, Vec<F>, Vec<F>) {
     let mut T1 = Vec::with_capacity(FALCON_Q as usize);
     let mut T2 = Vec::with_capacity(FALCON_Q as usize);
     let mut T3 = Vec::with_capacity(FALCON_Q as usize);
 
     for i in 0..FALCON_Q {
-        let limbs = squared_norm_decomp(Fp12289(i as u16));
+        let limbs = squared_norm_decomp(F::from_canonical_u64(i as u64));
         T1.push(limbs[0]);
         T2.push(limbs[1]);
         T3.push(limbs[2]);
@@ -52,10 +58,11 @@ pub fn build_decomp_squared_norm_lookup_tables() -> (Vec<Fp12289>, Vec<Fp12289>,
 #[allow(non_snake_case)]
 mod tests {
     use super::*;
+    use crate::field::falcon::Fp12289;
 
     #[test]
     fn test_squared_norm_table_read_inverse() {
-        let (T1, T2, T3) = build_decomp_squared_norm_lookup_tables();
+        let (T1, T2, T3) = build_decomp_squared_norm_lookup_tables::<Fp12289>();
 
         for i in 0..FALCON_Q {
             let coeff = Fp12289(i as u16);
