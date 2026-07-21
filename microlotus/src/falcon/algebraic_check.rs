@@ -490,7 +490,10 @@ fn falcon_crt_rebuild_c_i<F: Field>(c_matrix: &[F], r_k: &[F]) -> Vec<F> {
     c_i
 }
 
-/// Rebuild coefficient-domain tables for the `i`-round sumcheck.
+/// After CRT-domain `k`/`sigma` sumcheck, rebuild length-`n` coefficient tables for `i` rounds.
+///
+/// `c_matrix` is `C[k * n + i]` (k high, i low); returned `c_i` is `C(r_k, i)`.
+/// `s1_flat` is `s1[sigma * n + i]` (sigma high, i low); returned `s1_i` is `s1(r_sigma, i)`.
 fn falcon_crt_rebuild_coeff_tables<F: Field>(
     c_matrix: &[F],
     s1_flat: &[F],
