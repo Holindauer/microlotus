@@ -84,40 +84,40 @@ pub fn intt<F: Field>(vector: &mut [F], omega: F, n: F) {
     }
 }
 
-pub fn dft_matrix<F: Field>(n: usize, omega_n: F) -> Vec<F> {
-    let mut dft_matrix = vec![vec![F::ZERO; n]; n];
-    for i in 0..n {
-        for j in 0..n {
-            dft_matrix[i][j] = omega_n.power((i * j) as u32);
-        }
-    }
-
-    dft_matrix.into_iter().flatten().collect()
-}
-
-pub fn matmul<F: Field>(
-    a: &Vec<F>,
-    b: &Vec<F>,
-    a_rows: usize,
-    a_cols: usize,
-    b_cols: usize,
-) -> Vec<F> {
-    let mut result = vec![F::ZERO; a_rows * b_cols];
-    for i in 0..a_rows {
-        for j in 0..b_cols {
-            for k in 0..a_cols {
-                result[i * b_cols + j] += a[i * a_cols + k] * b[k * b_cols + j];
-            }
-        }
-    }
-
-    result
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
     use rand::{SeedableRng, rngs::StdRng};
+
+    fn dft_matrix<F: Field>(n: usize, omega_n: F) -> Vec<F> {
+        let mut dft_matrix = vec![vec![F::ZERO; n]; n];
+        for i in 0..n {
+            for j in 0..n {
+                dft_matrix[i][j] = omega_n.power((i * j) as u32);
+            }
+        }
+
+        dft_matrix.into_iter().flatten().collect()
+    }
+
+    fn matmul<F: Field>(
+        a: &Vec<F>,
+        b: &Vec<F>,
+        a_rows: usize,
+        a_cols: usize,
+        b_cols: usize,
+    ) -> Vec<F> {
+        let mut result = vec![F::ZERO; a_rows * b_cols];
+        for i in 0..a_rows {
+            for j in 0..b_cols {
+                for k in 0..a_cols {
+                    result[i * b_cols + j] += a[i * a_cols + k] * b[k * b_cols + j];
+                }
+            }
+        }
+
+        result
+    }
 
     fn assert_primitive_2n_root<F: Field>(omega_2n: F, two_n: usize) {
         for i in 1..(two_n - 1) {
