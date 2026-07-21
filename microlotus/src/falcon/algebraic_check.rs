@@ -189,6 +189,10 @@ impl<K: Field> FalconAlgebraicCheck<K> {
             "terminal claim mismatch"
         );
 
+        // Up to this point, we have been folding the CRT domain h MLE table. However,
+        // at this point, we need to fold the CRT matrix MLE and the s1 MLE in the i
+        // variable. For this, we must build the partially evlualated MLEs of both
+        // at the challenge points up to now.
         let (mut c_i, mut s1_i) =
             falcon_crt_rebuild_coeff_tables(c_matrix, s1_original, &r_k, &r_sigma);
 
