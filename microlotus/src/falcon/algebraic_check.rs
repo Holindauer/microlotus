@@ -20,6 +20,45 @@ use crate::{
 #[cfg(feature = "parallel")]
 use rayon::prelude::*;
 
+/// An IOP for proving aggregation of the Falcon algebraic check from l2-norm check terminal claim.
+///
+/// Let there be N=2^mu signatures, and ring degree n=2^nu. This IOP is intended to be used in the
+/// context of a derandomized multi-signature aggregation context, as such there is no salt r included
+/// in the message hash t. This means that every signer will have the same target message hash, however
+/// they will all have sampled seperate private bases of the lattice (f, g), and thus will have
+/// different public keys h = g/f.
+///
+/// The indexer variables are sigma \in [N] and k \in [n].
+///
+/// The falcon signature algebraic check is:
+///
+/// ```text
+/// s0 + s1 * h = t
+/// ```
+///
+/// Where t is the shared message hash, (s0, s1) is the signature, and h is the public key.
+///
+/// The l2 norm check will return sumcheck claims
+///
+/// ```text
+/// rho0 \in K^mu,
+/// rho1 \in K^nu
+/// v0 = s0(rho0, rho1)
+/// v1 = s1(rho0, rho1)
+/// ```
+///
+/// The sumcheck statement below is degree 3 in the k variables, and degree 3 in the sigma variables,
+/// degree 2 in the i variables.
+///
+/// ```text
+/// w + tau * v1 = sum_{sigma,k} eq(rho0,sigma) * C_inv(rho1,k) * (tau + h_c[sigma,k]) * s1_c[sigma,k]
+///              = sum_{sigma,k,i} eq(rho0,sigma) * C_inv(rho1,k) * (tau + h_c[sigma,k]) * C(k,i) * s1(sigma,i)
+/// ```
+///
+/// where s1_c(sigma,k) = sum_i C(k,i) * s1(sigma,i), and w = t(rho1) - v0.
+///
+/// The prover provides an oracle for the s1 mle table. At the end of the IOP, the verifier queries the
+/// s1 MLE table, and directly queries the t and C polynomials. Note there is only one t.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FalconAlgebraicCheck<K> {
     pub s_point: Vec<K>,
