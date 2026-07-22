@@ -9,8 +9,6 @@ use crate::falcon::constants::{
 const RAW: &[u8] = include_bytes!("falcon_multisig.bin");
 
 struct TestVectors {
-    message: Vec<u8>,
-    salt: Vec<u8>,
     t: Vec<u16>,
     h: Vec<u16>,
     s0: Vec<u16>,
@@ -62,8 +60,9 @@ fn parse(raw: &[u8]) -> TestVectors {
     assert_eq!(omega_2n, FALCON_OMEGA_2N_U16);
     assert_eq!(omega_n, FALCON_OMEGA_N_U16);
 
-    let message = read_bytes(raw, &mut off, msg_len);
-    let salt = read_bytes(raw, &mut off, salt_len);
+    let _msg = read_bytes(raw, &mut off, msg_len);
+    let _salt = read_bytes(raw, &mut off, salt_len);
+
     let t = read_u16_slice(raw, &mut off, ring_degree);
     let flat = num_signers * ring_degree;
     let h = read_u16_slice(raw, &mut off, flat);
@@ -71,25 +70,10 @@ fn parse(raw: &[u8]) -> TestVectors {
     let s1 = read_u16_slice(raw, &mut off, flat);
     assert_eq!(off, raw.len(), "trailing bytes in falcon_multisig.bin");
 
-    TestVectors {
-        message,
-        salt,
-        t,
-        h,
-        s0,
-        s1,
-    }
+    TestVectors { t, h, s0, s1 }
 }
 
 static TEST_VECTORS: LazyLock<TestVectors> = LazyLock::new(|| parse(RAW));
-
-pub fn message() -> &'static [u8] {
-    &TEST_VECTORS.message
-}
-
-pub fn salt() -> &'static [u8] {
-    &TEST_VECTORS.salt
-}
 
 pub fn t() -> &'static [u16] {
     &TEST_VECTORS.t
