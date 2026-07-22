@@ -20,5 +20,8 @@ pub use falcon::{Fp12289, Fp12289Mont};
 pub use fermat::{Fp257, Fp65537};
 pub use field::Field;
 pub use goldilocks::GoldilocksField;
-pub use tower::{FalconOddPrimeTower16, OddPrimeTower16, TrinomialTower8, TrinomialTower16};
+pub use tower::{
+    FalconOddPrimeTower8, FalconOddPrimeTower16, OddPrimeTower8, OddPrimeTower16, TrinomialTower8,
+    TrinomialTower16,
+};
 pub use univariate::{GoldilocksCubic, UnivariateExtension};

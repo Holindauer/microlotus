@@ -7,7 +7,7 @@ edition = "2024"
 bytemuck = { version = "1.0", features = ["derive"] }
 sha3 = "0.10.8"
 rand = "0.9.2"
-rayon = "1.11.0"
+rayon = { version = "1.11.0", optional = true }
 tracing = "0.1.38"
 tracing-profile = {version = "0.10.9",  features = ["perfetto"] }
 clap = { version = "4.0", features = ["derive"] }
@@ -19,7 +19,7 @@ ark-ff = { version = "0.5", features = ["std"] }
 
 [features]
 profile = []
-parallel = []
+parallel = ["dep:rayon"]
 
 [profile.release]
 lto = "fat" 
@@ -98,3 +98,11 @@ path = "examples/snark/example_circuit.rs"
 [[example]]
 name = "falcon"
 path = "examples/falcon/multisig.rs"
+
+[[example]]
+name = "falcon_logup"
+path = "examples/falcon/logup.rs"
+
+[[example]]
+name = "falcon_gkr"
+path = "examples/falcon/gkr.rs"

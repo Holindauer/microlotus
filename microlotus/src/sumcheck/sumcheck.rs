@@ -101,3 +101,61 @@ pub fn check_round_msg_consistency_deg_generic<F: Field>(g: &[F], claim: F, r: F
     }
     acc
 }
+
+/// Degree-3 specialization of check_round_msg_consistency: asserts
+/// g(0) + g(1) == claim and evaluates g at r by Lagrange interpolation
+/// over nodes {0,1,2,3} with hardcoded barycentric denominators
+/// [−6, 2, −2, 6]. `inv6` is precomputed once by [`deg3_inv6`].
+pub fn check_round_msg_consistency_deg3<F: Field>(g: &[F; 4], claim: F, r: F, inv6: F) -> F {
+    assert_eq!(g[0] + g[1], claim);
+
+    let one = F::ONE;
+    let two = one + one;
+    let three = two + one;
+    let w = [-inv6, three * inv6, -(three * inv6), inv6];
+
+    let n0 = r;
+    let n1 = r - one;
+    let n2 = r - two;
+    let n3 = r - three;
+
+    // numerators Π_{j≠i}(r − j)
+    let l0 = n1 * n2 * n3;
+    let l1 = n0 * n2 * n3;
+    let l2 = n0 * n1 * n3;
+    let l3 = n0 * n1 * n2;
+
+    g[0] * (w[0] * l0) + g[1] * (w[1] * l1) + g[2] * (w[2] * l2) + g[3] * (w[3] * l3)
+}
+
+pub fn deg3_inv6<F: Field>() -> F {
+    let one = F::ONE;
+    let six = (one + one) * (one + one + one);
+    six.invert()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::field::FalconOddPrimeTower16;
+    use rand::{SeedableRng, rngs::StdRng};
+
+    #[test]
+    fn test_deg3_matches_generic() {
+        type F = FalconOddPrimeTower16;
+        let mut rng = StdRng::seed_from_u64(7);
+        let inv6 = deg3_inv6::<F>();
+        for _ in 0..200 {
+            let g0 = F::random(&mut rng);
+            let g1 = F::random(&mut rng);
+            let g2 = F::random(&mut rng);
+            let g3 = F::random(&mut rng);
+            let g = [g0, g1, g2, g3];
+            let claim = g0 + g1;
+            let r = F::random(&mut rng);
+            let via_deg3 = check_round_msg_consistency_deg3(&g, claim, r, inv6);
+            let via_generic = check_round_msg_consistency_deg_generic(&g, claim, r);
+            assert_eq!(via_deg3, via_generic);
+        }
+    }
+}

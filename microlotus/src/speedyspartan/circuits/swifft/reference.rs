@@ -1,5 +1,5 @@
 use crate::{
-    falcon::ntt::ntt,
+    falcon::ring_ops::ntt::ntt,
     field::{fermat::Fp257, field::Field},
 };
 
