@@ -107,7 +107,7 @@ pub fn check_round_msg_consistency_deg_generic<F: Field>(g: &[F], claim: F, r: F
 /// over nodes {0,1,2,3} with hardcoded barycentric denominators
 /// [−6, 2, −2, 6]. `inv6` is precomputed once by [`deg3_inv6`].
 pub fn check_round_msg_consistency_deg3<F: Field>(g: &[F; 4], claim: F, r: F, inv6: F) -> F {
-    debug_assert_eq!(g[0] + g[1], claim);
+    assert_eq!(g[0] + g[1], claim);
 
     let one = F::ONE;
     let two = one + one;
