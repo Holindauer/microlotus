@@ -174,6 +174,46 @@ pub fn eq_r_eval<F: Field>(x: &[F], r: &[F]) -> F {
     acc
 }
 
+/// Evaluate next(x, y), for little endian bitstrings.
+/// evaluates to 1 iff int(y) ≡ int(x)+1 (mod 2^n).
+pub fn eval_next_mle<F: Field>(x: &[F], y: &[F]) -> F {
+    assert_eq!(x.len(), y.len());
+    let n = x.len();
+    if n == 0 {
+        return F::ZERO;
+    }
+
+    let eq1 = |a: F, b: F| a * b + (F::ONE - a) * (F::ONE - b);
+
+    // Wrap-around: x = 1…1 → y = 0…0.
+    let mut wrap = F::ONE;
+    for i in 0..n {
+        wrap *= x[i] * (F::ONE - y[i]);
+    }
+
+    let mut sum = F::ZERO;
+    for k in 0..n {
+        let mut lo = F::ONE;
+        for j in 0..k {
+            lo *= x[j] * (F::ONE - y[j]);
+        }
+        let mid = (F::ONE - x[k]) * y[k];
+        let mut hi = F::ONE;
+        for j in (k + 1)..n {
+            hi *= eq1(x[j], y[j]);
+        }
+        sum += lo * mid * hi;
+    }
+
+    wrap + sum
+}
+
+/// Evaluate previous(x, y) for little endian bitstrings.
+/// evaluates to 1 iff int(x) ≡ int(y)+1 (mod 2^n).
+pub fn eval_prev_mle<F: Field>(x: &[F], y: &[F]) -> F {
+    eval_next_mle(y, x)
+}
+
 #[inline(always)]
 pub fn inner_product<F: Field>(a: &[F], b: &[F]) -> F {
     profile!("inner_product");
@@ -373,6 +413,48 @@ mod tests {
         field::baby_bear::BabyBearField,
         speedyspartan::compiler::circuit::example_circuit_log_k_valid,
     };
+
+    // helper function to convert a unsigned int to a little endian 
+    // bitstring with bits over the field.
+    fn bits_le<F: Field>(value: usize, nbits: usize) -> Vec<F> {
+        (0..nbits)
+            .map(|b| {
+                match (value >> b) & 1usize {
+                    1 => F::ONE,
+                    0 => F::ZERO,
+                    _ => unreachable!("value is not a boolean"),
+                }
+            })
+            .collect()
+    }
+
+    #[test]
+    fn test_eval_next_mle_on_boolean_cube() {
+        type F = BabyBearField;
+        let nbits = 8;
+        let m = 1 << nbits;
+        for x in 0..m {
+            for y in 0..m {
+                let got = eval_next_mle(&bits_le::<F>(x, nbits), &bits_le::<F>(y, nbits));
+                let expect = if y == (x + 1) % m { F::ONE } else { F::ZERO };
+                assert_eq!(got, expect, "next({x},{y})");
+            }
+        }
+    }
+
+    #[test]
+    fn test_eval_prev_mle_on_boolean_cube() {
+        type F = BabyBearField;
+        let nbits = 8;
+        let m = 1 << nbits;
+        for x in 0..m {
+            for y in 0..m {
+                let got = eval_prev_mle(&bits_le::<F>(x, nbits), &bits_le::<F>(y, nbits));
+                let expect = if x == (y + 1) % m { F::ONE } else { F::ZERO };
+                assert_eq!(got, expect, "previous({x},{y})");
+            }
+        }
+    }
 
     #[test]
     fn test_d_dimensional_one_hot_encoding() {
