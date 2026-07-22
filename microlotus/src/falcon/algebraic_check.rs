@@ -5,14 +5,16 @@ use crate::{
     },
     field::{extension_field::ExtensionField, field::Field},
     pcs::ring_switching::lift_unpacked_mle_coeffs,
+    profile,
     sumcheck::sumcheck::check_round_msg_consistency_deg_generic,
 };
-#[cfg(any(test, feature = "falcon-test-vectors"))]
 use crate::{
     falcon::{
         constants::{FALCON_OMEGA_2N, FALCON_OMEGA_N, FALCON_RING_DEGREE, MAX_NUM_SIGNATURES},
-        crt::{crt_matrix, forward_crt, inverse_crt_matrix},
-        ring_ops::ring_mul_negacyclic_ntt,
+        ring_ops::{
+            crt::{crt_matrix, forward_crt, inverse_crt_matrix},
+            ring_mul_negacyclic_ntt,
+        },
         test_vectors as tv,
     },
     field::falcon::Fp12289,
@@ -101,6 +103,8 @@ impl<K: Field> FalconAlgebraicCheck<K> {
     where
         K: ExtensionField<F>,
     {
+        profile!("FalconAlgebraicCheck::prove");
+
         // dimensions
         let (nu, mu) = (rho_1.len(), rho_0.len());
 
@@ -250,6 +254,8 @@ impl<K: Field> FalconAlgebraicCheck<K> {
     where
         K: ExtensionField<F>,
     {
+        profile!("FalconAlgebraicCheck::verify");
+
         // dimensions
         let (nu, mu) = (rho_1.len(), rho_0.len());
 
@@ -529,7 +535,6 @@ fn partial_eval_c_inv_rho1<F: Field>(rho1: &[F], c_inv: &[F], n: usize) -> Vec<F
 }
 
 /// Raw Falcon multisignature witness over F_p before extension-field lifting.
-#[cfg(any(test, feature = "falcon-test-vectors"))]
 pub struct FalconAlgebraicCheckWitness {
     pub ring_degree: usize,
     pub num_signers: usize,
@@ -543,13 +548,11 @@ pub struct FalconAlgebraicCheckWitness {
     pub h_c: Vec<Vec<Fp12289>>,
 }
 
-#[cfg(any(test, feature = "falcon-test-vectors"))]
 fn coeffs_from_row(row: &[u16]) -> Vec<Fp12289> {
     row.iter().map(|&c| Fp12289(c)).collect()
 }
 
 /// Load the first num_signatures entries from committed Falcon test vectors.
-#[cfg(any(test, feature = "falcon-test-vectors"))]
 pub fn load_from_test_vectors(num_signatures: usize) -> FalconAlgebraicCheckWitness {
     assert!(
         num_signatures.is_power_of_two(),
