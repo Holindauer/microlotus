@@ -54,7 +54,7 @@ impl<K: Field> FalconLogUp<K> {
         F: OddPrimeTowerSubfield,
         K: OddPrimeTowerExtension<F>,
     {
-        profile!("logup_prove");
+        profile!("FalconLogUp::prove");
 
         // dimensions and precomputed constants
         let witness_len = 2 * s0.len();
@@ -254,6 +254,8 @@ impl<K: Field> FalconLogUp<K> {
     where
         K: Field,
     {
+        profile!("FalconLogUp::verify");
+
         let nu = ring_degree.ilog2() as usize;
         let log_table = LOGUP_LOG_TABLE_LEN;
         let num_sc_rounds = log_witness.max(log_table);
@@ -564,8 +566,6 @@ where
     F: OddPrimeTowerSubfield,
     K: OddPrimeTowerExtension<F>,
 {
-    let n = mles[0].len();
-
     let k = point.len() / 2;
     let eq_lo = tensor_expand(&point[..k]);
     let eq_hi = tensor_expand(&point[k..]);
@@ -606,7 +606,6 @@ mod tests {
         },
         falcon::{
             algebraic_check::load_from_test_vectors,
-            constants::{FALCON_Q, LOGUP_LOG_TABLE_LEN},
             lookup_table::build_decomp_squared_norm_lookup_tables,
         },
         field::{
@@ -681,10 +680,7 @@ mod tests {
         assert_eq!(prover_claims.m_eval, verifier_recieved_claims.m_eval);
         assert_eq!(prover_claims.h_s_eval, verifier_recieved_claims.h_s_eval);
         assert_eq!(prover_claims.h_t_eval, verifier_recieved_claims.h_t_eval);
-        assert_eq!(
-            prover_claims.t_fp_eval,
-            verifier_recieved_claims.t_fp_eval
-        );
+        assert_eq!(prover_claims.t_fp_eval, verifier_recieved_claims.t_fp_eval);
 
         // check the evaluation claims are correct
         let [v0_true, v1_true] = eval_subfield_mles::<F, K, 2>([&s0, &s1], &prover_claims.s_point);
