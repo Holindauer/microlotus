@@ -96,13 +96,5 @@ name = "example_circuit"
 path = "examples/snark/example_circuit.rs"
 
 [[example]]
-name = "falcon"
+name = "multisig"
 path = "examples/falcon/multisig.rs"
-
-[[example]]
-name = "falcon_logup"
-path = "examples/falcon/logup.rs"
-
-[[example]]
-name = "falcon_gkr"
-path = "examples/falcon/gkr.rs"
