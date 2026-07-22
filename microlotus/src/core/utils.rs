@@ -414,16 +414,14 @@ mod tests {
         speedyspartan::compiler::circuit::example_circuit_log_k_valid,
     };
 
-    // helper function to convert a unsigned int to a little endian 
+    // helper function to convert a unsigned int to a little endian
     // bitstring with bits over the field.
     fn bits_le<F: Field>(value: usize, nbits: usize) -> Vec<F> {
         (0..nbits)
-            .map(|b| {
-                match (value >> b) & 1usize {
-                    1 => F::ONE,
-                    0 => F::ZERO,
-                    _ => unreachable!("value is not a boolean"),
-                }
+            .map(|b| match (value >> b) & 1usize {
+                1 => F::ONE,
+                0 => F::ZERO,
+                _ => unreachable!("value is not a boolean"),
             })
             .collect()
     }
