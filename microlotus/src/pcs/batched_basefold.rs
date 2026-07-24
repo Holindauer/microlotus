@@ -1,20 +1,29 @@
 use crate::{
     core::{
-        transcript::{ProverTranscript, VerifierTranscript},
-        utils::Error,
+        transcript::ProofTranscript,
+        utils::{Error, eq_r_eval},
     },
     field::field::Field,
     iopp::{
-        batched_fri::{BatchedFRI, BatchedFRIProver, verify_batched_fri_queries},
-        fri::oracle_skip_by_target_increment,
-        merkle_tree::{KeccakDigest, MerkleTree},
-        rfc_prebuilt_table::RandomFoldableCode,
+        batched_fri::{
+            BatchedFRI, BatchedFRIProof, BatchedFRIProver, verify_batched_fri_queries,
+        },
+        fri::{
+            oracle_skip_by_target_increment, validate_fri_protocol_params, verify_final_fri_oracle,
+        },
+        merkle_tree::MerkleTree,
+        random_foldable_codes::RandomFoldableCode,
     },
-    pcs::{basefold::BasefoldProver, pcs::BatchedPCSProver},
+    pcs::{basefold::check_fri_sumcheck_consistency, pcs::BatchedPCSProver},
     profile,
-    sumcheck::evaluation_sumcheck::EvaluationSumcheck,
-    sumcheck::sumcheck::{FoldDirection, SumcheckProver, check_round_msg_consistency_quadratic},
+    sumcheck::evaluation_sumcheck::{EvalSumcheckProof, EvalSumcheckProver},
+    sumcheck::sumcheck::{FoldDirection, SumcheckProver, check_round_msg_quadratic},
 };
+
+pub struct BatchedBasefoldProof<F: Field, MT: MerkleTree> {
+    pub eval_sumcheck: EvalSumcheckProof<F>,
+    pub batched_fri: BatchedFRIProof<F, MT>,
+}
 
 /// Batched Basefold/FRI Prover Described In:
 /// https://eprint.iacr.org/2024/1571.pdf
@@ -22,11 +31,36 @@ use crate::{
 #[derive(Clone, Debug)]
 pub struct BatchedBasefold<F: Field, MT: MerkleTree> {
     log_n: usize,
+    inv_log_rate: usize,
     num_fri_queries: usize,
-    eval_claim: Option<F>,
+    target_oracle_skip_arity: usize,
     batched_fri: BatchedFRI<F, MT>,
-    aggregate_sumcheck: Option<EvaluationSumcheck<F>>,
+    sumcheck: Option<EvalSumcheckProver<F>>,
     num_polynomials: Option<usize>,
+    pending_eval_claims: Option<Vec<F>>,
+    pending_mles: Option<Vec<Vec<F>>>,
+    pending_eval_point: Option<Vec<F>>,
+    pending_transparent_mle: Option<Vec<F>>,
+}
+
+pub fn powers_from_challenge<F: Field>(lambda: F, num_polynomials: usize) -> Vec<F> {
+    crate::iopp::batched_fri::powers_from_challenge(lambda, num_polynomials)
+}
+
+pub fn lambda_powers_from_transcript<F: Field>(
+    transcript: &mut ProofTranscript<F>,
+    num_polynomials: usize,
+) -> Vec<F> {
+    let lambda = transcript.squeeze_field_elm();
+    powers_from_challenge(lambda, num_polynomials)
+}
+
+pub fn aggregate_eval_claim<F: Field>(lambda_powers: &[F], eval_claims: &[F]) -> F {
+    assert_eq!(lambda_powers.len(), eval_claims.len());
+    eval_claims
+        .iter()
+        .zip(lambda_powers.iter())
+        .fold(F::ZERO, |acc, (&claim, &power)| acc + power * claim)
 }
 
 impl<F: Field, MT: MerkleTree> BatchedBasefold<F, MT> {
@@ -36,262 +70,404 @@ impl<F: Field, MT: MerkleTree> BatchedBasefold<F, MT> {
         num_fri_queries: usize,
         target_oracle_skip_arity: usize,
     ) -> Self {
-        let batched_fri = BatchedFRI::<F, MT>::new(log_n, inv_log_rate, target_oracle_skip_arity);
-
         Self {
             log_n,
+            inv_log_rate,
             num_fri_queries,
-            eval_claim: None,
-            batched_fri: batched_fri,
+            target_oracle_skip_arity,
+            batched_fri: BatchedFRI::new(log_n, inv_log_rate, target_oracle_skip_arity),
+            sumcheck: None,
             num_polynomials: None,
-            aggregate_sumcheck: None,
+            pending_eval_claims: None,
+            pending_mles: None,
+            pending_eval_point: None,
+            pending_transparent_mle: None,
         }
+    }
+
+    pub fn unaggregated_commitments(&mut self) -> Vec<MT::Digest> {
+        self.batched_fri
+            .unaggregated_merkle_trees
+            .iter()
+            .map(|tree| {
+                let mut tree = tree.clone();
+                tree.compute_root()
+            })
+            .collect()
+    }
+
+    pub fn initial_aggregate_commitment(&mut self) -> MT::Digest {
+        let mut tree = self.batched_fri.fri.merkle_trees[0].clone();
+        tree.compute_root()
+    }
+
+    pub fn export_unaggregated_commitments(&mut self) -> Vec<(Vec<u8>, Vec<F>, MT)> {
+        self.batched_fri
+            .unaggregated_merkle_trees
+            .iter()
+            .zip(self.batched_fri.unaggregated_codewords.iter())
+            .map(|(tree, codeword)| {
+                let mut tree = tree.clone();
+                let root_bytes = MT::digest_to_bytes(&tree.compute_root());
+                (root_bytes, codeword.clone(), tree)
+            })
+            .collect()
+    }
+
+    pub fn initialize_batched_opening(
+        &mut self,
+        eval_claims: Vec<F>,
+        mles: Vec<Vec<F>>,
+        transparent_mle: Vec<F>,
+        encoding_scheme: &RandomFoldableCode<F>,
+        transcript: &mut ProofTranscript<F>,
+    ) -> Result<(), Error> {
+        profile!("BatchedBasefold::initialize_batched_opening");
+
+        assert!(self.sumcheck.is_none(), "sumcheck already initialized");
+        assert_eq!(eval_claims.len(), mles.len());
+
+        let lambda_powers = lambda_powers_from_transcript(transcript, eval_claims.len());
+        let aggregate_eval_claim = aggregate_eval_claim(&lambda_powers, &eval_claims);
+
+        let n = 1 << self.log_n;
+        let mut aggregate_polynomial = vec![F::ZERO; n];
+        for (coefficient, mle) in lambda_powers.iter().zip(mles.iter()) {
+            for (aggregate_value, value) in aggregate_polynomial.iter_mut().zip(mle.iter()) {
+                *aggregate_value += *coefficient * *value;
+            }
+        }
+
+        self.batched_fri.initialize_aggregate(
+            &aggregate_polynomial,
+            lambda_powers,
+            encoding_scheme,
+            transcript,
+        )?;
+
+        self.sumcheck = Some(EvalSumcheckProver::new(
+            aggregate_polynomial,
+            transparent_mle,
+            aggregate_eval_claim,
+            FoldDirection::HighToLow,
+        ));
+
+        Ok(())
+    }
+
+    pub fn prove_interleaved(
+        mut self,
+        encoding_scheme: &RandomFoldableCode<F>,
+        transcript: &mut ProofTranscript<F>,
+    ) -> Result<BatchedBasefoldProof<F, MT>, Error> {
+        profile!("BatchedBasefold::prove_interleaved");
+
+        let mut sumcheck = self.sumcheck.take().expect("sumcheck not initialized");
+
+        let mut round_msgs = Vec::with_capacity(self.log_n);
+        let mut running_claim = sumcheck.claim;
+
+        for _ in 0..self.log_n {
+            let round_msg = sumcheck.round_msg()?;
+            transcript.absorb_field_vec(&round_msg);
+
+            let challenge = transcript.squeeze_field_elm();
+
+            running_claim = check_round_msg_quadratic(&round_msg, running_claim, challenge);
+            sumcheck.bind_variable(challenge)?;
+            self.batched_fri
+                .fold(challenge, encoding_scheme, transcript)?;
+
+            round_msgs.push(round_msg);
+        }
+
+        let eval_claims = sumcheck.eval_claims()?;
+        debug_assert_eq!(
+            eval_claims[0] * eval_claims[1],
+            running_claim,
+            "eval claims inconsistent with terminal claim"
+        );
+
+        transcript.absorb_field_elm(running_claim);
+        self.batched_fri.finalize(transcript)?;
+        let batched_fri =
+            self.batched_fri
+                .prove_queries(self.num_fri_queries, encoding_scheme, transcript)?;
+
+        Ok(BatchedBasefoldProof {
+            eval_sumcheck: EvalSumcheckProof {
+                round_msgs,
+                eq_eval_claim: eval_claims[0],
+                mle_eval_claim: eval_claims[1],
+            },
+            batched_fri,
+        })
     }
 }
 
 impl<F: Field, MT: MerkleTree> BatchedPCSProver<F, MT> for BatchedBasefold<F, MT> {
+    type Proof = BatchedBasefoldProof<F, MT>;
+
     fn commit(
         &mut self,
         mles: &Vec<Vec<F>>,
         encoding_scheme: &RandomFoldableCode<F>,
-        transcript: &mut ProverTranscript<F>,
+        transcript: &mut ProofTranscript<F>,
     ) -> Result<(), Error> {
-        profile!("Basefold::commit");
-
+        profile!("BatchedBasefold::commit");
         self.batched_fri
-            .commit(mles, &encoding_scheme, transcript)?;
+            .commit_unaggregated(mles, encoding_scheme, transcript)?;
         self.num_polynomials = Some(mles.len());
         Ok(())
     }
 
-    #[inline(always)]
     fn accept_commitments(
         &mut self,
         polynomials: &Vec<Vec<F>>,
         commitments: Vec<(Vec<u8>, Vec<F>, MT)>,
         encoding_scheme: &RandomFoldableCode<F>,
-        transcript: &mut ProverTranscript<F>,
+        transcript: &mut ProofTranscript<F>,
     ) -> Result<(), Error> {
         self.batched_fri.accept_commitments(
             polynomials,
             commitments,
-            &encoding_scheme,
+            encoding_scheme,
             transcript,
         )?;
         self.num_polynomials = Some(polynomials.len());
         Ok(())
     }
 
-    fn set_eval_claims(&mut self, _eval_claim: Vec<F>) {
-        unimplemented!();
+    fn set_eval_claims(&mut self, eval_claims: Vec<F>) {
+        self.pending_eval_claims = Some(eval_claims);
     }
-    fn set_mles(&mut self, _mles: Vec<Vec<F>>) {
-        unimplemented!();
+
+    fn set_mles(&mut self, mles: Vec<Vec<F>>) {
+        self.pending_mles = Some(mles);
     }
-    fn set_eval_point(&mut self, _eval_point: Vec<F>) {
-        unimplemented!();
+
+    fn set_eval_point(&mut self, eval_point: Vec<F>) {
+        self.pending_eval_point = Some(eval_point);
     }
 
     fn setup_sumcheck(&mut self, eval_claims: Vec<F>, mles: Vec<Vec<F>>, transparent_mle: Vec<F>) {
-        profile!("Basefold::setup_sumcheck_batched");
-        assert!(self.aggregate_sumcheck.is_none());
-
-        // get batching scalars set by in fri commitment
-        let lambda_powers = self.batched_fri.lambda_powers.as_ref().unwrap();
-
-        // compute aggregate eval claim from fri batching scalar powers
-        let mut aggregate_eval_claim = F::ZERO;
-        for (i, &eval_claim) in eval_claims.iter().enumerate() {
-            aggregate_eval_claim += lambda_powers[i] * eval_claim;
-        }
-
-        // Build aggregate polynomial that will match the aggregate codeword
-        // note random foldable code is linear
-        let n = 1 << self.log_n;
-        let mut aggregate_polynomial = vec![F::ZERO; n];
-        for (i, mle) in mles.iter().enumerate() {
-            let lambda_power = lambda_powers[i];
-            for j in 0..n {
-                aggregate_polynomial[j] += lambda_power * mle[j];
-            }
-        }
-
-        // setup evaluation sumcheck for the aggregate polynomial
-        self.eval_claim = Some(aggregate_eval_claim);
-        self.aggregate_sumcheck = Some(EvaluationSumcheck::new(
-            aggregate_polynomial,
-            transparent_mle,
-            aggregate_eval_claim,
-            FoldDirection::HighToLow,
-        ));
+        profile!("BatchedBasefold::setup_sumcheck");
+        self.pending_eval_claims = Some(eval_claims);
+        self.pending_mles = Some(mles);
+        self.pending_transparent_mle = Some(transparent_mle);
     }
 
     fn prove(
         mut self,
         encoding_scheme: &RandomFoldableCode<F>,
-        transcript: &mut ProverTranscript<F>,
-    ) -> Result<(), Error> {
-        profile!("Basefold::prove");
+        transcript: &mut ProofTranscript<F>,
+    ) -> Result<BatchedBasefoldProof<F, MT>, Error> {
+        profile!("BatchedBasefold::prove");
 
-        // run basefold
-        let mut claim = self.eval_claim.unwrap();
-        for _ in 0..self.log_n {
-            let round_msg = self.execute().unwrap();
-            transcript.write_field_vec(&round_msg);
-            let challenge = transcript.sample_field_elm();
-            claim = check_round_msg_consistency_quadratic(&round_msg, claim, challenge);
-            self.fold(challenge, &encoding_scheme, transcript).unwrap();
-        }
+        let eval_claims = self.pending_eval_claims.take().expect("eval claims not set");
+        let eval_point = self
+            .pending_eval_point
+            .take()
+            .expect("eval point not set");
+        let mles = self.pending_mles.take().expect("mles not set");
+        let transparent_mle = self
+            .pending_transparent_mle
+            .take()
+            .expect("transparent mle not set");
 
-        // write final sumcheck claim
-        transcript.write_field_elm(claim);
+        transcript.absorb_field_vec(&eval_claims);
+        transcript.absorb_field_vec(&eval_point);
 
-        // get final fri oracle
-        let _fri_final_oracle = self.batched_fri.finalize(transcript).unwrap();
+        self.initialize_batched_opening(
+            eval_claims,
+            mles,
+            transparent_mle,
+            encoding_scheme,
+            transcript,
+        )?;
 
-        // Prove batched FRI queries
-        self.batched_fri
-            .prove_queries(self.num_fri_queries, &encoding_scheme, transcript)?;
-
-        Ok(())
+        self.prove_interleaved(encoding_scheme, transcript)
     }
 }
 
-impl<F: Field, MT: MerkleTree> BasefoldProver<F> for BatchedBasefold<F, MT> {
-    fn execute(&mut self) -> Result<Vec<F>, Error> {
-        profile!("Basefold::execute");
-        Ok(self.aggregate_sumcheck.as_mut().unwrap().execute()?)
-    }
-
-    fn fold(
-        &mut self,
-        challenge: F,
-        encoding_scheme: &RandomFoldableCode<F>,
-        transcript: &mut ProverTranscript<F>,
-    ) -> Result<(), Error> {
-        profile!("Basefold::fold");
-        self.aggregate_sumcheck.as_mut().unwrap().fold(challenge)?;
-        self.batched_fri
-            .fold(challenge, &encoding_scheme, transcript)?;
-        Ok(())
-    }
-
-    fn finalize(self, transcript: &mut ProverTranscript<F>) -> Result<(Vec<F>, Vec<F>), Error> {
-        profile!("Basefold::finalize");
-        let fri_final_oracle = self.batched_fri.finalize(transcript)?;
-        let sumcheck_final_claim = self.aggregate_sumcheck.unwrap().finalize()?;
-        Ok((vec![fri_final_oracle], sumcheck_final_claim))
-    }
-}
-
-// relate final FRI oracle to the sumcheck claim
-pub fn check_fri_sumcheck_consistency<F: Field>(
-    fri_final_oracle: F,
-    sumcheck_final_claim: F,
-    eq_at_r: F,
-) {
-    assert_eq!(
-        fri_final_oracle * eq_at_r,
-        sumcheck_final_claim,
-        "basefold fri/sumcheck inconsistent"
-    );
-}
-
-pub fn verify_batched_basefold_non_interactive_proof<F: Field>(
-    unaggregated_poly_commitments: &Vec<KeccakDigest>,
-    initial_aggregate_commitment: KeccakDigest,
-    lambda_powers: Vec<F>,
-    eval_claims: Vec<F>,
+pub fn verify_batched_basefold_opening<F: Field, MT: MerkleTree>(
+    transcript: &mut ProofTranscript<F>,
+    proof: &BatchedBasefoldProof<F, MT>,
+    expected_aggregate_eval_claim: F,
+    unaggregated_commitments: &[MT::Digest],
+    lambda_powers: &[F],
+    encoding_scheme: &RandomFoldableCode<F>,
     log_n: usize,
     inv_log_rate: usize,
-    num_polynomials: usize,
+    oracle_skipping_arities: &[usize],
     num_fri_queries: usize,
-    target_oracle_skip_arity: usize,
-    encoding_scheme: &RandomFoldableCode<F>,
-    transcript: &mut VerifierTranscript<F>,
-) -> Result<(F, F, Vec<F>), Error> {
-    let fri_oracle_skipping_arities =
-        oracle_skip_by_target_increment(log_n, target_oracle_skip_arity).unwrap();
+    num_polynomials: usize,
+) -> (F, Vec<F>) {
+    profile!("verify_batched_basefold_opening");
 
-    // Compute aggregate eval_claim
-    let mut aggregate_eval_claim = F::ZERO;
-    for (i, &eval_claim) in eval_claims.iter().enumerate() {
-        aggregate_eval_claim += lambda_powers[i] * eval_claim;
+    validate_fri_protocol_params(
+        log_n,
+        inv_log_rate,
+        oracle_skipping_arities,
+        num_fri_queries,
+        proof.batched_fri.aggregate_merkle_proofs.len(),
+    );
+
+    assert_eq!(proof.eval_sumcheck.round_msgs.len(), log_n);
+    assert_eq!(
+        proof.batched_fri.unaggregated_merkle_proofs.len(),
+        num_polynomials
+    );
+    assert_eq!(unaggregated_commitments.len(), num_polynomials);
+
+    let aggregate_commits: Vec<MT::Digest> = proof
+        .batched_fri
+        .aggregate_merkle_proofs
+        .iter()
+        .map(|p| p.root().clone())
+        .collect();
+
+    for (i, expected) in unaggregated_commitments.iter().enumerate() {
+        assert!(
+            *proof.batched_fri.unaggregated_merkle_proofs[i].root() == *expected,
+            "batched proof does not open expected unaggregated commitment"
+        );
     }
 
-    // read aggregate commitment
-    let mut aggregate_commitments = Vec::new();
-    aggregate_commitments.push(initial_aggregate_commitment);
+    let mut fold_challenges = Vec::with_capacity(log_n);
+    let mut commit_idx = 1usize;
+    let mut next_commit_at = oracle_skipping_arities.get(0).copied().unwrap_or(0);
+    let mut arity_cursor = 0usize;
+    let mut round = 0usize;
+    let mut running_claim = expected_aggregate_eval_claim;
 
-    // Read round messages, challenges, and aggregate commitments
-    let mut basefold_challenges = Vec::with_capacity(log_n);
-    let mut round_msgs = Vec::with_capacity(log_n);
-    let mut fold_challenges = Vec::new();
-    let mut commit_round_idx = 0;
-    let mut folds_in_current_round = 0;
+    for round_msg in &proof.eval_sumcheck.round_msgs {
+        transcript.absorb_field_vec(round_msg);
 
-    for _ in 0..log_n {
-        // Read Basefold round message
-        round_msgs.push(transcript.read_field_vec());
-
-        // Read Basefold challenge (same as FRI fold challenge)
-        let challenge = transcript.sample_field_elm();
-        basefold_challenges.push(challenge);
+        let challenge = transcript.squeeze_field_elm();
         fold_challenges.push(challenge);
-        folds_in_current_round += 1;
 
-        // Read FRI commit if a commit round
-        if commit_round_idx < fri_oracle_skipping_arities.len() {
-            let arity = fri_oracle_skipping_arities[commit_round_idx];
-            if folds_in_current_round == arity {
-                aggregate_commitments
-                    .push(KeccakDigest(transcript.read_bytes().try_into().unwrap()));
-                commit_round_idx += 1;
-                folds_in_current_round = 0;
+        running_claim = check_round_msg_quadratic(round_msg, running_claim, challenge);
+        round += 1;
+
+        if round == next_commit_at {
+            assert!(
+                commit_idx < aggregate_commits.len(),
+                "unexpected FRI fold round"
+            );
+            transcript.absorb_bytes(MT::digest_to_bytes(&aggregate_commits[commit_idx]).as_slice());
+            commit_idx += 1;
+            arity_cursor += 1;
+            if let Some(&next_a) = oracle_skipping_arities.get(arity_cursor) {
+                next_commit_at += next_a;
             }
         }
     }
 
-    // Read final sumcheck claim
-    let sumcheck_final_claim = transcript.read_field_elm();
-
-    // verify final fri oracle is a codeword
-    let final_fri_oracle_codeword = transcript.read_field_vec();
-    let final_codeword_len = 1 << inv_log_rate;
-    assert_eq!(final_fri_oracle_codeword.len(), final_codeword_len);
-    assert!(
-        final_fri_oracle_codeword
-            .iter()
-            .all(|&x| x == final_fri_oracle_codeword[0])
-    );
-    let fri_final_oracle = final_fri_oracle_codeword[0];
-
-    // verify sumcheck
-    let mut claim = aggregate_eval_claim;
-    for (round_msg, &challenge) in round_msgs.iter().zip(basefold_challenges.iter()) {
-        let next_claim = check_round_msg_consistency_quadratic(round_msg, claim, challenge);
-        claim = next_claim;
-    }
     assert_eq!(
-        claim, sumcheck_final_claim,
-        "final sumcheck claim inconsistent"
+        proof.eval_sumcheck.eq_eval_claim * proof.eval_sumcheck.mle_eval_claim,
+        running_claim,
+        "eval claims inconsistent with terminal claim"
+    );
+
+    transcript.absorb_field_elm(running_claim);
+
+    let final_commitment = aggregate_commits
+        .last()
+        .expect("missing final FRI commitment");
+    verify_final_fri_oracle::<F, MT>(
+        proof.batched_fri.final_oracle,
+        final_commitment,
+        inv_log_rate,
+    );
+
+    transcript.absorb_field_elm(proof.batched_fri.final_oracle);
+
+    assert_eq!(
+        commit_idx,
+        aggregate_commits.len(),
+        "FRI commitment replay did not consume every supplied root"
+    );
+    assert_eq!(
+        fold_challenges.len(),
+        log_n,
+        "incorrect number of fold challenges"
     );
 
     verify_batched_fri_queries(
         transcript,
+        &proof.batched_fri.aggregate_merkle_proofs,
+        &proof.batched_fri.unaggregated_merkle_proofs,
+        &aggregate_commits,
+        unaggregated_commitments,
+        lambda_powers,
+        &fold_challenges,
+        num_fri_queries,
         log_n,
-        &fri_oracle_skipping_arities,
+        inv_log_rate,
+        oracle_skipping_arities,
         encoding_scheme,
         num_polynomials,
-        num_fri_queries,
-        &unaggregated_poly_commitments,
-        &lambda_powers,
-        &aggregate_commitments,
-        &fold_challenges,
-        fri_final_oracle,
+        proof.batched_fri.final_oracle,
     );
 
-    Ok((fri_final_oracle, sumcheck_final_claim, basefold_challenges))
+    (running_claim, fold_challenges)
+}
+
+pub fn verify_batched_basefold<F: Field, MT: MerkleTree>(
+    transcript: &mut ProofTranscript<F>,
+    proof: &BatchedBasefoldProof<F, MT>,
+    unaggregated_commitments: &[MT::Digest],
+    expected_eval_claims: &[F],
+    eval_point: &[F],
+    encoding_scheme: &RandomFoldableCode<F>,
+    log_n: usize,
+    inv_log_rate: usize,
+    target_oracle_skip_arity: usize,
+    num_fri_queries: usize,
+) {
+    profile!("verify_batched_basefold");
+
+    let num_polynomials = expected_eval_claims.len();
+    let oracle_skipping_arities =
+        oracle_skip_by_target_increment(log_n, target_oracle_skip_arity).unwrap();
+
+    for commitment in unaggregated_commitments {
+        transcript.absorb_bytes(MT::digest_to_bytes(commitment).as_slice());
+    }
+
+    transcript.absorb_field_vec(expected_eval_claims);
+    transcript.absorb_field_vec(eval_point);
+
+    let lambda_powers = lambda_powers_from_transcript(transcript, num_polynomials);
+    let expected_aggregate_eval_claim = aggregate_eval_claim(&lambda_powers, expected_eval_claims);
+
+    let initial_aggregate_commitment = proof.batched_fri.aggregate_merkle_proofs[0]
+        .root()
+        .clone();
+    transcript.absorb_bytes(
+        MT::digest_to_bytes(&initial_aggregate_commitment).as_slice(),
+    );
+
+    let (running_claim, fold_challenges) = verify_batched_basefold_opening(
+        transcript,
+        proof,
+        expected_aggregate_eval_claim,
+        unaggregated_commitments,
+        &lambda_powers,
+        encoding_scheme,
+        log_n,
+        inv_log_rate,
+        &oracle_skipping_arities,
+        num_fri_queries,
+        num_polynomials,
+    );
+
+    let mut challenges_in_variable_order = fold_challenges;
+    challenges_in_variable_order.reverse();
+
+    let eq_at_r = eq_r_eval(eval_point, &challenges_in_variable_order);
+    check_fri_sumcheck_consistency(proof.batched_fri.final_oracle, running_claim, eq_at_r);
 }
 
 #[cfg(test)]
@@ -299,8 +475,8 @@ mod tests {
     use super::*;
     use crate::{
         core::{
-            test_utils::{check_proof_save_load_consistency, random_eval_point, random_mle},
-            utils::{eq_r_eval, inner_product, tensor_expand},
+            test_utils::{random_mle, random_point},
+            utils::{inner_product, tensor_expand},
         },
         field::{
             baby_bear::BabyBearField,
@@ -319,174 +495,279 @@ mod tests {
     const INV_LOG_RATE: usize = 2;
     const NUM_MLES: usize = 3;
 
-    fn batched_basefold_prove_verify<F: Field>(valid_proof: bool) {
+    #[test]
+    fn test_powers_from_challenge_nonzero() {
+        assert_eq!(
+            powers_from_challenge(Fp257(3), 4),
+            vec![Fp257(1), Fp257(3), Fp257(9), Fp257(27)]
+        );
+    }
+
+    #[test]
+    fn test_powers_from_challenge_zero() {
+        assert_eq!(
+            powers_from_challenge(Fp257(0), 4),
+            vec![Fp257(1), Fp257(0), Fp257(0), Fp257(0)]
+        );
+    }
+
+    #[test]
+    fn test_powers_from_challenge_length() {
+        let powers = powers_from_challenge(Fp257(5), NUM_MLES);
+        assert_eq!(powers.len(), NUM_MLES);
+    }
+
+    struct BatchedBasefoldFixture<F: Field> {
+        proof: BatchedBasefoldProof<F, MT>,
+        eval_claims: Vec<F>,
+        eval_point: Vec<F>,
+        unaggregated_commitments: Vec<<MT as MerkleTree>::Digest>,
+        encoding_scheme: RandomFoldableCode<F>,
+    }
+
+    fn batched_basefold_prove<F: Field>() -> BatchedBasefoldFixture<F> {
         let mut rng = StdRng::seed_from_u64(0u64);
 
         let mles: Vec<Vec<F>> = (0..NUM_MLES).map(|_| random_mle(&mut rng, LOG_N)).collect();
-        let eval_point = random_eval_point(&mut rng, LOG_N);
+        let eval_point = random_point(&mut rng, LOG_N);
         let eval_point_tensor = tensor_expand(&eval_point);
+        let eval_claims: Vec<F> = mles
+            .iter()
+            .map(|mle| inner_product(&eval_point_tensor, mle))
+            .collect();
 
         let encoding_scheme = RandomFoldableCode::new(LOG_N, INV_LOG_RATE, &mut rng);
-        let mut transcript: ProverTranscript<F> = ProverTranscript::new();
+        let mut transcript = ProofTranscript::new();
 
-        let mut basefold_prover = BatchedBasefold::<F, MT>::new(
+        let mut prover = BatchedBasefold::<F, MT>::new(
             LOG_N,
             INV_LOG_RATE,
             NUM_FRI_QUERIES,
             DEFAULT_ORACLE_SKIP,
         );
 
-        BatchedPCSProver::commit(
-            &mut basefold_prover,
-            &mles,
-            &encoding_scheme,
-            &mut transcript,
-        )
-        .unwrap();
+        prover
+            .commit(&mles, &encoding_scheme, &mut transcript)
+            .unwrap();
+        let unaggregated_commitments = prover.unaggregated_commitments();
 
-        // Compute individual eval_claims for each MLE
-        let mut eval_claims: Vec<F> = mles
-            .iter()
-            .map(|mle| inner_product(&eval_point_tensor, mle))
-            .collect();
+        prover.set_eval_point(eval_point.clone());
+        prover.setup_sumcheck(eval_claims.clone(), mles, eval_point_tensor);
+        let proof = prover.prove(&encoding_scheme, &mut transcript).unwrap();
 
-        if !valid_proof {
-            eval_claims[0] = eval_claims[0] + F::ONE;
+        BatchedBasefoldFixture {
+            proof,
+            eval_claims,
+            eval_point,
+            unaggregated_commitments,
+            encoding_scheme,
         }
+    }
 
-        BatchedPCSProver::setup_sumcheck(
-            &mut basefold_prover,
-            eval_claims.clone(),
-            mles,
-            eval_point_tensor.clone(),
-        );
-        BatchedPCSProver::prove(basefold_prover, &encoding_scheme, &mut transcript).unwrap();
-
-        let mut verifier_transcript = transcript.to_verifier();
-
-        // save/load the proof before verifying the in memory proof
-        let mut loaded_transcript = check_proof_save_load_consistency(&verifier_transcript);
-
-        // verify both the in memory and loaded proofs
-        verify_helper(
-            &eval_claims,
-            &eval_point,
-            &encoding_scheme,
-            &mut verifier_transcript,
-        );
-        verify_helper(
-            &eval_claims,
-            &eval_point,
-            &encoding_scheme,
-            &mut loaded_transcript,
+    fn verify_fixture<F: Field>(
+        fixture: &BatchedBasefoldFixture<F>,
+        expected_eval_claims: &[F],
+        unaggregated_commitments: &[<MT as MerkleTree>::Digest],
+        target_oracle_skip_arity: usize,
+    ) {
+        let mut transcript = ProofTranscript::new();
+        verify_batched_basefold::<F, MT>(
+            &mut transcript,
+            &fixture.proof,
+            unaggregated_commitments,
+            expected_eval_claims,
+            &fixture.eval_point,
+            &fixture.encoding_scheme,
+            LOG_N,
+            INV_LOG_RATE,
+            target_oracle_skip_arity,
+            NUM_FRI_QUERIES,
         );
     }
 
-    fn verify_helper<F: Field>(
-        eval_claims: &Vec<F>,
-        eval_point: &Vec<F>,
-        encoding_scheme: &RandomFoldableCode<F>,
-        transcript: &mut VerifierTranscript<F>,
-    ) {
-        let (unaggregated_poly_commitments, aggregate_commitment, lambda_powers) =
-            BatchedBasefold::<F, MT>::read_aggregate_commitment(NUM_MLES, transcript).unwrap();
-
-        let (fri_final_oracle, sumcheck_final_claim, basefold_challenges) =
-            verify_batched_basefold_non_interactive_proof(
-                &unaggregated_poly_commitments,
-                aggregate_commitment,
-                lambda_powers,
-                eval_claims.clone(),
-                LOG_N,
-                INV_LOG_RATE,
-                NUM_MLES,
-                NUM_FRI_QUERIES,
-                DEFAULT_ORACLE_SKIP,
-                &encoding_scheme,
-                transcript,
-            )
-            .unwrap();
-
-        // fri folds high to low atm so we need to reverse the challenges
-        let mut rev_basefold_challenges: Vec<F> = basefold_challenges.to_vec();
-        rev_basefold_challenges.reverse();
-
-        let eq_at_r = eq_r_eval(&eval_point, &rev_basefold_challenges);
-
-        check_fri_sumcheck_consistency(fri_final_oracle, sumcheck_final_claim, eq_at_r);
+    fn batched_basefold_prove_verify<F: Field>() {
+        let fixture = batched_basefold_prove::<F>();
+        verify_fixture(
+            &fixture,
+            &fixture.eval_claims,
+            &fixture.unaggregated_commitments,
+            DEFAULT_ORACLE_SKIP,
+        );
     }
 
     #[test]
     fn test_batched_basefold_fp257_valid() {
-        batched_basefold_prove_verify::<Fp257>(true);
+        batched_basefold_prove_verify::<Fp257>();
     }
     #[test]
     fn test_batched_basefold_fp65537_valid() {
-        batched_basefold_prove_verify::<Fp65537>(true);
+        batched_basefold_prove_verify::<Fp65537>();
     }
     #[test]
     fn test_batched_basefold_babybear_valid() {
-        batched_basefold_prove_verify::<BabyBearField>(true);
+        batched_basefold_prove_verify::<BabyBearField>();
     }
     #[test]
     fn test_batched_basefold_trinomial_tower16_fp257_valid() {
-        batched_basefold_prove_verify::<TrinomialTower16<Fp257>>(true);
+        batched_basefold_prove_verify::<TrinomialTower16<Fp257>>();
     }
     #[test]
     fn test_batched_basefold_trinomial_tower16_fp65537_valid() {
-        batched_basefold_prove_verify::<TrinomialTower16<Fp65537>>(true);
+        batched_basefold_prove_verify::<TrinomialTower16<Fp65537>>();
     }
     #[test]
     fn test_batched_basefold_trinomial_tower8_fp257_valid() {
-        batched_basefold_prove_verify::<TrinomialTower8<Fp257>>(true);
+        batched_basefold_prove_verify::<TrinomialTower8<Fp257>>();
     }
     #[test]
     fn test_batched_basefold_trinomial_tower8_fp65537_valid() {
-        batched_basefold_prove_verify::<TrinomialTower8<Fp65537>>(true);
+        batched_basefold_prove_verify::<TrinomialTower8<Fp65537>>();
     }
     #[test]
     fn test_batched_basefold_odd_prime_tower16_fp257_valid() {
-        batched_basefold_prove_verify::<OddPrimeTower16<Fp257>>(true);
+        batched_basefold_prove_verify::<OddPrimeTower16<Fp257>>();
     }
 
     #[test]
     #[should_panic]
-    fn test_batched_basefold_fp257_invalid() {
-        batched_basefold_prove_verify::<Fp257>(false);
+    fn test_batched_basefold_wrong_external_eval_claim() {
+        let fixture = batched_basefold_prove::<Fp257>();
+        let mut wrong_claims = fixture.eval_claims.clone();
+        wrong_claims[0] += Fp257::ONE;
+        verify_fixture(
+            &fixture,
+            &wrong_claims,
+            &fixture.unaggregated_commitments,
+            DEFAULT_ORACLE_SKIP,
+        );
     }
+
     #[test]
-    #[should_panic]
-    fn test_batched_basefold_fp65537_invalid() {
-        batched_basefold_prove_verify::<Fp65537>(false);
+    #[should_panic(expected = "aggregate codeword does not match batched linear combination")]
+    fn test_batched_basefold_mutated_aggregate_commitment() {
+        let mut fixture = batched_basefold_prove::<Fp257>();
+        let first_leaf_idx = *fixture.proof.batched_fri.aggregate_merkle_proofs[0]
+            .leaves
+            .keys()
+            .next()
+            .expect("expected at least one opened leaf");
+        fixture.proof.batched_fri.aggregate_merkle_proofs[0]
+            .leaves
+            .get_mut(&first_leaf_idx)
+            .unwrap()[0] += 1;
+        verify_fixture(
+            &fixture,
+            &fixture.eval_claims,
+            &fixture.unaggregated_commitments,
+            DEFAULT_ORACLE_SKIP,
+        );
     }
+
     #[test]
-    #[should_panic]
-    fn test_batched_basefold_babybear_invalid() {
-        batched_basefold_prove_verify::<BabyBearField>(false);
+    #[should_panic(expected = "batched proof does not open expected unaggregated commitment")]
+    fn test_batched_basefold_wrong_external_unaggregated_commitment() {
+        let fixture = batched_basefold_prove::<Fp257>();
+        let mut wrong_unaggregated = fixture.unaggregated_commitments.clone();
+        wrong_unaggregated[0] = MT::hash_single(b"wrong unaggregated commitment");
+        verify_fixture(
+            &fixture,
+            &fixture.eval_claims,
+            &wrong_unaggregated,
+            DEFAULT_ORACLE_SKIP,
+        );
     }
+
     #[test]
-    #[should_panic]
-    fn test_batched_basefold_trinomial_tower16_fp257_invalid() {
-        batched_basefold_prove_verify::<TrinomialTower16<Fp257>>(false);
+    fn test_batched_basefold_oracle_skip_arities_valid() {
+        for skip in 1..=4 {
+            let mut rng = StdRng::seed_from_u64(0u64);
+            let mles: Vec<Vec<Fp257>> =
+                (0..NUM_MLES).map(|_| random_mle(&mut rng, LOG_N)).collect();
+            let eval_point = random_point(&mut rng, LOG_N);
+            let eval_point_tensor = tensor_expand(&eval_point);
+            let eval_claims: Vec<Fp257> = mles
+                .iter()
+                .map(|mle| inner_product(&eval_point_tensor, mle))
+                .collect();
+            let encoding_scheme = RandomFoldableCode::new(LOG_N, INV_LOG_RATE, &mut rng);
+            let mut transcript = ProofTranscript::new();
+            let mut prover =
+                BatchedBasefold::<Fp257, MT>::new(LOG_N, INV_LOG_RATE, NUM_FRI_QUERIES, skip);
+            prover
+                .commit(&mles, &encoding_scheme, &mut transcript)
+                .unwrap();
+            let unaggregated_commitments = prover.unaggregated_commitments();
+            prover.set_eval_point(eval_point.clone());
+            prover.setup_sumcheck(eval_claims.clone(), mles, eval_point_tensor);
+            let proof = prover.prove(&encoding_scheme, &mut transcript).unwrap();
+            let fixture = BatchedBasefoldFixture {
+                proof,
+                eval_claims,
+                eval_point,
+                unaggregated_commitments,
+                encoding_scheme,
+            };
+            verify_fixture(
+                &fixture,
+                &fixture.eval_claims,
+                &fixture.unaggregated_commitments,
+                skip,
+            );
+        }
     }
+
     #[test]
-    #[should_panic]
-    fn test_batched_basefold_trinomial_tower16_fp65537_invalid() {
-        batched_basefold_prove_verify::<TrinomialTower16<Fp65537>>(false);
-    }
-    #[test]
-    #[should_panic]
-    fn test_batched_basefold_trinomial_tower8_fp257_invalid() {
-        batched_basefold_prove_verify::<TrinomialTower8<Fp257>>(false);
-    }
-    #[test]
-    #[should_panic]
-    fn test_batched_basefold_trinomial_tower8_fp65537_invalid() {
-        batched_basefold_prove_verify::<TrinomialTower8<Fp65537>>(false);
-    }
-    #[test]
-    #[should_panic]
-    fn test_batched_basefold_odd_prime_tower16_fp257_invalid() {
-        batched_basefold_prove_verify::<OddPrimeTower16<Fp257>>(false);
+    fn test_batched_basefold_accept_commitments_without_prior_commit() {
+        let mut rng = StdRng::seed_from_u64(1u64);
+        let mles: Vec<Vec<Fp257>> = (0..NUM_MLES).map(|_| random_mle(&mut rng, LOG_N)).collect();
+        let eval_point = random_point(&mut rng, LOG_N);
+        let eval_point_tensor = tensor_expand(&eval_point);
+        let eval_claims: Vec<Fp257> = mles
+            .iter()
+            .map(|mle| inner_product(&eval_point_tensor, mle))
+            .collect();
+        let encoding_scheme = RandomFoldableCode::new(LOG_N, INV_LOG_RATE, &mut rng);
+
+        let mut commit_prover = BatchedBasefold::<Fp257, MT>::new(
+            LOG_N,
+            INV_LOG_RATE,
+            NUM_FRI_QUERIES,
+            DEFAULT_ORACLE_SKIP,
+        );
+        commit_prover
+            .commit(&mles, &encoding_scheme, &mut ProofTranscript::new())
+            .unwrap();
+        let unaggregated = commit_prover.export_unaggregated_commitments();
+
+        let mut accept_prover = BatchedBasefold::<Fp257, MT>::new(
+            LOG_N,
+            INV_LOG_RATE,
+            NUM_FRI_QUERIES,
+            DEFAULT_ORACLE_SKIP,
+        );
+        let mut transcript = ProofTranscript::new();
+        accept_prover
+            .accept_commitments(&mles, unaggregated, &encoding_scheme, &mut transcript)
+            .unwrap();
+
+        let unaggregated_commitments = accept_prover.unaggregated_commitments();
+        accept_prover.set_eval_point(eval_point.clone());
+        accept_prover.setup_sumcheck(eval_claims.clone(), mles, eval_point_tensor);
+        let proof = accept_prover
+            .prove(&encoding_scheme, &mut transcript)
+            .unwrap();
+
+        verify_batched_basefold::<Fp257, MT>(
+            &mut ProofTranscript::new(),
+            &proof,
+            &unaggregated_commitments,
+            &eval_claims,
+            &eval_point,
+            &encoding_scheme,
+            LOG_N,
+            INV_LOG_RATE,
+            DEFAULT_ORACLE_SKIP,
+            NUM_FRI_QUERIES,
+        );
     }
 }

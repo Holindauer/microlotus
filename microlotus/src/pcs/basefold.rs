@@ -250,10 +250,7 @@ pub fn verify_basefold_opening<F: Field, MT: MerkleTree>(
         round += 1;
 
         if round == next_commit_at {
-            assert!(
-                commit_idx < commits.len(),
-                "unexpected FRI fold round"
-            );
+            assert!(commit_idx < commits.len(), "unexpected FRI fold round");
             transcript.absorb_bytes(MT::digest_to_bytes(&commits[commit_idx]).as_slice());
             commit_idx += 1;
             arity_cursor += 1;
@@ -383,8 +380,12 @@ mod tests {
 
         let mut transcript = ProofTranscript::new();
 
-        let mut basefold_prover =
-            Basefold::<F, MT>::new(LOG_N, INV_LOG_RATE, NUM_FRI_QUERIES, target_oracle_skip_arity);
+        let mut basefold_prover = Basefold::<F, MT>::new(
+            LOG_N,
+            INV_LOG_RATE,
+            NUM_FRI_QUERIES,
+            target_oracle_skip_arity,
+        );
 
         basefold_prover
             .commit(&mle, &encoding_scheme, &mut transcript)
@@ -530,8 +531,12 @@ mod tests {
         let oracle_skipping_arities =
             oracle_skip_by_target_increment(LOG_N, DEFAULT_ORACLE_SKIP).unwrap();
 
-        let mut commit_prover =
-            Basefold::<BabyBearField, MT>::new(LOG_N, INV_LOG_RATE, NUM_FRI_QUERIES, DEFAULT_ORACLE_SKIP);
+        let mut commit_prover = Basefold::<BabyBearField, MT>::new(
+            LOG_N,
+            INV_LOG_RATE,
+            NUM_FRI_QUERIES,
+            DEFAULT_ORACLE_SKIP,
+        );
         let mut commit_transcript = ProofTranscript::new();
         commit_prover
             .commit(&mle, &encoding_scheme, &mut commit_transcript)
@@ -539,8 +544,12 @@ mod tests {
 
         let (root_bytes, codeword, merkle_tree) = commit_prover.export_initial_commitment();
 
-        let mut accept_prover =
-            Basefold::<BabyBearField, MT>::new(LOG_N, INV_LOG_RATE, NUM_FRI_QUERIES, DEFAULT_ORACLE_SKIP);
+        let mut accept_prover = Basefold::<BabyBearField, MT>::new(
+            LOG_N,
+            INV_LOG_RATE,
+            NUM_FRI_QUERIES,
+            DEFAULT_ORACLE_SKIP,
+        );
         let mut transcript = ProofTranscript::new();
         accept_prover
             .accept_commitment((root_bytes, codeword, merkle_tree), &mut transcript)
@@ -548,7 +557,9 @@ mod tests {
 
         let expected_initial_commitment = accept_prover.initial_commitment();
         accept_prover.setup_sumcheck(eval_claim, mle, eval_point_tensor);
-        let proof = accept_prover.prove(&encoding_scheme, &mut transcript).unwrap();
+        let proof = accept_prover
+            .prove(&encoding_scheme, &mut transcript)
+            .unwrap();
 
         let mut verifier_transcript = ProofTranscript::new();
         verify_basefold::<BabyBearField, MT>(

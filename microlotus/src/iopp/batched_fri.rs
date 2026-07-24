@@ -12,6 +12,21 @@ use crate::{
     },
     profile,
 };
+
+pub fn powers_from_challenge<F: Field>(lambda: F, num_polynomials: usize) -> Vec<F> {
+    assert!(num_polynomials > 0);
+
+    let mut powers = Vec::with_capacity(num_polynomials);
+    let mut power = F::ONE;
+
+    for _ in 0..num_polynomials {
+        powers.push(power);
+        power *= lambda;
+    }
+
+    powers
+}
+
 pub struct BatchedFRIProof<F: Field, MT: MerkleTree> {
     pub unaggregated_merkle_proofs: Vec<MultiInclusionProof<MT>>,
     pub aggregate_merkle_proofs: Vec<MultiInclusionProof<MT>>,
@@ -19,17 +34,25 @@ pub struct BatchedFRIProof<F: Field, MT: MerkleTree> {
 }
 
 pub trait BatchedFRIProver<F: Field, MT: MerkleTree> {
-    fn commit(
+    fn commit_unaggregated(
         &mut self,
-        polynomials: &Vec<Vec<F>>,
+        polynomials: &[Vec<F>],
         encoding_scheme: &RandomFoldableCode<F>,
         transcript: &mut ProofTranscript<F>,
     ) -> Result<(), Error>;
 
     fn accept_commitments(
         &mut self,
-        polynomials: &Vec<Vec<F>>,
+        polynomials: &[Vec<F>],
         commitments: Vec<(Vec<u8>, Vec<F>, MT)>,
+        encoding_scheme: &RandomFoldableCode<F>,
+        transcript: &mut ProofTranscript<F>,
+    ) -> Result<(), Error>;
+
+    fn initialize_aggregate(
+        &mut self,
+        aggregate_polynomial: &[F],
+        lambda_powers: Vec<F>,
         encoding_scheme: &RandomFoldableCode<F>,
         transcript: &mut ProofTranscript<F>,
     ) -> Result<(), Error>;
@@ -91,27 +114,14 @@ impl<F: Field, MT: MerkleTree> BatchedFRI<F, MT> {
         }
     }
 
-    pub fn set_lambda_powers(
+    pub fn commit_unaggregated(
         &mut self,
-        transcript: &mut ProofTranscript<F>,
-        num_polynomials: usize,
-    ) {
-        let lambda = transcript.squeeze_field_elm();
-        let lambda_powers = (0..num_polynomials).fold(vec![lambda], |mut acc, i| {
-            acc.push(acc[i] * lambda);
-            acc
-        });
-        self.lambda_powers = Some(lambda_powers);
-    }
-
-    #[allow(unused)]
-    #[inline(always)]
-    fn commit_aggregate_seq(
-        &mut self,
-        polynomials: &Vec<Vec<F>>,
+        polynomials: &[Vec<F>],
         encoding_scheme: &RandomFoldableCode<F>,
         transcript: &mut ProofTranscript<F>,
     ) -> Result<(), Error> {
+        profile!("BatchedFRI::commit_unaggregated");
+
         for polynomial in polynomials {
             let codeword = encoding_scheme.encode(polynomial);
             let mut merkle_tree = MT::new();
@@ -121,52 +131,42 @@ impl<F: Field, MT: MerkleTree> BatchedFRI<F, MT> {
             self.unaggregated_merkle_trees.push(merkle_tree);
             self.unaggregated_codewords.push(codeword);
         }
+
         Ok(())
     }
 
-    #[inline(always)]
-    fn commit_maybe_par(
+    pub fn initialize_aggregate(
         &mut self,
-        polynomials: &Vec<Vec<F>>,
+        aggregate_polynomial: &[F],
+        lambda_powers: Vec<F>,
         encoding_scheme: &RandomFoldableCode<F>,
         transcript: &mut ProofTranscript<F>,
     ) -> Result<(), Error> {
-        profile!("BatchedFRI::commit");
+        profile!("BatchedFRI::initialize_aggregate");
 
-        self.commit_aggregate_seq(polynomials, encoding_scheme, transcript)?;
-        self.set_lambda_powers(transcript, self.unaggregated_codewords.len());
-
-        let n = 1 << self.log_n;
-        let mut aggregate_polynomial = vec![F::ZERO; n];
-        let lambda_powers = self.lambda_powers.as_ref().unwrap();
-        for (i, polynomial) in polynomials.iter().enumerate() {
-            for j in 0..n {
-                aggregate_polynomial[j] += lambda_powers[i] * polynomial[j];
-            }
-        }
-
+        self.lambda_powers = Some(lambda_powers);
         self.fri
-            .commit(&aggregate_polynomial, encoding_scheme, transcript)?;
+            .commit(aggregate_polynomial, encoding_scheme, transcript)?;
 
         Ok(())
     }
 }
 
 impl<F: Field, MT: MerkleTree> BatchedFRIProver<F, MT> for BatchedFRI<F, MT> {
-    fn commit(
+    fn commit_unaggregated(
         &mut self,
-        polynomials: &Vec<Vec<F>>,
+        polynomials: &[Vec<F>],
         encoding_scheme: &RandomFoldableCode<F>,
         transcript: &mut ProofTranscript<F>,
     ) -> Result<(), Error> {
-        self.commit_maybe_par(polynomials, encoding_scheme, transcript)
+        self.commit_unaggregated(polynomials, encoding_scheme, transcript)
     }
 
     fn accept_commitments(
         &mut self,
-        polynomials: &Vec<Vec<F>>,
+        _polynomials: &[Vec<F>],
         commitments: Vec<(Vec<u8>, Vec<F>, MT)>,
-        encoding_scheme: &RandomFoldableCode<F>,
+        _encoding_scheme: &RandomFoldableCode<F>,
         transcript: &mut ProofTranscript<F>,
     ) -> Result<(), Error> {
         for (root_bytes, codeword, merkle_tree) in commitments {
@@ -175,21 +175,22 @@ impl<F: Field, MT: MerkleTree> BatchedFRIProver<F, MT> for BatchedFRI<F, MT> {
             self.unaggregated_codewords.push(codeword);
         }
 
-        self.set_lambda_powers(transcript, self.unaggregated_codewords.len());
-
-        let n = 1 << self.log_n;
-        let mut aggregate_polynomial = vec![F::ZERO; n];
-        let lambda_powers = self.lambda_powers.as_ref().unwrap();
-        for (i, polynomial) in polynomials.iter().enumerate() {
-            for j in 0..n {
-                aggregate_polynomial[j] += lambda_powers[i] * polynomial[j];
-            }
-        }
-
-        self.fri
-            .commit(&aggregate_polynomial, encoding_scheme, transcript)?;
-
         Ok(())
+    }
+
+    fn initialize_aggregate(
+        &mut self,
+        aggregate_polynomial: &[F],
+        lambda_powers: Vec<F>,
+        encoding_scheme: &RandomFoldableCode<F>,
+        transcript: &mut ProofTranscript<F>,
+    ) -> Result<(), Error> {
+        self.initialize_aggregate(
+            aggregate_polynomial,
+            lambda_powers,
+            encoding_scheme,
+            transcript,
+        )
     }
 
     fn fold(
@@ -325,10 +326,7 @@ pub fn verify_batched_fri_commit_phase<F: Field, MT: MerkleTree>(
     }
 
     let lambda = transcript.squeeze_field_elm();
-    let lambda_powers = (0..num_polynomials).fold(vec![lambda], |mut acc, i| {
-        acc.push(acc[i] * lambda);
-        acc
-    });
+    let lambda_powers = powers_from_challenge(lambda, num_polynomials);
 
     let fold_challenges = verify_fri_commit_phase::<F, MT>(
         transcript,
@@ -565,6 +563,33 @@ mod tests {
     const LOG_N: usize = 5;
     const INV_LOG_RATE: usize = 2;
 
+    #[test]
+    fn test_powers_from_challenge_nonzero() {
+        assert_eq!(
+            powers_from_challenge(BabyBearField(3), 4),
+            vec![
+                BabyBearField(1),
+                BabyBearField(3),
+                BabyBearField(9),
+                BabyBearField(27),
+            ]
+        );
+    }
+
+    #[test]
+    fn test_powers_from_challenge_zero() {
+        assert_eq!(
+            powers_from_challenge(F::ZERO, 4),
+            vec![F::ONE, F::ZERO, F::ZERO, F::ZERO]
+        );
+    }
+
+    #[test]
+    fn test_powers_from_challenge_length() {
+        let powers = powers_from_challenge(BabyBearField(5), NUM_MLES);
+        assert_eq!(powers.len(), NUM_MLES);
+    }
+
     fn prove_batched_fri(
         log_n: usize,
         target_oracle_skip_arity: usize,
@@ -580,7 +605,24 @@ mod tests {
         let oracle_skipping_arities = fri.fri.oracle_skipping_arities.clone();
         let mut transcript = ProofTranscript::new();
 
-        fri.commit(&polynomials, &encoding_scheme, &mut transcript)?;
+        fri.commit_unaggregated(&polynomials, &encoding_scheme, &mut transcript)?;
+
+        let lambda = transcript.squeeze_field_elm();
+        let lambda_powers = powers_from_challenge(lambda, polynomials.len());
+        let n = 1 << log_n;
+        let mut aggregate_polynomial = vec![F::ZERO; n];
+        for (coefficient, mle) in lambda_powers.iter().zip(polynomials.iter()) {
+            for (aggregate_value, value) in aggregate_polynomial.iter_mut().zip(mle.iter()) {
+                *aggregate_value += *coefficient * *value;
+            }
+        }
+
+        fri.initialize_aggregate(
+            &aggregate_polynomial,
+            lambda_powers,
+            &encoding_scheme,
+            &mut transcript,
+        )?;
 
         for &a_i in &oracle_skipping_arities {
             for _ in 0..a_i {

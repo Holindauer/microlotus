@@ -5,8 +5,7 @@ use crate::{
     },
     field::{extension_field::ExtensionField, field::Field},
     iopp::{
-        fri::oracle_skip_by_target_increment,
-        merkle_tree::MerkleTree,
+        fri::oracle_skip_by_target_increment, merkle_tree::MerkleTree,
         random_foldable_codes::RandomFoldableCode,
     },
     pcs::{
@@ -138,7 +137,8 @@ where
         commitment: (Vec<u8>, Vec<K>, MT),
         transcript: &mut ProofTranscript<K>,
     ) -> Result<(), Error> {
-        self.basefold_prover.accept_commitment(commitment, transcript)
+        self.basefold_prover
+            .accept_commitment(commitment, transcript)
     }
 
     fn set_mle(&mut self, packed_mle: Vec<K>) {
@@ -196,18 +196,14 @@ where
 
         let batching_scalars = transcript.squeeze_field_vector(Self::KAPPA);
         let batching_scalars_tensor = tensor_expand(&batching_scalars);
-        let s_hat_u = TensorAlgebra::<F>::from_row_representation(s_hat_v.clone(), Self::RELATIVE_DEGREE)
-            .decompose_transpose_recombine::<K>();
-        let verifier_computed_sumcheck_claim =
-            inner_product(&s_hat_u, &batching_scalars_tensor);
+        let s_hat_u =
+            TensorAlgebra::<F>::from_row_representation(s_hat_v.clone(), Self::RELATIVE_DEGREE)
+                .decompose_transpose_recombine::<K>();
+        let verifier_computed_sumcheck_claim = inner_product(&s_hat_u, &batching_scalars_tensor);
         let rs_eq_mle = ring_switch_eq_indicator(&eval_point_upper, &batching_scalars);
 
         let mut basefold_prover = self.basefold_prover;
-        basefold_prover.setup_sumcheck(
-            verifier_computed_sumcheck_claim,
-            packed_mle,
-            rs_eq_mle,
-        );
+        basefold_prover.setup_sumcheck(verifier_computed_sumcheck_claim, packed_mle, rs_eq_mle);
         let basefold = basefold_prover.prove(encoding_scheme, transcript)?;
 
         Ok(MicrolotusProof { s_hat_v, basefold })
@@ -257,10 +253,10 @@ pub fn verify_microlotus<F, K, MT>(
 
     let batching_scalars = transcript.squeeze_field_vector(kappa);
     let batching_scalars_tensor = tensor_expand(&batching_scalars);
-    let s_hat_u = TensorAlgebra::<F>::from_row_representation(proof.s_hat_v.clone(), relative_degree)
-        .decompose_transpose_recombine::<K>();
-    let verifier_computed_sumcheck_claim =
-        inner_product(&s_hat_u, &batching_scalars_tensor);
+    let s_hat_u =
+        TensorAlgebra::<F>::from_row_representation(proof.s_hat_v.clone(), relative_degree)
+            .decompose_transpose_recombine::<K>();
+    let verifier_computed_sumcheck_claim = inner_product(&s_hat_u, &batching_scalars_tensor);
 
     let eval_point_upper = &eval_point[kappa..];
 
@@ -284,11 +280,7 @@ pub fn verify_microlotus<F, K, MT>(
     tensor_expand_in_place(&batching_scalars, &mut eq_batching_scalars);
     let eq_at_r = ring_switch_eq_eval(&eval_point_upper, &eq_batching_scalars, &challenges_rev);
 
-    check_fri_sumcheck_consistency(
-        proof.basefold.fri.final_oracle,
-        running_claim,
-        eq_at_r,
-    );
+    check_fri_sumcheck_consistency(proof.basefold.fri.final_oracle, running_claim, eq_at_r);
 }
 
 #[cfg(test)]
