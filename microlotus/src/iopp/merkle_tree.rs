@@ -1,9 +1,6 @@
 #[cfg(feature = "parallel")]
 use crate::core::utils::PAR_THRESHOLD;
-use crate::{
-    field::Field,
-    profile,
-};
+use crate::profile;
 use indexmap::IndexMap;
 #[cfg(feature = "parallel")]
 use rayon::prelude::*;
@@ -16,7 +13,7 @@ pub trait MerkleTree: Clone + Send + Sync {
     fn ingest_data(&mut self, data: &[&[u8]]);
     fn build_tree(&mut self);
     fn compute_root(&mut self) -> Self::Digest;
-    fn digest_to_bytes(&self, digest: &Self::Digest) -> Vec<u8>;
+    fn digest_to_bytes(digest: &Self::Digest) -> Vec<u8>;
     fn get_level_sizes(&mut self) -> Vec<usize>;
     fn get_digest(&mut self, level: usize, local_idx: usize) -> Option<Self::Digest>;
     fn get_num_levels(&mut self) -> usize;
@@ -25,82 +22,21 @@ pub trait MerkleTree: Clone + Send + Sync {
     fn hash_pair(left: &Self::Digest, right: &Self::Digest) -> Self::Digest;
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Side {
-    Left,
-    Right,
-}
-
 const N_KECCAK_BYTES: usize = 32;
 
 /// keccak 256 bit digest
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct KeccakDigest(pub [u8; N_KECCAK_BYTES]);
 
-/// Merkle tree with Keccak 256 hashes
+/// Merkle tree with Keccak 256 hashes.
 ///
-/// Stores only leaves and recomputes the root when compute_root() is called.
-/// Intended for FRI codeword openings, which will be independent across rounds.
+/// Stores all built tree levels and recomputes intermediate layers when `compute_root()` is
+/// called after new leaves are ingested.
 #[derive(Clone)]
 pub struct MerkleTreeKeccak {
     levels: Vec<Vec<KeccakDigest>>,
     tree_built: bool,
 }
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct InclusionProof {
-    pub path: Vec<(KeccakDigest, Side)>,
-}
-
-impl InclusionProof {
-    const BYTES_IN_KECCAK_DIGEST: usize = 32;
-    const BYTES_IN_SIDE_ENCODING: usize = 1;
-
-    /// serialize inclusion proof to bytes
-    ///
-    /// First byte is the path length, followed by sibling/side pairs
-    /// Sides are encoded as 0/1 and are appended to the end of digests
-    pub fn to_bytes(&self) -> Vec<u8> {
-        profile!("InclusionProof::to_bytes");
-
-        let mut bytes = self.path.len().to_le_bytes().to_vec();
-        for (sibling, side) in &self.path {
-            bytes.extend_from_slice(&sibling.0);
-            bytes.push(if matches!(side, Side::Left) { 0 } else { 1 });
-        }
-        bytes
-    }
-
-    /// deserialize inclusion proof from bytes
-    ///
-    /// First byte is the path length, followed by sibling/side pairs
-    /// Sides are encoded as 0/1 and are appended to the end of digests
-    pub fn from_bytes(bytes: &[u8]) -> Self {
-        profile!("InclusionProof::from_bytes");
-
-        // deserialize path length
-        let path_len = u64::from_le_bytes(bytes[0..8].try_into().unwrap()) as usize;
-
-        // deserialize path
-        let path = (0..path_len)
-            .map(|i| {
-                let offset = 8 + i * (Self::BYTES_IN_KECCAK_DIGEST + Self::BYTES_IN_SIDE_ENCODING);
-
-                let digest_bytes: [u8; 32] = bytes[offset..offset + 32].try_into().unwrap();
-                let side = match bytes[offset + 32] {
-                    0 => Side::Left,
-                    1 => Side::Right,
-                    _ => panic!("Invalid side encoding"),
-                };
-
-                (KeccakDigest(digest_bytes), side)
-            })
-            .collect();
-
-        InclusionProof { path }
-    }
-}
-
 impl MerkleTreeKeccak {
     fn hash_single(data: &[u8]) -> KeccakDigest {
         KeccakDigest(Keccak256::digest(data).into())
@@ -141,8 +77,7 @@ impl MerkleTree for MerkleTreeKeccak {
         self.levels.last().unwrap()[0]
     }
 
-    fn digest_to_bytes(&self, digest: &KeccakDigest) -> Vec<u8> {
-        profile!("MerkleTreeKeccak::digest_to_bytes");
+    fn digest_to_bytes(digest: &KeccakDigest) -> Vec<u8> {
         digest.0.to_vec()
     }
 
@@ -266,7 +201,20 @@ impl MerkleTreeKeccak {
     }
 }
 
-/// Compressed merkle inclusion proofs for append only memories w/ single pass pruning
+pub fn expected_merkle_level_sizes(mut num_leaves: usize) -> Vec<usize> {
+    assert!(num_leaves > 0);
+
+    let mut sizes = vec![num_leaves];
+
+    while num_leaves > 1 {
+        num_leaves = (num_leaves + 1) / 2;
+        sizes.push(num_leaves);
+    }
+
+    sizes
+}
+
+/// Typed Merkle multi-inclusion proof.
 ///
 /// Binary tree nodes are indexed by 0 starting from the leaves. If the tree is incomplete,
 /// the leaf layer will not be of power of 2 length, but the above layers will.
@@ -300,33 +248,48 @@ impl MerkleTreeKeccak {
 /// leaf. From that point, assuming it has the indices and digests necessary, the verifier will
 /// be able to infer which of the written nodes to use for a particular data/leaf opening
 pub struct MultiInclusionProof<MT: MerkleTree> {
+    pub root: Option<MT::Digest>,
     pub digests: IndexMap<usize, MT::Digest>,
-    pub height: usize,
-    pub final_level_len: usize,
+    pub leaves: IndexMap<usize, Vec<u8>>,
     pub level_sizes: Vec<usize>,
 }
 
 impl<MT: MerkleTree> MultiInclusionProof<MT> {
     pub fn new() -> Self {
         Self {
+            root: None,
             digests: IndexMap::new(),
-            height: 0,
-            final_level_len: 0,
+            leaves: IndexMap::new(),
             level_sizes: Vec::new(),
         }
     }
 
-    /// Assumes tree has already been built. Does not write the digest of the given
-    /// index, assumes verifier will compute that hash directly from the leaf data
-    pub fn append_proof_by_index<F: Field>(
-        &mut self,
-        tree: &mut MT,
-        leaf_idx: usize,
-    ) {
+    /// Assumes tree has already been built. Stores the leaf bytes under the same global
+    /// indexing as the full tree. Only leaf indices contain non-hash data. Verification
+    /// re-hashes the leaf bytes instead of storing leaf digests directly.
+    pub fn append_proof_by_index(&mut self, tree: &mut MT, leaf_idx: usize, leaf_data: &[u8]) {
+        if self.root.is_none() {
+            self.root = Some(tree.compute_root());
+        }
+
         // on first call, the tree is built, write level sizes
         if self.level_sizes.is_empty() {
-            // set level sizes
             self.level_sizes = tree.get_level_sizes();
+        }
+
+        debug_assert!(
+            leaf_idx < self.level_sizes[0],
+            "leaf index out of range for Merkle tree"
+        );
+
+        if let Some(existing) = self.leaves.get(&leaf_idx) {
+            debug_assert_eq!(
+                existing.as_slice(),
+                leaf_data,
+                "inconsistent leaf data at index"
+            );
+        } else {
+            self.leaves.insert(leaf_idx, leaf_data.to_vec());
         }
 
         // index for particular tree layer, and global tree node index
@@ -369,68 +332,113 @@ impl<MT: MerkleTree> MultiInclusionProof<MT> {
             // update level_offset for next level
             level_offset += level_len;
         }
-
-        self.height = num_levels - 1;
-        self.final_level_len = self.level_sizes[self.height];
     }
 
-    pub fn verify_proof(
-        proof: &Self,
-        root: &MT::Digest,
-        data_set: &Vec<Vec<u8>>,
-        indices: &Vec<usize>,
+    pub fn get_leaf(&self, leaf_idx: usize) -> &[u8] {
+        self.leaves
+            .get(&leaf_idx)
+            .map(|data| data.as_slice())
+            .unwrap_or_else(|| panic!("no leaf data at index {leaf_idx}"))
+    }
+
+    pub fn verify(
+        &self,
+        expected_root: &MT::Digest,
+        expected_indices: &[usize],
+        expected_num_leaves: usize,
     ) {
-        for (idx, data) in indices.iter().zip(data_set) {
-            let mut curr_hash = MT::hash_single(data);
-            let mut layer_idx = *idx;
-            let mut level_offset = 0;
+        assert!(
+            self.root.as_ref().unwrap() == expected_root,
+            "Merkle root mismatch"
+        );
+        assert!(
+            !self.level_sizes.is_empty(),
+            "missing Merkle level geometry"
+        );
+        assert_eq!(
+            self.level_sizes,
+            expected_merkle_level_sizes(expected_num_leaves),
+            "incorrect Merkle level geometry"
+        );
 
-            // Start from level 0 (leaves) and go up to root - 1
-            for level in 0..proof.height {
-                let level_len = proof.level_sizes[level];
+        let mut expected = expected_indices.to_vec();
+        expected.sort_unstable();
+        expected.dedup();
 
-                let is_left = (layer_idx & 1) == 0;
+        for &idx in &expected {
+            assert!(
+                idx < expected_num_leaves,
+                "leaf index {idx} out of range for codeword length {expected_num_leaves}"
+            );
+        }
 
-                if is_left {
-                    let sib_local = layer_idx + 1;
-                    let sib_global = level_offset + sib_local;
+        let mut supplied = self.leaves.keys().copied().collect::<Vec<_>>();
+        supplied.sort_unstable();
 
-                    if sib_local < level_len {
-                        // check if at end of layer (incomplete base layer)
-                        let sib_digest = proof.digests.get(&sib_global).unwrap();
-                        curr_hash = MT::hash_pair(&curr_hash, &sib_digest);
-                    }
-                } else {
-                    let sib_local = layer_idx - 1;
-                    let sib_global = level_offset + sib_local;
+        assert_eq!(
+            supplied, expected,
+            "supplied leaf set does not match expected query set"
+        );
 
-                    let sib_digest = proof.digests.get(&sib_global).unwrap().clone();
-                    curr_hash = MT::hash_pair(&sib_digest, &curr_hash);
+        for idx in expected {
+            self.verify_leaf(expected_root, idx);
+        }
+    }
+
+    fn verify_leaf(&self, expected_root: &MT::Digest, leaf_idx: usize) {
+        let data = self.get_leaf(leaf_idx);
+        let mut curr_hash = MT::hash_single(data);
+        let mut layer_idx = leaf_idx;
+        let mut level_offset = 0;
+
+        for level in 0..self.level_sizes.len() - 1 {
+            let level_len = self.level_sizes[level];
+            let is_left = (layer_idx & 1) == 0;
+
+            if is_left {
+                let sib_local = layer_idx + 1;
+                let sib_global = level_offset + sib_local;
+
+                if sib_local < level_len {
+                    let sib_digest = self
+                        .digests
+                        .get(&sib_global)
+                        .expect("missing authentication digest");
+                    curr_hash = MT::hash_pair(&curr_hash, sib_digest);
                 }
+            } else {
+                let sib_local = layer_idx - 1;
+                let sib_global = level_offset + sib_local;
 
-                layer_idx >>= 1;
-                // update level_offset for next level
-                level_offset += level_len;
+                let sib_digest = self
+                    .digests
+                    .get(&sib_global)
+                    .expect("missing authentication digest");
+                curr_hash = MT::hash_pair(sib_digest, &curr_hash);
             }
 
-            // verify root is correct
-            assert!(curr_hash == *root);
+            layer_idx >>= 1;
+            level_offset += level_len;
         }
+
+        assert!(
+            curr_hash == *expected_root,
+            "leaf inclusion path does not reach root"
+        );
+    }
+
+    pub fn root(&self) -> &MT::Digest {
+        self.root.as_ref().expect("missing Merkle commitment root")
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{
-        field::baby_bear::BabyBearField,
-        core::test_utils::random_bytes,
-    };
+    use crate::core::test_utils::random_bytes;
 
     const SIZE_DATA_COMPLETE: usize = 1 << 6;
     const SIZE_DATA_INCOMPLETE: usize = (1 << 6) - 7;
-
-    type F = BabyBearField;
 
     fn test_multi_inclusion_proof(data_size: usize, valid_leaves: bool) {
         let all_data = random_bytes(data_size);
@@ -445,32 +453,24 @@ mod tests {
         let mut prover_multi_proof = MultiInclusionProof::<MerkleTreeKeccak>::new();
 
         // append next proof and verify all leaves up to this point for each data point
-        let (mut prover_indices, mut prover_data_set) = (Vec::new(), Vec::new());
+        let mut expected_indices = Vec::new();
         for (idx, item) in all_data.iter().enumerate() {
-            prover_multi_proof.append_proof_by_index::<F>(&mut tree, idx);
+            prover_multi_proof.append_proof_by_index(&mut tree, idx, item);
+            expected_indices.push(idx);
 
-            // Verify all leaves up to this point in memory
-            prover_indices.push(idx);
-            prover_data_set.push(item.clone());
-            MultiInclusionProof::verify_proof(
-                &prover_multi_proof,
-                &root,
-                &prover_data_set,
-                &prover_indices,
+            assert_eq!(prover_multi_proof.get_leaf(idx), item.as_slice());
+            assert_eq!(
+                MerkleTreeKeccak::hash_single(prover_multi_proof.get_leaf(idx)),
+                tree.get_digest(0, idx).unwrap()
             );
+            prover_multi_proof.verify(&root, &expected_indices, data_size);
         }
 
         if !valid_leaves {
-            prover_data_set[0][0] += 1;
+            prover_multi_proof.leaves.get_mut(&0).unwrap()[0] += 1;
         }
 
-        // verify proof
-        MultiInclusionProof::verify_proof(
-            &prover_multi_proof,
-            &root,
-            &prover_data_set,
-            &prover_indices,
-        );
+        prover_multi_proof.verify(&root, &expected_indices, data_size);
     }
 
     #[test]
@@ -493,5 +493,13 @@ mod tests {
     #[should_panic]
     fn test_invalid_incomplete_tree_multi() {
         test_multi_inclusion_proof(SIZE_DATA_INCOMPLETE, false);
+    }
+
+    #[test]
+    fn test_expected_merkle_level_sizes_incomplete_tree() {
+        assert_eq!(
+            expected_merkle_level_sizes(57),
+            vec![57, 29, 15, 8, 4, 2, 1]
+        );
     }
 }
