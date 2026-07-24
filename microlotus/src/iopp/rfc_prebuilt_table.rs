@@ -1,4 +1,4 @@
-use crate::{field::field::Field, profile};
+use crate::{core::utils::batch_invert, field::field::Field, profile};
 use rand::Rng;
 
 #[derive(Clone, Debug)]
@@ -28,7 +28,7 @@ impl<F: Field> RandomFoldableCode<F> {
                 let denom: Vec<F> = table_r.iter().map(|&r| -(r + r)).collect();
 
                 // Batch invert denominator to get weights w = -2r.inv
-                let weights = Self::batch_invert(&denom);
+                let weights = batch_invert(&denom);
 
                 // Store (r, w) pairs
                 table_r
@@ -44,42 +44,6 @@ impl<F: Field> RandomFoldableCode<F> {
             log_rate,
             table_w_weights,
         }
-    }
-
-    /// Batch inversion w/ montgomery
-    fn batch_invert(values: &[F]) -> Vec<F> {
-        if values.is_empty() {
-            return Vec::new();
-        }
-
-        // products
-        let mut products = Vec::with_capacity(values.len());
-        let mut prod = F::ONE;
-        for &val in values {
-            prod = prod * val;
-            products.push(prod);
-        }
-
-        // invert the last product
-        let mut inv_prod = products.last().unwrap().invert();
-
-        // inverse i is inv_prod * all before
-        let mut inverses = Vec::with_capacity(values.len());
-        for i in (0..values.len()).rev() {
-            match i {
-                0 => {
-                    inverses.push(inv_prod);
-                } // ith is the one computed directly
-                _ => {
-                    inverses.push(inv_prod * products[i - 1]); // multiply all before by inv of ith
-                    inv_prod = inv_prod * values[i];
-                }
-            }
-        }
-
-        // rev to correct order
-        inverses.reverse();
-        inverses
     }
 
     pub fn encode(&self, coeffs: &[F]) -> Vec<F> {

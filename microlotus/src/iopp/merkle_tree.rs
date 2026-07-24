@@ -1,9 +1,13 @@
+#[cfg(feature = "parallel")]
+use crate::core::utils::PAR_THRESHOLD;
 use crate::{
     core::transcript::{ProverTranscript, VerifierTranscript},
     field::Field,
     profile,
 };
 use indexmap::IndexMap;
+#[cfg(feature = "parallel")]
+use rayon::prelude::*;
 use sha3::{Digest, Keccak256};
 use std::mem::size_of;
 
@@ -104,14 +108,10 @@ impl InclusionProof {
 
 impl MerkleTreeKeccak {
     fn hash_single(data: &[u8]) -> KeccakDigest {
-        profile!("MerkleTreeKeccak::hash_single");
-
         KeccakDigest(Keccak256::digest(data).into())
     }
 
     fn hash_pair(left: &KeccakDigest, right: &KeccakDigest) -> KeccakDigest {
-        profile!("MerkleTreeKeccak::hash_pair");
-
         let mut h = Keccak256::new();
         h.update(left.0);
         h.update(right.0);
@@ -259,8 +259,15 @@ impl MerkleTree for MerkleTreeKeccak {
 
 impl MerkleTreeKeccak {
     pub fn ingest_data(&mut self, data: &[&[u8]]) {
-        profile!("MerkleTreeKeccak::ingest_data_seq");
+        profile!("MerkleTreeKeccak::ingest_data");
 
+        #[cfg(feature = "parallel")]
+        let new_leaves: Vec<KeccakDigest> = if data.len() >= PAR_THRESHOLD {
+            data.par_iter().map(|d| Self::hash_single(d)).collect()
+        } else {
+            data.iter().map(|d| Self::hash_single(d)).collect()
+        };
+        #[cfg(not(feature = "parallel"))]
         let new_leaves: Vec<KeccakDigest> = data.iter().map(|d| Self::hash_single(d)).collect();
 
         // If levels is empty, create the first level with new leaves
@@ -276,7 +283,7 @@ impl MerkleTreeKeccak {
     }
 
     pub fn build_tree(&mut self) {
-        profile!("MerkleTreeKeccak::build_tree_seq");
+        profile!("MerkleTreeKeccak::build_tree");
 
         if self.tree_built {
             return; // Tree already built
@@ -292,16 +299,40 @@ impl MerkleTreeKeccak {
         // Build tree level by level without cloning
         while self.levels.last().unwrap().len() > 1 {
             let cur = self.levels.last().unwrap();
-            let mut next = Vec::with_capacity((cur.len() + 1) >> 1);
 
-            for pair in cur.chunks(2) {
-                let parent = if pair.len() == 2 {
-                    Self::hash_pair(&pair[0], &pair[1])
-                } else {
-                    pair[0] // carry-up
-                };
-                next.push(parent);
-            }
+            #[cfg(feature = "parallel")]
+            let next: Vec<KeccakDigest> = if cur.len() >= PAR_THRESHOLD {
+                cur.par_chunks(2)
+                    .map(|pair| {
+                        if pair.len() == 2 {
+                            Self::hash_pair(&pair[0], &pair[1])
+                        } else {
+                            pair[0] // carry-up
+                        }
+                    })
+                    .collect()
+            } else {
+                cur.chunks(2)
+                    .map(|pair| {
+                        if pair.len() == 2 {
+                            Self::hash_pair(&pair[0], &pair[1])
+                        } else {
+                            pair[0] // carry-up
+                        }
+                    })
+                    .collect()
+            };
+            #[cfg(not(feature = "parallel"))]
+            let next: Vec<KeccakDigest> = cur
+                .chunks(2)
+                .map(|pair| {
+                    if pair.len() == 2 {
+                        Self::hash_pair(&pair[0], &pair[1])
+                    } else {
+                        pair[0] // carry-up
+                    }
+                })
+                .collect();
 
             self.levels.push(next);
         }

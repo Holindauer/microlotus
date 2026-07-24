@@ -1,5 +1,5 @@
 use crate::{
-    falcon::ntt::bit_reverse,
+    falcon::ring_ops::ntt::bit_reverse,
     field::{fermat::Fp257, odd_prime_tower::OddPrimeTower16},
     speedyspartan::compiler::dag::{CircuitDAG, Wire},
 };

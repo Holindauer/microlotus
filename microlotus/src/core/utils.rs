@@ -1,6 +1,11 @@
 use crate::field::field::Field;
+#[cfg(feature = "parallel")]
+use rayon::prelude::*;
 
 pub type Error = Box<dyn std::error::Error>;
+
+/// Minimum element count before multi-threaded paths activate.
+pub const PAR_THRESHOLD: usize = 1 << 14;
 
 /// Macro to conditionally compile call stack instrumentation
 /// depending on if the "profile" feature is enabled.
@@ -169,11 +174,62 @@ pub fn eq_r_eval<F: Field>(x: &[F], r: &[F]) -> F {
     acc
 }
 
+/// Evaluate next(x, y), for little endian bitstrings.
+/// evaluates to 1 iff int(y) ≡ int(x)+1 (mod 2^n).
+pub fn eval_next_mle<F: Field>(x: &[F], y: &[F]) -> F {
+    assert_eq!(x.len(), y.len());
+    let n = x.len();
+    if n == 0 {
+        return F::ZERO;
+    }
+
+    let eq1 = |a: F, b: F| a * b + (F::ONE - a) * (F::ONE - b);
+
+    // Wrap-around: x = 1…1 → y = 0…0.
+    let mut wrap = F::ONE;
+    for i in 0..n {
+        wrap *= x[i] * (F::ONE - y[i]);
+    }
+
+    let mut sum = F::ZERO;
+    for k in 0..n {
+        let mut lo = F::ONE;
+        for j in 0..k {
+            lo *= x[j] * (F::ONE - y[j]);
+        }
+        let mid = (F::ONE - x[k]) * y[k];
+        let mut hi = F::ONE;
+        for j in (k + 1)..n {
+            hi *= eq1(x[j], y[j]);
+        }
+        sum += lo * mid * hi;
+    }
+
+    wrap + sum
+}
+
+/// Evaluate previous(x, y) for little endian bitstrings.
+/// evaluates to 1 iff int(x) ≡ int(y)+1 (mod 2^n).
+pub fn eval_prev_mle<F: Field>(x: &[F], y: &[F]) -> F {
+    eval_next_mle(y, x)
+}
+
 #[inline(always)]
 pub fn inner_product<F: Field>(a: &[F], b: &[F]) -> F {
     profile!("inner_product");
-
     debug_assert_eq!(a.len(), b.len());
+
+    #[cfg(feature = "parallel")]
+    {
+        if a.len() >= PAR_THRESHOLD {
+            return a
+                .par_iter()
+                .zip(b.par_iter())
+                .with_min_len(PAR_THRESHOLD / 4)
+                .map(|(x, y)| *x * *y)
+                .reduce(|| F::ZERO, |acc, x| acc + x);
+        }
+    }
     (0..a.len()).fold(F::ZERO, |acc, i| acc + a[i] * b[i])
 }
 
@@ -207,6 +263,23 @@ pub fn tensor_expand<F: Field>(challenges: &[F]) -> Vec<F> {
     for i in 0..challenges.len() {
         let challenge_i = challenges[i];
         let shift = 1 << i;
+        #[cfg(feature = "parallel")]
+        {
+            if shift >= PAR_THRESHOLD {
+                // Parallel path builds an in-place eq polynomial tree over disjoint
+                // subsets of the hypercube. Taking advantage of the multilinear structure.
+                let (lo, hi) = eq_r.split_at_mut(shift);
+                lo.par_iter_mut()
+                    .zip(hi[..shift].par_iter_mut())
+                    .with_min_len(PAR_THRESHOLD / 4)
+                    .for_each(|(l, h)| {
+                        let temp = *l * challenge_i;
+                        *h = temp;
+                        *l -= temp;
+                    });
+                continue;
+            }
+        }
         for h in 0..shift {
             let temp = eq_r[h] * challenge_i;
             eq_r[shift | h] = temp;
@@ -222,13 +295,32 @@ pub fn fold_mle_low_to_high<F: Field>(mle: &mut Vec<F>, challenge: F) {
 
     let n_half = mle.len() >> 1;
 
-    *mle = (0..n_half)
-        .map(|i| {
-            let low_i = mle[i << 1];
-            let high_i = mle[(i << 1) | 1];
-            low_i + challenge * (high_i - low_i)
-        })
-        .collect()
+    #[cfg(feature = "parallel")]
+    {
+        if n_half >= PAR_THRESHOLD {
+            // The in-place order below is inherently sequential (entry i reads
+            // 2i, 2i+1 which other workers would already have overwritten), so
+            // the parallel path folds pairs out of place.
+
+            // Parallel in-place folding of indexing pairs (2i, 2i+1). The low
+            // to low
+            let folded: Vec<F> = mle
+                .par_chunks_exact(2)
+                .with_min_len(PAR_THRESHOLD / 4)
+                .map(|pair| pair[0] + challenge * (pair[1] - pair[0]))
+                .collect();
+            *mle = folded;
+            return;
+        }
+    }
+
+    // The non-parallel path is the same as the parallel path, just no mt
+    for i in 0..n_half {
+        let low_i = mle[i << 1];
+        let high_i = mle[(i << 1) | 1];
+        mle[i] = low_i + challenge * (high_i - low_i);
+    }
+    mle.truncate(n_half);
 }
 
 #[inline(always)]
@@ -238,12 +330,80 @@ pub fn fold_mle_high_to_low<F: Field>(mle: &mut Vec<F>, challenge: F) {
     let n_half = mle.len() >> 1;
     let (low_half, high_half) = mle.split_at_mut(n_half);
 
+    #[cfg(feature = "parallel")]
+    {
+        if n_half >= PAR_THRESHOLD {
+            low_half
+                .par_iter_mut()
+                .zip(high_half.par_iter())
+                .with_min_len(PAR_THRESHOLD / 4)
+                .for_each(|(l, h)| *l = *l + challenge * (*h - *l));
+            mle.truncate(n_half);
+            return;
+        }
+    }
     for i in 0..n_half {
         low_half[i] = low_half[i] + challenge * (high_half[i] - low_half[i]);
     }
 
     // deallocate the upper half
     mle.truncate(n_half);
+}
+
+/// Batch inversion via Montgomery's trick (one inversion, then O(n) multiplies).
+#[inline(always)]
+pub fn batch_invert<F: Field>(values: &[F]) -> Vec<F> {
+    if values.is_empty() {
+        return Vec::new();
+    }
+
+    #[cfg(feature = "parallel")]
+    {
+        if values.len() >= PAR_THRESHOLD {
+            let chunk = PAR_THRESHOLD / 4;
+            let mut out = vec![F::ZERO; values.len()];
+            out.par_chunks_mut(chunk)
+                .zip(values.par_chunks(chunk))
+                .for_each(|(o, v)| {
+                    o.copy_from_slice(&batch_invert_seq(v));
+                });
+            return out;
+        }
+    }
+
+    batch_invert_seq(values)
+}
+
+#[inline(always)]
+fn batch_invert_seq<F: Field>(values: &[F]) -> Vec<F> {
+    // products
+    let mut products = Vec::with_capacity(values.len());
+    let mut prod = F::ONE;
+    for &val in values {
+        prod = prod * val;
+        products.push(prod);
+    }
+
+    // invert the last product
+    let mut inv_prod = products.last().unwrap().invert();
+
+    // inverse i is inv_prod * all before
+    let mut inverses = Vec::with_capacity(values.len());
+    for i in (0..values.len()).rev() {
+        match i {
+            0 => {
+                inverses.push(inv_prod);
+            } // ith is the one computed directly
+            _ => {
+                inverses.push(inv_prod * products[i - 1]); // multiply all before by inv of ith
+                inv_prod = inv_prod * values[i];
+            }
+        }
+    }
+
+    // rev to correct order
+    inverses.reverse();
+    inverses
 }
 
 #[cfg(test)]
@@ -253,6 +413,46 @@ mod tests {
         field::baby_bear::BabyBearField,
         speedyspartan::compiler::circuit::example_circuit_log_k_valid,
     };
+
+    // helper function to convert a unsigned int to a little endian
+    // bitstring with bits over the field.
+    fn bits_le<F: Field>(value: usize, nbits: usize) -> Vec<F> {
+        (0..nbits)
+            .map(|b| match (value >> b) & 1usize {
+                1 => F::ONE,
+                0 => F::ZERO,
+                _ => unreachable!("value is not a boolean"),
+            })
+            .collect()
+    }
+
+    #[test]
+    fn test_eval_next_mle_on_boolean_cube() {
+        type F = BabyBearField;
+        let nbits = 8;
+        let m = 1 << nbits;
+        for x in 0..m {
+            for y in 0..m {
+                let got = eval_next_mle(&bits_le::<F>(x, nbits), &bits_le::<F>(y, nbits));
+                let expect = if y == (x + 1) % m { F::ONE } else { F::ZERO };
+                assert_eq!(got, expect, "next({x},{y})");
+            }
+        }
+    }
+
+    #[test]
+    fn test_eval_prev_mle_on_boolean_cube() {
+        type F = BabyBearField;
+        let nbits = 8;
+        let m = 1 << nbits;
+        for x in 0..m {
+            for y in 0..m {
+                let got = eval_prev_mle(&bits_le::<F>(x, nbits), &bits_le::<F>(y, nbits));
+                let expect = if x == (y + 1) % m { F::ONE } else { F::ZERO };
+                assert_eq!(got, expect, "previous({x},{y})");
+            }
+        }
+    }
 
     #[test]
     fn test_d_dimensional_one_hot_encoding() {
