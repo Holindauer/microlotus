@@ -1,16 +1,17 @@
 use crate::{
     core::{
-        transcript::{ProverTranscript, VerifierTranscript},
+        transcript::ProofTranscript,
         utils::{Error, inner_product, tensor_expand, tensor_expand_in_place},
     },
     field::{extension_field::ExtensionField, field::Field},
     iopp::{
-        merkle_tree::{KeccakDigest, MerkleTree},
-        rfc_prebuilt_table::RandomFoldableCode,
+        fri::oracle_skip_by_target_increment,
+        merkle_tree::MerkleTree,
+        random_foldable_codes::RandomFoldableCode,
     },
     pcs::{
         basefold::{
-            Basefold, check_fri_sumcheck_consistency, verify_basefold_non_interactive_proof,
+            Basefold, BasefoldProof, check_fri_sumcheck_consistency, verify_basefold_opening,
         },
         pcs::PCSProver,
         ring_switching::{ring_switch_eq_eval, ring_switch_eq_indicator, unpack_mle},
@@ -19,6 +20,11 @@ use crate::{
     profile,
 };
 use std::marker::PhantomData;
+
+pub struct MicrolotusProof<K: Field, MT: MerkleTree> {
+    pub s_hat_v: Vec<K>,
+    pub basefold: BasefoldProof<K, MT>,
+}
 
 #[derive(Clone, Debug)]
 pub struct Microlotus<F, K, MT>
@@ -34,8 +40,8 @@ where
     inv_log_rate: usize,
     num_fri_queries: usize,
     target_oracle_skip_arity: usize,
-    basefold_prover: Option<Basefold<K, MT>>,
-    _phantom: PhantomData<(F, K)>,
+    basefold_prover: Basefold<K, MT>,
+    _phantom: PhantomData<F>,
 }
 
 /// Microlotus PCS is a polynomial commitment scheme for multilinears defined over the
@@ -50,7 +56,6 @@ where
     K: Field + ExtensionField<F>,
     MT: MerkleTree,
 {
-    // for GF(257^16)
     const RELATIVE_DEGREE: usize = 1 << K::LOG_DEGREE;
     const KAPPA: usize = K::LOG_DEGREE;
 
@@ -60,6 +65,8 @@ where
         num_fri_queries: usize,
         target_oracle_skip_arity: usize,
     ) -> Self {
+        let large_field_log_n = small_field_log_n - Self::KAPPA;
+
         Self {
             packed_mle: None,
             eval_point: None,
@@ -68,12 +75,24 @@ where
             inv_log_rate,
             num_fri_queries,
             target_oracle_skip_arity,
-            basefold_prover: None, // wait to create basefold prover util commitment is made
+            basefold_prover: Basefold::new(
+                large_field_log_n,
+                inv_log_rate,
+                num_fri_queries,
+                target_oracle_skip_arity,
+            ),
             _phantom: PhantomData,
         }
     }
 
-    // partially evaluate the small field mle at the upper variables
+    pub fn initial_commitment(&mut self) -> MT::Digest {
+        self.basefold_prover.initial_commitment()
+    }
+
+    pub fn export_initial_commitment(&mut self) -> (Vec<u8>, Vec<K>, MT) {
+        self.basefold_prover.export_initial_commitment()
+    }
+
     pub fn compute_s_hat_v(subfield_mle: &[F], eval_point_upper: &[K], log_n: usize) -> Vec<K> {
         profile!("Microlotus::compute_s_hat_v");
 
@@ -102,40 +121,24 @@ where
     K: Field + ExtensionField<F>,
     MT: MerkleTree,
 {
+    type Proof = MicrolotusProof<K, MT>;
+
     fn commit(
         &mut self,
         packed_mle: &Vec<K>,
         encoding_scheme: &RandomFoldableCode<K>,
-        transcript: &mut ProverTranscript<K>,
+        transcript: &mut ProofTranscript<K>,
     ) -> Result<(), Error> {
-        let large_field_log_n = self.small_field_log_n - Self::KAPPA;
-
-        // make commitment to packed mle
-        self.basefold_prover = Some(Basefold::<K, MT>::new(
-            large_field_log_n,
-            self.inv_log_rate,
-            self.num_fri_queries,
-            self.target_oracle_skip_arity,
-        ));
-
         self.basefold_prover
-            .as_mut()
-            .unwrap()
-            .commit(packed_mle, encoding_scheme, transcript)?;
-
-        Ok(())
+            .commit(packed_mle, encoding_scheme, transcript)
     }
 
     fn accept_commitment(
         &mut self,
         commitment: (Vec<u8>, Vec<K>, MT),
-        transcript: &mut ProverTranscript<K>,
+        transcript: &mut ProofTranscript<K>,
     ) -> Result<(), Error> {
-        self.basefold_prover
-            .as_mut()
-            .unwrap()
-            .accept_commitment(commitment, transcript)?;
-        Ok(())
+        self.basefold_prover.accept_commitment(commitment, transcript)
     }
 
     fn set_mle(&mut self, packed_mle: Vec<K>) {
@@ -154,29 +157,22 @@ where
         unimplemented!();
     }
 
-    /// prove ring switched pcs non-interactively. Assumes commitment has already been made
-    /// and is stored within the transcript as the first message.
-    /// consumes the pcs prover object, returns a verifier transcript
     fn prove(
         mut self,
         encoding_scheme: &RandomFoldableCode<K>,
-        transcript: &mut ProverTranscript<K>,
-    ) -> Result<(), Error> {
+        transcript: &mut ProofTranscript<K>,
+    ) -> Result<MicrolotusProof<K, MT>, Error> {
         profile!("Microlotus::prove");
 
         let eval_claim = self.eval_claim.take().unwrap();
         let eval_point = self.eval_point.take().unwrap();
         let packed_mle = self.packed_mle.take().unwrap();
 
-        // commit to eval claim and eval point
-        transcript.write_field_elm(eval_claim);
-        transcript.write_field_vec(&eval_point);
+        transcript.absorb_field_elm(eval_claim);
+        transcript.absorb_field_vec(&eval_point);
 
         let eval_point_upper = &eval_point[K::LOG_DEGREE..];
-
         let subfield_mle = unpack_mle(&packed_mle);
-
-        // partial eval of the small field mle at the upper variables
         let s_hat_v =
             Self::compute_s_hat_v(&subfield_mle, eval_point_upper, self.small_field_log_n);
 
@@ -196,117 +192,103 @@ where
             );
         }
 
-        // write s_hat_v to transcript
-        transcript.write_field_vec(&s_hat_v);
+        transcript.absorb_field_vec(&s_hat_v);
 
-        // basis decompose/recombine s_hat_v across opposite dimension
-        let s_hat_u = TensorAlgebra::<F>::from_row_representation(s_hat_v, Self::RELATIVE_DEGREE)
-            .decompose_transpose_recombine::<K>();
-
-        // verifier samples batching scalars
-        let batching_scalars = transcript.sample_field_vector(Self::KAPPA);
+        let batching_scalars = transcript.squeeze_field_vector(Self::KAPPA);
         let batching_scalars_tensor = tensor_expand(&batching_scalars);
-
-        // The verifier is able to comptue the expected sumcheck claim for the final verification of
-        // the ring switched pcs soundness agument from the existing message s_hat_v and available
-        // transparent multilinears.
-        let verifier_computed_sumcheck_claim = inner_product(&s_hat_u, &batching_scalars_tensor);
-
+        let s_hat_u = TensorAlgebra::<F>::from_row_representation(s_hat_v.clone(), Self::RELATIVE_DEGREE)
+            .decompose_transpose_recombine::<K>();
+        let verifier_computed_sumcheck_claim =
+            inner_product(&s_hat_u, &batching_scalars_tensor);
         let rs_eq_mle = ring_switch_eq_indicator(&eval_point_upper, &batching_scalars);
 
-        // prove basefold
-        self.basefold_prover.as_mut().unwrap().setup_sumcheck(
+        let mut basefold_prover = self.basefold_prover;
+        basefold_prover.setup_sumcheck(
             verifier_computed_sumcheck_claim,
             packed_mle,
             rs_eq_mle,
         );
+        let basefold = basefold_prover.prove(encoding_scheme, transcript)?;
 
-        self.basefold_prover
-            .take()
-            .unwrap()
-            .prove(encoding_scheme, transcript)?;
-
-        Ok(())
+        Ok(MicrolotusProof { s_hat_v, basefold })
     }
 }
 
-// Returns the verified eval claim if successful, otherwise returns an error
-pub fn verify_microlotus_non_interactive<'a, F, K, MT>(
-    packed_mle_commitment: KeccakDigest,
-    transcript: &mut VerifierTranscript<K>,
-    encoding_scheme: &'a RandomFoldableCode<K>,
+pub fn verify_microlotus<F, K, MT>(
+    transcript: &mut ProofTranscript<K>,
+    proof: &MicrolotusProof<K, MT>,
+    expected_initial_commitment: &MT::Digest,
+    expected_eval_claim: K,
+    eval_point: &[K],
+    encoding_scheme: &RandomFoldableCode<K>,
+    small_field_log_n: usize,
+    inv_log_rate: usize,
     target_oracle_skip_arity: usize,
     num_fri_queries: usize,
-) -> Result<(K, Vec<K>, KeccakDigest), Error>
-where
+) where
     F: Field,
     K: Field + ExtensionField<F>,
     MT: MerkleTree,
 {
-    profile!("verify_microlotus_non_interactive");
+    profile!("verify_microlotus");
 
     let kappa = K::LOG_DEGREE;
     let relative_degree = 1 << K::LOG_DEGREE;
+    let large_field_log_n = small_field_log_n - kappa;
+    let oracle_skipping_arities =
+        oracle_skip_by_target_increment(large_field_log_n, target_oracle_skip_arity)
+            .expect("invalid oracle skipping parameters");
 
-    // read eval claim and eval point from transcript
-    let eval_claim = transcript.read_field_elm();
-    let eval_point = transcript.read_field_vec();
+    assert_eq!(eval_point.len(), small_field_log_n);
+    assert_eq!(proof.s_hat_v.len(), relative_degree);
 
-    // read s_hat_v from transcript
-    let s_hat_v = transcript.read_field_vec();
+    transcript.absorb_bytes(MT::digest_to_bytes(expected_initial_commitment).as_slice());
+    transcript.absorb_field_elm(expected_eval_claim);
+    transcript.absorb_field_vec(eval_point);
+    transcript.absorb_field_vec(&proof.s_hat_v);
 
-    // The dot product of the partial eval of the small field mle at the upper variables (s_hat_v)
-    // with the eq partially specialized at the lower variables should be equal to the full eval of
-    // the small field mle
     let eval_point_lower = &eval_point[..kappa];
     let eval_point_lower_tensor = tensor_expand(eval_point_lower);
+    let eval_claim_via_s_hat_v = inner_product(&eval_point_lower_tensor, &proof.s_hat_v);
+    assert_eq!(
+        eval_claim_via_s_hat_v, expected_eval_claim,
+        "s_hat_v inconsistent with expected evaluation claim"
+    );
 
-    let eval_claim_via_s_hat_v = inner_product(&eval_point_lower_tensor, &s_hat_v);
-
-    // The verifier checks that s_hat_v is consistent with the eval claim.
-    assert_eq!(eval_claim_via_s_hat_v, eval_claim);
-
-    // retrieve batching scalars from transcript
-    let batching_scalars = transcript.sample_field_vector(kappa);
+    let batching_scalars = transcript.squeeze_field_vector(kappa);
     let batching_scalars_tensor = tensor_expand(&batching_scalars);
-
-    // basis decompose/recombine s_hat_v across opposite dimension
-    let s_hat_u = TensorAlgebra::<F>::from_row_representation(s_hat_v, relative_degree)
+    let s_hat_u = TensorAlgebra::<F>::from_row_representation(proof.s_hat_v.clone(), relative_degree)
         .decompose_transpose_recombine::<K>();
-
-    // The verifier is able to compute the expected sumcheck claim for the final verification of
-    // the ring switched pcs soundness agument from the existing message s_hat_v and available
-    // transparent multilinears.
-    let verifier_computed_sumcheck_claim = inner_product(&s_hat_u, &batching_scalars_tensor);
+    let verifier_computed_sumcheck_claim =
+        inner_product(&s_hat_u, &batching_scalars_tensor);
 
     let eval_point_upper = &eval_point[kappa..];
 
-    let small_field_log_n = eval_point.len();
-    let large_field_log_n = small_field_log_n - kappa;
+    let (running_claim, fold_challenges) = verify_basefold_opening(
+        transcript,
+        &proof.basefold,
+        expected_initial_commitment,
+        verifier_computed_sumcheck_claim,
+        encoding_scheme,
+        large_field_log_n,
+        inv_log_rate,
+        &oracle_skipping_arities,
+        num_fri_queries,
+        false,
+    );
 
-    // verify interleaved fri sumcheck
-    let (fri_final_oracle, sumcheck_final_claim, challenges) =
-        verify_basefold_non_interactive_proof(
-            verifier_computed_sumcheck_claim,
-            large_field_log_n,
-            num_fri_queries,
-            target_oracle_skip_arity,
-            &encoding_scheme,
-            transcript,
-            packed_mle_commitment,
-        );
-
-    let mut challenges_rev = challenges.to_vec();
+    let mut challenges_rev = fold_challenges;
     challenges_rev.reverse();
 
-    let mut eq_batching_scalars = vec![K::ZERO; 1 << K::LOG_DEGREE];
+    let mut eq_batching_scalars = vec![K::ZERO; relative_degree];
     tensor_expand_in_place(&batching_scalars, &mut eq_batching_scalars);
     let eq_at_r = ring_switch_eq_eval(&eval_point_upper, &eq_batching_scalars, &challenges_rev);
 
-    // verify fri sumcheck consistency
-    check_fri_sumcheck_consistency(fri_final_oracle, sumcheck_final_claim, eq_at_r);
-
-    Ok((eval_claim, eval_point, packed_mle_commitment))
+    check_fri_sumcheck_consistency(
+        proof.basefold.fri.final_oracle,
+        running_claim,
+        eq_at_r,
+    );
 }
 
 #[cfg(test)]
@@ -314,7 +296,7 @@ mod tests {
     use super::*;
     use crate::{
         core::{
-            test_utils::{check_proof_save_load_consistency, random_eval_point, random_mle},
+            test_utils::random_mle,
             utils::{inner_product, tensor_expand},
         },
         field::{
@@ -328,33 +310,35 @@ mod tests {
     };
     use rand::{SeedableRng, rngs::StdRng};
 
+    type MT = MerkleTreeKeccak;
+
     const NUM_FRI_QUERIES: usize = 10;
     const UNPACKED_LOG_N: usize = 12;
     const INV_LOG_RATE: usize = 2;
 
-    // large and small field types
-    type MT = MerkleTreeKeccak;
+    struct MicrolotusFixture<K: Field> {
+        proof: MicrolotusProof<K, MT>,
+        eval_claim: K,
+        eval_point: Vec<K>,
+        expected_initial_commitment: <MT as MerkleTree>::Digest,
+        encoding_scheme: RandomFoldableCode<K>,
+    }
 
-    fn microlotus_prove_verify<F: Field, K: Field + ExtensionField<F>>(valid_proof: bool) {
+    fn microlotus_prove<F: Field, K: Field + ExtensionField<F>>() -> MicrolotusFixture<K> {
         let mut rng = StdRng::seed_from_u64(0u64);
-
-        // extension degree parameters
         let packed_log_n = UNPACKED_LOG_N - K::LOG_DEGREE;
 
         let encoding_scheme: RandomFoldableCode<K> =
             RandomFoldableCode::new(packed_log_n, INV_LOG_RATE, &mut rng);
 
         let packed_mle = random_mle(&mut rng, packed_log_n);
-        let eval_point = random_eval_point(&mut rng, UNPACKED_LOG_N); // over the extension field
+        let eval_point = (0..UNPACKED_LOG_N)
+            .map(|_| K::random(&mut rng))
+            .collect::<Vec<K>>();
 
         let eq_eval_point = tensor_expand(&eval_point);
         let lifted_small_field_mle = lift_unpacked_mle_coeffs(&unpack_mle(&packed_mle));
-
-        // expected eval of the small field mle at the full eval point
-        let eval_claim = match valid_proof {
-            true => inner_product(&eq_eval_point, &lifted_small_field_mle),
-            false => inner_product(&eq_eval_point, &lifted_small_field_mle) + K::ONE,
-        };
+        let eval_claim = inner_product(&eq_eval_point, &lifted_small_field_mle);
 
         let mut pcs = Microlotus::<F, K, MT>::new(
             UNPACKED_LOG_N,
@@ -363,107 +347,170 @@ mod tests {
             DEFAULT_ORACLE_SKIP,
         );
 
-        // commit
-        let mut prover_transcript = ProverTranscript::new();
-        pcs.commit(&packed_mle, &encoding_scheme, &mut prover_transcript)
+        let mut transcript = ProofTranscript::new();
+        pcs.commit(&packed_mle, &encoding_scheme, &mut transcript)
             .unwrap();
+        let expected_initial_commitment = pcs.initial_commitment();
 
         pcs.set_eval_claim(eval_claim);
         pcs.set_eval_point(eval_point.clone());
         pcs.set_mle(packed_mle);
 
-        // generate proof
-        pcs.prove(&encoding_scheme, &mut prover_transcript).unwrap();
+        let proof = pcs.prove(&encoding_scheme, &mut transcript).unwrap();
 
-        // verify
-        let mut verifier_transcript = prover_transcript.to_verifier();
-
-        // save/load the proof before verifying the in memory proof
-        let mut loaded_transcript = check_proof_save_load_consistency(&verifier_transcript);
-
-        // verify both the in memory and loaded proofs
-        verify_helper(
+        MicrolotusFixture {
+            proof,
             eval_claim,
-            &eval_point,
-            &encoding_scheme,
-            &mut verifier_transcript,
-        );
-        verify_helper(
-            eval_claim,
-            &eval_point,
-            &encoding_scheme,
-            &mut loaded_transcript,
+            eval_point,
+            expected_initial_commitment,
+            encoding_scheme,
+        }
+    }
+
+    fn verify_fixture<F: Field, K: Field + ExtensionField<F>>(
+        fixture: &MicrolotusFixture<K>,
+        expected_eval_claim: K,
+        expected_initial_commitment: &<MT as MerkleTree>::Digest,
+    ) {
+        let mut transcript = ProofTranscript::new();
+        verify_microlotus::<F, K, MT>(
+            &mut transcript,
+            &fixture.proof,
+            expected_initial_commitment,
+            expected_eval_claim,
+            &fixture.eval_point,
+            &fixture.encoding_scheme,
+            UNPACKED_LOG_N,
+            INV_LOG_RATE,
+            DEFAULT_ORACLE_SKIP,
+            NUM_FRI_QUERIES,
         );
     }
 
-    fn verify_helper<F: Field, K: Field + ExtensionField<F>>(
-        eval_claim: K,
-        eval_point: &Vec<K>,
-        encoding_scheme: &RandomFoldableCode<K>,
-        transcript: &mut VerifierTranscript<K>,
-    ) {
-        // read loaded commitment
-        let packed_mle_commitment = Microlotus::<F, K, MT>::read_commitment(transcript).unwrap();
-
-        // verify loaded proof
-        let (verified_eval_claim, verified_eval_point, _verified_packed_mle_commitment) =
-            verify_microlotus_non_interactive::<F, K, MT>(
-                packed_mle_commitment,
-                transcript,
-                &encoding_scheme,
-                DEFAULT_ORACLE_SKIP,
-                NUM_FRI_QUERIES,
-            )
-            .unwrap();
-
-        assert_eq!(verified_eval_claim, eval_claim);
-        assert_eq!(verified_eval_point, *eval_point.clone());
+    fn microlotus_prove_verify<F: Field, K: Field + ExtensionField<F>>() {
+        let fixture = microlotus_prove::<F, K>();
+        verify_fixture::<F, K>(
+            &fixture,
+            fixture.eval_claim,
+            &fixture.expected_initial_commitment,
+        );
     }
 
     #[test]
     fn test_microlotus_trinomial_tower16_fp257_valid() {
-        microlotus_prove_verify::<Fp257, TrinomialTower16<Fp257>>(true);
+        microlotus_prove_verify::<Fp257, TrinomialTower16<Fp257>>();
     }
     #[test]
     fn test_microlotus_trinomial_tower8_fp257_valid() {
-        microlotus_prove_verify::<Fp257, TrinomialTower8<Fp257>>(true);
+        microlotus_prove_verify::<Fp257, TrinomialTower8<Fp257>>();
     }
     #[test]
     fn test_microlotus_trinomial_tower16_fp65537_valid() {
-        microlotus_prove_verify::<Fp65537, TrinomialTower16<Fp65537>>(true);
+        microlotus_prove_verify::<Fp65537, TrinomialTower16<Fp65537>>();
     }
     #[test]
     fn test_microlotus_trinomial_tower8_fp65537_valid() {
-        microlotus_prove_verify::<Fp65537, TrinomialTower8<Fp65537>>(true);
+        microlotus_prove_verify::<Fp65537, TrinomialTower8<Fp65537>>();
     }
     #[test]
     fn test_microlotus_odd_prime_tower16_fp257_valid() {
-        microlotus_prove_verify::<Fp257, OddPrimeTower16<Fp257>>(true);
+        microlotus_prove_verify::<Fp257, OddPrimeTower16<Fp257>>();
     }
 
     #[test]
     #[should_panic]
-    fn test_microlotus_trinomial_tower16_fp257_invalid() {
-        microlotus_prove_verify::<Fp257, TrinomialTower16<Fp257>>(false);
+    fn test_microlotus_wrong_external_eval_claim() {
+        let fixture = microlotus_prove::<Fp257, TrinomialTower16<Fp257>>();
+        verify_fixture::<Fp257, TrinomialTower16<Fp257>>(
+            &fixture,
+            fixture.eval_claim + TrinomialTower16::<Fp257>::ONE,
+            &fixture.expected_initial_commitment,
+        );
     }
+
     #[test]
-    #[should_panic]
-    fn test_microlotus_trinomial_tower8_fp257_invalid() {
-        microlotus_prove_verify::<Fp257, TrinomialTower8<Fp257>>(false);
+    #[should_panic(expected = "Basefold proof does not open the expected PCS commitment")]
+    fn test_microlotus_wrong_external_initial_commitment() {
+        let fixture = microlotus_prove::<Fp257, TrinomialTower16<Fp257>>();
+        let wrong_commitment = MT::hash_single(b"wrong microlotus commitment");
+        verify_fixture::<Fp257, TrinomialTower16<Fp257>>(
+            &fixture,
+            fixture.eval_claim,
+            &wrong_commitment,
+        );
     }
+
     #[test]
-    #[should_panic]
-    fn test_microlotus_trinomial_tower16_fp65537_invalid() {
-        microlotus_prove_verify::<Fp65537, TrinomialTower16<Fp65537>>(false);
+    #[should_panic(expected = "s_hat_v inconsistent with expected evaluation claim")]
+    fn test_microlotus_mutated_s_hat_v() {
+        let mut fixture = microlotus_prove::<Fp257, TrinomialTower16<Fp257>>();
+        fixture.proof.s_hat_v[0] += TrinomialTower16::<Fp257>::ONE;
+        verify_fixture::<Fp257, TrinomialTower16<Fp257>>(
+            &fixture,
+            fixture.eval_claim,
+            &fixture.expected_initial_commitment,
+        );
     }
+
     #[test]
-    #[should_panic]
-    fn test_microlotus_trinomial_tower8_fp65537_invalid() {
-        microlotus_prove_verify::<Fp65537, TrinomialTower8<Fp65537>>(false);
-    }
-    #[test]
-    #[should_panic]
-    fn test_microlotus_odd_prime_tower16_fp257_invalid() {
-        microlotus_prove_verify::<Fp257, OddPrimeTower16<Fp257>>(false);
+    fn test_microlotus_accept_commitment_without_prior_commit() {
+        let mut rng = StdRng::seed_from_u64(1u64);
+        let packed_log_n = UNPACKED_LOG_N - TrinomialTower16::<Fp257>::LOG_DEGREE;
+        let encoding_scheme: RandomFoldableCode<TrinomialTower16<Fp257>> =
+            RandomFoldableCode::new(packed_log_n, INV_LOG_RATE, &mut rng);
+
+        let packed_mle = random_mle(&mut rng, packed_log_n);
+        let eval_point = (0..UNPACKED_LOG_N)
+            .map(|_| TrinomialTower16::<Fp257>::random(&mut rng))
+            .collect::<Vec<_>>();
+        let eval_point_tensor = tensor_expand(&eval_point);
+        let eval_claim = inner_product(
+            &eval_point_tensor,
+            &lift_unpacked_mle_coeffs(&unpack_mle(&packed_mle)),
+        );
+
+        let mut commit_pcs = Microlotus::<Fp257, TrinomialTower16<Fp257>, MT>::new(
+            UNPACKED_LOG_N,
+            INV_LOG_RATE,
+            NUM_FRI_QUERIES,
+            DEFAULT_ORACLE_SKIP,
+        );
+        let mut commit_transcript = ProofTranscript::new();
+        commit_pcs
+            .commit(&packed_mle, &encoding_scheme, &mut commit_transcript)
+            .unwrap();
+
+        let (root_bytes, codeword, merkle_tree) = commit_pcs.export_initial_commitment();
+
+        let mut accept_pcs = Microlotus::<Fp257, TrinomialTower16<Fp257>, MT>::new(
+            UNPACKED_LOG_N,
+            INV_LOG_RATE,
+            NUM_FRI_QUERIES,
+            DEFAULT_ORACLE_SKIP,
+        );
+        let mut transcript = ProofTranscript::new();
+        accept_pcs
+            .accept_commitment((root_bytes, codeword, merkle_tree), &mut transcript)
+            .unwrap();
+
+        let expected_initial_commitment = accept_pcs.initial_commitment();
+        accept_pcs.set_eval_claim(eval_claim);
+        accept_pcs.set_eval_point(eval_point.clone());
+        accept_pcs.set_mle(packed_mle);
+
+        let proof = accept_pcs.prove(&encoding_scheme, &mut transcript).unwrap();
+
+        verify_microlotus::<Fp257, TrinomialTower16<Fp257>, MT>(
+            &mut ProofTranscript::new(),
+            &proof,
+            &expected_initial_commitment,
+            eval_claim,
+            &eval_point,
+            &encoding_scheme,
+            UNPACKED_LOG_N,
+            INV_LOG_RATE,
+            DEFAULT_ORACLE_SKIP,
+            NUM_FRI_QUERIES,
+        );
     }
 }
