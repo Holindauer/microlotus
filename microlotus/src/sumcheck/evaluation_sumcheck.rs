@@ -1,53 +1,62 @@
 use crate::{
-    core::utils::{Error, fold_mle_high_to_low, fold_mle_low_to_high},
+    core::{
+        proof::{
+            Proof, ProofEncodingField, ProofSizeComponent, field_elements_breakdown,
+            sumcheck_round_msgs_breakdown,
+        },
+        proof_bytes::{ProofBytes, ProofReader, write_field},
+        transcript::ProofTranscript,
+        utils::{Error, fold_mle_high_to_low, fold_mle_low_to_high},
+    },
     field::field::Field,
     profile,
-    sumcheck::sumcheck::{FoldDirection, SumcheckProver},
+    sumcheck::sumcheck::{
+        FoldDirection, SumcheckProver, check_round_msg_quadratic, round_msg_deg_2,
+    },
 };
 
 /// Evaluation sumcheck prover for the inner prod <A, B>
 #[derive(Clone, Debug)]
-pub struct EvaluationSumcheck<F: Field> {
+pub struct EvalSumcheckProver<F: Field> {
+    pub n_vars: usize,
     pub mle: Vec<F>,
     pub transparent_mle: Vec<F>,
     pub fold_direction: FoldDirection,
     pub claim: F,
-    round: usize,
 }
 
-impl<F: Field> EvaluationSumcheck<F> {
+/// Stateful prover for the evaluation sumcheck
+impl<F: Field> EvalSumcheckProver<F> {
     pub fn new(
         mle: Vec<F>,
         transparent_mle: Vec<F>,
         claim: F,
         fold_direction: FoldDirection,
     ) -> Self {
-        profile!("EvaluationSumcheck::new");
         debug_assert_eq!(mle.len(), transparent_mle.len());
 
         Self {
+            n_vars: mle.len().ilog2() as usize,
             mle,
             transparent_mle,
             fold_direction,
             claim,
-            round: 0,
         }
     }
 
-    pub fn sum_composition(mle: &[F], transparent_mle: &[F]) -> F {
-        profile!("EvaluationSumcheck::sum_composition");
-
+    pub fn sum_claim(mle: &[F], transparent_mle: &[F]) -> F {
+        profile!("EvalSumcheckProver::sum_composition");
         (0..mle.len()).fold(F::ZERO, |sum, i| sum + mle[i] * transparent_mle[i])
     }
 }
 
-impl<F: Field> SumcheckProver<F> for EvaluationSumcheck<F> {
-    fn execute(&mut self) -> Result<Vec<F>, Error> {
+impl<F: Field> SumcheckProver<F> for EvalSumcheckProver<F> {
+    fn round_msg(&mut self) -> Result<Vec<F>, Error> {
         round_msg_deg_2(&self.mle, &self.transparent_mle, self.fold_direction)
     }
 
-    fn fold(&mut self, challenge: F) -> Result<(), Error> {
-        profile!("EvaluationSumcheck::fold");
+    fn bind_variable(&mut self, challenge: F) -> Result<(), Error> {
+        profile!("EvalSumcheckProver::fold");
 
         match self.fold_direction {
             FoldDirection::HighToLow => {
@@ -60,79 +69,152 @@ impl<F: Field> SumcheckProver<F> for EvaluationSumcheck<F> {
             }
         }
 
-        self.round += 1;
         Ok(())
     }
 
-    fn finalize(self) -> Result<Vec<F>, Error> {
-        profile!("EvaluationSumcheck::finalize");
-        debug_assert_eq!(self.mle.len(), 1);
-        debug_assert_eq!(self.transparent_mle.len(), 1);
-
-        Ok(vec![self.mle[0], self.transparent_mle[0]])
+    fn eval_claims(&mut self) -> Result<Vec<F>, Error> {
+        Ok(vec![self.transparent_mle[0], self.mle[0]])
     }
 }
 
-// \sum a*b
-#[inline(always)]
-pub fn round_msg_deg_2<F: Field>(
-    a: &[F],
-    b: &[F],
+/// drives the sumcheck rounds for an EvalSumcheck
+/// assumes commitment has already happened
+/// returns the sum claim and the proof
+pub fn prove_eval_sumcheck_rounds<F: Field>(
+    prover: EvalSumcheckProver<F>,
+    n_vars: usize,
+    transcript: &mut ProofTranscript<F>,
+) -> (F, EvalSumcheckProof<F>) {
+    let mut running_claim = prover.claim;
+    let mut prover = prover;
+    let mut challenges = Vec::with_capacity(n_vars);
+    let mut round_msgs = Vec::with_capacity(n_vars);
+
+    for round in 0..n_vars {
+        // compute round msg
+        round_msgs.push(prover.round_msg().unwrap());
+
+        // absorb round msg
+        transcript.absorb_field_vec(&round_msgs[round]);
+
+        // squeeze challenge
+        challenges.push(transcript.squeeze_field_elm());
+
+        // compute next round claim
+        running_claim =
+            check_round_msg_quadratic(&round_msgs[round], running_claim, challenges[round]);
+
+        // bind variable
+        prover.bind_variable(challenges[round]).unwrap();
+    }
+
+    // extract final eval claims
+    let eval_claims = prover.eval_claims().unwrap();
+    transcript.absorb_field_vec(&eval_claims);
+
+    debug_assert_eq!(
+        eval_claims[0] * eval_claims[1],
+        running_claim,
+        "eval claims inconsistent with terminal claim"
+    );
+
+    (
+        prover.claim,
+        EvalSumcheckProof {
+            round_msgs,
+            eq_eval_claim: eval_claims[0],
+            mle_eval_claim: eval_claims[1],
+        },
+    )
+}
+
+/// Verifies sumcheck rounds for an EvalSumcheck. Returns the fiat-shamir derived challenge
+/// point, and the two poly eval claims that must be proven against commitments
+pub fn verify_eval_sumcheck_rounds<F: Field>(
+    sum_claim: F,
+    proof: EvalSumcheckProof<F>,
+    n_vars: usize,
     fold_direction: FoldDirection,
-) -> Result<Vec<F>, Error> {
-    profile!("round_msg_deg_2");
+    transcript: &mut ProofTranscript<F>,
+) -> Result<(Vec<F>, F, F), Error> {
+    // check initial sum claim is consistent w/ first round msg
+    assert_eq!(sum_claim, proof.round_msgs[0][0] + proof.round_msgs[0][1]);
 
-    let cur_len = a.len();
-    let n_half = cur_len >> 1;
+    // check there are exactly n_vars round msgs
+    assert_eq!(proof.round_msgs.len(), n_vars);
 
-    let two = F::ONE + F::ONE;
+    let mut running_claim = sum_claim;
+    let mut challenges = Vec::with_capacity(proof.round_msgs.len());
 
-    let (g_at_0, g_at_1, g_at_alpha) = match fold_direction {
-        FoldDirection::HighToLow => {
-            let (mut g_at_0, mut g_at_1, mut g_at_alpha) = (F::ZERO, F::ZERO, F::ZERO);
-            for i in 0..n_half {
-                let a_lo = a[i];
-                let a_hi = a[n_half + i];
-                let b_lo = b[i];
-                let b_hi = b[n_half + i];
+    for round in 0..proof.round_msgs.len() {
+        transcript.absorb_field_vec(&proof.round_msgs[round]);
+        challenges.push(transcript.squeeze_field_elm());
+        running_claim =
+            check_round_msg_quadratic(&proof.round_msgs[round], running_claim, challenges[round]);
+    }
 
-                let da = a_hi - a_lo;
-                let db = b_hi - b_lo;
+    let eq_eval_claim = proof.eq_eval_claim;
+    let mle_eval_claim = proof.mle_eval_claim;
 
-                g_at_0 += a_lo * b_lo;
-                g_at_1 += a_hi * b_hi;
+    // if folding is done high-to-low, challenges are appended to the vec
+    // in reverse order, so for the eval, we need to reverse them (w/ tensor expand)
+    if fold_direction == FoldDirection::HighToLow {
+        challenges.reverse();
+    }
 
-                let a_alpha = a_lo + two * da;
-                let b_alpha = b_lo + two * db;
-                g_at_alpha += a_alpha * b_alpha;
-            }
+    // extract final eval claims
+    assert_eq!(
+        eq_eval_claim * mle_eval_claim,
+        running_claim,
+        "eval claims inconsistent with terminal claim"
+    );
 
-            (g_at_0, g_at_1, g_at_alpha)
-        }
-        FoldDirection::LowToHigh => {
-            let (mut g_at_0, mut g_at_1, mut g_at_alpha) = (F::ZERO, F::ZERO, F::ZERO);
-            for i in 0..n_half {
-                let a_lo = a[i << 1];
-                let a_hi = a[(i << 1) | 1];
-                let b_lo = b[i << 1];
-                let b_hi = b[(i << 1) | 1];
+    // return verified challenges and poly eval claims
+    Ok((challenges, eq_eval_claim, mle_eval_claim))
+}
 
-                let da = a_hi - a_lo;
-                let db = b_hi - b_lo;
+/// The sumcheck proof for f(x) = sum_x eq(x, y) f(y)
+/// Stores the round messages and final evaluation claims
+/// The challenge point recoverable from the transcript,
+/// and is not stored in the proof.
+#[derive(Clone)]
+pub struct EvalSumcheckProof<F: Field> {
+    pub round_msgs: Vec<Vec<F>>,
+    pub eq_eval_claim: F,
+    pub mle_eval_claim: F,
+}
 
-                g_at_0 += a_lo * b_lo;
-                g_at_1 += a_hi * b_hi;
+impl<F: Field> ProofBytes for EvalSumcheckProof<F> {
+    fn write_proof(&self, out: &mut Vec<u8>) {
+        crate::core::proof_bytes::write_field_matrix(out, &self.round_msgs);
+        write_field(out, self.eq_eval_claim);
+        write_field(out, self.mle_eval_claim);
+    }
+}
 
-                let a_alpha = a_lo + two * da;
-                let b_alpha = b_lo + two * db;
-                g_at_alpha += a_alpha * b_alpha;
-            }
+impl<F: Field + ProofEncodingField> Proof for EvalSumcheckProof<F> {
+    crate::impl_proof_field_encoding!(F);
 
-            (g_at_0, g_at_1, g_at_alpha)
-        }
-    };
+    fn read_from(reader: &mut ProofReader<'_>) -> Result<Self, Error> {
+        Ok(Self {
+            round_msgs: reader.read_field_matrix()?,
+            eq_eval_claim: reader.read_field()?,
+            mle_eval_claim: reader.read_field()?,
+        })
+    }
 
-    Ok(vec![g_at_0, g_at_1, g_at_alpha])
+    fn proof_size_breakdown(&self) -> Vec<ProofSizeComponent> {
+        vec![
+            sumcheck_round_msgs_breakdown::<F>("eval_sumcheck rounds", &self.round_msgs),
+            field_elements_breakdown::<F>("terminal eval claims (eq, mle)", 2),
+        ]
+    }
+}
+
+impl<F: Field> EvalSumcheckProof<F> {
+    pub fn proof_size_bytes(&self) -> usize {
+        ProofBytes::proof_size_bytes(self)
+    }
 }
 
 #[cfg(test)]
@@ -140,138 +222,80 @@ mod tests {
     use super::*;
     use crate::{
         core::{
-            test_utils::random_mle,
+            test_utils::{random_mle, random_point},
             utils::{inner_product, tensor_expand},
         },
         field::baby_bear::BabyBearField,
-        sumcheck::sumcheck::check_round_msg_consistency_quadratic,
     };
     use rand::{SeedableRng, rngs::StdRng};
 
     type F = BabyBearField;
-
-    const NUM_MLES: usize = 2;
     const N_VARS: usize = 8;
 
-    // drives the sumcheck interactive protocol, returning the final round message
-    fn drive_sumcheck_interactive(
-        prover: EvaluationSumcheck<F>,
-        n_vars: usize,
-        challenges: &[F],
-    ) -> F {
-        let mut claim = prover.claim;
-        let mut prover = prover;
-
-        for round in 0..n_vars {
-            let g = prover.execute().unwrap();
-            let next_claim = check_round_msg_consistency_quadratic(&g, claim, challenges[round]);
-            prover.fold(challenges[round]).unwrap();
-            claim = next_claim;
-        }
-
-        // final sumcheck check
-        let final_msg = prover.finalize().unwrap();
-        let final_claim = final_msg[0] * final_msg[1];
-        assert_eq!(final_claim, claim, "final product check failed");
-
-        final_claim
-    }
-
-    fn setup_mlecheck(
-        fold_direction: FoldDirection,
-        valid_claim: bool,
-    ) -> (EvaluationSumcheck<F>, Vec<Vec<F>>, Vec<F>) {
+    fn test_eval_sc_rounds(valid_claim: bool, fold_direction: FoldDirection) {
         let mut rng = StdRng::seed_from_u64(0);
 
-        let composition = (0..NUM_MLES)
-            .map(|_| random_mle(&mut rng, N_VARS))
-            .collect::<Vec<Vec<F>>>();
+        // input eval point
+        let point: Vec<F> = random_point(&mut rng, N_VARS);
 
-        let challenges = (0..N_VARS).map(|_| F::random(&mut rng)).collect::<Vec<F>>();
+        // mle and eq at the input eval point
+        let mle = random_mle(&mut rng, N_VARS);
+        let eq_point = tensor_expand(&point);
 
-        // if the claim is valid, sum correctly, otherwise dubiously modify the claim
-        let claim = if valid_claim {
-            EvaluationSumcheck::<F>::sum_composition(&composition[0], &composition[1])
-        } else {
-            EvaluationSumcheck::<F>::sum_composition(&composition[0], &composition[1]) + F::ONE
+        // initial sum claim
+        let claim = match valid_claim {
+            true => inner_product(&eq_point, &mle),
+            false => F::random(&mut rng),
         };
 
-        let prover = EvaluationSumcheck::new(
-            composition[0].clone(),
-            composition[1].clone(),
-            claim,
+        // sc prover
+        let prover = EvalSumcheckProver::new(mle.clone(), eq_point.clone(), claim, fold_direction);
+
+        // prove sc rounds
+        let mut prover_transcript = ProofTranscript::new();
+        let (sum_claim, sc_proof) =
+            prove_eval_sumcheck_rounds(prover, N_VARS, &mut prover_transcript);
+
+        // verify sc rounds
+        let mut verifier_transcript = ProofTranscript::new();
+        let (sc_challenge, eq_eval_claim, mle_eval_claim) = verify_eval_sumcheck_rounds(
+            sum_claim,
+            sc_proof,
+            N_VARS,
             fold_direction,
-        );
+            &mut verifier_transcript,
+        )
+        .unwrap();
 
-        (prover, composition, challenges)
-    }
+        // compute the actual evaluations at the challenge point
+        let eq_sc_challenge = tensor_expand(&sc_challenge);
+        let eq_eval = inner_product(&eq_sc_challenge, &eq_point);
+        let mle_eval = inner_product(&eq_sc_challenge, &mle);
 
-    // manually evaluate the evaluation of the composition at the random point
-    fn manual_sum_evaluation(
-        composition: &[Vec<F>],
-        challenges: &[F],
-        fold_direction: FoldDirection,
-    ) -> F {
-        let challenges_for_eq: Vec<F> = match fold_direction {
-            // if we're folding high to low, we need to reverse the challenge order
-            FoldDirection::HighToLow => challenges.iter().cloned().rev().collect(),
-            FoldDirection::LowToHigh => challenges.iter().cloned().collect(),
-        };
-        let eq = tensor_expand(&challenges_for_eq);
-
-        // Compute A(r) and B(r) separately, then multiply
-        let a_r = inner_product(&eq, &composition[0]);
-        let b_r = inner_product(&eq, &composition[1]);
-        a_r * b_r
+        // check that the evals are consistent w/ the claimed evals
+        assert_eq!(eq_eval_claim, eq_eval);
+        assert_eq!(mle_eval_claim, mle_eval);
     }
 
     #[test]
     fn test_mlecheck_high_to_low_valid() {
-        let valid_claim = true;
-        let (prover, composition, challenges) =
-            setup_mlecheck(FoldDirection::HighToLow, valid_claim);
-        let final_claim = drive_sumcheck_interactive(prover, N_VARS, &challenges);
-
-        let manual_eval =
-            manual_sum_evaluation(&composition, &challenges, FoldDirection::HighToLow);
-        assert_eq!(final_claim, manual_eval);
+        test_eval_sc_rounds(true, FoldDirection::HighToLow);
     }
 
     #[test]
     #[should_panic]
     fn test_mlecheck_high_to_low_invalid() {
-        let valid_claim = false;
-        let (prover, composition, challenges) =
-            setup_mlecheck(FoldDirection::HighToLow, valid_claim);
-        let final_claim = drive_sumcheck_interactive(prover, N_VARS, &challenges);
-
-        let manual_eval =
-            manual_sum_evaluation(&composition, &challenges, FoldDirection::HighToLow);
-        assert_eq!(final_claim, manual_eval);
+        test_eval_sc_rounds(false, FoldDirection::HighToLow);
     }
 
     #[test]
     fn test_mlecheck_low_to_high_valid() {
-        let valid_claim = true;
-        let (prover, composition, challenges) =
-            setup_mlecheck(FoldDirection::LowToHigh, valid_claim);
-        let final_claim = drive_sumcheck_interactive(prover, N_VARS, &challenges);
-
-        let manual_eval =
-            manual_sum_evaluation(&composition, &challenges, FoldDirection::LowToHigh);
-        assert_eq!(final_claim, manual_eval);
+        test_eval_sc_rounds(true, FoldDirection::LowToHigh);
     }
 
     #[test]
     #[should_panic]
     fn test_mlecheck_low_to_high_invalid() {
-        let valid_claim = false;
-        let (prover, composition, challenges) =
-            setup_mlecheck(FoldDirection::LowToHigh, valid_claim);
-        let final_claim = drive_sumcheck_interactive(prover, N_VARS, &challenges);
-
-        let manual_eval =
-            manual_sum_evaluation(&composition, &challenges, FoldDirection::LowToHigh);
-        assert_eq!(final_claim, manual_eval);
+        test_eval_sc_rounds(false, FoldDirection::LowToHigh);
     }
 }

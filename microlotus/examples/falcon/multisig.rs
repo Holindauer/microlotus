@@ -1,5 +1,6 @@
 use clap::Parser;
 use microlotus::{
+    core::{proof::ProofEncodingField, transcript::ProofTranscript},
     falcon::{algebraic_check::load_from_test_vectors, multisig::FalconMultiSignature},
     field::{
         FalconOddPrimeTower8, FalconOddPrimeTower16, extension_field::ExtensionField,
@@ -20,7 +21,7 @@ type MT = MerkleTreeKeccak;
 
 fn run<K>(num_signatures: usize, tower_label: &str)
 where
-    K: Field + ExtensionField<F> + OddPrimeTowerExtension<F>,
+    K: Field + ExtensionField<F> + OddPrimeTowerExtension<F> + ProofEncodingField,
 {
     // load falcon signature test vectors
     let test_vectors = load_from_test_vectors(num_signatures);
@@ -42,12 +43,14 @@ where
     let witness_time = witness_start.elapsed();
 
     let prove_start = Instant::now();
-    let mut transcript = FalconMultiSignature::<F, K, MT>::prove(&s0, &s1, &t, &witness, &pp);
+    let proof = FalconMultiSignature::<F, K, MT>::prove(&s0, &s1, &t, &witness, &pp);
     let prove_time = prove_start.elapsed();
-    let proof_bytes = transcript.n_bytes();
+    let proof_bytes = proof.proof_size_bytes();
+    proof.print_proof_size_breakdown_with_pp(&pp);
 
     let verify_start = Instant::now();
-    FalconMultiSignature::<F, K, MT>::verify(&t, &mut transcript, &pp);
+    let mut transcript = ProofTranscript::<K>::new();
+    FalconMultiSignature::<F, K, MT>::verify(&t, &proof, &pp, &mut transcript).unwrap();
     let verify_time = verify_start.elapsed();
 
     println!(

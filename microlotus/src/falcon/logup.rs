@@ -2,7 +2,12 @@
 use crate::core::utils::PAR_THRESHOLD;
 use crate::{
     core::{
-        transcript::{ProverTranscript, VerifierTranscript},
+        proof::{
+            Proof, ProofEncodingField, ProofSizeComponent, field_elements_breakdown,
+            sumcheck_round_msgs_breakdown,
+        },
+        proof_bytes::{ProofBytes, ProofReader},
+        transcript::ProofTranscript,
         utils::{Error, batch_invert, eq_r_eval, fold_mle_low_to_high, tensor_expand},
     },
     falcon::constants::{FALCON_Q, LOGUP_LOG_TABLE_LEN, LOGUP_ROUND_MSG_LEN, LOGUP_TABLE_LEN},
@@ -11,7 +16,7 @@ use crate::{
         tower::odd_prime::{OddPrimeTowerExtension, OddPrimeTowerSubfield},
     },
     profile,
-    sumcheck::sumcheck::{check_round_msg_consistency_deg3, deg3_inv6},
+    sumcheck::sumcheck::{check_round_msg_cubic, deg3_inv6},
 };
 #[cfg(feature = "parallel")]
 use rayon::prelude::*;
@@ -19,8 +24,77 @@ use rayon::prelude::*;
 // NOTE: currently the h_t and h_s commitments are not made.
 // TODO: these should be eliminated by using the LogUp-GKR optimization.
 
+/// LogUp sumcheck proof: round messages and terminal evaluation claims.
+/// Fiat-Shamir challenge points are recoverable from the transcript and are
+/// not stored in the proof.
 #[derive(Clone, Debug)]
-pub struct FalconLogUp<K: Field> {
+pub struct FalconLogUpProof<K: Field> {
+    pub round_msgs: Vec<Vec<K>>,
+    pub v0_eval: K,
+    pub v1_eval: K,
+    pub a0_eval: K,
+    pub a1_eval: K,
+    pub a2_eval: K,
+    pub h_s_eval: K,
+    pub m_eval: K,
+    pub h_t_eval: K,
+    pub t_fp_eval: K,
+}
+
+impl<K: Field> ProofBytes for FalconLogUpProof<K> {
+    fn write_proof(&self, out: &mut Vec<u8>) {
+        crate::core::proof_bytes::write_field_matrix(out, &self.round_msgs);
+        crate::core::proof_bytes::write_field(out, self.v0_eval);
+        crate::core::proof_bytes::write_field(out, self.v1_eval);
+        crate::core::proof_bytes::write_field(out, self.a0_eval);
+        crate::core::proof_bytes::write_field(out, self.a1_eval);
+        crate::core::proof_bytes::write_field(out, self.a2_eval);
+        crate::core::proof_bytes::write_field(out, self.h_s_eval);
+        crate::core::proof_bytes::write_field(out, self.m_eval);
+        crate::core::proof_bytes::write_field(out, self.h_t_eval);
+        crate::core::proof_bytes::write_field(out, self.t_fp_eval);
+    }
+}
+
+impl<K: Field + ProofEncodingField> Proof for FalconLogUpProof<K> {
+    crate::impl_proof_field_encoding!(K);
+
+    fn read_from(reader: &mut ProofReader<'_>) -> Result<Self, Error> {
+        Ok(Self {
+            round_msgs: reader.read_field_matrix()?,
+            v0_eval: reader.read_field()?,
+            v1_eval: reader.read_field()?,
+            a0_eval: reader.read_field()?,
+            a1_eval: reader.read_field()?,
+            a2_eval: reader.read_field()?,
+            h_s_eval: reader.read_field()?,
+            m_eval: reader.read_field()?,
+            h_t_eval: reader.read_field()?,
+            t_fp_eval: reader.read_field()?,
+        })
+    }
+
+    fn proof_size_breakdown(&self) -> Vec<ProofSizeComponent> {
+        vec![
+            sumcheck_round_msgs_breakdown::<K>("LogUp rounds", &self.round_msgs)
+                .with_note("cubic (degree-3) univariates in the LogUp sumcheck"),
+            field_elements_breakdown::<K>(
+                "terminal eval claims (v0,v1,a0,a1,a2,h_s,m,h_t,t_fp)",
+                8,
+            ),
+        ]
+    }
+}
+
+impl<K: Field> FalconLogUpProof<K> {
+    pub fn proof_size_bytes(&self) -> usize {
+        ProofBytes::proof_size_bytes(self)
+    }
+}
+
+/// helper for the prover, not to be confused w/ the proof object
+#[derive(Clone, Debug)]
+pub struct FalconLogUpClaims<K: Field> {
     pub s_point: Vec<K>,
     pub v0_eval: K,
     pub v1_eval: K,
@@ -35,8 +109,26 @@ pub struct FalconLogUp<K: Field> {
     pub t_fp_eval: K,
 }
 
+fn logup_derived_points<K: Field>(
+    log_witness: usize,
+    ring_degree: usize,
+    r: &[K],
+) -> (Vec<K>, Vec<K>, Vec<K>) {
+    let nu = ring_degree.ilog2() as usize;
+    let log_table = LOGUP_LOG_TABLE_LEN;
+    let r_s = &r[..log_witness];
+    let mut s_point = Vec::with_capacity(log_witness - 1);
+    s_point.extend_from_slice(&r_s[..nu]);
+    s_point.extend_from_slice(&r_s[nu + 1..]);
+    (
+        s_point,
+        r_s.to_vec(),
+        r[..log_table].to_vec(),
+    )
+}
+
 /// LogUp sumcheck for limb decomposition of virtual `s = s0 ‖ s1`.
-impl<K: Field> FalconLogUp<K> {
+impl<K: Field> FalconLogUpProof<K> {
     pub fn prove<F>(
         s0: &[F],
         s1: &[F],
@@ -48,13 +140,13 @@ impl<K: Field> FalconLogUp<K> {
         t0: &[F],
         t1: &[F],
         t2: &[F],
-        transcript: &mut ProverTranscript<K>,
-    ) -> Result<Self, Error>
+        transcript: &mut ProofTranscript<K>,
+    ) -> Result<(Self, FalconLogUpClaims<K>), Error>
     where
         F: OddPrimeTowerSubfield,
         K: OddPrimeTowerExtension<F>,
     {
-        profile!("FalconLogUp::prove");
+        profile!("FalconLogUpProof::prove");
 
         // dimensions and precomputed constants
         let witness_len = 2 * s0.len();
@@ -65,11 +157,11 @@ impl<K: Field> FalconLogUp<K> {
         let inv6 = deg3_inv6::<K>();
 
         // sample fingerprint challenge alpha
-        let alpha = transcript.sample_field_elm();
+        let alpha = transcript.squeeze_field_elm();
         let (alpha2, alpha3) = (alpha * alpha, alpha * alpha * alpha);
 
         // sample logup challenge gamma
-        let gamma = transcript.sample_field_elm();
+        let gamma = transcript.squeeze_field_elm();
 
         // Build φ_t = γ + row + α·t0 + α²·t1 + α³·t2 over padded table indices.
         let phi_t: Vec<K> = (0..LOGUP_TABLE_LEN)
@@ -124,12 +216,12 @@ impl<K: Field> FalconLogUp<K> {
         };
 
         // sample challenge for the eq
-        let zeta_t = transcript.sample_field_vector(log_table);
-        let zeta_s = transcript.sample_field_vector(log_witness);
+        let zeta_t = transcript.squeeze_field_vector(log_table);
+        let zeta_s = transcript.squeeze_field_vector(log_witness);
 
         // sample batching scalars
-        let lambda_t = transcript.sample_field_elm();
-        let lambda_s = transcript.sample_field_elm();
+        let lambda_t = transcript.squeeze_field_elm();
+        let lambda_s = transcript.squeeze_field_elm();
 
         // table side claim: Σ h + λ_t · eq · (h·φ − m)
         // witness side claim: Σ −h + λ_s · eq · (h·φ − 1)
@@ -147,6 +239,7 @@ impl<K: Field> FalconLogUp<K> {
         let mut fold_phi_s = phi_s;
 
         let mut r = Vec::with_capacity(num_sc_rounds);
+        let mut round_msgs = Vec::with_capacity(num_sc_rounds);
 
         // sumcheck rounds
         for round in 0..num_sc_rounds {
@@ -167,14 +260,15 @@ impl<K: Field> FalconLogUp<K> {
             );
             debug_assert_eq!(g[0] + g[1], claim_t + claim_s);
 
-            transcript.write_field_vec(&g);
+            round_msgs.push(g.to_vec());
+            transcript.absorb_field_vec(&round_msgs[round]);
 
             // sample challenge
-            let r_j = transcript.sample_field_elm();
+            let r_j = transcript.squeeze_field_elm();
 
             // compute next round claim
-            claim_t = check_round_msg_consistency_deg3(&g_t, claim_t, r_j, inv6);
-            claim_s = check_round_msg_consistency_deg3(&g_s, claim_s, r_j, inv6);
+            claim_t = check_round_msg_cubic(&g_t, claim_t, r_j, inv6);
+            claim_s = check_round_msg_cubic(&g_s, claim_s, r_j, inv6);
 
             r.push(r_j);
 
@@ -200,9 +294,7 @@ impl<K: Field> FalconLogUp<K> {
         // a0_eval, a1_eval, a2_eval are evaluations of a0, a1, a2
         debug_assert_eq!(1 << nu, ring_degree);
         let r_s = &r[..log_witness];
-        let mut r_si = Vec::with_capacity(log_witness - 1);
-        r_si.extend_from_slice(&r_s[..nu]);
-        r_si.extend_from_slice(&r_s[nu + 1..]);
+        let (r_si, _, _) = logup_derived_points(log_witness, ring_degree, &r);
 
         let [v0_eval, v1_eval] = eval_subfield_mles::<F, K, 2>([s0, s1], &r_si);
         let [a0_eval, a1_eval, a2_eval] = eval_subfield_mles::<F, K, 3>([a0, a1, a2], r_s);
@@ -213,35 +305,50 @@ impl<K: Field> FalconLogUp<K> {
         let m_eval = fold_m[0];
 
         // Public table fingerprint at the table point: φ_t = γ + t_fp, and
-        // fold_phi_t is already fully bound to r_t.
-        let r_t = &r[..log_table];
+        // fold_phi_t is already fully bound to the table-side challenges.
         let t_fp_eval = fold_phi_t[0] - gamma;
 
         // write terminal claims to the transcript
-        transcript.write_field_elm(v0_eval);
-        transcript.write_field_elm(v1_eval);
-        transcript.write_field_elm(a0_eval);
-        transcript.write_field_elm(a1_eval);
-        transcript.write_field_elm(a2_eval);
-        transcript.write_field_elm(h_s_eval);
-        transcript.write_field_elm(m_eval);
-        transcript.write_field_elm(h_t_eval);
-        transcript.write_field_elm(t_fp_eval);
+        transcript.absorb_field_elm(v0_eval);
+        transcript.absorb_field_elm(v1_eval);
+        transcript.absorb_field_elm(a0_eval);
+        transcript.absorb_field_elm(a1_eval);
+        transcript.absorb_field_elm(a2_eval);
+        transcript.absorb_field_elm(h_s_eval);
+        transcript.absorb_field_elm(m_eval);
+        transcript.absorb_field_elm(h_t_eval);
+        transcript.absorb_field_elm(t_fp_eval);
 
-        Ok(Self {
-            s_point: r_si,
+        let (s_point, witness_point, table_point) =
+            logup_derived_points(log_witness, ring_degree, &r);
+
+        let proof = Self {
+            round_msgs,
             v0_eval,
             v1_eval,
-            witness_point: r[..log_witness].to_vec(),
             a0_eval,
             a1_eval,
             a2_eval,
             h_s_eval,
-            table_point: r_t.to_vec(),
             m_eval,
             h_t_eval,
             t_fp_eval,
-        })
+        };
+        let claims = FalconLogUpClaims {
+            s_point,
+            v0_eval,
+            v1_eval,
+            witness_point,
+            a0_eval,
+            a1_eval,
+            a2_eval,
+            h_s_eval,
+            table_point,
+            m_eval,
+            h_t_eval,
+            t_fp_eval,
+        };
+        Ok((proof, claims))
     }
 
     /// Verify the LogUp sumcheck and return opening claims.
@@ -249,12 +356,13 @@ impl<K: Field> FalconLogUp<K> {
     pub fn verify(
         log_witness: usize,
         ring_degree: usize,
-        transcript: &mut VerifierTranscript<K>,
-    ) -> Result<Self, Error>
+        proof: &Self,
+        transcript: &mut ProofTranscript<K>,
+    ) -> Result<FalconLogUpClaims<K>, Error>
     where
         K: Field,
     {
-        profile!("FalconLogUp::verify");
+        profile!("FalconLogUpProof::verify");
 
         let nu = ring_degree.ilog2() as usize;
         let log_table = LOGUP_LOG_TABLE_LEN;
@@ -262,46 +370,47 @@ impl<K: Field> FalconLogUp<K> {
         let inv6 = deg3_inv6::<K>();
 
         // sample fingerprint challenge alpha
-        let alpha = transcript.sample_field_elm();
+        let alpha = transcript.squeeze_field_elm();
         let (alpha2, alpha3) = (alpha * alpha, alpha * alpha * alpha);
 
         // sample logup challenge gamma
-        let gamma = transcript.sample_field_elm();
+        let gamma = transcript.squeeze_field_elm();
 
         // sample challenges for the eq
-        let zeta_t = transcript.sample_field_vector(log_table);
-        let zeta_s = transcript.sample_field_vector(log_witness);
+        let zeta_t = transcript.squeeze_field_vector(log_table);
+        let zeta_s = transcript.squeeze_field_vector(log_witness);
 
         // sample batching scalars
-        let lambda_t = transcript.sample_field_elm();
-        let lambda_s = transcript.sample_field_elm();
+        let lambda_t = transcript.squeeze_field_elm();
+        let lambda_s = transcript.squeeze_field_elm();
 
         // init running claim and challenge vector
         let mut claim = K::ZERO;
         let mut r = Vec::with_capacity(num_sc_rounds);
 
         // sumcheck rounds
-        for _ in 0..num_sc_rounds {
-            let g_vec = transcript.read_field_vec();
+        for round in 0..num_sc_rounds {
+            let g_vec = &proof.round_msgs[round];
             if g_vec.len() != LOGUP_ROUND_MSG_LEN {
                 return Err("falcon LogUp: malformed round message".into());
             }
             let g: [K; LOGUP_ROUND_MSG_LEN] = std::array::from_fn(|i| g_vec[i]);
-            let r_j = transcript.sample_field_elm();
-            claim = check_round_msg_consistency_deg3(&g, claim, r_j, inv6);
+            transcript.absorb_field_vec(g_vec);
+            let r_j = transcript.squeeze_field_elm();
+            claim = check_round_msg_cubic(&g, claim, r_j, inv6);
             r.push(r_j);
         }
 
         // read claimed openings (no polynomial evaluation)
-        let v0_eval = transcript.read_field_elm();
-        let v1_eval = transcript.read_field_elm();
-        let a0_eval = transcript.read_field_elm();
-        let a1_eval = transcript.read_field_elm();
-        let a2_eval = transcript.read_field_elm();
-        let h_s_eval = transcript.read_field_elm();
-        let m_eval = transcript.read_field_elm();
-        let h_t_eval = transcript.read_field_elm();
-        let t_fp_eval = transcript.read_field_elm();
+        let v0_eval = proof.v0_eval;
+        let v1_eval = proof.v1_eval;
+        let a0_eval = proof.a0_eval;
+        let a1_eval = proof.a1_eval;
+        let a2_eval = proof.a2_eval;
+        let h_s_eval = proof.h_s_eval;
+        let m_eval = proof.m_eval;
+        let h_t_eval = proof.h_t_eval;
+        let t_fp_eval = proof.t_fp_eval;
 
         // Rebuild virtual s opening: layout i ‖ x ‖ σ with x at bit ν.
         let r_x = r[nu];
@@ -330,20 +439,29 @@ impl<K: Field> FalconLogUp<K> {
             "terminal claims inconsistent w/ sumcheck claims"
         );
 
-        let mut s_point = Vec::with_capacity(log_witness - 1);
-        s_point.extend_from_slice(&r_s[..nu]);
-        s_point.extend_from_slice(&r_s[nu + 1..]);
+        transcript.absorb_field_elm(v0_eval);
+        transcript.absorb_field_elm(v1_eval);
+        transcript.absorb_field_elm(a0_eval);
+        transcript.absorb_field_elm(a1_eval);
+        transcript.absorb_field_elm(a2_eval);
+        transcript.absorb_field_elm(h_s_eval);
+        transcript.absorb_field_elm(m_eval);
+        transcript.absorb_field_elm(h_t_eval);
+        transcript.absorb_field_elm(t_fp_eval);
 
-        Ok(Self {
+        let (s_point, witness_point, table_point) =
+            logup_derived_points(log_witness, ring_degree, &r);
+
+        Ok(FalconLogUpClaims {
             s_point,
             v0_eval,
             v1_eval,
-            witness_point: r_s.to_vec(),
+            witness_point,
             a0_eval,
             a1_eval,
             a2_eval,
             h_s_eval,
-            table_point: r_t.to_vec(),
+            table_point,
             m_eval,
             h_t_eval,
             t_fp_eval,
@@ -639,8 +757,8 @@ mod tests {
         }
         let log_witness = (2 * s0.len()).ilog2() as usize;
 
-        let mut transcript = ProverTranscript::<K>::new();
-        let prover_claims = FalconLogUp::prove(
+        let mut prover_transcript = ProofTranscript::<K>::new();
+        let (prover_proof, prover_claims) = FalconLogUpProof::prove(
             &s0,
             &s1,
             witness.ring_degree,
@@ -651,14 +769,16 @@ mod tests {
             &t0,
             &t1,
             &t2,
-            &mut transcript,
+            &mut prover_transcript,
         )
         .unwrap();
 
-        let verifier_recieved_claims = FalconLogUp::verify(
+        let mut verifier_transcript = ProofTranscript::new();
+        let verifier_recieved_claims = FalconLogUpProof::verify(
             log_witness,
             witness.ring_degree,
-            &mut transcript.to_verifier(),
+            &prover_proof,
+            &mut verifier_transcript,
         )
         .unwrap();
 
