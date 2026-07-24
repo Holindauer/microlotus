@@ -2,6 +2,11 @@
 use crate::core::utils::PAR_THRESHOLD;
 use crate::{
     core::{
+        proof::{
+            Proof, ProofEncodingField, ProofSizeComponent, field_elements_breakdown,
+            proof_component_with_breakdown, sumcheck_round_msgs_breakdown,
+        },
+        proof_bytes::{ProofBytes, ProofReader},
         transcript::ProofTranscript,
         utils::{
             Error, eq_r_eval, eval_prev_mle, fold_mle_low_to_high, inner_product, tensor_expand,
@@ -33,11 +38,77 @@ pub struct FalconGkrAddLayerProof<K: Field> {
     pub prev_layer_eval: K,
 }
 
+impl<K: Field> ProofBytes for FalconGkrAddLayerProof<K> {
+    fn write_proof(&self, out: &mut Vec<u8>) {
+        crate::core::proof_bytes::write_field_matrix(out, &self.round_msgs);
+        crate::core::proof_bytes::write_field(out, self.prev_layer_eval);
+    }
+}
+
+impl<K: Field + ProofEncodingField> Proof for FalconGkrAddLayerProof<K> {
+    crate::impl_proof_field_encoding!(K);
+
+    fn read_from(reader: &mut ProofReader<'_>) -> Result<Self, Error> {
+        Ok(Self {
+            round_msgs: reader.read_field_matrix()?,
+            prev_layer_eval: reader.read_field()?,
+        })
+    }
+
+    fn proof_size_breakdown(&self) -> Vec<ProofSizeComponent> {
+        vec![
+            sumcheck_round_msgs_breakdown::<K>("add-layer rounds", &self.round_msgs)
+                .with_note("quadratic GKR layer reduction"),
+            field_elements_breakdown::<K>("prev_layer_eval", 1),
+        ]
+    }
+}
+
+impl<K: Field> FalconGkrAddLayerProof<K> {
+    pub fn proof_size_bytes(&self) -> usize {
+        ProofBytes::proof_size_bytes(self)
+    }
+}
+
 #[derive(Clone, Debug)]
 pub struct FalconGkrCarryLayerProof<K: Field> {
     pub round_msgs: Vec<Vec<K>>,
     pub prev_accumulator_claim: K,
     pub carry_claim: K,
+}
+
+impl<K: Field> ProofBytes for FalconGkrCarryLayerProof<K> {
+    fn write_proof(&self, out: &mut Vec<u8>) {
+        crate::core::proof_bytes::write_field_matrix(out, &self.round_msgs);
+        crate::core::proof_bytes::write_field(out, self.prev_accumulator_claim);
+        crate::core::proof_bytes::write_field(out, self.carry_claim);
+    }
+}
+
+impl<K: Field + ProofEncodingField> Proof for FalconGkrCarryLayerProof<K> {
+    crate::impl_proof_field_encoding!(K);
+
+    fn read_from(reader: &mut ProofReader<'_>) -> Result<Self, Error> {
+        Ok(Self {
+            round_msgs: reader.read_field_matrix()?,
+            prev_accumulator_claim: reader.read_field()?,
+            carry_claim: reader.read_field()?,
+        })
+    }
+
+    fn proof_size_breakdown(&self) -> Vec<ProofSizeComponent> {
+        vec![
+            sumcheck_round_msgs_breakdown::<K>("carry-layer rounds", &self.round_msgs)
+                .with_note("quadratic carry propagation layer"),
+            field_elements_breakdown::<K>("terminal claims (prev_acc, carry)", 2),
+        ]
+    }
+}
+
+impl<K: Field> FalconGkrCarryLayerProof<K> {
+    pub fn proof_size_bytes(&self) -> usize {
+        ProofBytes::proof_size_bytes(self)
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -46,12 +117,99 @@ pub enum FalconGkrLayerProof<K: Field> {
     Carry(FalconGkrCarryLayerProof<K>),
 }
 
+impl<K: Field> ProofBytes for FalconGkrLayerProof<K> {
+    fn write_proof(&self, out: &mut Vec<u8>) {
+        match self {
+            Self::Add(layer) => {
+                out.push(0);
+                layer.write_proof(out);
+            }
+            Self::Carry(layer) => {
+                out.push(1);
+                layer.write_proof(out);
+            }
+        }
+    }
+}
+
+impl<K: Field + ProofEncodingField> Proof for FalconGkrLayerProof<K> {
+    fn read_from(reader: &mut ProofReader<'_>) -> Result<Self, Error> {
+        match reader.read_u8()? {
+            0 => Ok(Self::Add(FalconGkrAddLayerProof::read_from(reader)?)),
+            1 => Ok(Self::Carry(FalconGkrCarryLayerProof::read_from(reader)?)),
+            tag => Err(format!("invalid FalconGkrLayerProof tag {tag}").into()),
+        }
+    }
+
+    fn proof_size_breakdown(&self) -> Vec<ProofSizeComponent> {
+        match self {
+            Self::Add(layer) => vec![
+                ProofSizeComponent::leaf("layer tag", 1).with_note("0 = add layer"),
+                proof_component_with_breakdown("add layer", layer),
+            ],
+            Self::Carry(layer) => vec![
+                ProofSizeComponent::leaf("layer tag", 1).with_note("1 = carry layer"),
+                proof_component_with_breakdown("carry layer", layer),
+            ],
+        }
+    }
+}
+
+impl<K: Field> FalconGkrLayerProof<K> {
+    pub fn proof_size_bytes(&self) -> usize {
+        ProofBytes::proof_size_bytes(self)
+    }
+}
+
 /// GKR layer-reduction proof. Round messages and layer terminal eval claims are
 /// stored; Fiat-Shamir challenge points are recoverable from the transcript.
 #[derive(Clone, Debug)]
 pub struct FalconGkrProof<K: Field> {
     pub output_claim: K,
     pub layer_proofs: Vec<FalconGkrLayerProof<K>>,
+}
+
+impl<K: Field> ProofBytes for FalconGkrProof<K> {
+    fn write_proof(&self, out: &mut Vec<u8>) {
+        crate::core::proof_bytes::write_field(out, self.output_claim);
+        crate::core::proof_bytes::write_u32(out, self.layer_proofs.len() as u32);
+        for layer in &self.layer_proofs {
+            layer.write_proof(out);
+        }
+    }
+}
+
+impl<K: Field + ProofEncodingField> Proof for FalconGkrProof<K> {
+    crate::impl_proof_field_encoding!(K);
+
+    fn read_from(reader: &mut ProofReader<'_>) -> Result<Self, Error> {
+        let output_claim = reader.read_field()?;
+        let mut layer_proofs = Vec::new();
+        for _ in 0..reader.read_u32()? as usize {
+            layer_proofs.push(FalconGkrLayerProof::read_from(reader)?);
+        }
+        Ok(Self {
+            output_claim,
+            layer_proofs,
+        })
+    }
+
+    fn proof_size_breakdown(&self) -> Vec<ProofSizeComponent> {
+        let mut children = vec![field_elements_breakdown::<K>("output_claim", 1)];
+        for (i, layer) in self.layer_proofs.iter().enumerate() {
+            children.push(ProofSizeComponent::nested(
+                format!("layer {i}"),
+                layer.proof_size_breakdown(),
+            ));
+        }
+        children
+    }
+}
+
+impl<K: Field> FalconGkrProof<K> {
+    pub fn proof_size_bytes(&self) -> usize {
+        ProofBytes::proof_size_bytes(self)
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

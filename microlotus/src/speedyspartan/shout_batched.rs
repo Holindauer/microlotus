@@ -4,16 +4,20 @@ use rayon::prelude::*;
 
 use crate::{
     core::{
-        transcript::{ProverTranscript, VerifierTranscript},
+        proof::{
+            Proof, ProofEncodingField, ProofSizeComponent, sumcheck_round_msgs_breakdown,
+        },
+        proof_bytes::{ProofBytes, ProofReader, write_field_matrix},
+        transcript::ProofTranscript,
         utils::{Error, fold_mle_low_to_high, tensor_expand},
     },
     field::Field,
     profile,
-    speedyspartan::shout::{PrefixSuffixTable, ShoutReadCheck},
     sumcheck::sumcheck::{
-        check_round_msg_consistency_deg_generic, check_round_msg_consistency_quadratic,
+        check_round_msg_deg_generic, check_round_msg_quadratic,
     },
 };
+use super::shout::{PrefixSuffixTable, ShoutReadCheck};
 
 #[allow(non_snake_case)]
 pub struct SHOUTReadCheckBatched<F: Field> {
@@ -93,8 +97,19 @@ impl<F: Field> SHOUTReadCheckBatched<F> {
     /// the prover is expected to prove these openings as well.
     pub fn prove(
         mut self,
-        transcript: &mut ProverTranscript<F>,
-    ) -> Result<(Vec<F>, Vec<F>, Vec<F>, Vec<F>, Vec<F>, F), Error> {
+        transcript: &mut ProofTranscript<F>,
+    ) -> Result<
+        (
+            Vec<F>,
+            Vec<F>,
+            Vec<F>,
+            Vec<F>,
+            Vec<F>,
+            F,
+            SpeedySpartanShoutProof<F>,
+        ),
+        Error,
+    > {
         profile!("SHOUTReadCheckGeneralDBatched::prove");
 
         let bits_per_chunk = self.log_k / self.d;
@@ -110,8 +125,10 @@ impl<F: Field> SHOUTReadCheckBatched<F> {
 
         let mut r_address = Vec::with_capacity(self.log_k);
         let mut r_cycle = Vec::with_capacity(self.log_t);
+        let mut k_round_msgs = Vec::with_capacity(self.log_k);
+        let mut j_round_msgs = Vec::with_capacity(self.log_t);
 
-        let batching_scalars = transcript.sample_field_vector(3);
+        let batching_scalars = transcript.squeeze_field_vector(3);
 
         // first log(K) rounds
         let mut claim_batched = batching_scalars[0] * self.eval_claim_A
@@ -147,7 +164,7 @@ impl<F: Field> SHOUTReadCheckBatched<F> {
                 ),
             );
 
-            let g_batched = [
+            let g_batched = vec![
                 batching_scalars[0] * g_A[0]
                     + batching_scalars[1] * g_B[0]
                     + batching_scalars[2] * g_C[0],
@@ -159,14 +176,15 @@ impl<F: Field> SHOUTReadCheckBatched<F> {
                     + batching_scalars[2] * g_C[2],
             ];
 
-            transcript.write_field_vec(&g_batched);
+            transcript.absorb_field_vec(&g_batched);
+            k_round_msgs.push(g_batched);
 
             // sample challenge
-            r_address.push(transcript.sample_field_elm());
+            r_address.push(transcript.squeeze_field_elm());
 
             // check round msg consistency
             claim_batched =
-                check_round_msg_consistency_quadratic(&g_batched, claim_batched, r_address[k_idx]);
+                check_round_msg_quadratic(&k_round_msgs[k_idx], claim_batched, r_address[k_idx]);
 
             // update prefix for the active chunk
             self.prefix_suffix_table_A.update(
@@ -231,14 +249,19 @@ impl<F: Field> SHOUTReadCheckBatched<F> {
                     + batching_scalars[1] * g_B[k]
                     + batching_scalars[2] * g_C[k];
             }
-            transcript.write_field_vec(&g_batched);
+            transcript.absorb_field_vec(&g_batched);
+            j_round_msgs.push(g_batched);
 
             // sample challenge
-            r_cycle.push(transcript.sample_field_elm());
+            r_cycle.push(transcript.squeeze_field_elm());
 
             // next round claim (mainly a sanity check)
-            claim_batched =
-                check_round_msg_consistency_deg_generic(&g_batched, claim_batched, r_cycle[i]);
+            claim_batched = check_round_msg_deg_generic(
+                &j_round_msgs[i],
+                claim_batched,
+                r_cycle[i],
+                j_round_msgs[i].len() - 1,
+            );
 
             // fold
             let r_cycle_val = r_cycle[i];
@@ -255,6 +278,11 @@ impl<F: Field> SHOUTReadCheckBatched<F> {
         let addr_B_d_flattened: Vec<F> = addr_B_d_fold.into_iter().flatten().collect();
         let addr_C_d_flattened: Vec<F> = addr_C_d_fold.into_iter().flatten().collect();
 
+        let shout_proof = SpeedySpartanShoutProof {
+            k_round_msgs,
+            j_round_msgs,
+        };
+
         Ok((
             r_address,
             r_cycle,
@@ -262,6 +290,7 @@ impl<F: Field> SHOUTReadCheckBatched<F> {
             addr_B_d_flattened,
             addr_C_d_flattened,
             val_fold[0],
+            shout_proof,
         ))
     }
 
@@ -281,45 +310,81 @@ impl<F: Field> SHOUTReadCheckBatched<F> {
         tilde_rv_A_at_eval_point: F,
         tilde_rv_B_at_eval_point: F,
         tilde_rv_C_at_eval_point: F,
-        transcript: &mut VerifierTranscript<F>,
+        proof: &SpeedySpartanShoutProof<F>,
+        transcript: &mut ProofTranscript<F>,
     ) -> Result<(F, Vec<F>, Vec<F>, Vec<F>), Error> {
         profile!("SHOUTReadCheckGeneralDBatched::verify");
 
-        let batching_scalars = transcript.sample_field_vector(3);
+        let batching_scalars = transcript.squeeze_field_vector(3);
 
         let tilde_rv_batched_at_eval_point = batching_scalars[0] * tilde_rv_A_at_eval_point
             + batching_scalars[1] * tilde_rv_B_at_eval_point
             + batching_scalars[2] * tilde_rv_C_at_eval_point;
 
         // read the round msgs and challenges from the shout proof
-        let mut round_msgs_k_rounds = Vec::with_capacity(log_k);
-        let mut round_msgs_j_rounds = Vec::with_capacity(log_t);
         let mut r_address = Vec::with_capacity(log_k);
         let mut r_cycle = Vec::with_capacity(log_t);
 
         // inital log(K) rounds
-        for _ in 0..log_k {
-            round_msgs_k_rounds.push(transcript.read_field_vec());
-            r_address.push(transcript.sample_field_elm());
+        for round_msg in &proof.k_round_msgs {
+            transcript.absorb_field_vec(round_msg);
+            r_address.push(transcript.squeeze_field_elm());
         }
         // next log(T) rounds
-        for _ in 0..log_t {
-            round_msgs_j_rounds.push(transcript.read_field_vec());
-            r_cycle.push(transcript.sample_field_elm());
+        for round_msg in &proof.j_round_msgs {
+            transcript.absorb_field_vec(round_msg);
+            r_cycle.push(transcript.squeeze_field_elm());
         }
 
         // Next verify the SHOUT proof
         let mut claim = tilde_rv_batched_at_eval_point;
         for i in 0..log_k {
             claim =
-                check_round_msg_consistency_quadratic(&round_msgs_k_rounds[i], claim, r_address[i]);
+                check_round_msg_quadratic(&proof.k_round_msgs[i], claim, r_address[i]);
         }
         for i in 0..log_t {
-            claim =
-                check_round_msg_consistency_deg_generic(&round_msgs_j_rounds[i], claim, r_cycle[i]);
+            claim = check_round_msg_deg_generic(
+                &proof.j_round_msgs[i],
+                claim,
+                r_cycle[i],
+                proof.j_round_msgs[i].len() - 1,
+            );
         }
 
         Ok((claim, r_address, r_cycle, batching_scalars))
+    }
+}
+
+#[derive(Clone)]
+pub struct SpeedySpartanShoutProof<K: Field> {
+    pub k_round_msgs: Vec<Vec<K>>,
+    pub j_round_msgs: Vec<Vec<K>>,
+}
+
+impl<K: Field> ProofBytes for SpeedySpartanShoutProof<K> {
+    fn write_proof(&self, out: &mut Vec<u8>) {
+        write_field_matrix(out, &self.k_round_msgs);
+        write_field_matrix(out, &self.j_round_msgs);
+    }
+}
+
+impl<K: Field + ProofEncodingField> Proof for SpeedySpartanShoutProof<K> {
+    crate::impl_proof_field_encoding!(K);
+
+    fn read_from(reader: &mut ProofReader<'_>) -> Result<Self, Error> {
+        Ok(Self {
+            k_round_msgs: reader.read_field_matrix()?,
+            j_round_msgs: reader.read_field_matrix()?,
+        })
+    }
+
+    fn proof_size_breakdown(&self) -> Vec<ProofSizeComponent> {
+        vec![
+            sumcheck_round_msgs_breakdown::<K>("SHOUT k-rounds (address vars)", &self.k_round_msgs)
+                .with_note("quadratic batched read-check on address bits"),
+            sumcheck_round_msgs_breakdown::<K>("SHOUT j-rounds (cycle vars)", &self.j_round_msgs)
+                .with_note("higher-degree batched read-check on cycle vars (depends on SHOUT d)"),
+        ]
     }
 }
 
@@ -403,7 +468,7 @@ mod tests {
         );
 
         // prove
-        let mut prover_transcript = ProverTranscript::<F>::new();
+        let mut prover_transcript = ProofTranscript::<F>::new();
         let (
             r_address,
             r_cycle,
@@ -411,13 +476,11 @@ mod tests {
             returned_tilde_ra_B_at_r_address_cycle,
             returned_tilde_ra_C_at_r_address_cycle,
             returned_tilde_val_at_r_address,
+            shout_proof,
         ) = shout.prove(&mut prover_transcript).unwrap();
 
         // The prover is expected to prove these openings as well... But for this test we just
         // assume this is these are correct. This is done in the speedy spartan snark context
-        let mut r_address_cycle = r_address.clone();
-        r_address_cycle.extend(r_cycle.clone());
-
         let eq_r_address = tensor_expand(&r_address);
 
         // 'open' each addr poly at its chunk of r_address
@@ -458,13 +521,14 @@ mod tests {
         );
 
         // verify
-        let mut verifier_transcript = prover_transcript.to_verifier();
+        let mut verifier_transcript = ProofTranscript::<F>::new();
         let (claim, _r_address, r_cycle, batching_scalars) = SHOUTReadCheckBatched::verify(
             log_k,
             log_t,
             tilde_rv_A_at_eval_point,
             tilde_rv_B_at_eval_point,
             tilde_rv_C_at_eval_point,
+            &shout_proof,
             &mut verifier_transcript,
         )
         .unwrap();
@@ -493,7 +557,7 @@ mod tests {
 
     fn r_address_chunk<F: Field>(r_address: &[F], log_k: usize, d: usize, i: usize) -> Vec<F> {
         let bits_per = log_k / d;
-        let start = (d - 1 - i) * bits_per; // chunk i, msb first
+        let start = (d - 1 - i) * bits_per;
         (0..bits_per).map(|off| r_address[start + off]).collect()
     }
 

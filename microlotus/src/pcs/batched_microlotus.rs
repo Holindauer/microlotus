@@ -1,5 +1,10 @@
 use crate::{
     core::{
+        proof::{
+            Proof, ProofEncodingField, ProofSizeComponent, field_matrix_breakdown,
+            proof_component_with_breakdown,
+        },
+        proof_bytes::{ProofBytes, ProofReader},
         transcript::ProofTranscript,
         utils::{Error, inner_product, tensor_expand, tensor_expand_in_place},
     },
@@ -21,11 +26,6 @@ use crate::{
     profile,
 };
 use std::marker::PhantomData;
-
-pub struct BatchedMicrolotusProof<K: Field, MT: MerkleTree> {
-    pub s_hat_vs: Vec<Vec<K>>,
-    pub batched_basefold: BatchedBasefoldProof<K, MT>,
-}
 
 #[derive(Clone, Debug)]
 pub struct BatchedMicrolotus<F, K, MT>
@@ -391,6 +391,44 @@ pub fn verify_batched_microlotus<F, K, MT>(
         target_oracle_skip_arity,
         num_fri_queries,
     );
+}
+
+#[derive(Clone)]
+pub struct BatchedMicrolotusProof<K: Field, MT: MerkleTree> {
+    pub s_hat_vs: Vec<Vec<K>>,
+    pub batched_basefold: BatchedBasefoldProof<K, MT>,
+}
+
+impl<K: Field, MT: MerkleTree> ProofBytes for BatchedMicrolotusProof<K, MT> {
+    fn write_proof(&self, out: &mut Vec<u8>) {
+        crate::core::proof_bytes::write_field_matrix(out, &self.s_hat_vs);
+        self.batched_basefold.write_proof(out);
+    }
+}
+
+impl<K: Field + ProofEncodingField, MT: MerkleTree> Proof for BatchedMicrolotusProof<K, MT> {
+    crate::impl_proof_field_encoding!(K);
+
+    fn read_from(reader: &mut ProofReader<'_>) -> Result<Self, Error> {
+        Ok(Self {
+            s_hat_vs: reader.read_field_matrix()?,
+            batched_basefold: BatchedBasefoldProof::read_from(reader)?,
+        })
+    }
+
+    fn proof_size_breakdown(&self) -> Vec<ProofSizeComponent> {
+        vec![
+            field_matrix_breakdown::<K>(
+                "s_hat_vs (packed witness oracles)",
+                &self.s_hat_vs,
+            )
+            .with_note(format!(
+                "{} polynomials × query values",
+                self.s_hat_vs.len()
+            )),
+            proof_component_with_breakdown("batched basefold opening", &self.batched_basefold),
+        ]
+    }
 }
 
 #[cfg(test)]

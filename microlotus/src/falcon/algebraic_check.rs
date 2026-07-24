@@ -1,5 +1,10 @@
 use crate::{
     core::{
+        proof::{
+            Proof, ProofEncodingField, ProofSizeComponent, field_elements_breakdown,
+            sumcheck_round_msgs_breakdown,
+        },
+        proof_bytes::{ProofBytes, ProofReader},
         transcript::ProofTranscript,
         utils::{Error, fold_mle_high_to_low, fold_mle_low_to_high, inner_product, tensor_expand},
     },
@@ -69,6 +74,40 @@ pub struct FalconAlgebraicCheckProof<K> {
     pub round_msgs: Vec<Vec<K>>,
     pub h_c_value: K,
     pub s_eval: K,
+}
+
+impl<K: Field> ProofBytes for FalconAlgebraicCheckProof<K> {
+    fn write_proof(&self, out: &mut Vec<u8>) {
+        crate::core::proof_bytes::write_field_matrix(out, &self.round_msgs);
+        crate::core::proof_bytes::write_field(out, self.h_c_value);
+        crate::core::proof_bytes::write_field(out, self.s_eval);
+    }
+}
+
+impl<K: Field + ProofEncodingField> Proof for FalconAlgebraicCheckProof<K> {
+    crate::impl_proof_field_encoding!(K);
+
+    fn read_from(reader: &mut ProofReader<'_>) -> Result<Self, Error> {
+        Ok(Self {
+            round_msgs: reader.read_field_matrix()?,
+            h_c_value: reader.read_field()?,
+            s_eval: reader.read_field()?,
+        })
+    }
+
+    fn proof_size_breakdown(&self) -> Vec<ProofSizeComponent> {
+        vec![
+            sumcheck_round_msgs_breakdown::<K>("algebraic-check rounds", &self.round_msgs)
+                .with_note("mixed-degree sumcheck over signature indices and ring vars"),
+            field_elements_breakdown::<K>("terminal eval claims (h_c, s)", 2),
+        ]
+    }
+}
+
+impl<K: Field> FalconAlgebraicCheckProof<K> {
+    pub fn proof_size_bytes(&self) -> usize {
+        ProofBytes::proof_size_bytes(self)
+    }
 }
 
 /// Terminal opening claims returned by prove/verify, including FS-derived points.

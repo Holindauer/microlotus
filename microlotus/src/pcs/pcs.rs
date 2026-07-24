@@ -36,6 +36,11 @@ where
     ) -> Result<Self::Proof, Error>;
 }
 
+/// PCS provers that expose their initial Merkle commitment for statement binding.
+pub trait WitnessCommitmentPCS<MT: MerkleTree> {
+    fn initial_digest(&self) -> MT::Digest;
+}
+
 pub trait BatchedPCSProver<F, MT>
 where
     F: Field,

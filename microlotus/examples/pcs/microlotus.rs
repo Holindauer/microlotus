@@ -1,17 +1,18 @@
 use clap::Parser;
 use microlotus::{
     core::{
+        proof::Proof,
         test_utils::random_mle,
-        transcript::ProverTranscript,
+        transcript::ProofTranscript,
         utils::{inner_product, tensor_expand},
     },
     field::{
         extension_field::ExtensionField, fermat::Fp257, field::Field,
         odd_prime_tower::OddPrimeTower16,
     },
-    iopp::{merkle_tree::MerkleTreeKeccak, rfc_prebuilt_table::RandomFoldableCode},
+    iopp::{merkle_tree::MerkleTreeKeccak, random_foldable_codes::RandomFoldableCode},
     pcs::{
-        microlotus::{Microlotus, verify_microlotus_non_interactive},
+        microlotus::{Microlotus, verify_microlotus},
         pcs::PCSProver,
         ring_switching::{lift_unpacked_mle_coeffs, unpack_mle},
     },
@@ -28,8 +29,6 @@ struct Args {
     inv_log_rate: usize,
     #[arg(short, long, default_value_t = 100)]
     num_fri_queries: usize,
-    #[arg(short, long, default_value = "microlotus_proof.bin")]
-    proof_file: String,
     #[arg(short, long, default_value_t = 1)]
     oracle_skip_arity: usize,
 }
@@ -71,7 +70,6 @@ fn main() {
     let _guard = tracing_profile::init_tracing().unwrap();
 
     let mut pcs = Microlotus::<F, K, MT>::new(
-        // TODO: should this be outside of the commit span?
         args.log_n,
         args.inv_log_rate,
         args.num_fri_queries,
@@ -79,44 +77,41 @@ fn main() {
     );
 
     pcs.set_eval_claim(eval_claim);
-    pcs.set_eval_point(eval_point);
+    pcs.set_eval_point(eval_point.clone());
     pcs.set_mle(packed_mle.clone());
 
-    let mut transcript: ProverTranscript<K> = ProverTranscript::new();
+    let mut transcript = ProofTranscript::new();
 
     // Commit
     let commit_start = Instant::now();
     pcs.commit(&packed_mle, &encoding_scheme, &mut transcript)
         .unwrap();
+    let expected_initial_commitment = pcs.initial_commitment();
     let commit_time = commit_start.elapsed();
 
     // prove
     let prove_start = Instant::now();
-    pcs.prove(&encoding_scheme, &mut transcript).unwrap();
+    let proof = pcs.prove(&encoding_scheme, &mut transcript).unwrap();
     let prove_time = prove_start.elapsed();
-
-    let mut verifier_transcript = transcript.to_verifier();
-
-    let proof_bytes = verifier_transcript.n_bytes();
-
-    // write proof to a file
-    verifier_transcript.save_proof(&args.proof_file).unwrap();
+    let proof_bytes = proof.proof_size_bytes();
+    proof.print_proof_size_breakdown();
 
     // verify
     let verify_start = Instant::now();
-
-    let packed_mle_commit =
-        Microlotus::<F, K, MT>::read_commitment(&mut verifier_transcript).unwrap();
-
-    verify_microlotus_non_interactive::<F, K, MT>(
-        packed_mle_commit,
-        &mut verifier_transcript,
+    let mut verify_transcript = ProofTranscript::new();
+    verify_microlotus::<F, K, MT>(
+        &mut verify_transcript,
+        &proof,
+        &expected_initial_commitment,
+        eval_claim,
+        &eval_point,
         &encoding_scheme,
+        args.log_n,
+        args.inv_log_rate,
         args.oracle_skip_arity,
         args.num_fri_queries,
-    )
-    .unwrap();
-
+        true,
+    );
     let verify_time = verify_start.elapsed();
 
     // print output as a jsonl

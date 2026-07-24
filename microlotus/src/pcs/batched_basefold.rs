@@ -1,5 +1,7 @@
 use crate::{
     core::{
+        proof::{Proof, ProofEncodingField, ProofSizeComponent, proof_component_with_breakdown},
+        proof_bytes::{ProofBytes, ProofReader},
         transcript::ProofTranscript,
         utils::{Error, eq_r_eval},
     },
@@ -19,11 +21,6 @@ use crate::{
     sumcheck::evaluation_sumcheck::{EvalSumcheckProof, EvalSumcheckProver},
     sumcheck::sumcheck::{FoldDirection, SumcheckProver, check_round_msg_quadratic},
 };
-
-pub struct BatchedBasefoldProof<F: Field, MT: MerkleTree> {
-    pub eval_sumcheck: EvalSumcheckProof<F>,
-    pub batched_fri: BatchedFRIProof<F, MT>,
-}
 
 /// Batched Basefold/FRI Prover Described In:
 /// https://eprint.iacr.org/2024/1571.pdf
@@ -468,6 +465,37 @@ pub fn verify_batched_basefold<F: Field, MT: MerkleTree>(
 
     let eq_at_r = eq_r_eval(eval_point, &challenges_in_variable_order);
     check_fri_sumcheck_consistency(proof.batched_fri.final_oracle, running_claim, eq_at_r);
+}
+
+#[derive(Clone)]
+pub struct BatchedBasefoldProof<F: Field, MT: MerkleTree> {
+    pub eval_sumcheck: EvalSumcheckProof<F>,
+    pub batched_fri: BatchedFRIProof<F, MT>,
+}
+
+impl<F: Field, MT: MerkleTree> ProofBytes for BatchedBasefoldProof<F, MT> {
+    fn write_proof(&self, out: &mut Vec<u8>) {
+        self.eval_sumcheck.write_proof(out);
+        self.batched_fri.write_proof(out);
+    }
+}
+
+impl<F: Field + ProofEncodingField, MT: MerkleTree> Proof for BatchedBasefoldProof<F, MT> {
+    crate::impl_proof_field_encoding!(F);
+
+    fn read_from(reader: &mut ProofReader<'_>) -> Result<Self, Error> {
+        Ok(Self {
+            eval_sumcheck: EvalSumcheckProof::read_from(reader)?,
+            batched_fri: BatchedFRIProof::read_from(reader)?,
+        })
+    }
+
+    fn proof_size_breakdown(&self) -> Vec<ProofSizeComponent> {
+        vec![
+            proof_component_with_breakdown("eval_sumcheck", &self.eval_sumcheck),
+            proof_component_with_breakdown("batched_fri", &self.batched_fri),
+        ]
+    }
 }
 
 #[cfg(test)]

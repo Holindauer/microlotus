@@ -1,5 +1,7 @@
 use crate::{
     core::{
+        proof::{Proof, ProofEncodingField, ProofSizeComponent, proof_component_with_breakdown},
+        proof_bytes::{ProofBytes, ProofReader},
         transcript::ProofTranscript,
         utils::{Error, eq_r_eval},
     },
@@ -17,11 +19,6 @@ use crate::{
     sumcheck::evaluation_sumcheck::{EvalSumcheckProof, EvalSumcheckProver},
     sumcheck::sumcheck::{FoldDirection, SumcheckProver, check_round_msg_quadratic},
 };
-
-pub struct BasefoldProof<F: Field, MT: MerkleTree> {
-    pub eval_sumcheck: EvalSumcheckProof<F>,
-    pub fri: FRIProof<F, MT>,
-}
 
 pub trait BasefoldProver<F: Field> {
     fn execute(&mut self) -> Result<Vec<F>, Error>;
@@ -84,6 +81,13 @@ impl<F: Field, MT: MerkleTree> Basefold<F, MT> {
         let codeword = self.fri.round_codewords[0].clone();
         let merkle_tree = self.fri.merkle_trees[0].clone();
         (root_bytes, codeword, merkle_tree)
+    }
+}
+
+impl<F: Field, MT: MerkleTree> crate::pcs::pcs::WitnessCommitmentPCS<MT> for Basefold<F, MT> {
+    fn initial_digest(&self) -> MT::Digest {
+        let mut pcs = self.clone();
+        pcs.initial_commitment()
     }
 }
 
@@ -310,6 +314,7 @@ pub fn verify_basefold<F: Field, MT: MerkleTree>(
     inv_log_rate: usize,
     oracle_skipping_arities: &[usize],
     num_fri_queries: usize,
+    absorb_initial_commitment: bool,
 ) {
     profile!("verify_basefold");
 
@@ -323,7 +328,7 @@ pub fn verify_basefold<F: Field, MT: MerkleTree>(
         inv_log_rate,
         oracle_skipping_arities,
         num_fri_queries,
-        true,
+        absorb_initial_commitment,
     );
 
     let mut challenges_in_variable_order = fold_challenges;
@@ -331,6 +336,43 @@ pub fn verify_basefold<F: Field, MT: MerkleTree>(
 
     let eq_at_r = eq_r_eval(eval_point, &challenges_in_variable_order);
     check_fri_sumcheck_consistency(proof.fri.final_oracle, running_claim, eq_at_r);
+}
+
+#[derive(Clone)]
+pub struct BasefoldProof<F: Field, MT: MerkleTree> {
+    pub eval_sumcheck: EvalSumcheckProof<F>,
+    pub fri: FRIProof<F, MT>,
+}
+
+impl<F: Field, MT: MerkleTree> ProofBytes for BasefoldProof<F, MT> {
+    fn write_proof(&self, out: &mut Vec<u8>) {
+        self.eval_sumcheck.write_proof(out);
+        self.fri.write_proof(out);
+    }
+}
+
+impl<F: Field + ProofEncodingField, MT: MerkleTree> Proof for BasefoldProof<F, MT> {
+    crate::impl_proof_field_encoding!(F);
+
+    fn read_from(reader: &mut ProofReader<'_>) -> Result<Self, Error> {
+        Ok(Self {
+            eval_sumcheck: EvalSumcheckProof::read_from(reader)?,
+            fri: FRIProof::read_from(reader)?,
+        })
+    }
+
+    fn proof_size_breakdown(&self) -> Vec<ProofSizeComponent> {
+        vec![
+            proof_component_with_breakdown("eval_sumcheck", &self.eval_sumcheck),
+            proof_component_with_breakdown("fri", &self.fri),
+        ]
+    }
+}
+
+impl<F: Field, MT: MerkleTree> BasefoldProof<F, MT> {
+    pub fn proof_size_bytes(&self) -> usize {
+        ProofBytes::proof_size_bytes(self)
+    }
 }
 
 #[cfg(test)]
@@ -419,6 +461,7 @@ mod tests {
             INV_LOG_RATE,
             &fixture.oracle_skipping_arities,
             NUM_FRI_QUERIES,
+            true,
         );
     }
 
@@ -492,6 +535,7 @@ mod tests {
             INV_LOG_RATE,
             &fixture.oracle_skipping_arities,
             NUM_FRI_QUERIES,
+            true,
         );
     }
 
@@ -573,6 +617,7 @@ mod tests {
             INV_LOG_RATE,
             &oracle_skipping_arities,
             NUM_FRI_QUERIES,
+            true,
         );
     }
 }

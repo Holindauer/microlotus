@@ -1,5 +1,10 @@
 use crate::{
     core::{
+        proof::{
+            Proof, ProofEncodingField, ProofSizeComponent, field_elements_breakdown,
+            proof_component_with_breakdown,
+        },
+        proof_bytes::{ProofBytes, ProofReader},
         transcript::ProofTranscript,
         utils::{Error, serialize_field_elements},
     },
@@ -12,11 +17,6 @@ use crate::{
 };
 
 pub const DEFAULT_ORACLE_SKIP: usize = 1;
-
-pub struct FRIProof<F: Field, MT: MerkleTree> {
-    pub merkle_proofs: Vec<MultiInclusionProof<MT>>,
-    pub final_oracle: F,
-}
 
 pub trait FRIProveTrait<F: Field, MT: MerkleTree> {
     fn commit(
@@ -272,6 +272,12 @@ impl<'a, F: Field, MT: MerkleTree> FRIProveTrait<F, MT> for FRIProver<F, MT> {
                 codeword_idx += arity_i;
                 round_idx += arity_i;
                 commit_round += 1;
+            }
+        }
+
+        for (i, proof) in multi_inclusion_proofs.iter_mut().enumerate() {
+            if proof.root.is_none() {
+                proof.root = Some(self.merkle_trees[i].compute_root());
             }
         }
 
@@ -761,6 +767,59 @@ pub fn validate_fri_protocol_params(
         arity_sum, log_n,
         "oracle skipping arities do not sum to log_n"
     );
+}
+
+#[derive(Clone)]
+pub struct FRIProof<F: Field, MT: MerkleTree> {
+    pub merkle_proofs: Vec<MultiInclusionProof<MT>>,
+    pub final_oracle: F,
+}
+
+impl<F: Field, MT: MerkleTree> ProofBytes for FRIProof<F, MT> {
+    fn write_proof(&self, out: &mut Vec<u8>) {
+        crate::core::proof_bytes::write_u32(out, self.merkle_proofs.len() as u32);
+        for proof in &self.merkle_proofs {
+            proof.write_proof(out);
+        }
+        crate::core::proof_bytes::write_field(out, self.final_oracle);
+    }
+}
+
+impl<F: Field + ProofEncodingField, MT: MerkleTree> Proof for FRIProof<F, MT> {
+    crate::impl_proof_field_encoding!(F);
+
+    fn read_from(reader: &mut ProofReader<'_>) -> Result<Self, Error> {
+        let mut merkle_proofs = Vec::new();
+        for _ in 0..reader.read_u32()? as usize {
+            merkle_proofs.push(MultiInclusionProof::read_from(reader)?);
+        }
+        Ok(Self {
+            merkle_proofs,
+            final_oracle: reader.read_field()?,
+        })
+    }
+
+    fn proof_size_breakdown(&self) -> Vec<ProofSizeComponent> {
+        let mut children = Vec::with_capacity(self.merkle_proofs.len() + 1);
+        children.push(
+            ProofSizeComponent::leaf("round count prefix", 4)
+                .with_note(format!("u32: {} FRI fold rounds committed", self.merkle_proofs.len())),
+        );
+        for (i, proof) in self.merkle_proofs.iter().enumerate() {
+            children.push(proof_component_with_breakdown(format!("fold round {i}"), proof));
+        }
+        children.push(field_elements_breakdown::<F>("final oracle", 1));
+        vec![ProofSizeComponent::nested(
+            format!("FRI ({} fold rounds)", self.merkle_proofs.len()),
+            children,
+        )]
+    }
+}
+
+impl<F: Field, MT: MerkleTree> FRIProof<F, MT> {
+    pub fn proof_size_bytes(&self) -> usize {
+        ProofBytes::proof_size_bytes(self)
+    }
 }
 
 #[cfg(test)]

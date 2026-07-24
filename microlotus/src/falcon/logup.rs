@@ -2,6 +2,11 @@
 use crate::core::utils::PAR_THRESHOLD;
 use crate::{
     core::{
+        proof::{
+            Proof, ProofEncodingField, ProofSizeComponent, field_elements_breakdown,
+            sumcheck_round_msgs_breakdown,
+        },
+        proof_bytes::{ProofBytes, ProofReader},
         transcript::ProofTranscript,
         utils::{Error, batch_invert, eq_r_eval, fold_mle_low_to_high, tensor_expand},
     },
@@ -34,6 +39,57 @@ pub struct FalconLogUpProof<K: Field> {
     pub m_eval: K,
     pub h_t_eval: K,
     pub t_fp_eval: K,
+}
+
+impl<K: Field> ProofBytes for FalconLogUpProof<K> {
+    fn write_proof(&self, out: &mut Vec<u8>) {
+        crate::core::proof_bytes::write_field_matrix(out, &self.round_msgs);
+        crate::core::proof_bytes::write_field(out, self.v0_eval);
+        crate::core::proof_bytes::write_field(out, self.v1_eval);
+        crate::core::proof_bytes::write_field(out, self.a0_eval);
+        crate::core::proof_bytes::write_field(out, self.a1_eval);
+        crate::core::proof_bytes::write_field(out, self.a2_eval);
+        crate::core::proof_bytes::write_field(out, self.h_s_eval);
+        crate::core::proof_bytes::write_field(out, self.m_eval);
+        crate::core::proof_bytes::write_field(out, self.h_t_eval);
+        crate::core::proof_bytes::write_field(out, self.t_fp_eval);
+    }
+}
+
+impl<K: Field + ProofEncodingField> Proof for FalconLogUpProof<K> {
+    crate::impl_proof_field_encoding!(K);
+
+    fn read_from(reader: &mut ProofReader<'_>) -> Result<Self, Error> {
+        Ok(Self {
+            round_msgs: reader.read_field_matrix()?,
+            v0_eval: reader.read_field()?,
+            v1_eval: reader.read_field()?,
+            a0_eval: reader.read_field()?,
+            a1_eval: reader.read_field()?,
+            a2_eval: reader.read_field()?,
+            h_s_eval: reader.read_field()?,
+            m_eval: reader.read_field()?,
+            h_t_eval: reader.read_field()?,
+            t_fp_eval: reader.read_field()?,
+        })
+    }
+
+    fn proof_size_breakdown(&self) -> Vec<ProofSizeComponent> {
+        vec![
+            sumcheck_round_msgs_breakdown::<K>("LogUp rounds", &self.round_msgs)
+                .with_note("cubic (degree-3) univariates in the LogUp sumcheck"),
+            field_elements_breakdown::<K>(
+                "terminal eval claims (v0,v1,a0,a1,a2,h_s,m,h_t,t_fp)",
+                8,
+            ),
+        ]
+    }
+}
+
+impl<K: Field> FalconLogUpProof<K> {
+    pub fn proof_size_bytes(&self) -> usize {
+        ProofBytes::proof_size_bytes(self)
+    }
 }
 
 /// helper for the prover, not to be confused w/ the proof object

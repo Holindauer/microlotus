@@ -1,5 +1,10 @@
 use crate::{
     core::{
+        proof::{
+            Proof, ProofEncodingField, ProofSizeComponent, field_slice_breakdown,
+            proof_component_with_breakdown,
+        },
+        proof_bytes::{ProofBytes, ProofReader},
         transcript::ProofTranscript,
         utils::{Error, inner_product, tensor_expand, tensor_expand_in_place},
     },
@@ -19,11 +24,6 @@ use crate::{
     profile,
 };
 use std::marker::PhantomData;
-
-pub struct MicrolotusProof<K: Field, MT: MerkleTree> {
-    pub s_hat_v: Vec<K>,
-    pub basefold: BasefoldProof<K, MT>,
-}
 
 #[derive(Clone, Debug)]
 pub struct Microlotus<F, K, MT>
@@ -111,6 +111,18 @@ where
         }
 
         s_hat_v
+    }
+}
+
+impl<F, K, MT> crate::pcs::pcs::WitnessCommitmentPCS<MT> for Microlotus<F, K, MT>
+where
+    F: Field,
+    K: Field + ExtensionField<F>,
+    MT: MerkleTree,
+{
+    fn initial_digest(&self) -> MT::Digest {
+        let mut pcs = self.clone();
+        pcs.initial_commitment()
     }
 }
 
@@ -221,6 +233,7 @@ pub fn verify_microlotus<F, K, MT>(
     inv_log_rate: usize,
     target_oracle_skip_arity: usize,
     num_fri_queries: usize,
+    absorb_initial_commitment: bool,
 ) where
     F: Field,
     K: Field + ExtensionField<F>,
@@ -238,7 +251,9 @@ pub fn verify_microlotus<F, K, MT>(
     assert_eq!(eval_point.len(), small_field_log_n);
     assert_eq!(proof.s_hat_v.len(), relative_degree);
 
-    transcript.absorb_bytes(MT::digest_to_bytes(expected_initial_commitment).as_slice());
+    if absorb_initial_commitment {
+        transcript.absorb_bytes(MT::digest_to_bytes(expected_initial_commitment).as_slice());
+    }
     transcript.absorb_field_elm(expected_eval_claim);
     transcript.absorb_field_vec(eval_point);
     transcript.absorb_field_vec(&proof.s_hat_v);
@@ -281,6 +296,44 @@ pub fn verify_microlotus<F, K, MT>(
     let eq_at_r = ring_switch_eq_eval(&eval_point_upper, &eq_batching_scalars, &challenges_rev);
 
     check_fri_sumcheck_consistency(proof.basefold.fri.final_oracle, running_claim, eq_at_r);
+}
+
+#[derive(Clone)]
+pub struct MicrolotusProof<K: Field, MT: MerkleTree> {
+    pub s_hat_v: Vec<K>,
+    pub basefold: BasefoldProof<K, MT>,
+}
+
+impl<K: Field, MT: MerkleTree> ProofBytes for MicrolotusProof<K, MT> {
+    fn write_proof(&self, out: &mut Vec<u8>) {
+        crate::core::proof_bytes::write_field_slice(out, &self.s_hat_v);
+        self.basefold.write_proof(out);
+    }
+}
+
+impl<K: Field + ProofEncodingField, MT: MerkleTree> Proof for MicrolotusProof<K, MT> {
+    crate::impl_proof_field_encoding!(K);
+
+    fn read_from(reader: &mut ProofReader<'_>) -> Result<Self, Error> {
+        Ok(Self {
+            s_hat_v: reader.read_field_slice()?,
+            basefold: BasefoldProof::read_from(reader)?,
+        })
+    }
+
+    fn proof_size_breakdown(&self) -> Vec<ProofSizeComponent> {
+        vec![
+            field_slice_breakdown::<K>("s_hat_v (packed witness oracle)", &self.s_hat_v)
+                .with_note("Microlotus ring-switch oracle values at FRI query points"),
+            proof_component_with_breakdown("basefold opening", &self.basefold),
+        ]
+    }
+}
+
+impl<K: Field, MT: MerkleTree> MicrolotusProof<K, MT> {
+    pub fn proof_size_bytes(&self) -> usize {
+        ProofBytes::proof_size_bytes(self)
+    }
 }
 
 #[cfg(test)]
@@ -376,6 +429,7 @@ mod tests {
             INV_LOG_RATE,
             DEFAULT_ORACLE_SKIP,
             NUM_FRI_QUERIES,
+            true,
         );
     }
 
@@ -503,6 +557,7 @@ mod tests {
             INV_LOG_RATE,
             DEFAULT_ORACLE_SKIP,
             NUM_FRI_QUERIES,
+            true,
         );
     }
 }

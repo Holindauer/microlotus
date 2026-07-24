@@ -1,5 +1,10 @@
 use crate::{
     core::{
+        proof::{
+            Proof, ProofEncodingField, ProofSizeComponent, field_slice_breakdown,
+            proof_component_with_breakdown, sumcheck_round_msgs_breakdown,
+        },
+        proof_bytes::{ProofBytes, ProofReader, write_field, write_field_matrix, write_field_slice},
         transcript::ProofTranscript,
         utils::{Error, eq_r_eval, inner_product, tensor_expand},
     },
@@ -27,6 +32,62 @@ use crate::{
 };
 use std::marker::PhantomData;
 
+/// HyperPlonk transcript schedule (prover and verifier must match exactly):
+/// 1. polynomial commitments (optional, via `absorb_commitments`)
+/// 2. polynomial count + evaluation points + evaluation claims
+/// 3. polynomial-batching (zerocheck) challenge
+/// 4. sumcheck round messages / fold challenges / terminal claims
+/// 5. evals_at_a2 + shared a2 suffix
+/// 6. reduced PCS opening (batched FRI; Microlotus adds s_hat_v + kappa before FRI lambda)
+pub fn validate_hyperplonk_opening_dimensions<K: Field, MT: MerkleTree>(
+    log_n: usize,
+    eval_claims: &[K],
+    eval_points: &[Vec<K>],
+    unaggregated_commitments: &[MT::Digest],
+) {
+    let num_polynomials = eval_claims.len();
+    assert!(
+        num_polynomials.is_power_of_two(),
+        "hyperplonk requires a power-of-two number of polynomials"
+    );
+    assert_eq!(
+        eval_points.len(),
+        num_polynomials,
+        "hyperplonk eval point count mismatch"
+    );
+    assert_eq!(
+        unaggregated_commitments.len(),
+        num_polynomials,
+        "hyperplonk commitment count mismatch"
+    );
+    for (i, point) in eval_points.iter().enumerate() {
+        assert_eq!(
+            point.len(),
+            log_n,
+            "hyperplonk eval point {i} has wrong dimension"
+        );
+    }
+}
+
+/// Bind every individual opening statement before sampling the HyperPlonk batching challenge.
+pub fn absorb_hyperplonk_opening_statement<K: Field>(
+    transcript: &mut ProofTranscript<K>,
+    eval_claims: &[K],
+    eval_points: &[Vec<K>],
+) {
+    assert_eq!(
+        eval_claims.len(),
+        eval_points.len(),
+        "hyperplonk claim/point count mismatch"
+    );
+    transcript.absorb_bytes(&(eval_claims.len() as u32).to_le_bytes());
+    for (claim, point) in eval_claims.iter().zip(eval_points.iter()) {
+        transcript.absorb_bytes(&(point.len() as u32).to_le_bytes());
+        transcript.absorb_field_vec(point);
+        transcript.absorb_field_elm(*claim);
+    }
+}
+
 /// Multi-open routine from Hyperplonk, described in:
 /// algorithm 4: https://eprint.iacr.org/2022/1355.pdf
 ///
@@ -34,23 +95,6 @@ use std::marker::PhantomData;
 /// potentially distinct evaluation points. At a high leve, we represent
 /// each mle eval as a constaint, and prove a zerocheck that each constraint
 /// is satisfied.
-pub struct HyperPlonkSumcheckProof<F: Field> {
-    pub round_msgs: Vec<Vec<F>>,
-    pub eq_eval_claim: F,
-    pub mle_eval_claim: F,
-}
-
-pub struct HyperPlonkMultiOpenBasefoldProof<K: Field, MT: MerkleTree> {
-    pub sumcheck: HyperPlonkSumcheckProof<K>,
-    pub evals_at_a2: Vec<K>,
-    pub batched: BatchedBasefoldProof<K, MT>,
-}
-
-pub struct HyperPlonkMultiOpenMicrolotusProof<K: Field, MT: MerkleTree> {
-    pub sumcheck: HyperPlonkSumcheckProof<K>,
-    pub evals_at_a2: Vec<K>,
-    pub batched: BatchedMicrolotusProof<K, MT>,
-}
 
 /// Basefold Implementation of the multi-open routine.
 pub struct HyperPlonkMultiOpenBasefold<F, K, MT, BatchedPCS>
@@ -107,7 +151,7 @@ where
     fn verify_sumcheck(
         proof: &HyperPlonkSumcheckProof<K>,
         expected_eval_claims: &[K],
-        eq_eval_points: &[Vec<K>],
+        eval_points: &[Vec<K>],
         log_n: usize,
         log_n_polys: usize,
         transcript: &mut ProofTranscript<K>,
@@ -118,7 +162,14 @@ where
 
         assert_eq!(proof.round_msgs.len(), log_n_aggregate_mle);
 
-        // sample zerocheck challenges
+        absorb_hyperplonk_opening_statement(transcript, expected_eval_claims, eval_points);
+
+        let eq_eval_points: Vec<Vec<K>> = eval_points
+            .iter()
+            .map(|eval_point| tensor_expand(eval_point))
+            .collect();
+
+        // sample zerocheck challenges after the opening statement is fixed
         let zerocheck_challenge = transcript.squeeze_field_vector(log_n_polys);
         let eq_zerocheck_challenge = tensor_expand(&zerocheck_challenge);
 
@@ -197,7 +248,9 @@ fn setup_hyperplonk_sumcheck<K: Field>(
         .map(|eval_point| tensor_expand(eval_point))
         .collect();
 
-    // sample zerocheck challenges
+    absorb_hyperplonk_opening_statement(transcript, eval_claims, eval_points);
+
+    // sample zerocheck challenges after the opening statement is fixed
     let zerocheck_challenge = transcript.squeeze_field_vector(log_num_polynomials);
     let eq_zerocheck_challenge = tensor_expand(&zerocheck_challenge);
 
@@ -391,27 +444,33 @@ pub fn verify_hyperplonk_multi_open_basefold<F, K, MT>(
     target_oracle_skip_arity: usize,
     num_fri_queries: usize,
     encoding_scheme: &RandomFoldableCode<K>,
+    absorb_commitments: bool,
 ) where
     F: Field,
     K: Field + ExtensionField<F>,
     MT: MerkleTree,
 {
     let log_n_polys = expected_eval_claims.len().ilog2() as usize;
-    let eq_eval_points: Vec<Vec<K>> = eval_points
-        .iter()
-        .map(|eval_point| tensor_expand(eval_point))
-        .collect();
 
-    for commitment in unaggregated_commitments {
-        transcript.absorb_bytes(MT::digest_to_bytes(commitment).as_slice());
+    if absorb_commitments {
+        for commitment in unaggregated_commitments {
+            transcript.absorb_bytes(MT::digest_to_bytes(commitment).as_slice());
+        }
     }
+
+    validate_hyperplonk_opening_dimensions::<K, MT>(
+        log_n,
+        expected_eval_claims,
+        eval_points,
+        unaggregated_commitments,
+    );
 
     // verify multi openings
     let (a1, a2, eq_zerocheck_challenge) =
         HyperPlonkMultiOpenBasefold::<F, K, MT, BatchedBasefold<K, MT>>::verify_sumcheck(
             &proof.sumcheck,
             expected_eval_claims,
-            &eq_eval_points,
+            eval_points,
             log_n,
             log_n_polys,
             transcript,
@@ -574,27 +633,33 @@ pub fn verify_hyperplonk_multi_open_microlotus<F, K, MT>(
     target_oracle_skip_arity: usize,
     num_fri_queries: usize,
     encoding_scheme: &RandomFoldableCode<K>,
+    absorb_commitments: bool,
 ) where
     F: Field,
     K: Field + ExtensionField<F>,
     MT: MerkleTree,
 {
     let log_n_polys = expected_eval_claims.len().ilog2() as usize;
-    let eq_eval_points: Vec<Vec<K>> = eval_points
-        .iter()
-        .map(|eval_point| tensor_expand(eval_point))
-        .collect();
 
-    for commitment in unaggregated_commitments {
-        transcript.absorb_bytes(MT::digest_to_bytes(commitment).as_slice());
+    if absorb_commitments {
+        for commitment in unaggregated_commitments {
+            transcript.absorb_bytes(MT::digest_to_bytes(commitment).as_slice());
+        }
     }
+
+    validate_hyperplonk_opening_dimensions::<K, MT>(
+        small_field_log_n,
+        expected_eval_claims,
+        eval_points,
+        unaggregated_commitments,
+    );
 
     // verify multi openings
     let (a1, a2, eq_zerocheck_challenge) =
         HyperPlonkMultiOpenMicrolotus::<F, K, MT, BatchedMicrolotus<F, K, MT>>::verify_sumcheck(
             &proof.sumcheck,
             expected_eval_claims,
-            &eq_eval_points,
+            eval_points,
             small_field_log_n,
             log_n_polys,
             transcript,
@@ -622,6 +687,110 @@ pub fn verify_hyperplonk_multi_open_microlotus<F, K, MT>(
         target_oracle_skip_arity,
         num_fri_queries,
     );
+}
+
+#[derive(Clone)]
+pub struct HyperPlonkSumcheckProof<F: Field> {
+    pub round_msgs: Vec<Vec<F>>,
+    pub eq_eval_claim: F,
+    pub mle_eval_claim: F,
+}
+
+#[derive(Clone)]
+pub struct HyperPlonkMultiOpenBasefoldProof<K: Field, MT: MerkleTree> {
+    pub sumcheck: HyperPlonkSumcheckProof<K>,
+    pub evals_at_a2: Vec<K>,
+    pub batched: BatchedBasefoldProof<K, MT>,
+}
+
+#[derive(Clone)]
+pub struct HyperPlonkMultiOpenMicrolotusProof<K: Field, MT: MerkleTree> {
+    pub sumcheck: HyperPlonkSumcheckProof<K>,
+    pub evals_at_a2: Vec<K>,
+    pub batched: BatchedMicrolotusProof<K, MT>,
+}
+
+impl<K: Field> ProofBytes for HyperPlonkSumcheckProof<K> {
+    fn write_proof(&self, out: &mut Vec<u8>) {
+        write_field_matrix(out, &self.round_msgs);
+        write_field(out, self.eq_eval_claim);
+        write_field(out, self.mle_eval_claim);
+    }
+}
+
+impl<K: Field + ProofEncodingField> Proof for HyperPlonkSumcheckProof<K> {
+    crate::impl_proof_field_encoding!(K);
+
+    fn read_from(reader: &mut ProofReader<'_>) -> Result<Self, Error> {
+        Ok(Self {
+            round_msgs: reader.read_field_matrix()?,
+            eq_eval_claim: reader.read_field()?,
+            mle_eval_claim: reader.read_field()?,
+        })
+    }
+
+    fn proof_size_breakdown(&self) -> Vec<ProofSizeComponent> {
+        vec![
+            sumcheck_round_msgs_breakdown::<K>("hyperplonk multi-open sumcheck", &self.round_msgs),
+            crate::core::proof::field_elements_breakdown::<K>("terminal eval claims (eq, mle)", 2),
+        ]
+    }
+}
+
+impl<K: Field, MT: MerkleTree> ProofBytes for HyperPlonkMultiOpenBasefoldProof<K, MT> {
+    fn write_proof(&self, out: &mut Vec<u8>) {
+        self.sumcheck.write_proof(out);
+        write_field_slice(out, &self.evals_at_a2);
+        self.batched.write_proof(out);
+    }
+}
+
+impl<K: Field + ProofEncodingField, MT: MerkleTree> Proof for HyperPlonkMultiOpenBasefoldProof<K, MT> {
+    crate::impl_proof_field_encoding!(K);
+
+    fn read_from(reader: &mut ProofReader<'_>) -> Result<Self, Error> {
+        Ok(Self {
+            sumcheck: HyperPlonkSumcheckProof::read_from(reader)?,
+            evals_at_a2: reader.read_field_slice()?,
+            batched: BatchedBasefoldProof::read_from(reader)?,
+        })
+    }
+
+    fn proof_size_breakdown(&self) -> Vec<ProofSizeComponent> {
+        vec![
+            proof_component_with_breakdown("sumcheck", &self.sumcheck),
+            field_slice_breakdown::<K>("evals_at_a2 (tensor side)", &self.evals_at_a2),
+            proof_component_with_breakdown("batched PCS reduction", &self.batched),
+        ]
+    }
+}
+
+impl<K: Field, MT: MerkleTree> ProofBytes for HyperPlonkMultiOpenMicrolotusProof<K, MT> {
+    fn write_proof(&self, out: &mut Vec<u8>) {
+        self.sumcheck.write_proof(out);
+        write_field_slice(out, &self.evals_at_a2);
+        self.batched.write_proof(out);
+    }
+}
+
+impl<K: Field + ProofEncodingField, MT: MerkleTree> Proof for HyperPlonkMultiOpenMicrolotusProof<K, MT> {
+    crate::impl_proof_field_encoding!(K);
+
+    fn read_from(reader: &mut ProofReader<'_>) -> Result<Self, Error> {
+        Ok(Self {
+            sumcheck: HyperPlonkSumcheckProof::read_from(reader)?,
+            evals_at_a2: reader.read_field_slice()?,
+            batched: BatchedMicrolotusProof::read_from(reader)?,
+        })
+    }
+
+    fn proof_size_breakdown(&self) -> Vec<ProofSizeComponent> {
+        vec![
+            proof_component_with_breakdown("sumcheck", &self.sumcheck),
+            field_slice_breakdown::<K>("evals_at_a2 (tensor side)", &self.evals_at_a2),
+            proof_component_with_breakdown("batched PCS reduction", &self.batched),
+        ]
+    }
 }
 
 #[cfg(test)]
@@ -783,6 +952,7 @@ mod tests {
             DEFAULT_ORACLE_SKIP,
             NUM_FRI_QUERIES,
             &encoding_scheme,
+            true,
         );
     }
 
@@ -877,6 +1047,7 @@ mod tests {
             DEFAULT_ORACLE_SKIP,
             NUM_FRI_QUERIES,
             &encoding_scheme,
+            true,
         );
     }
 

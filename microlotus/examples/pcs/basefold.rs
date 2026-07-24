@@ -1,16 +1,19 @@
 use clap::Parser;
 use microlotus::{
     core::{
+        proof::Proof,
         test_utils::random_mle,
-        transcript::ProverTranscript,
-        utils::{eq_r_eval, inner_product, tensor_expand},
+        transcript::ProofTranscript,
+        utils::{inner_product, tensor_expand},
     },
     field::goldilocks_cubic::GoldilocksCubic,
-    iopp::{merkle_tree::MerkleTreeKeccak, rfc_prebuilt_table::RandomFoldableCode},
+    iopp::{
+        fri::oracle_skip_by_target_increment,
+        merkle_tree::MerkleTreeKeccak,
+        random_foldable_codes::RandomFoldableCode,
+    },
     pcs::{
-        basefold::{
-            Basefold, check_fri_sumcheck_consistency, verify_basefold_non_interactive_proof,
-        },
+        basefold::{Basefold, verify_basefold},
         pcs::PCSProver,
     },
 };
@@ -26,8 +29,6 @@ struct Args {
     inv_log_rate: usize,
     #[arg(short, long, default_value_t = 100)]
     num_fri_queries: usize,
-    #[arg(short, long, default_value = "basefold_proof.bin")]
-    proof_file: String,
     #[arg(short, long, default_value_t = 1)]
     oracle_skip_arity: usize,
 }
@@ -54,11 +55,14 @@ fn main() {
     let encoding_scheme: RandomFoldableCode<L> =
         RandomFoldableCode::new(args.log_n, args.inv_log_rate, &mut rng);
 
+    let oracle_skipping_arities =
+        oracle_skip_by_target_increment(args.log_n, args.oracle_skip_arity).unwrap();
+
     // init a tracing profile guard if rust flag parallel is enabled
     #[cfg(feature = "profile")]
     let _guard = tracing_profile::init_tracing().unwrap();
 
-    let mut transcript: ProverTranscript<L> = ProverTranscript::new();
+    let mut transcript = ProofTranscript::new();
 
     let mut basefold_prover = Basefold::<L, MerkleTreeKeccak>::new(
         args.log_n,
@@ -72,48 +76,36 @@ fn main() {
     basefold_prover
         .commit(&mle, &encoding_scheme, &mut transcript)
         .unwrap();
+    let expected_initial_commitment = basefold_prover.initial_commitment();
     let commit_time = commit_start.elapsed();
 
     basefold_prover.setup_sumcheck(eval_claim, mle, eval_point_tensor);
 
     // prove
     let prove_start = Instant::now();
-    basefold_prover
+    let proof = basefold_prover
         .prove(&encoding_scheme, &mut transcript)
         .unwrap();
     let prove_time = prove_start.elapsed();
-
-    let mut verifier_transcript = transcript.to_verifier();
-
-    // Save the proof to a file
-    verifier_transcript.save_proof(&args.proof_file).unwrap();
-
-    let proof_bytes = verifier_transcript.n_bytes();
+    let proof_bytes = proof.proof_size_bytes();
+    proof.print_proof_size_breakdown();
 
     // verify basefold
     let verify_start = Instant::now();
-
-    let commitment =
-        Basefold::<L, MerkleTreeKeccak>::read_commitment(&mut verifier_transcript).unwrap();
-    let (fri_final_oracle, sumcheck_final_claim, basefold_challenges) =
-        verify_basefold_non_interactive_proof(
-            eval_claim,
-            args.log_n,
-            args.num_fri_queries,
-            args.oracle_skip_arity,
-            &encoding_scheme,
-            &mut verifier_transcript,
-            commitment,
-        );
-
-    // fri folds high to low atm so we need to reverse the challenges
-    let mut rev_basefold_challenges: Vec<L> = basefold_challenges.to_vec();
-    rev_basefold_challenges.reverse();
-
-    // verify sumcheck/fri consistency
-    let eq_at_r = eq_r_eval(&eval_point, &rev_basefold_challenges);
-    check_fri_sumcheck_consistency(fri_final_oracle, sumcheck_final_claim, eq_at_r);
-
+    let mut verify_transcript = ProofTranscript::new();
+    verify_basefold(
+        &mut verify_transcript,
+        &proof,
+        &expected_initial_commitment,
+        eval_claim,
+        &eval_point,
+        &encoding_scheme,
+        args.log_n,
+        args.inv_log_rate,
+        &oracle_skipping_arities,
+        args.num_fri_queries,
+        true,
+    );
     let verify_time = verify_start.elapsed();
 
     // print output as a jsonl
