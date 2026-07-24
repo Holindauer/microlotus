@@ -2,7 +2,7 @@
 use crate::core::utils::PAR_THRESHOLD;
 use crate::{
     core::{
-        transcript::{ProverTranscript, VerifierTranscript},
+        transcript::ProofTranscript,
         utils::{
             Error, eq_r_eval, eval_prev_mle, fold_mle_low_to_high, inner_product, tensor_expand,
         },
@@ -14,16 +14,44 @@ use crate::{
         tower::odd_prime::{OddPrimeTowerExtension, OddPrimeTowerSubfield},
     },
     profile,
-    sumcheck::sumcheck::check_round_msg_consistency_quadratic,
+    sumcheck::sumcheck::check_round_msg_quadratic,
 };
 #[cfg(feature = "parallel")]
 use rayon::prelude::*;
 
+/// Terminal opening claims returned by verify, including FS-derived points.
 #[derive(Clone, Debug)]
-pub struct FalconGkr<K: Field> {
+pub struct FalconGkrClaims<K: Field> {
     pub input_point: Vec<K>,
     pub input_claim: K,
     pub carry_claims: Vec<(usize, Vec<K>, K)>, // (layer_idx, point, value)
+}
+
+#[derive(Clone, Debug)]
+pub struct FalconGkrAddLayerProof<K: Field> {
+    pub round_msgs: Vec<Vec<K>>,
+    pub prev_layer_eval: K,
+}
+
+#[derive(Clone, Debug)]
+pub struct FalconGkrCarryLayerProof<K: Field> {
+    pub round_msgs: Vec<Vec<K>>,
+    pub prev_accumulator_claim: K,
+    pub carry_claim: K,
+}
+
+#[derive(Clone, Debug)]
+pub enum FalconGkrLayerProof<K: Field> {
+    Add(FalconGkrAddLayerProof<K>),
+    Carry(FalconGkrCarryLayerProof<K>),
+}
+
+/// GKR layer-reduction proof. Round messages and layer terminal eval claims are
+/// stored; Fiat-Shamir challenge points are recoverable from the transcript.
+#[derive(Clone, Debug)]
+pub struct FalconGkrProof<K: Field> {
+    pub output_claim: K,
+    pub layer_proofs: Vec<FalconGkrLayerProof<K>>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -372,19 +400,20 @@ fn radix_limbs(mut max_value: u128, radix: usize) -> usize {
 }
 
 /// Prove layer reductions and return terminal input and carry opening claims.
-impl<K: Field> FalconGkr<K> {
+impl<K: Field> FalconGkrProof<K> {
     pub fn prove<F>(
         params: &FalconGkrParams,
         witness: &FalconGkrWitness<F>,
-        transcript: &mut ProverTranscript<K>,
-    ) -> Result<Self, Error>
+        transcript: &mut ProofTranscript<K>,
+    ) -> Result<FalconGkrProof<K>, Error>
     where
         F: OddPrimeTowerSubfield,
         K: OddPrimeTowerExtension<F>,
     {
-        profile!("FalconGkr::prove");
+        profile!("FalconGkrProof::prove");
 
         let mut carry_claims = Vec::new();
+        let mut layer_proofs = Vec::new();
 
         // TODO this is a bit of a hacky way to get this GKR prover working before
         // the full circuit is defined. The final layer is the collection of
@@ -395,8 +424,8 @@ impl<K: Field> FalconGkr<K> {
         // final layer over the challenge point. Note that this challenge point being
         // sampled is intended to be used for the final layer of computed l2 norms.
         // and this eval is over the sigma and j variables.
-        let r_j = transcript.sample_field_vector(LOG_J);
-        let r_sigma = transcript.sample_field_vector(params.mu);
+        let r_j = transcript.squeeze_field_vector(LOG_J);
+        let r_sigma = transcript.squeeze_field_vector(params.mu);
         let mut current_point = [r_j.as_slice(), r_sigma.as_slice()].concat();
         let output_layer_idx = witness.layers.len() - 1;
         let final_vals = flatten_gkr_layer_base(&witness.layers[output_layer_idx].values, params);
@@ -404,7 +433,8 @@ impl<K: Field> FalconGkr<K> {
             &tensor_expand(&current_point),
             &final_vals.iter().copied().map(K::lift).collect::<Vec<_>>(),
         );
-        transcript.write_field_elm(current_claim);
+        let output_claim = current_claim;
+        transcript.absorb_field_elm(current_claim);
 
         // iterate from the final layer to the input layer
         // final evaluation claim is wrt the input layer
@@ -420,13 +450,16 @@ impl<K: Field> FalconGkr<K> {
                         2 * current_layer.values[0].len()
                     );
 
-                    (current_claim, current_point) = Self::prove_add_sumcheck(
+                    let (next_claim, next_point, layer_proof) = Self::prove_add_sumcheck(
                         params,
                         previous_layer,
                         &current_point,
                         current_claim,
                         transcript,
                     );
+                    current_claim = next_claim;
+                    current_point = next_point;
+                    layer_proofs.push(layer_proof);
                 }
                 FalconGkrLayerType::Carry => {
                     // carry layers do not reduce witness size
@@ -435,39 +468,42 @@ impl<K: Field> FalconGkr<K> {
                         current_layer.values[0].len()
                     );
 
-                    let carry_claim;
-                    (current_claim, current_point, carry_claim) = Self::prove_carry_sumcheck(
-                        params,
-                        previous_layer,
-                        current_layer,
-                        &current_point,
-                        current_claim,
-                        transcript,
-                    );
+                    let (next_claim, next_point, carry_claim, layer_proof) =
+                        Self::prove_carry_sumcheck(
+                            params,
+                            previous_layer,
+                            current_layer,
+                            &current_point,
+                            current_claim,
+                            transcript,
+                        );
+                    current_claim = next_claim;
+                    current_point = next_point;
                     // Carry claim branches into an auxiliary opening; the
                     // accumulator claim continues as `current_claim`.
                     carry_claims.push((previous_layer_idx + 1, current_point.clone(), carry_claim));
+                    layer_proofs.push(layer_proof);
                 }
                 FalconGkrLayerType::Input => unreachable!("input is only layer 0"),
             }
         }
 
-        Ok(Self {
-            input_point: current_point,
-            input_claim: current_claim,
-            carry_claims,
+        Ok(FalconGkrProof {
+            output_claim,
+            layer_proofs,
         })
     }
 
     pub fn verify<F>(
         params: &FalconGkrParams,
-        transcript: &mut VerifierTranscript<K>,
-    ) -> Result<Self, Error>
+        proof: &FalconGkrProof<K>,
+        transcript: &mut ProofTranscript<K>,
+    ) -> Result<FalconGkrClaims<K>, Error>
     where
         F: OddPrimeTowerSubfield,
         K: OddPrimeTowerExtension<F>,
     {
-        profile!("FalconGkr::verify");
+        profile!("FalconGkrProof::verify");
 
         let layer_types = params.layer_types();
         let pos_lens = FalconGkrWitness::<F>::layer_position_lengths(params);
@@ -483,15 +519,19 @@ impl<K: Field> FalconGkr<K> {
         // final layer over the challenge point. Note that this challenge point being
         // sampled is intended to be used for the final layer of computed l2 norms.
         // and this eval is over the sigma and j variables.
-        let r_j = transcript.sample_field_vector(LOG_J);
-        let r_sigma = transcript.sample_field_vector(params.mu);
+        let r_j = transcript.squeeze_field_vector(LOG_J);
+        let r_sigma = transcript.squeeze_field_vector(params.mu);
         let mut current_point = [r_j.as_slice(), r_sigma.as_slice()].concat();
 
-        let mut current_claim = transcript.read_field_elm();
+        let mut current_claim = proof.output_claim;
+        transcript.absorb_field_elm(proof.output_claim);
 
         // iterate from the input layer to the final layer
         // final evaluation claim is wrt the input layer
-        for previous_layer_idx in (0..num_layers - 1).rev() {
+        for (previous_layer_idx, layer_proof) in (0..num_layers - 1)
+            .rev()
+            .zip(proof.layer_proofs.iter())
+        {
             let current_layer_type = layer_types[previous_layer_idx + 1];
             let previous_position_count = pos_lens[previous_layer_idx];
             let previous_layer_len = params.k_acc * params.num_signatures * previous_position_count;
@@ -499,31 +539,56 @@ impl<K: Field> FalconGkr<K> {
 
             match current_layer_type {
                 FalconGkrLayerType::Add => {
+                    let FalconGkrLayerProof::Add(layer_proof) = layer_proof else {
+                        return Err("falcon GKR: expected add layer proof".into());
+                    };
+                    let FalconGkrAddLayerProof {
+                        round_msgs,
+                        prev_layer_eval,
+                    } = layer_proof;
                     (current_claim, current_point) = Self::verify_add_sumcheck(
                         params,
                         &current_point,
                         current_claim,
                         num_sumcheck_rounds,
+                        round_msgs,
+                        *prev_layer_eval,
                         transcript,
                     )?;
                 }
                 FalconGkrLayerType::Carry => {
-                    let carry_claim;
-                    (current_claim, current_point, carry_claim) = Self::verify_carry_sumcheck::<F>(
-                        params,
-                        &current_point,
-                        current_claim,
-                        num_sumcheck_rounds,
-                        transcript,
-                    )?;
+                    let FalconGkrLayerProof::Carry(layer_proof) = layer_proof else {
+                        return Err("falcon GKR: expected carry layer proof".into());
+                    };
+                    let FalconGkrCarryLayerProof {
+                        round_msgs,
+                        prev_accumulator_claim,
+                        carry_claim,
+                    } = layer_proof;
+                    let carry_claim_val;
+                    (current_claim, current_point, carry_claim_val) =
+                        Self::verify_carry_sumcheck::<F>(
+                            params,
+                            &current_point,
+                            current_claim,
+                            num_sumcheck_rounds,
+                            round_msgs,
+                            *prev_accumulator_claim,
+                            *carry_claim,
+                            transcript,
+                        )?;
                     // carry claims are auxiliary eval claims beyond the final GKR claim
-                    carry_claims.push((previous_layer_idx + 1, current_point.clone(), carry_claim));
+                    carry_claims.push((
+                        previous_layer_idx + 1,
+                        current_point.clone(),
+                        carry_claim_val,
+                    ));
                 }
                 FalconGkrLayerType::Input => unreachable!("input is only layer 0"),
             }
         }
 
-        Ok(Self {
+        Ok(FalconGkrClaims {
             input_point: current_point,
             input_claim: current_claim,
             carry_claims,
@@ -535,8 +600,8 @@ impl<K: Field> FalconGkr<K> {
         prev_layer: &FalconGkrLayer<F>,
         curr_point: &[K],
         curr_claim: K,
-        transcript: &mut ProverTranscript<K>,
-    ) -> (K, Vec<K>)
+        transcript: &mut ProofTranscript<K>,
+    ) -> (K, Vec<K>, FalconGkrLayerProof<K>)
     where
         F: OddPrimeTowerSubfield,
         K: OddPrimeTowerExtension<F>,
@@ -554,17 +619,19 @@ impl<K: Field> FalconGkr<K> {
         let num_sumcheck_rounds = layer_input.len().ilog2() as usize;
 
         let mut challenges = Vec::with_capacity(num_sumcheck_rounds);
+        let mut round_msgs = Vec::with_capacity(num_sumcheck_rounds);
         let mut claim = curr_claim;
 
         for _ in 0..num_sumcheck_rounds {
             let round_msg = round_msg_add(&folded_wiring, &layer_input);
 
-            transcript.write_field_vec(&round_msg);
+            round_msgs.push(round_msg.to_vec());
+            transcript.absorb_field_vec(&round_msg);
 
-            let challenge = transcript.sample_field_elm();
+            let challenge = transcript.squeeze_field_elm();
 
             // compute next round claim
-            claim = check_round_msg_consistency_quadratic(&round_msg, claim, challenge);
+            claim = check_round_msg_quadratic(&round_msg, claim, challenge);
 
             // bind MLE vars
             fold_mle_low_to_high(&mut folded_wiring, challenge);
@@ -575,9 +642,16 @@ impl<K: Field> FalconGkr<K> {
 
         let prev_layer_eval = layer_input[0];
 
-        transcript.write_field_elm(prev_layer_eval);
+        transcript.absorb_field_elm(prev_layer_eval);
 
-        (prev_layer_eval, challenges)
+        (
+            prev_layer_eval,
+            challenges,
+            FalconGkrLayerProof::Add(FalconGkrAddLayerProof {
+                round_msgs,
+                prev_layer_eval,
+            }),
+        )
     }
 
     fn prove_carry_sumcheck<F>(
@@ -586,8 +660,8 @@ impl<K: Field> FalconGkr<K> {
         current_layer: &FalconGkrLayer<F>,
         current_point: &[K],
         current_claim: K,
-        transcript: &mut ProverTranscript<K>,
-    ) -> (K, Vec<K>, K)
+        transcript: &mut ProofTranscript<K>,
+    ) -> (K, Vec<K>, K, FalconGkrLayerProof<K>)
     where
         F: OddPrimeTowerSubfield,
         K: OddPrimeTowerExtension<F>,
@@ -620,6 +694,7 @@ impl<K: Field> FalconGkr<K> {
 
         let num_sumcheck_rounds = layer_input.len().ilog2() as usize;
         let mut previous_point = Vec::with_capacity(num_sumcheck_rounds);
+        let mut round_msgs = Vec::with_capacity(num_sumcheck_rounds);
         let mut running_claim = current_claim;
 
         // prove sumcheck rounds
@@ -632,12 +707,13 @@ impl<K: Field> FalconGkr<K> {
                 radix,
             );
 
-            transcript.write_field_vec(&round_msg);
+            round_msgs.push(round_msg.to_vec());
+            transcript.absorb_field_vec(&round_msg);
 
-            let round_challenge = transcript.sample_field_elm();
+            let round_challenge = transcript.squeeze_field_elm();
 
             running_claim =
-                check_round_msg_consistency_quadratic(&round_msg, running_claim, round_challenge);
+                check_round_msg_quadratic(&round_msg, running_claim, round_challenge);
 
             fold_mle_low_to_high(&mut layer_input, round_challenge);
             fold_mle_low_to_high(&mut folded_carry, round_challenge);
@@ -649,10 +725,19 @@ impl<K: Field> FalconGkr<K> {
         let previous_accumulator_claim = layer_input[0];
         let carry_claim = folded_carry[0];
 
-        transcript.write_field_elm(previous_accumulator_claim);
-        transcript.write_field_elm(carry_claim);
+        transcript.absorb_field_elm(previous_accumulator_claim);
+        transcript.absorb_field_elm(carry_claim);
 
-        (previous_accumulator_claim, previous_point, carry_claim)
+        (
+            previous_accumulator_claim,
+            previous_point,
+            carry_claim,
+            FalconGkrLayerProof::Carry(FalconGkrCarryLayerProof {
+                round_msgs,
+                prev_accumulator_claim: previous_accumulator_claim,
+                carry_claim,
+            }),
+        )
     }
 
     fn verify_add_sumcheck(
@@ -660,18 +745,20 @@ impl<K: Field> FalconGkr<K> {
         current_point: &[K],
         mut claim: K,
         num_sumcheck_rounds: usize,
-        transcript: &mut VerifierTranscript<K>,
+        round_msgs: &[Vec<K>],
+        prev_layer_eval: K,
+        transcript: &mut ProofTranscript<K>,
     ) -> Result<(K, Vec<K>), Error> {
         let shared_prefix_len = LOG_J + params.mu;
         let child_bit_index = shared_prefix_len;
         let mut previous_point = Vec::with_capacity(num_sumcheck_rounds);
 
         // verify sumcheck rounds
-        for _ in 0..num_sumcheck_rounds {
-            let round_msg = transcript.read_field_vec();
+        for round_msg in round_msgs {
             assert_eq!(round_msg.len(), GKR_ROUND_MSG_LEN);
-            let round_challenge = transcript.sample_field_elm();
-            claim = check_round_msg_consistency_quadratic(&round_msg, claim, round_challenge);
+            transcript.absorb_field_vec(round_msg);
+            let round_challenge = transcript.squeeze_field_elm();
+            claim = check_round_msg_quadratic(round_msg, claim, round_challenge);
             previous_point.push(round_challenge);
         }
 
@@ -691,7 +778,8 @@ impl<K: Field> FalconGkr<K> {
         let right_point: Vec<K> = insert_bit(K::ONE);
         let wiring_at_previous_point =
             eq_r_eval(&left_point, &previous_point) + eq_r_eval(&right_point, &previous_point);
-        let previous_claim = transcript.read_field_elm();
+        let previous_claim = prev_layer_eval;
+        transcript.absorb_field_elm(prev_layer_eval);
 
         assert_eq!(claim, wiring_at_previous_point * previous_claim);
 
@@ -703,7 +791,10 @@ impl<K: Field> FalconGkr<K> {
         current_point: &[K],
         mut claim: K,
         num_sumcheck_rounds: usize,
-        transcript: &mut VerifierTranscript<K>,
+        round_msgs: &[Vec<K>],
+        prev_accumulator_claim: K,
+        carry_claim: K,
+        transcript: &mut ProofTranscript<K>,
     ) -> Result<(K, Vec<K>, K), Error>
     where
         F: OddPrimeTowerSubfield,
@@ -713,17 +804,18 @@ impl<K: Field> FalconGkr<K> {
         let mut previous_point = Vec::with_capacity(num_sumcheck_rounds);
 
         // verify sumcheck rounds
-        for _ in 0..num_sumcheck_rounds {
-            let round_msg = transcript.read_field_vec();
+        for round_msg in round_msgs {
             assert_eq!(round_msg.len(), GKR_ROUND_MSG_LEN);
-            let round_challenge = transcript.sample_field_elm();
-            claim = check_round_msg_consistency_quadratic(&round_msg, claim, round_challenge);
+            transcript.absorb_field_vec(round_msg);
+            let round_challenge = transcript.squeeze_field_elm();
+            claim = check_round_msg_quadratic(round_msg, claim, round_challenge);
             previous_point.push(round_challenge);
         }
 
-        // read eval claims
-        let previous_accumulator_claim = transcript.read_field_elm();
-        let carry_claim = transcript.read_field_elm();
+        let previous_accumulator_claim = prev_accumulator_claim;
+        let carry_claim_val = carry_claim;
+        transcript.absorb_field_elm(prev_accumulator_claim);
+        transcript.absorb_field_elm(carry_claim);
 
         // check consistency of final sc claim with eval claims
         let eq_r = eq_r_eval(current_point, &previous_point);
@@ -732,10 +824,10 @@ impl<K: Field> FalconGkr<K> {
 
         assert_eq!(
             claim,
-            eq_r * (previous_accumulator_claim - radix * carry_claim) + shift_w_r * carry_claim
+            eq_r * (previous_accumulator_claim - radix * carry_claim_val) + shift_w_r * carry_claim_val
         );
 
-        Ok((previous_accumulator_claim, previous_point, carry_claim))
+        Ok((previous_accumulator_claim, previous_point, carry_claim_val))
     }
 }
 
@@ -950,6 +1042,7 @@ fn bits_le<K: Field>(value: usize, nbits: usize) -> Vec<K> {
 mod tests {
     use super::*;
     use crate::{
+        core::transcript::ProofTranscript,
         falcon::{
             algebraic_check::load_from_test_vectors,
             constants::{
@@ -1116,25 +1209,31 @@ mod tests {
             build_logup_reads(&s0, &s1, witness.ring_degree, &t0, &t1, &t2).unwrap();
         let gkr_witness = FalconGkrWitness::generate_witness(&params, &a0, &a1, &a2);
 
-        let mut transcript = ProverTranscript::<K>::new();
-        let proved = FalconGkr::prove(&params, &gkr_witness, &mut transcript).unwrap();
+        let mut prover_transcript = ProofTranscript::<K>::new();
+        let proved = FalconGkrProof::prove(&params, &gkr_witness, &mut prover_transcript).unwrap();
 
         assert_eq!(
-            proved.carry_claims.len(),
+            proved.layer_proofs.len(),
+            params.num_add_layers + params.num_carry_layers,
+        );
+
+        let mut verifier_transcript = ProofTranscript::new();
+        let verified = FalconGkrProof::verify::<Fp12289>(
+            &params,
+            &proved,
+            &mut verifier_transcript,
+        )
+        .unwrap();
+        assert_eq!(
+            verified.carry_claims.len(),
             params.num_carry_layers,
             "one carry opening per carry layer"
         );
         assert_eq!(
-            proved.input_point.len(),
+            verified.input_point.len(),
             LOG_J + params.mu + params.num_add_layers
         );
-        check_reduction_witness_bindings(&params, &gkr_witness, &proved).unwrap();
-
-        let verified =
-            FalconGkr::verify::<Fp12289>(&params, &mut transcript.to_verifier()).unwrap();
-        assert_eq!(verified.input_claim, proved.input_claim);
-        assert_eq!(verified.input_point, proved.input_point);
-        assert_eq!(verified.carry_claims, proved.carry_claims);
+        check_reduction_witness_bindings(&params, &gkr_witness, &verified).unwrap();
 
         // Flattening helper matches witness layout used by openings.
         let flat0 = flatten_gkr_layer_base(&gkr_witness.layers[0].values, &params);
@@ -1148,7 +1247,7 @@ mod tests {
     fn check_reduction_witness_bindings<F, K>(
         params: &FalconGkrParams,
         witness: &FalconGkrWitness<F>,
-        reduction: &FalconGkr<K>,
+        reduction: &FalconGkrClaims<K>,
     ) -> Result<(), Error>
     where
         F: OddPrimeTowerSubfield,

@@ -1,10 +1,10 @@
 use crate::{
-    core::transcript::{ProverTranscript, VerifierTranscript},
+    core::{transcript::ProofTranscript, utils::Error},
     falcon::{
-        algebraic_check::FalconAlgebraicCheck,
-        constants::{BETA_SQUARED, FALCON_OMEGA_2N, FALCON_OMEGA_N, FALCON_Q, LOG_J, RADIX},
-        gkr::{FalconGkr, FalconGkrParams, FalconGkrWitness},
-        logup::{FalconLogUp, build_logup_reads},
+        algebraic_check::FalconAlgebraicCheckProof,
+        constants::{BETA_SQUARED, FALCON_OMEGA_2N, FALCON_OMEGA_N, FALCON_Q, RADIX},
+        gkr::{FalconGkrLayerProof, FalconGkrParams, FalconGkrProof, FalconGkrWitness},
+        logup::{FalconLogUpProof, build_logup_reads},
         lookup_table::build_decomp_squared_norm_lookup_tables,
         ring_ops::crt::{crt_matrix, forward_crt, inverse_crt_matrix},
     },
@@ -45,6 +45,45 @@ pub struct FalconMultiSignatureWitness<F: Field, K: Field> {
     a2: Vec<F>,
     m: Vec<F>,
     gkr_witness: FalconGkrWitness<F>,
+}
+
+#[derive(Clone, Debug)]
+pub struct FalconMultiSignatureProof<K: Field> {
+    pub logup: FalconLogUpProof<K>,
+    pub gkr: FalconGkrProof<K>,
+    pub algebraic_check: FalconAlgebraicCheckProof<K>,
+}
+
+impl<K: Field> FalconMultiSignatureProof<K> {
+    pub fn proof_size_bytes(&self) -> usize {
+        let mut count = 0usize;
+        for round_msg in &self.logup.round_msgs {
+            count += round_msg.len();
+        }
+        count += 9; // logup terminal claims
+        count += 1; // gkr output claim
+        for layer in &self.gkr.layer_proofs {
+            match layer {
+                FalconGkrLayerProof::Add(layer_proof) => {
+                    for round_msg in &layer_proof.round_msgs {
+                        count += round_msg.len();
+                    }
+                    count += 1;
+                }
+                FalconGkrLayerProof::Carry(layer_proof) => {
+                    for round_msg in &layer_proof.round_msgs {
+                        count += round_msg.len();
+                    }
+                    count += 2;
+                }
+            }
+        }
+        for round_msg in &self.algebraic_check.round_msgs {
+            count += round_msg.len();
+        }
+        count += 2; // algebraic terminal claims
+        count * K::N_BYTES
+    }
 }
 
 pub struct FalconMultiSignature<F, K, MT>
@@ -151,16 +190,16 @@ where
         t: &[F],
         witness: &FalconMultiSignatureWitness<F, K>,
         pp: &PreProcessed<F, K>,
-    ) -> VerifierTranscript<K> {
+    ) -> FalconMultiSignatureProof<K> {
         profile!("FalconMultiSignature::prove");
 
         let w = witness;
 
         // begin proof transcript
-        let mut transcript = ProverTranscript::new();
+        let mut transcript = ProofTranscript::new();
 
         // prove logup sumcheck
-        let logup_claims = FalconLogUp::prove(
+        let (logup_proof, logup_claims) = FalconLogUpProof::prove(
             s0,
             s1,
             pp.ring_degree,
@@ -178,15 +217,16 @@ where
         // TODO this is currently unsound, we probably need to rerandomize the GKR witness evals 
         // and batch into the base layer sumcheck to provide the link between GKR and LogUp
 
-        let gkr_claims = FalconGkr::prove(&pp.gkr_params, &w.gkr_witness, &mut transcript).unwrap();
+        let gkr_proof =
+            FalconGkrProof::prove(&pp.gkr_params, &w.gkr_witness, &mut transcript).unwrap();
 
-        // retrieve the rho0, rho1 fiat shamir challenge points from the logup proof
+        // retrieve the rho0, rho1 fiat shamir challenge points from the logup claims
         // as well as the v0, v1 evaluations claims for s0, s1
         let (rho_1, rho_0) = logup_claims.s_point.split_at(pp.nu);
         let (v0, v1) = (logup_claims.v0_eval, logup_claims.v1_eval);
 
         // prove algebraic check s0 + s1 * h = t
-        let algebraic_check_claims = FalconAlgebraicCheck::prove(
+        let (algebraic_proof, _algebraic_claims) = FalconAlgebraicCheckProof::prove(
             t,
             rho_0,
             rho_1,
@@ -203,29 +243,48 @@ where
 
         // TODO prove evaluations claims
 
-        transcript.to_verifier()
+        FalconMultiSignatureProof {
+            logup: logup_proof,
+            gkr: gkr_proof,
+            algebraic_check: algebraic_proof,
+        }
     }
 
-    pub fn verify(t: &[F], transcript: &mut VerifierTranscript<K>, pp: &PreProcessed<F, K>) {
+    pub fn verify(
+        t: &[F],
+        proof: &FalconMultiSignatureProof<K>,
+        pp: &PreProcessed<F, K>,
+        transcript: &mut ProofTranscript<K>,
+    ) -> Result<(), Error> {
         profile!("FalconMultiSignature::verify");
 
         let log_witness = (2 * pp.num_signatures * pp.ring_degree).ilog2() as usize;
 
         // verify the logup sumcheck
-        let logup_claims = FalconLogUp::verify(log_witness, pp.ring_degree, transcript).unwrap();
+        let logup_claims =
+            FalconLogUpProof::verify(log_witness, pp.ring_degree, &proof.logup, transcript)?;
 
         // verify the GKR proof
-        let gkr_claims = FalconGkr::verify::<F>(&pp.gkr_params, transcript).unwrap();
+        FalconGkrProof::verify::<F>(&pp.gkr_params, &proof.gkr, transcript)?;
 
-        // retrieve the rho0, rho1 fiat shamir challenge points from the logup proof
+        // retrieve the rho0, rho1 fiat shamir challenge points from the logup claims
         // as well as the v0, v1 evaluations claims for s0, s1
         let (rho_1, rho_0) = logup_claims.s_point.split_at(pp.nu);
         let (v0, v1) = (logup_claims.v0_eval, logup_claims.v1_eval);
-        let algebraic_check_claims =
-            FalconAlgebraicCheck::verify(t, rho_0, rho_1, v0, v1, &pp.c, &pp.c_inv, transcript)
-                .unwrap();
+        FalconAlgebraicCheckProof::verify(
+            t,
+            rho_0,
+            rho_1,
+            v0,
+            v1,
+            &pp.c,
+            &pp.c_inv,
+            &proof.algebraic_check,
+            transcript,
+        )?;
 
         // TODO verify evaluation claims
+        Ok(())
     }
 }
 
@@ -233,6 +292,7 @@ where
 mod tests {
     use super::*;
     use crate::{
+        core::transcript::ProofTranscript,
         falcon::algebraic_check::load_from_test_vectors,
         field::FalconOddPrimeTower8,
         field::falcon::Fp12289,
@@ -259,8 +319,9 @@ mod tests {
         let pp = FalconMultiSignature::<F, K, MT>::preprocess(ring_degree, num_signatures);
         let witness = FalconMultiSignature::<F, K, MT>::generate_witness(&s0, &s1, &h, &pp);
 
-        let mut transcript = FalconMultiSignature::<F, K, MT>::prove(&s0, &s1, &t, &witness, &pp);
+        let proof = FalconMultiSignature::<F, K, MT>::prove(&s0, &s1, &t, &witness, &pp);
 
-        FalconMultiSignature::<F, K, MT>::verify(&t, &mut transcript, &pp);
+        let mut transcript = ProofTranscript::new();
+        FalconMultiSignature::<F, K, MT>::verify(&t, &proof, &pp, &mut transcript).unwrap();
     }
 }
