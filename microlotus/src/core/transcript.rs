@@ -74,7 +74,7 @@ impl<F: Field> ProofTranscript<F> {
     }
 
     #[inline(always)]
-    pub fn sample_usize(&mut self) -> usize {
+    pub fn squeeze_usize(&mut self) -> usize {
         let size = std::mem::size_of::<usize>(); // ! may vary across architectures
         let mut bytes = vec![0u8; size];
 
