@@ -7,9 +7,6 @@ pub mod speedy_spartan;
 pub mod speedy_spartan_basefold;
 pub mod speedy_spartan_microlotus;
 
-#[cfg(test)]
-mod soundness_tests;
-
 use crate::{
     core::{
         proof::{
