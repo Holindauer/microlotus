@@ -1,10 +1,5 @@
 use crate::{
     core::{
-        proof::{
-            Proof, ProofEncodingField, ProofSizeComponent, field_matrix_breakdown,
-            proof_component_with_breakdown,
-        },
-        proof_bytes::{ProofBytes, ProofReader},
         transcript::ProofTranscript,
         utils::{Error, inner_product, tensor_expand, tensor_expand_in_place},
     },
@@ -27,6 +22,23 @@ use crate::{
 };
 use std::marker::PhantomData;
 
+#[derive(Clone)]
+pub struct BatchedMicrolotusProof<K: Field, MT: MerkleTree> {
+    pub s_hat_vs: Vec<Vec<K>>,
+    pub batched_basefold: BatchedBasefoldProof<K, MT>,
+}
+
+/// Multi-lower-point opening claims sharing one ring-switch upper point.
+///
+/// `eval_claims[poly_idx][point_idx]` is the claimed evaluation of polynomial
+/// `poly_idx` at `lower_points[point_idx] || common_upper_point`.
+#[derive(Clone, Debug)]
+pub struct LowerPointClaims<K: Field> {
+    pub common_upper_point: Vec<K>,
+    pub lower_points: Vec<Vec<K>>,
+    pub eval_claims: Vec<Vec<K>>,
+}
+
 #[derive(Clone, Debug)]
 pub struct BatchedMicrolotus<F, K, MT>
 where
@@ -37,10 +49,8 @@ where
     packed_mles: Option<Vec<Vec<K>>>,
     eval_point: Option<Vec<K>>,
     eval_claims: Option<Vec<K>>,
+    multi_lower_claims: Option<LowerPointClaims<K>>,
     small_field_log_n: usize,
-    inv_log_rate: usize,
-    num_fri_queries: usize,
-    target_oracle_skip_arity: usize,
     batched_basefold_prover: BatchedBasefold<K, MT>,
     _phantom: PhantomData<F>,
 }
@@ -67,10 +77,8 @@ where
             packed_mles: None,
             eval_point: None,
             eval_claims: None,
+            multi_lower_claims: None,
             small_field_log_n,
-            inv_log_rate,
-            num_fri_queries,
-            target_oracle_skip_arity,
             batched_basefold_prover: BatchedBasefold::new(
                 large_field_log_n,
                 inv_log_rate,
@@ -81,8 +89,123 @@ where
         }
     }
 
+    pub fn set_multi_lower_claims(&mut self, claims: LowerPointClaims<K>) {
+        self.multi_lower_claims = Some(claims);
+    }
+
+    /// Prove a batched Microlotus opening at many lower points sharing one upper point.
+    ///
+    /// Transcript order before sampling ring-switch batching scalars:
+    /// 1. common upper point
+    /// 2. every lower point (canonical order)
+    /// 3. all evaluation claims in polynomial-major order
+    /// 4. all `s_hat_v` vectors
+    pub fn prove_multi_lower(
+        mut self,
+        encoding_scheme: &RandomFoldableCode<K>,
+        transcript: &mut ProofTranscript<K>,
+    ) -> Result<BatchedMicrolotusProof<K, MT>, Error> {
+        profile!("BatchedMicrolotus::prove_multi_lower");
+
+        let claims = self
+            .multi_lower_claims
+            .take()
+            .expect("multi-lower claims not set");
+        let packed_mles = self.packed_mles.take().expect("packed mles not set");
+
+        let num_polys = packed_mles.len();
+        let num_points = claims.lower_points.len();
+        assert_eq!(claims.eval_claims.len(), num_polys);
+        assert!(num_points > 0);
+        for poly_claims in &claims.eval_claims {
+            assert_eq!(poly_claims.len(), num_points);
+        }
+        for lower in &claims.lower_points {
+            assert_eq!(lower.len(), Self::KAPPA);
+        }
+        assert_eq!(
+            claims.common_upper_point.len() + Self::KAPPA,
+            self.small_field_log_n
+        );
+
+        // 1–3. Bind upper, lowers, and claims before any FS challenge for this opening.
+        transcript.absorb_field_vec(&claims.common_upper_point);
+        for lower in &claims.lower_points {
+            transcript.absorb_field_vec(lower);
+        }
+        for poly_claims in &claims.eval_claims {
+            transcript.absorb_field_vec(poly_claims);
+        }
+
+        let s_hat_vs = packed_mles
+            .iter()
+            .map(|packed_mle| {
+                let subfield_mle = unpack_mle(packed_mle);
+                Self::compute_s_hat_v(
+                    &subfield_mle,
+                    &claims.common_upper_point,
+                    self.small_field_log_n,
+                )
+            })
+            .collect::<Vec<Vec<K>>>();
+
+        // 4. Absorb s_hat_v vectors.
+        for s_hat_v in &s_hat_vs {
+            transcript.absorb_field_vec(s_hat_v);
+        }
+
+        // Local checks: each claim matches <eq(lower_j), s_hat_v_i>.
+        for (i, poly_claims) in claims.eval_claims.iter().enumerate() {
+            for (j, lower) in claims.lower_points.iter().enumerate() {
+                let eq_lower = tensor_expand(lower);
+                let got = inner_product(&eq_lower, &s_hat_vs[i]);
+                if got != poly_claims[j] {
+                    return Err("multi-lower claim inconsistent with s_hat_v".into());
+                }
+            }
+        }
+
+        let s_hat_us: Vec<Vec<K>> = s_hat_vs
+            .iter()
+            .map(|s_hat_v| {
+                TensorAlgebra::<F>::from_row_representation(s_hat_v.to_vec(), Self::RELATIVE_DEGREE)
+                    .decompose_transpose_recombine::<K>()
+            })
+            .collect();
+
+        let batching_scalars = transcript.squeeze_field_vector(Self::KAPPA);
+        let batching_scalars_tensor = tensor_expand(&batching_scalars);
+        let verifier_computed_sumcheck_claims = s_hat_us
+            .iter()
+            .map(|s_hat_u| inner_product(s_hat_u, &batching_scalars_tensor))
+            .collect::<Vec<K>>();
+
+        let rs_eq_mle = ring_switch_eq_indicator(&claims.common_upper_point, &batching_scalars);
+
+        let mut batched_basefold_prover = self.batched_basefold_prover;
+        batched_basefold_prover.initialize_batched_opening(
+            verifier_computed_sumcheck_claims,
+            packed_mles,
+            rs_eq_mle,
+            encoding_scheme,
+            transcript,
+        )?;
+        let batched_basefold =
+            batched_basefold_prover.prove_interleaved(encoding_scheme, transcript)?;
+
+        Ok(BatchedMicrolotusProof {
+            s_hat_vs,
+            batched_basefold,
+        })
+    }
+
     pub fn unaggregated_commitments(&mut self) -> Vec<MT::Digest> {
         self.batched_basefold_prover.unaggregated_commitments()
+    }
+
+    pub fn export_unaggregated_commitments(&mut self) -> Vec<(Vec<u8>, Vec<K>, MT)> {
+        self.batched_basefold_prover
+            .export_unaggregated_commitments()
     }
 
     // partially evaluate the small field mle at the upper variables
@@ -316,12 +439,11 @@ pub fn verify_batched_microlotus_opening<F, K, MT>(
     let expected_aggregate_eval_claim =
         aggregate_eval_claim(&lambda_powers, &verifier_computed_sumcheck_claims);
 
-    let initial_aggregate_commitment = proof.batched_basefold.batched_fri.aggregate_merkle_proofs[0]
-        .root()
-        .clone();
-    transcript.absorb_bytes(
-        MT::digest_to_bytes(&initial_aggregate_commitment).as_slice(),
-    );
+    let initial_aggregate_commitment = proof.batched_basefold.batched_fri.aggregate_merkle_proofs
+        [0]
+    .root()
+    .clone();
+    transcript.absorb_bytes(MT::digest_to_bytes(&initial_aggregate_commitment).as_slice());
 
     let eval_point_upper = &eval_point[kappa..];
 
@@ -393,42 +515,120 @@ pub fn verify_batched_microlotus<F, K, MT>(
     );
 }
 
-#[derive(Clone)]
-pub struct BatchedMicrolotusProof<K: Field, MT: MerkleTree> {
-    pub s_hat_vs: Vec<Vec<K>>,
-    pub batched_basefold: BatchedBasefoldProof<K, MT>,
-}
+/// Verify a multi-lower-point BatchedMicrolotus opening (roots already absorbed).
+///
+/// Transcript order matches [`BatchedMicrolotus::prove_multi_lower`].
+pub fn verify_batched_microlotus_multi_lower<F, K, MT>(
+    transcript: &mut ProofTranscript<K>,
+    proof: &BatchedMicrolotusProof<K, MT>,
+    claims: &LowerPointClaims<K>,
+    unaggregated_commitments: &[MT::Digest],
+    encoding_scheme: &RandomFoldableCode<K>,
+    small_field_log_n: usize,
+    inv_log_rate: usize,
+    target_oracle_skip_arity: usize,
+    num_fri_queries: usize,
+) where
+    F: Field,
+    K: Field + ExtensionField<F>,
+    MT: MerkleTree,
+{
+    profile!("verify_batched_microlotus_multi_lower");
 
-impl<K: Field, MT: MerkleTree> ProofBytes for BatchedMicrolotusProof<K, MT> {
-    fn write_proof(&self, out: &mut Vec<u8>) {
-        crate::core::proof_bytes::write_field_matrix(out, &self.s_hat_vs);
-        self.batched_basefold.write_proof(out);
+    let kappa = K::LOG_DEGREE;
+    let relative_degree = 1 << K::LOG_DEGREE;
+    let large_field_log_n = small_field_log_n - kappa;
+    let num_polynomials = claims.eval_claims.len();
+    let num_points = claims.lower_points.len();
+    let oracle_skipping_arities =
+        oracle_skip_by_target_increment(large_field_log_n, target_oracle_skip_arity)
+            .expect("invalid oracle skipping parameters");
+
+    assert_eq!(proof.s_hat_vs.len(), num_polynomials);
+    assert_eq!(claims.common_upper_point.len() + kappa, small_field_log_n);
+    assert!(num_points > 0);
+    for poly_claims in &claims.eval_claims {
+        assert_eq!(poly_claims.len(), num_points);
     }
-}
+    for lower in &claims.lower_points {
+        assert_eq!(lower.len(), kappa);
+    }
 
-impl<K: Field + ProofEncodingField, MT: MerkleTree> Proof for BatchedMicrolotusProof<K, MT> {
-    crate::impl_proof_field_encoding!(K);
+    transcript.absorb_field_vec(&claims.common_upper_point);
+    for lower in &claims.lower_points {
+        transcript.absorb_field_vec(lower);
+    }
+    for poly_claims in &claims.eval_claims {
+        transcript.absorb_field_vec(poly_claims);
+    }
+    for s_hat_v in &proof.s_hat_vs {
+        transcript.absorb_field_vec(s_hat_v);
+    }
 
-    fn read_from(reader: &mut ProofReader<'_>) -> Result<Self, Error> {
-        Ok(Self {
-            s_hat_vs: reader.read_field_matrix()?,
-            batched_basefold: BatchedBasefoldProof::read_from(reader)?,
+    for (i, poly_claims) in claims.eval_claims.iter().enumerate() {
+        for (j, lower) in claims.lower_points.iter().enumerate() {
+            let eq_lower = tensor_expand(lower);
+            assert_eq!(
+                inner_product(&eq_lower, &proof.s_hat_vs[i]),
+                poly_claims[j],
+                "s_hat_v inconsistent with multi-lower evaluation claim"
+            );
+        }
+    }
+
+    let batching_scalars = transcript.squeeze_field_vector(kappa);
+    let batching_scalars_tensor = tensor_expand(&batching_scalars);
+    let s_hat_us: Vec<Vec<K>> = proof
+        .s_hat_vs
+        .iter()
+        .map(|s_hat_v| {
+            TensorAlgebra::<F>::from_row_representation(s_hat_v.clone(), relative_degree)
+                .decompose_transpose_recombine::<K>()
         })
-    }
+        .collect();
+    let verifier_computed_sumcheck_claims = s_hat_us
+        .iter()
+        .map(|s_hat_u| inner_product(s_hat_u, &batching_scalars_tensor))
+        .collect::<Vec<K>>();
 
-    fn proof_size_breakdown(&self) -> Vec<ProofSizeComponent> {
-        vec![
-            field_matrix_breakdown::<K>(
-                "s_hat_vs (packed witness oracles)",
-                &self.s_hat_vs,
-            )
-            .with_note(format!(
-                "{} polynomials × query values",
-                self.s_hat_vs.len()
-            )),
-            proof_component_with_breakdown("batched basefold opening", &self.batched_basefold),
-        ]
-    }
+    let lambda_powers = lambda_powers_from_transcript(transcript, num_polynomials);
+    let expected_aggregate_eval_claim =
+        aggregate_eval_claim(&lambda_powers, &verifier_computed_sumcheck_claims);
+
+    let initial_aggregate_commitment = proof.batched_basefold.batched_fri.aggregate_merkle_proofs
+        [0]
+    .root()
+    .clone();
+    transcript.absorb_bytes(MT::digest_to_bytes(&initial_aggregate_commitment).as_slice());
+
+    let (running_claim, fold_challenges) = verify_batched_basefold_opening(
+        transcript,
+        &proof.batched_basefold,
+        expected_aggregate_eval_claim,
+        unaggregated_commitments,
+        &lambda_powers,
+        encoding_scheme,
+        large_field_log_n,
+        inv_log_rate,
+        &oracle_skipping_arities,
+        num_fri_queries,
+        num_polynomials,
+    );
+
+    let mut challenges_rev = fold_challenges;
+    challenges_rev.reverse();
+    let mut eq_batching_scalars = vec![K::ZERO; relative_degree];
+    tensor_expand_in_place(&batching_scalars, &mut eq_batching_scalars);
+    let eq_at_r = ring_switch_eq_eval(
+        &claims.common_upper_point,
+        &eq_batching_scalars,
+        &challenges_rev,
+    );
+    check_fri_sumcheck_consistency(
+        proof.batched_basefold.batched_fri.final_oracle,
+        running_claim,
+        eq_at_r,
+    );
 }
 
 #[cfg(test)]
@@ -584,12 +784,20 @@ mod tests {
     #[should_panic(expected = "aggregate codeword does not match batched linear combination")]
     fn test_batched_microlotus_mutated_aggregate_commitment() {
         let mut fixture = batched_microlotus_prove::<Fp257, TrinomialTower16<Fp257>>();
-        let first_leaf_idx = *fixture.proof.batched_basefold.batched_fri.aggregate_merkle_proofs[0]
+        let first_leaf_idx = *fixture
+            .proof
+            .batched_basefold
+            .batched_fri
+            .aggregate_merkle_proofs[0]
             .leaves
             .keys()
             .next()
             .expect("expected at least one opened leaf");
-        fixture.proof.batched_basefold.batched_fri.aggregate_merkle_proofs[0]
+        fixture
+            .proof
+            .batched_basefold
+            .batched_fri
+            .aggregate_merkle_proofs[0]
             .leaves
             .get_mut(&first_leaf_idx)
             .unwrap()[0] += 1;
@@ -609,6 +817,74 @@ mod tests {
             &fixture,
             &fixture.eval_claims,
             &fixture.unaggregated_commitments,
+        );
+    }
+
+    #[test]
+    fn test_batched_microlotus_multi_lower_points() {
+        type F = Fp257;
+        type K = TrinomialTower16<Fp257>;
+        let mut rng = StdRng::seed_from_u64(3);
+        let packed_log_n = UNPACKED_LOG_N - K::LOG_DEGREE;
+        let encoding_scheme: RandomFoldableCode<K> =
+            RandomFoldableCode::new(packed_log_n, INV_LOG_RATE, &mut rng);
+        let packed_mles = random_mles(&mut rng, packed_log_n, 2);
+        let upper: Vec<K> = (0..(UNPACKED_LOG_N - K::LOG_DEGREE))
+            .map(|_| K::random(&mut rng))
+            .collect();
+        let lowers: Vec<Vec<K>> = (0..3)
+            .map(|_| (0..K::LOG_DEGREE).map(|_| K::random(&mut rng)).collect())
+            .collect();
+
+        let mut eval_claims = vec![Vec::new(); 2];
+        for lower in &lowers {
+            let mut full = lower.clone();
+            full.extend_from_slice(&upper);
+            let eq = tensor_expand(&full);
+            for (i, packed) in packed_mles.iter().enumerate() {
+                let lifted = lift_unpacked_mle_coeffs(&unpack_mle(packed));
+                eval_claims[i].push(inner_product(&eq, &lifted));
+            }
+        }
+
+        let mut pcs = BatchedMicrolotus::<F, K, MT>::new(
+            UNPACKED_LOG_N,
+            INV_LOG_RATE,
+            NUM_FRI_QUERIES,
+            DEFAULT_ORACLE_SKIP,
+        );
+        let mut transcript = ProofTranscript::new();
+        pcs.commit(&packed_mles, &encoding_scheme, &mut transcript)
+            .unwrap();
+        let roots = pcs.unaggregated_commitments();
+        pcs.set_mles(packed_mles);
+        pcs.set_multi_lower_claims(LowerPointClaims {
+            common_upper_point: upper.clone(),
+            lower_points: lowers.clone(),
+            eval_claims: eval_claims.clone(),
+        });
+        let proof = pcs
+            .prove_multi_lower(&encoding_scheme, &mut transcript)
+            .unwrap();
+
+        let mut v_transcript = ProofTranscript::new();
+        for root in &roots {
+            v_transcript.absorb_bytes(MT::digest_to_bytes(root).as_slice());
+        }
+        verify_batched_microlotus_multi_lower::<F, K, MT>(
+            &mut v_transcript,
+            &proof,
+            &LowerPointClaims {
+                common_upper_point: upper,
+                lower_points: lowers,
+                eval_claims,
+            },
+            &roots,
+            &encoding_scheme,
+            UNPACKED_LOG_N,
+            INV_LOG_RATE,
+            DEFAULT_ORACLE_SKIP,
+            NUM_FRI_QUERIES,
         );
     }
 }

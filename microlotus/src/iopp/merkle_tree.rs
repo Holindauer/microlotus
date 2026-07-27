@@ -1,8 +1,5 @@
 #[cfg(feature = "parallel")]
 use crate::core::utils::PAR_THRESHOLD;
-use crate::core::proof::{Proof, ProofSizeComponent, merkle_inclusion_breakdown};
-use crate::core::proof_bytes::{ProofBytes, ProofReader};
-use crate::core::utils::Error;
 use crate::profile;
 use indexmap::IndexMap;
 #[cfg(feature = "parallel")]
@@ -10,7 +7,7 @@ use rayon::prelude::*;
 use sha3::{Digest, Keccak256};
 
 pub trait MerkleTree: Clone + Send + Sync {
-    type Digest: PartialEq + Clone;
+    type Digest: PartialEq + Clone + Send + Sync;
 
     fn new() -> Self;
     fn ingest_data(&mut self, data: &[&[u8]]);
@@ -433,77 +430,6 @@ impl<MT: MerkleTree> MultiInclusionProof<MT> {
 
     pub fn root(&self) -> &MT::Digest {
         self.root.as_ref().expect("missing Merkle commitment root")
-    }
-}
-
-impl<MT: MerkleTree> ProofBytes for MultiInclusionProof<MT> {
-    fn write_proof(&self, out: &mut Vec<u8>) {
-        out.push(u8::from(self.root.is_some()));
-        if let Some(root) = &self.root {
-            crate::core::proof_bytes::write_digest::<MT>(out, root);
-        }
-
-        crate::core::proof_bytes::write_u32(out, self.digests.len() as u32);
-        for (idx, digest) in &self.digests {
-            crate::core::proof_bytes::write_u32(out, *idx as u32);
-            crate::core::proof_bytes::write_digest::<MT>(out, digest);
-        }
-
-        crate::core::proof_bytes::write_u32(out, self.leaves.len() as u32);
-        for (idx, leaf) in &self.leaves {
-            crate::core::proof_bytes::write_u32(out, *idx as u32);
-            crate::core::proof_bytes::write_byte_slice(out, leaf);
-        }
-
-        crate::core::proof_bytes::write_u32(out, self.level_sizes.len() as u32);
-        for size in &self.level_sizes {
-            crate::core::proof_bytes::write_u32(out, *size as u32);
-        }
-    }
-}
-
-impl<MT: MerkleTree> Proof for MultiInclusionProof<MT> {
-    fn read_from(reader: &mut ProofReader<'_>) -> Result<Self, Error> {
-        let has_root = reader.read_u8()? != 0;
-        let root = if has_root {
-            Some(reader.read_digest::<MT>()?)
-        } else {
-            None
-        };
-
-        let mut digests = IndexMap::new();
-        for _ in 0..reader.read_u32()? as usize {
-            let idx = reader.read_u32()? as usize;
-            digests.insert(idx, reader.read_digest::<MT>()?);
-        }
-
-        let mut leaves = IndexMap::new();
-        for _ in 0..reader.read_u32()? as usize {
-            let idx = reader.read_u32()? as usize;
-            leaves.insert(idx, reader.read_byte_slice()?);
-        }
-
-        let mut level_sizes = Vec::new();
-        for _ in 0..reader.read_u32()? as usize {
-            level_sizes.push(reader.read_u32()? as usize);
-        }
-
-        Ok(Self {
-            root,
-            digests,
-            leaves,
-            level_sizes,
-        })
-    }
-
-    fn proof_size_breakdown(&self) -> Vec<ProofSizeComponent> {
-        vec![merkle_inclusion_breakdown::<MT>("merkle_inclusion", self)]
-    }
-}
-
-impl<MT: MerkleTree> MultiInclusionProof<MT> {
-    pub fn proof_size_bytes(&self) -> usize {
-        ProofBytes::proof_size_bytes(self)
     }
 }
 

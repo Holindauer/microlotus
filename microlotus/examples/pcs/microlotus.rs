@@ -1,7 +1,6 @@
 use clap::Parser;
 use microlotus::{
     core::{
-        proof::Proof,
         test_utils::random_mle,
         transcript::ProofTranscript,
         utils::{inner_product, tensor_expand},
@@ -93,8 +92,6 @@ fn main() {
     let prove_start = Instant::now();
     let proof = pcs.prove(&encoding_scheme, &mut transcript).unwrap();
     let prove_time = prove_start.elapsed();
-    let proof_bytes = proof.proof_size_bytes();
-    proof.print_proof_size_breakdown();
 
     // verify
     let verify_start = Instant::now();
@@ -116,12 +113,11 @@ fn main() {
 
     // print output as a jsonl
     println!(
-        r#"{{"bench":"microlotus","log_n":{},"inv_log_rate":{},"num_fri_queries":{},"oracle_skip_arity":{},"proof_bytes":{},"commit":"{:?}","prove":"{:?}","verify":"{:?}"}}"#,
+        r#"{{"bench":"microlotus","log_n":{},"inv_log_rate":{},"num_fri_queries":{},"oracle_skip_arity":{},"commit":"{:?}","prove":"{:?}","verify":"{:?}"}}"#,
         args.log_n,
         args.inv_log_rate,
         args.num_fri_queries,
         args.oracle_skip_arity,
-        proof_bytes,
         commit_time,
         prove_time,
         verify_time,

@@ -1,15 +1,13 @@
 use crate::{
     core::{
-        proof::{Proof, ProofEncodingField, ProofSizeComponent, proof_component_with_breakdown},
-        proof_bytes::{ProofBytes, ProofReader},
         transcript::ProofTranscript,
         utils::{Error, eq_r_eval},
     },
     field::field::Field,
     iopp::{
         fri::{
-            FRIProof, FRIProveTrait, FRIProver, oracle_skip_by_target_increment,
-            validate_fri_protocol_params, verify_final_fri_oracle, verify_fri_queries,
+            FRIProof, FRIProveTrait, FRIProver, validate_fri_protocol_params,
+            verify_final_fri_oracle, verify_fri_queries,
         },
         merkle_tree::MerkleTree,
         random_foldable_codes::RandomFoldableCode,
@@ -19,6 +17,12 @@ use crate::{
     sumcheck::evaluation_sumcheck::{EvalSumcheckProof, EvalSumcheckProver},
     sumcheck::sumcheck::{FoldDirection, SumcheckProver, check_round_msg_quadratic},
 };
+
+#[derive(Clone)]
+pub struct BasefoldProof<F: Field, MT: MerkleTree> {
+    pub eval_sumcheck: EvalSumcheckProof<F>,
+    pub fri: FRIProof<F, MT>,
+}
 
 pub trait BasefoldProver<F: Field> {
     fn execute(&mut self) -> Result<Vec<F>, Error>;
@@ -45,9 +49,7 @@ pub trait BasefoldProver<F: Field> {
 #[derive(Clone, Debug)]
 pub struct Basefold<F: Field, MT: MerkleTree> {
     log_n: usize,
-    inv_log_rate: usize,
     num_fri_queries: usize,
-    target_oracle_skip_arity: usize,
     eval_claim: Option<F>,
     fri: FRIProver<F, MT>,
     sumcheck: Option<EvalSumcheckProver<F>>,
@@ -62,9 +64,7 @@ impl<F: Field, MT: MerkleTree> Basefold<F, MT> {
     ) -> Self {
         Self {
             log_n,
-            inv_log_rate,
             num_fri_queries,
-            target_oracle_skip_arity,
             eval_claim: None,
             fri: FRIProver::new(log_n, inv_log_rate, target_oracle_skip_arity),
             sumcheck: None,
@@ -81,6 +81,18 @@ impl<F: Field, MT: MerkleTree> Basefold<F, MT> {
         let codeword = self.fri.round_codewords[0].clone();
         let merkle_tree = self.fri.merkle_trees[0].clone();
         (root_bytes, codeword, merkle_tree)
+    }
+
+    /// Restore round-0 commitment state without touching the transcript.
+    pub fn load_commitment(&mut self, commitment: (Vec<u8>, Vec<F>, MT)) -> Result<(), Error> {
+        let (root_bytes, codeword, mut merkle_tree) = commitment;
+        let computed_root_bytes = MT::digest_to_bytes(&merkle_tree.compute_root());
+        if root_bytes != computed_root_bytes {
+            return Err("Basefold: commitment root mismatch".into());
+        }
+        self.fri.merkle_trees.push(merkle_tree);
+        self.fri.round_codewords.push(codeword);
+        Ok(())
     }
 }
 
@@ -338,41 +350,44 @@ pub fn verify_basefold<F: Field, MT: MerkleTree>(
     check_fri_sumcheck_consistency(proof.fri.final_oracle, running_claim, eq_at_r);
 }
 
-#[derive(Clone)]
-pub struct BasefoldProof<F: Field, MT: MerkleTree> {
-    pub eval_sumcheck: EvalSumcheckProof<F>,
-    pub fri: FRIProof<F, MT>,
-}
+/// Verify a Basefold opening against a public transparent multilinear `Q`.
+///
+/// After replaying the opening, `transparent_at_r` is called with the sumcheck
+/// challenge point in variable order (high-to-low fold challenges reversed) and
+/// must return `Q(r)`. Use this when `Q` is not a single equality polynomial —
+/// e.g. `Q(x) = eq(p0, x) + eta * eq(p1, x)`.
+pub fn verify_basefold_transparent<F: Field, MT: MerkleTree>(
+    transcript: &mut ProofTranscript<F>,
+    proof: &BasefoldProof<F, MT>,
+    expected_initial_commitment: &MT::Digest,
+    expected_eval_claim: F,
+    transparent_at_r: impl FnOnce(&[F]) -> F,
+    encoding_scheme: &RandomFoldableCode<F>,
+    log_n: usize,
+    inv_log_rate: usize,
+    oracle_skipping_arities: &[usize],
+    num_fri_queries: usize,
+    absorb_initial_commitment: bool,
+) {
+    profile!("verify_basefold_transparent");
 
-impl<F: Field, MT: MerkleTree> ProofBytes for BasefoldProof<F, MT> {
-    fn write_proof(&self, out: &mut Vec<u8>) {
-        self.eval_sumcheck.write_proof(out);
-        self.fri.write_proof(out);
-    }
-}
+    let (running_claim, fold_challenges) = verify_basefold_opening(
+        transcript,
+        proof,
+        expected_initial_commitment,
+        expected_eval_claim,
+        encoding_scheme,
+        log_n,
+        inv_log_rate,
+        oracle_skipping_arities,
+        num_fri_queries,
+        absorb_initial_commitment,
+    );
 
-impl<F: Field + ProofEncodingField, MT: MerkleTree> Proof for BasefoldProof<F, MT> {
-    crate::impl_proof_field_encoding!(F);
-
-    fn read_from(reader: &mut ProofReader<'_>) -> Result<Self, Error> {
-        Ok(Self {
-            eval_sumcheck: EvalSumcheckProof::read_from(reader)?,
-            fri: FRIProof::read_from(reader)?,
-        })
-    }
-
-    fn proof_size_breakdown(&self) -> Vec<ProofSizeComponent> {
-        vec![
-            proof_component_with_breakdown("eval_sumcheck", &self.eval_sumcheck),
-            proof_component_with_breakdown("fri", &self.fri),
-        ]
-    }
-}
-
-impl<F: Field, MT: MerkleTree> BasefoldProof<F, MT> {
-    pub fn proof_size_bytes(&self) -> usize {
-        ProofBytes::proof_size_bytes(self)
-    }
+    let mut r = fold_challenges;
+    r.reverse();
+    let q_at_r = transparent_at_r(&r);
+    check_fri_sumcheck_consistency(proof.fri.final_oracle, running_claim, q_at_r);
 }
 
 #[cfg(test)]
@@ -389,7 +404,10 @@ mod tests {
             odd_prime_tower::OddPrimeTower16,
             trinomial_tower::{TrinomialTower8, TrinomialTower16},
         },
-        iopp::{fri::DEFAULT_ORACLE_SKIP, merkle_tree::MerkleTreeKeccak},
+        iopp::{
+            fri::{DEFAULT_ORACLE_SKIP, oracle_skip_by_target_increment},
+            merkle_tree::MerkleTreeKeccak,
+        },
     };
     use rand::{SeedableRng, rngs::StdRng};
 
@@ -618,6 +636,116 @@ mod tests {
             &oracle_skipping_arities,
             NUM_FRI_QUERIES,
             true,
+        );
+    }
+
+    #[test]
+    fn test_basefold_combined_two_point_opening() {
+        type F = BabyBearField;
+        let mut rng = StdRng::seed_from_u64(11);
+        let mle = random_mle::<F>(&mut rng, LOG_N);
+        let p0 = random_point::<F>(&mut rng, LOG_N);
+        let p1 = random_point::<F>(&mut rng, LOG_N);
+        let y0 = inner_product(&mle, &tensor_expand(&p0));
+        let y1 = inner_product(&mle, &tensor_expand(&p1));
+
+        let encoding_scheme = RandomFoldableCode::new(LOG_N, INV_LOG_RATE, &mut rng);
+        let oracle_skipping_arities =
+            oracle_skip_by_target_increment(LOG_N, DEFAULT_ORACLE_SKIP).unwrap();
+
+        let mut transcript = ProofTranscript::new();
+        let mut prover =
+            Basefold::<F, MT>::new(LOG_N, INV_LOG_RATE, NUM_FRI_QUERIES, DEFAULT_ORACLE_SKIP);
+        prover
+            .commit(&mle, &encoding_scheme, &mut transcript)
+            .unwrap();
+        let commitment = prover.initial_commitment();
+
+        // Bind claims then sample eta (mirrors Falcon LogUp* framing).
+        transcript.absorb_field_elm(y0);
+        transcript.absorb_field_elm(y1);
+        transcript.absorb_field_vec(&p0);
+        transcript.absorb_field_vec(&p1);
+        let eta = transcript.squeeze_field_elm();
+        let combined = y0 + eta * y1;
+        let mut q = tensor_expand(&p0);
+        for (qi, &ei) in q.iter_mut().zip(tensor_expand(&p1).iter()) {
+            *qi += eta * ei;
+        }
+        prover.setup_sumcheck(combined, mle, q);
+        let proof = prover.prove(&encoding_scheme, &mut transcript).unwrap();
+
+        let mut verifier_transcript = ProofTranscript::new();
+        verifier_transcript.absorb_bytes(MT::digest_to_bytes(&commitment).as_slice());
+        verifier_transcript.absorb_field_elm(y0);
+        verifier_transcript.absorb_field_elm(y1);
+        verifier_transcript.absorb_field_vec(&p0);
+        verifier_transcript.absorb_field_vec(&p1);
+        let eta_v = verifier_transcript.squeeze_field_elm();
+        assert_eq!(eta_v, eta);
+        verify_basefold_transparent::<F, MT>(
+            &mut verifier_transcript,
+            &proof,
+            &commitment,
+            y0 + eta_v * y1,
+            |r| eq_r_eval(&p0, r) + eta_v * eq_r_eval(&p1, r),
+            &encoding_scheme,
+            LOG_N,
+            INV_LOG_RATE,
+            &oracle_skipping_arities,
+            NUM_FRI_QUERIES,
+            false,
+        );
+    }
+
+    #[test]
+    #[should_panic]
+    fn test_basefold_combined_two_point_rejects_mutated_y0() {
+        type F = BabyBearField;
+        let mut rng = StdRng::seed_from_u64(12);
+        let mle = random_mle::<F>(&mut rng, LOG_N);
+        let p0 = random_point::<F>(&mut rng, LOG_N);
+        let p1 = random_point::<F>(&mut rng, LOG_N);
+        let y0 = inner_product(&mle, &tensor_expand(&p0));
+        let y1 = inner_product(&mle, &tensor_expand(&p1));
+        let encoding_scheme = RandomFoldableCode::new(LOG_N, INV_LOG_RATE, &mut rng);
+        let oracle_skipping_arities =
+            oracle_skip_by_target_increment(LOG_N, DEFAULT_ORACLE_SKIP).unwrap();
+
+        let mut transcript = ProofTranscript::new();
+        let mut prover =
+            Basefold::<F, MT>::new(LOG_N, INV_LOG_RATE, NUM_FRI_QUERIES, DEFAULT_ORACLE_SKIP);
+        prover
+            .commit(&mle, &encoding_scheme, &mut transcript)
+            .unwrap();
+        let commitment = prover.initial_commitment();
+        transcript.absorb_field_elm(y0);
+        transcript.absorb_field_elm(y1);
+        let eta = transcript.squeeze_field_elm();
+        let mut q = tensor_expand(&p0);
+        for (qi, &ei) in q.iter_mut().zip(tensor_expand(&p1).iter()) {
+            *qi += eta * ei;
+        }
+        prover.setup_sumcheck(y0 + eta * y1, mle, q);
+        let proof = prover.prove(&encoding_scheme, &mut transcript).unwrap();
+
+        let mut verifier_transcript = ProofTranscript::new();
+        verifier_transcript.absorb_bytes(MT::digest_to_bytes(&commitment).as_slice());
+        verifier_transcript.absorb_field_elm(y0 + F::ONE); // mutated
+        verifier_transcript.absorb_field_elm(y1);
+        let eta_v = verifier_transcript.squeeze_field_elm();
+        verify_basefold_transparent::<F, MT>(
+            &mut verifier_transcript,
+            &proof,
+            &commitment,
+            (y0 + F::ONE) + eta_v * y1,
+            |r| eq_r_eval(&p0, r) + eta_v * eq_r_eval(&p1, r),
+            &encoding_scheme,
+            LOG_N,
+            INV_LOG_RATE,
+            &oracle_skipping_arities,
+            NUM_FRI_QUERIES,
+            false,
         );
     }
 }

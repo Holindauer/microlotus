@@ -17,7 +17,9 @@ use microlotus::{
             swifft::reference::{M, N, OMEGA_2N, OMEGA_N, swifft},
             swifft::swifft_gadget::SWIFFTGadget,
         },
-        preprocessor::{PreprocessedCircuit, preprocess_circuit_basefold, preprocess_circuit_microlotus},
+        preprocessor::{
+            PreprocessedCircuit, preprocess_circuit_basefold, preprocess_circuit_microlotus,
+        },
         speedy_spartan_basefold::SpeedySpartanBasefold,
         speedy_spartan_microlotus::SpeedySpartanMicrolotus,
     },
@@ -188,11 +190,10 @@ fn prove_and_verify_swifft_basefold(args: Args, compiled_circuit: Circuit<F, K>)
     let preprocess_time = preprocess_start.elapsed();
 
     let commit_start = Instant::now();
-    let prover =
-        SpeedySpartanBasefold::<F, K, MT, Basefold<K, MT>, BatchedBasefold<K, MT>>::commit(
-            lifted_witness.clone(),
-            &params,
-        );
+    let prover = SpeedySpartanBasefold::<F, K, MT, Basefold<K, MT>, BatchedBasefold<K, MT>>::commit(
+        lifted_witness.clone(),
+        &params,
+    );
     let commit_time = commit_start.elapsed();
 
     let prove_start = Instant::now();

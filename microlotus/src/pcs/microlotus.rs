@@ -1,10 +1,5 @@
 use crate::{
     core::{
-        proof::{
-            Proof, ProofEncodingField, ProofSizeComponent, field_slice_breakdown,
-            proof_component_with_breakdown,
-        },
-        proof_bytes::{ProofBytes, ProofReader},
         transcript::ProofTranscript,
         utils::{Error, inner_product, tensor_expand, tensor_expand_in_place},
     },
@@ -25,6 +20,12 @@ use crate::{
 };
 use std::marker::PhantomData;
 
+#[derive(Clone)]
+pub struct MicrolotusProof<K: Field, MT: MerkleTree> {
+    pub s_hat_v: Vec<K>,
+    pub basefold: BasefoldProof<K, MT>,
+}
+
 #[derive(Clone, Debug)]
 pub struct Microlotus<F, K, MT>
 where
@@ -36,9 +37,6 @@ where
     eval_point: Option<Vec<K>>,
     eval_claim: Option<K>,
     small_field_log_n: usize,
-    inv_log_rate: usize,
-    num_fri_queries: usize,
-    target_oracle_skip_arity: usize,
     basefold_prover: Basefold<K, MT>,
     _phantom: PhantomData<F>,
 }
@@ -71,9 +69,6 @@ where
             eval_point: None,
             eval_claim: None,
             small_field_log_n,
-            inv_log_rate,
-            num_fri_queries,
-            target_oracle_skip_arity,
             basefold_prover: Basefold::new(
                 large_field_log_n,
                 inv_log_rate,
@@ -90,6 +85,11 @@ where
 
     pub fn export_initial_commitment(&mut self) -> (Vec<u8>, Vec<K>, MT) {
         self.basefold_prover.export_initial_commitment()
+    }
+
+    /// Restore round-0 commitment state without touching the transcript.
+    pub fn load_commitment(&mut self, commitment: (Vec<u8>, Vec<K>, MT)) -> Result<(), Error> {
+        self.basefold_prover.load_commitment(commitment)
     }
 
     pub fn compute_s_hat_v(subfield_mle: &[F], eval_point_upper: &[K], log_n: usize) -> Vec<K> {
@@ -140,6 +140,7 @@ where
         encoding_scheme: &RandomFoldableCode<K>,
         transcript: &mut ProofTranscript<K>,
     ) -> Result<(), Error> {
+        self.packed_mle = Some(packed_mle.clone());
         self.basefold_prover
             .commit(packed_mle, encoding_scheme, transcript)
     }
@@ -296,44 +297,6 @@ pub fn verify_microlotus<F, K, MT>(
     let eq_at_r = ring_switch_eq_eval(&eval_point_upper, &eq_batching_scalars, &challenges_rev);
 
     check_fri_sumcheck_consistency(proof.basefold.fri.final_oracle, running_claim, eq_at_r);
-}
-
-#[derive(Clone)]
-pub struct MicrolotusProof<K: Field, MT: MerkleTree> {
-    pub s_hat_v: Vec<K>,
-    pub basefold: BasefoldProof<K, MT>,
-}
-
-impl<K: Field, MT: MerkleTree> ProofBytes for MicrolotusProof<K, MT> {
-    fn write_proof(&self, out: &mut Vec<u8>) {
-        crate::core::proof_bytes::write_field_slice(out, &self.s_hat_v);
-        self.basefold.write_proof(out);
-    }
-}
-
-impl<K: Field + ProofEncodingField, MT: MerkleTree> Proof for MicrolotusProof<K, MT> {
-    crate::impl_proof_field_encoding!(K);
-
-    fn read_from(reader: &mut ProofReader<'_>) -> Result<Self, Error> {
-        Ok(Self {
-            s_hat_v: reader.read_field_slice()?,
-            basefold: BasefoldProof::read_from(reader)?,
-        })
-    }
-
-    fn proof_size_breakdown(&self) -> Vec<ProofSizeComponent> {
-        vec![
-            field_slice_breakdown::<K>("s_hat_v (packed witness oracle)", &self.s_hat_v)
-                .with_note("Microlotus ring-switch oracle values at FRI query points"),
-            proof_component_with_breakdown("basefold opening", &self.basefold),
-        ]
-    }
-}
-
-impl<K: Field, MT: MerkleTree> MicrolotusProof<K, MT> {
-    pub fn proof_size_bytes(&self) -> usize {
-        ProofBytes::proof_size_bytes(self)
-    }
 }
 
 #[cfg(test)]
