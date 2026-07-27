@@ -1,10 +1,5 @@
 use crate::{
     core::{
-        proof::{
-            Proof, ProofEncodingField, ProofSizeComponent, field_matrix_breakdown,
-            proof_component_with_breakdown,
-        },
-        proof_bytes::{ProofBytes, ProofReader},
         transcript::ProofTranscript,
         utils::{Error, inner_product, tensor_expand, tensor_expand_in_place},
     },
@@ -27,6 +22,12 @@ use crate::{
 };
 use std::marker::PhantomData;
 
+#[derive(Clone)]
+pub struct BatchedMicrolotusProof<K: Field, MT: MerkleTree> {
+    pub s_hat_vs: Vec<Vec<K>>,
+    pub batched_basefold: BatchedBasefoldProof<K, MT>,
+}
+
 #[derive(Clone, Debug)]
 pub struct BatchedMicrolotus<F, K, MT>
 where
@@ -38,9 +39,6 @@ where
     eval_point: Option<Vec<K>>,
     eval_claims: Option<Vec<K>>,
     small_field_log_n: usize,
-    inv_log_rate: usize,
-    num_fri_queries: usize,
-    target_oracle_skip_arity: usize,
     batched_basefold_prover: BatchedBasefold<K, MT>,
     _phantom: PhantomData<F>,
 }
@@ -68,9 +66,6 @@ where
             eval_point: None,
             eval_claims: None,
             small_field_log_n,
-            inv_log_rate,
-            num_fri_queries,
-            target_oracle_skip_arity,
             batched_basefold_prover: BatchedBasefold::new(
                 large_field_log_n,
                 inv_log_rate,
@@ -83,6 +78,11 @@ where
 
     pub fn unaggregated_commitments(&mut self) -> Vec<MT::Digest> {
         self.batched_basefold_prover.unaggregated_commitments()
+    }
+
+    pub fn export_unaggregated_commitments(&mut self) -> Vec<(Vec<u8>, Vec<K>, MT)> {
+        self.batched_basefold_prover
+            .export_unaggregated_commitments()
     }
 
     // partially evaluate the small field mle at the upper variables
@@ -316,12 +316,11 @@ pub fn verify_batched_microlotus_opening<F, K, MT>(
     let expected_aggregate_eval_claim =
         aggregate_eval_claim(&lambda_powers, &verifier_computed_sumcheck_claims);
 
-    let initial_aggregate_commitment = proof.batched_basefold.batched_fri.aggregate_merkle_proofs[0]
-        .root()
-        .clone();
-    transcript.absorb_bytes(
-        MT::digest_to_bytes(&initial_aggregate_commitment).as_slice(),
-    );
+    let initial_aggregate_commitment = proof.batched_basefold.batched_fri.aggregate_merkle_proofs
+        [0]
+    .root()
+    .clone();
+    transcript.absorb_bytes(MT::digest_to_bytes(&initial_aggregate_commitment).as_slice());
 
     let eval_point_upper = &eval_point[kappa..];
 
@@ -391,44 +390,6 @@ pub fn verify_batched_microlotus<F, K, MT>(
         target_oracle_skip_arity,
         num_fri_queries,
     );
-}
-
-#[derive(Clone)]
-pub struct BatchedMicrolotusProof<K: Field, MT: MerkleTree> {
-    pub s_hat_vs: Vec<Vec<K>>,
-    pub batched_basefold: BatchedBasefoldProof<K, MT>,
-}
-
-impl<K: Field, MT: MerkleTree> ProofBytes for BatchedMicrolotusProof<K, MT> {
-    fn write_proof(&self, out: &mut Vec<u8>) {
-        crate::core::proof_bytes::write_field_matrix(out, &self.s_hat_vs);
-        self.batched_basefold.write_proof(out);
-    }
-}
-
-impl<K: Field + ProofEncodingField, MT: MerkleTree> Proof for BatchedMicrolotusProof<K, MT> {
-    crate::impl_proof_field_encoding!(K);
-
-    fn read_from(reader: &mut ProofReader<'_>) -> Result<Self, Error> {
-        Ok(Self {
-            s_hat_vs: reader.read_field_matrix()?,
-            batched_basefold: BatchedBasefoldProof::read_from(reader)?,
-        })
-    }
-
-    fn proof_size_breakdown(&self) -> Vec<ProofSizeComponent> {
-        vec![
-            field_matrix_breakdown::<K>(
-                "s_hat_vs (packed witness oracles)",
-                &self.s_hat_vs,
-            )
-            .with_note(format!(
-                "{} polynomials × query values",
-                self.s_hat_vs.len()
-            )),
-            proof_component_with_breakdown("batched basefold opening", &self.batched_basefold),
-        ]
-    }
 }
 
 #[cfg(test)]
@@ -584,12 +545,20 @@ mod tests {
     #[should_panic(expected = "aggregate codeword does not match batched linear combination")]
     fn test_batched_microlotus_mutated_aggregate_commitment() {
         let mut fixture = batched_microlotus_prove::<Fp257, TrinomialTower16<Fp257>>();
-        let first_leaf_idx = *fixture.proof.batched_basefold.batched_fri.aggregate_merkle_proofs[0]
+        let first_leaf_idx = *fixture
+            .proof
+            .batched_basefold
+            .batched_fri
+            .aggregate_merkle_proofs[0]
             .leaves
             .keys()
             .next()
             .expect("expected at least one opened leaf");
-        fixture.proof.batched_basefold.batched_fri.aggregate_merkle_proofs[0]
+        fixture
+            .proof
+            .batched_basefold
+            .batched_fri
+            .aggregate_merkle_proofs[0]
             .leaves
             .get_mut(&first_leaf_idx)
             .unwrap()[0] += 1;

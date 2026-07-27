@@ -1,10 +1,5 @@
 use crate::{
     core::{
-        proof::{
-            Proof, ProofEncodingField, ProofSizeComponent, field_elements_breakdown,
-            sumcheck_round_msgs_breakdown,
-        },
-        proof_bytes::{ProofBytes, ProofReader},
         transcript::ProofTranscript,
         utils::{Error, fold_mle_high_to_low, fold_mle_low_to_high, inner_product, tensor_expand},
     },
@@ -66,74 +61,20 @@ use rayon::prelude::*;
 ///
 /// The prover provides an oracle for the s1 mle table. At the end of the IOP, the verifier queries the
 /// s1 MLE table, and directly queries the t and C polynomials. Note there is only one t.
-///
-/// Round messages and terminal evaluation claims are stored in the proof. Fiat-Shamir challenge
-/// points are recoverable from the transcript and are not stored in the proof.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FalconAlgebraicCheckProof<K> {
     pub round_msgs: Vec<Vec<K>>,
     pub h_c_value: K,
-    pub s_eval: K,
-}
-
-impl<K: Field> ProofBytes for FalconAlgebraicCheckProof<K> {
-    fn write_proof(&self, out: &mut Vec<u8>) {
-        crate::core::proof_bytes::write_field_matrix(out, &self.round_msgs);
-        crate::core::proof_bytes::write_field(out, self.h_c_value);
-        crate::core::proof_bytes::write_field(out, self.s_eval);
-    }
-}
-
-impl<K: Field + ProofEncodingField> Proof for FalconAlgebraicCheckProof<K> {
-    crate::impl_proof_field_encoding!(K);
-
-    fn read_from(reader: &mut ProofReader<'_>) -> Result<Self, Error> {
-        Ok(Self {
-            round_msgs: reader.read_field_matrix()?,
-            h_c_value: reader.read_field()?,
-            s_eval: reader.read_field()?,
-        })
-    }
-
-    fn proof_size_breakdown(&self) -> Vec<ProofSizeComponent> {
-        vec![
-            sumcheck_round_msgs_breakdown::<K>("algebraic-check rounds", &self.round_msgs)
-                .with_note("mixed-degree sumcheck over signature indices and ring vars"),
-            field_elements_breakdown::<K>("terminal eval claims (h_c, s)", 2),
-        ]
-    }
-}
-
-impl<K: Field> FalconAlgebraicCheckProof<K> {
-    pub fn proof_size_bytes(&self) -> usize {
-        ProofBytes::proof_size_bytes(self)
-    }
+    pub s1_eval: K,
 }
 
 /// Terminal opening claims returned by prove/verify, including FS-derived points.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FalconAlgebraicCheckClaims<K> {
     pub s_point: Vec<K>,
-    pub s_eval: K,
+    pub s1_eval: K,
     pub h_c_point: Vec<K>,
     pub h_c_value: K,
-}
-
-fn algebraic_derived_points<K: Field>(
-    mu: usize,
-    nu: usize,
-    r_k: &[K],
-    r_sigma: &[K],
-    r_i: &[K],
-) -> (Vec<K>, Vec<K>) {
-    let mut s_point = Vec::with_capacity(1 + mu + nu);
-    s_point.push(K::ZERO);
-    s_point.extend(r_sigma.iter().copied());
-    s_point.extend(r_i.iter().copied());
-
-    let mut h_c_point = r_k.to_vec();
-    h_c_point.extend(r_sigma);
-    (s_point, h_c_point)
 }
 
 impl<K: Field> FalconAlgebraicCheckProof<K> {
@@ -282,27 +223,33 @@ impl<K: Field> FalconAlgebraicCheckProof<K> {
             fold_mle_low_to_high(&mut s1_i, r);
         }
 
-        let s_eval = s1_i[0];
+        let s1_eval = s1_i[0];
         assert_eq!(
             running_claim,
-            eq * c_inv_scalar * tau_plus_h * c_i[0] * s_eval,
+            eq * c_inv_scalar * tau_plus_h * c_i[0] * s1_eval,
             "terminal claim mismatch"
         );
 
+        let mut s_point = Vec::with_capacity(1 + mu + nu);
+        s_point.push(K::ZERO);
+        s_point.extend(r_sigma.iter().copied());
+        s_point.extend(r_i.iter().copied());
+
+        let mut h_c_point = r_k.to_vec();
+        h_c_point.extend(r_sigma.iter().copied());
+
         // write terminal claims to the transcript
         transcript.absorb_field_elm(h_c_value);
-        transcript.absorb_field_elm(s_eval);
-
-        let (s_point, h_c_point) = algebraic_derived_points(mu, nu, &r_k, &r_sigma, &r_i);
+        transcript.absorb_field_elm(s1_eval);
 
         let proof = Self {
             round_msgs,
             h_c_value,
-            s_eval,
+            s1_eval,
         };
         let claims = FalconAlgebraicCheckClaims {
             s_point,
-            s_eval,
+            s1_eval,
             h_c_point,
             h_c_value,
         };
@@ -381,9 +328,9 @@ impl<K: Field> FalconAlgebraicCheckProof<K> {
 
         // read terminal claims from the proof
         let h_c_value = proof.h_c_value;
-        let s_eval = proof.s_eval;
+        let s1_eval = proof.s1_eval;
         transcript.absorb_field_elm(h_c_value);
-        transcript.absorb_field_elm(s_eval);
+        transcript.absorb_field_elm(s1_eval);
 
         let c_inv_rho_1 = partial_eval_c_inv_rho1(rho_1, c_inv, 1 << nu);
         let c_inv = inner_product(&tensor_expand(&r_k), &c_inv_rho_1);
@@ -392,15 +339,21 @@ impl<K: Field> FalconAlgebraicCheckProof<K> {
 
         let c_i = falcon_crt_rebuild_c_i(c_matrix, &r_k);
         let c_eval = inner_product(&tensor_expand(&r_i), &c_i);
-        if running_claim != eq * c_inv * tau_plus_h * c_eval * s_eval {
+        if running_claim != eq * c_inv * tau_plus_h * c_eval * s1_eval {
             return Err("falcon algebraic check: final sumcheck claim mismatch".into());
         }
 
-        let (s_point, h_c_point) = algebraic_derived_points(mu, nu, &r_k, &r_sigma, &r_i);
+        let mut s_point = Vec::with_capacity(1 + mu + nu);
+        s_point.push(K::ZERO);
+        s_point.extend(r_sigma.iter().copied());
+        s_point.extend(r_i.iter().copied());
+
+        let mut h_c_point = r_k.to_vec();
+        h_c_point.extend(r_sigma.iter().copied());
 
         Ok(FalconAlgebraicCheckClaims {
             s_point,
-            s_eval,
+            s1_eval,
             h_c_point,
             h_c_value,
         })
@@ -719,7 +672,8 @@ mod tests {
         let t = witness.t;
 
         // signature coefficeints
-        let s0 = lift_unpacked_mle_coeffs(&witness.s0.into_iter().flatten().collect::<Vec<F>>());
+        let s0_base = witness.s0.into_iter().flatten().collect::<Vec<F>>();
+        let s0 = lift_unpacked_mle_coeffs(&s0_base);
         let s1 = lift_unpacked_mle_coeffs(&witness.s1.into_iter().flatten().collect::<Vec<F>>());
 
         // crt domain coeffis
@@ -781,11 +735,15 @@ mod tests {
             prover_reduction.h_c_value
         );
 
-        let mut s1_point = prover_reduction.s_point[1 + mu..].to_vec();
-        s1_point.extend_from_slice(&prover_reduction.s_point[1..1 + mu]);
+        let sig_oracle_point = {
+            let s_point = &prover_reduction.s_point;
+            let mut point = s_point[1 + mu..].to_vec();
+            point.extend_from_slice(&s_point[1..1 + mu]);
+            point
+        };
         assert_eq!(
-            inner_product(&tensor_expand(&s1_point), &s1),
-            prover_reduction.s_eval
+            inner_product(&tensor_expand(&sig_oracle_point), &s1),
+            prover_reduction.s1_eval
         );
     }
 

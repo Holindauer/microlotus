@@ -1,10 +1,5 @@
 use crate::{
     core::{
-        proof::{
-            Proof, ProofEncodingField, ProofSizeComponent, field_elements_breakdown,
-            proof_component_with_breakdown,
-        },
-        proof_bytes::{ProofBytes, ProofReader},
         transcript::ProofTranscript,
         utils::{Error, serialize_field_elements},
     },
@@ -17,6 +12,29 @@ use crate::{
 };
 
 pub const DEFAULT_ORACLE_SKIP: usize = 1;
+
+/// Per-FRI-layer codeword lengths and the length after all oracle skips.
+pub fn expected_fri_codeword_lens(
+    initial_codeword_len: usize,
+    num_commit_rounds: usize,
+    oracle_skipping_arities: &[usize],
+) -> (Vec<usize>, usize) {
+    let mut lens = Vec::with_capacity(num_commit_rounds);
+    let mut len = initial_codeword_len;
+    for commit_round in 0..num_commit_rounds {
+        lens.push(len);
+        if commit_round < oracle_skipping_arities.len() {
+            len >>= oracle_skipping_arities[commit_round];
+        }
+    }
+    (lens, len)
+}
+
+#[derive(Clone)]
+pub struct FRIProof<F: Field, MT: MerkleTree> {
+    pub merkle_proofs: Vec<MultiInclusionProof<MT>>,
+    pub final_oracle: F,
+}
 
 pub trait FRIProveTrait<F: Field, MT: MerkleTree> {
     fn commit(
@@ -445,20 +463,22 @@ pub fn verify_fri_queries<F: Field, MT: MerkleTree>(
         }
     }
 
-    let mut expected_codeword_len = initial_codeword_len;
-    for commit_round in 0..commitment_digests.len() {
-        dedup_sorted(&mut leaf_idx_by_round[commit_round]);
-        if !leaf_idx_by_round[commit_round].is_empty() {
-            merkle_proofs[commit_round].verify(
-                &commitment_digests[commit_round],
-                &leaf_idx_by_round[commit_round],
-                expected_codeword_len,
-            );
-        }
+    let (expected_codeword_lens, expected_codeword_len) = expected_fri_codeword_lens(
+        initial_codeword_len,
+        commitment_digests.len(),
+        oracle_skipping_arities,
+    );
 
-        if commit_round < oracle_skipping_arities.len() {
-            expected_codeword_len >>= oracle_skipping_arities[commit_round];
-        }
+    for indices in &mut leaf_idx_by_round {
+        dedup_sorted(indices);
+    }
+
+    for commit_round in 0..merkle_proofs.len() {
+        merkle_proofs[commit_round].verify(
+            &commitment_digests[commit_round],
+            &leaf_idx_by_round[commit_round],
+            expected_codeword_lens[commit_round],
+        );
     }
 
     assert_eq!(
@@ -665,7 +685,8 @@ pub fn oracle_skip_by_target_increment(
     Some(result)
 }
 
-fn prove_fri<F: Field, MT: MerkleTree>(
+#[cfg(test)]
+pub fn prove_fri<F: Field, MT: MerkleTree>(
     log_n: usize,
     inv_log_rate: usize,
     target_oracle_skip_arity: usize,
@@ -769,59 +790,6 @@ pub fn validate_fri_protocol_params(
     );
 }
 
-#[derive(Clone)]
-pub struct FRIProof<F: Field, MT: MerkleTree> {
-    pub merkle_proofs: Vec<MultiInclusionProof<MT>>,
-    pub final_oracle: F,
-}
-
-impl<F: Field, MT: MerkleTree> ProofBytes for FRIProof<F, MT> {
-    fn write_proof(&self, out: &mut Vec<u8>) {
-        crate::core::proof_bytes::write_u32(out, self.merkle_proofs.len() as u32);
-        for proof in &self.merkle_proofs {
-            proof.write_proof(out);
-        }
-        crate::core::proof_bytes::write_field(out, self.final_oracle);
-    }
-}
-
-impl<F: Field + ProofEncodingField, MT: MerkleTree> Proof for FRIProof<F, MT> {
-    crate::impl_proof_field_encoding!(F);
-
-    fn read_from(reader: &mut ProofReader<'_>) -> Result<Self, Error> {
-        let mut merkle_proofs = Vec::new();
-        for _ in 0..reader.read_u32()? as usize {
-            merkle_proofs.push(MultiInclusionProof::read_from(reader)?);
-        }
-        Ok(Self {
-            merkle_proofs,
-            final_oracle: reader.read_field()?,
-        })
-    }
-
-    fn proof_size_breakdown(&self) -> Vec<ProofSizeComponent> {
-        let mut children = Vec::with_capacity(self.merkle_proofs.len() + 1);
-        children.push(
-            ProofSizeComponent::leaf("round count prefix", 4)
-                .with_note(format!("u32: {} FRI fold rounds committed", self.merkle_proofs.len())),
-        );
-        for (i, proof) in self.merkle_proofs.iter().enumerate() {
-            children.push(proof_component_with_breakdown(format!("fold round {i}"), proof));
-        }
-        children.push(field_elements_breakdown::<F>("final oracle", 1));
-        vec![ProofSizeComponent::nested(
-            format!("FRI ({} fold rounds)", self.merkle_proofs.len()),
-            children,
-        )]
-    }
-}
-
-impl<F: Field, MT: MerkleTree> FRIProof<F, MT> {
-    pub fn proof_size_bytes(&self) -> usize {
-        ProofBytes::proof_size_bytes(self)
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -837,10 +805,6 @@ mod tests {
     const LOG_N: usize = 5;
     const INV_LOG_RATE: usize = 2;
 
-    fn oracle_skipping_arities(log_n: usize, target_oracle_skip_arity: usize) -> Vec<usize> {
-        oracle_skip_by_target_increment(log_n, target_oracle_skip_arity).unwrap()
-    }
-
     fn prove_valid(
         log_n: usize,
         target_oracle_skip_arity: usize,
@@ -848,7 +812,7 @@ mod tests {
     ) -> (FRIProof<F, MT>, RandomFoldableCode<F>, Vec<usize>) {
         let (proof, _transcript, encoding_scheme) =
             prove_fri::<F, MT>(log_n, INV_LOG_RATE, target_oracle_skip_arity, num_queries).unwrap();
-        let arities = oracle_skipping_arities(log_n, target_oracle_skip_arity);
+        let arities = oracle_skip_by_target_increment(log_n, target_oracle_skip_arity).unwrap();
         (proof, encoding_scheme, arities)
     }
 

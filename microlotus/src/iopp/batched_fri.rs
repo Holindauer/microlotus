@@ -1,11 +1,11 @@
 use crate::{
-    core::{proof::{Proof, ProofEncodingField, ProofSizeComponent, field_elements_breakdown, proof_component_with_breakdown}, proof_bytes::{ProofBytes, ProofReader}, transcript::ProofTranscript, utils::Error},
+    core::{transcript::ProofTranscript, utils::Error},
     field::field::Field,
     iopp::{
         fri::{
             FRIProveTrait, FRIProver, build_merkle_tree_from_codeword, determine_interp_indices,
-            interp_from_challenge_points, squeeze_fri_query_indices, validate_fri_protocol_params,
-            verify_final_fri_oracle, verify_fri_commit_phase,
+            expected_fri_codeword_lens, interp_from_challenge_points, squeeze_fri_query_indices,
+            validate_fri_protocol_params, verify_final_fri_oracle, verify_fri_commit_phase,
         },
         merkle_tree::{MerkleTree, MultiInclusionProof},
         random_foldable_codes::RandomFoldableCode,
@@ -25,6 +25,13 @@ pub fn powers_from_challenge<F: Field>(lambda: F, num_polynomials: usize) -> Vec
     }
 
     powers
+}
+
+#[derive(Clone)]
+pub struct BatchedFRIProof<F: Field, MT: MerkleTree> {
+    pub unaggregated_merkle_proofs: Vec<MultiInclusionProof<MT>>,
+    pub aggregate_merkle_proofs: Vec<MultiInclusionProof<MT>>,
+    pub final_oracle: F,
 }
 
 pub trait BatchedFRIProver<F: Field, MT: MerkleTree> {
@@ -454,20 +461,32 @@ pub fn verify_batched_fri_queries<F: Field, MT: MerkleTree>(
         );
     }
 
-    let mut expected_codeword_len = initial_codeword_len;
-    for commit_round in 0..aggregate_commitments.len() {
-        dedup_sorted(&mut aggregate_leaf_idx_by_round[commit_round]);
-        if !aggregate_leaf_idx_by_round[commit_round].is_empty() {
-            aggregate_merkle_proofs[commit_round].verify(
-                &aggregate_commitments[commit_round],
-                &aggregate_leaf_idx_by_round[commit_round],
-                expected_codeword_len,
-            );
-        }
+    let (aggregate_codeword_lens, expected_codeword_len) = expected_fri_codeword_lens(
+        initial_codeword_len,
+        aggregate_commitments.len(),
+        oracle_skipping_arities,
+    );
 
-        if commit_round < oracle_skipping_arities.len() {
-            expected_codeword_len >>= oracle_skipping_arities[commit_round];
-        }
+    for indices in &mut aggregate_leaf_idx_by_round {
+        dedup_sorted(indices);
+    }
+    for indices in &mut unaggregated_leaf_idx {
+        dedup_sorted(indices);
+    }
+
+    for commit_round in 0..aggregate_merkle_proofs.len() {
+        aggregate_merkle_proofs[commit_round].verify(
+            &aggregate_commitments[commit_round],
+            &aggregate_leaf_idx_by_round[commit_round],
+            aggregate_codeword_lens[commit_round],
+        );
+    }
+    for j in 0..num_polynomials {
+        unaggregated_merkle_proofs[j].verify(
+            &unaggregated_commitments[j],
+            &unaggregated_leaf_idx[j],
+            initial_codeword_len,
+        );
     }
 
     assert_eq!(
@@ -475,17 +494,6 @@ pub fn verify_batched_fri_queries<F: Field, MT: MerkleTree>(
         1usize << inv_log_rate,
         "incorrect final FRI codeword length"
     );
-
-    for j in 0..num_polynomials {
-        dedup_sorted(&mut unaggregated_leaf_idx[j]);
-        if !unaggregated_leaf_idx[j].is_empty() {
-            unaggregated_merkle_proofs[j].verify(
-                &unaggregated_commitments[j],
-                &unaggregated_leaf_idx[j],
-                initial_codeword_len,
-            );
-        }
-    }
 }
 
 pub fn verify_batched_fri<F: Field, MT: MerkleTree>(
@@ -549,91 +557,6 @@ pub fn verify_batched_fri<F: Field, MT: MerkleTree>(
         num_polynomials,
         proof.final_oracle,
     );
-}
-
-#[derive(Clone)]
-pub struct BatchedFRIProof<F: Field, MT: MerkleTree> {
-    pub unaggregated_merkle_proofs: Vec<MultiInclusionProof<MT>>,
-    pub aggregate_merkle_proofs: Vec<MultiInclusionProof<MT>>,
-    pub final_oracle: F,
-}
-
-impl<F: Field, MT: MerkleTree> ProofBytes for BatchedFRIProof<F, MT> {
-    fn write_proof(&self, out: &mut Vec<u8>) {
-        crate::core::proof_bytes::write_u32(out, self.unaggregated_merkle_proofs.len() as u32);
-        for proof in &self.unaggregated_merkle_proofs {
-            proof.write_proof(out);
-        }
-        crate::core::proof_bytes::write_u32(out, self.aggregate_merkle_proofs.len() as u32);
-        for proof in &self.aggregate_merkle_proofs {
-            proof.write_proof(out);
-        }
-        crate::core::proof_bytes::write_field(out, self.final_oracle);
-    }
-}
-
-impl<F: Field + ProofEncodingField, MT: MerkleTree> Proof for BatchedFRIProof<F, MT> {
-    crate::impl_proof_field_encoding!(F);
-
-    fn read_from(reader: &mut ProofReader<'_>) -> Result<Self, Error> {
-        let mut unaggregated_merkle_proofs = Vec::new();
-        for _ in 0..reader.read_u32()? as usize {
-            unaggregated_merkle_proofs.push(MultiInclusionProof::read_from(reader)?);
-        }
-        let mut aggregate_merkle_proofs = Vec::new();
-        for _ in 0..reader.read_u32()? as usize {
-            aggregate_merkle_proofs.push(MultiInclusionProof::read_from(reader)?);
-        }
-        Ok(Self {
-            unaggregated_merkle_proofs,
-            aggregate_merkle_proofs,
-            final_oracle: reader.read_field()?,
-        })
-    }
-
-    fn proof_size_breakdown(&self) -> Vec<ProofSizeComponent> {
-        let mut children = Vec::new();
-        let unaggregated: Vec<_> = self
-            .unaggregated_merkle_proofs
-            .iter()
-            .enumerate()
-            .map(|(i, proof)| {
-                proof_component_with_breakdown(format!("unaggregated poly {i}"), proof)
-            })
-            .collect();
-        if !unaggregated.is_empty() {
-            children.push(
-                ProofSizeComponent::nested(
-                    format!(
-                        "unaggregated commitments ({} polys)",
-                        self.unaggregated_merkle_proofs.len()
-                    ),
-                    unaggregated,
-                )
-                .with_note("per-polynomial FRI query paths before batching"),
-            );
-        }
-        let aggregate: Vec<_> = self
-            .aggregate_merkle_proofs
-            .iter()
-            .enumerate()
-            .map(|(i, proof)| proof_component_with_breakdown(format!("aggregate round {i}"), proof))
-            .collect();
-        if !aggregate.is_empty() {
-            children.push(
-                ProofSizeComponent::nested(
-                    format!(
-                        "batched aggregate paths ({} rounds)",
-                        self.aggregate_merkle_proofs.len()
-                    ),
-                    aggregate,
-                )
-                .with_note("random-linear-combination FRI paths"),
-            );
-        }
-        children.push(field_elements_breakdown::<F>("final oracle", 1));
-        children
-    }
 }
 
 #[cfg(test)]

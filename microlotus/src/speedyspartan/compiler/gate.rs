@@ -4,11 +4,11 @@ use crate::field::field::Field;
 /// Gates can either contribute to the witness/io vector, or reference prior gates
 #[derive(Debug, Clone)]
 pub enum Gate<F: Field> {
-    IO { wire: usize, value: F }, // public input (wire 0 is the forced constant-one wire)
+    IO { wire: usize, value: F },            // contributes result to z[wire]
     Add { wire: usize, l: usize, r: usize }, // contributes result to z[wire]
     Sub { wire: usize, l: usize, r: usize }, // contributes result to z[wire]
     Mul { wire: usize, l: usize, r: usize }, // contributes result to z[wire]
-    AssertEqWireConst { wire: usize, addr: usize, value: F }, // enforces z[addr]=value (+ z[wire]=z[addr] if wire!=addr)
+    AssertEqWireConst { wire: usize, addr: usize, value: F }, // contributes const to z[wire]
     AssertEqWireWire { l: usize, r: usize }, // no z contribution
 }
 

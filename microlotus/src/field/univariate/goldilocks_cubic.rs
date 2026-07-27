@@ -192,20 +192,6 @@ impl MulAssign for GoldilocksCubic {
     }
 }
 
-impl crate::core::proof::ProofEncodingField for GoldilocksCubic {
-    fn proof_encoding() -> crate::core::proof::ProofFieldEncoding {
-        use crate::core::proof::{display_type_name, field_type_name};
-        crate::core::proof::ProofFieldEncoding {
-            tower_type: display_type_name(field_type_name::<GoldilocksCubic>()),
-            tower_bytes: Self::N_BYTES,
-            log_ext_degree: 0,
-            ext_degree: 3,
-            base_field_type: display_type_name(field_type_name::<GoldilocksField>()),
-            base_field_bytes: GoldilocksField::N_BYTES,
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

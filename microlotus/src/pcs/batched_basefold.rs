@@ -1,15 +1,11 @@
 use crate::{
     core::{
-        proof::{Proof, ProofEncodingField, ProofSizeComponent, proof_component_with_breakdown},
-        proof_bytes::{ProofBytes, ProofReader},
         transcript::ProofTranscript,
         utils::{Error, eq_r_eval},
     },
     field::field::Field,
     iopp::{
-        batched_fri::{
-            BatchedFRI, BatchedFRIProof, BatchedFRIProver, verify_batched_fri_queries,
-        },
+        batched_fri::{BatchedFRI, BatchedFRIProof, BatchedFRIProver, verify_batched_fri_queries},
         fri::{
             oracle_skip_by_target_increment, validate_fri_protocol_params, verify_final_fri_oracle,
         },
@@ -22,15 +18,19 @@ use crate::{
     sumcheck::sumcheck::{FoldDirection, SumcheckProver, check_round_msg_quadratic},
 };
 
+#[derive(Clone)]
+pub struct BatchedBasefoldProof<F: Field, MT: MerkleTree> {
+    pub eval_sumcheck: EvalSumcheckProof<F>,
+    pub batched_fri: BatchedFRIProof<F, MT>,
+}
+
 /// Batched Basefold/FRI Prover Described In:
 /// https://eprint.iacr.org/2024/1571.pdf
 /// https://eprint.iacr.org/2023/1071.pdf
 #[derive(Clone, Debug)]
 pub struct BatchedBasefold<F: Field, MT: MerkleTree> {
     log_n: usize,
-    inv_log_rate: usize,
     num_fri_queries: usize,
-    target_oracle_skip_arity: usize,
     batched_fri: BatchedFRI<F, MT>,
     sumcheck: Option<EvalSumcheckProver<F>>,
     num_polynomials: Option<usize>,
@@ -69,9 +69,7 @@ impl<F: Field, MT: MerkleTree> BatchedBasefold<F, MT> {
     ) -> Self {
         Self {
             log_n,
-            inv_log_rate,
             num_fri_queries,
-            target_oracle_skip_arity,
             batched_fri: BatchedFRI::new(log_n, inv_log_rate, target_oracle_skip_arity),
             sumcheck: None,
             num_polynomials: None,
@@ -261,11 +259,11 @@ impl<F: Field, MT: MerkleTree> BatchedPCSProver<F, MT> for BatchedBasefold<F, MT
     ) -> Result<BatchedBasefoldProof<F, MT>, Error> {
         profile!("BatchedBasefold::prove");
 
-        let eval_claims = self.pending_eval_claims.take().expect("eval claims not set");
-        let eval_point = self
-            .pending_eval_point
+        let eval_claims = self
+            .pending_eval_claims
             .take()
-            .expect("eval point not set");
+            .expect("eval claims not set");
+        let eval_point = self.pending_eval_point.take().expect("eval point not set");
         let mles = self.pending_mles.take().expect("mles not set");
         let transparent_mle = self
             .pending_transparent_mle
@@ -439,12 +437,8 @@ pub fn verify_batched_basefold<F: Field, MT: MerkleTree>(
     let lambda_powers = lambda_powers_from_transcript(transcript, num_polynomials);
     let expected_aggregate_eval_claim = aggregate_eval_claim(&lambda_powers, expected_eval_claims);
 
-    let initial_aggregate_commitment = proof.batched_fri.aggregate_merkle_proofs[0]
-        .root()
-        .clone();
-    transcript.absorb_bytes(
-        MT::digest_to_bytes(&initial_aggregate_commitment).as_slice(),
-    );
+    let initial_aggregate_commitment = proof.batched_fri.aggregate_merkle_proofs[0].root().clone();
+    transcript.absorb_bytes(MT::digest_to_bytes(&initial_aggregate_commitment).as_slice());
 
     let (running_claim, fold_challenges) = verify_batched_basefold_opening(
         transcript,
@@ -465,37 +459,6 @@ pub fn verify_batched_basefold<F: Field, MT: MerkleTree>(
 
     let eq_at_r = eq_r_eval(eval_point, &challenges_in_variable_order);
     check_fri_sumcheck_consistency(proof.batched_fri.final_oracle, running_claim, eq_at_r);
-}
-
-#[derive(Clone)]
-pub struct BatchedBasefoldProof<F: Field, MT: MerkleTree> {
-    pub eval_sumcheck: EvalSumcheckProof<F>,
-    pub batched_fri: BatchedFRIProof<F, MT>,
-}
-
-impl<F: Field, MT: MerkleTree> ProofBytes for BatchedBasefoldProof<F, MT> {
-    fn write_proof(&self, out: &mut Vec<u8>) {
-        self.eval_sumcheck.write_proof(out);
-        self.batched_fri.write_proof(out);
-    }
-}
-
-impl<F: Field + ProofEncodingField, MT: MerkleTree> Proof for BatchedBasefoldProof<F, MT> {
-    crate::impl_proof_field_encoding!(F);
-
-    fn read_from(reader: &mut ProofReader<'_>) -> Result<Self, Error> {
-        Ok(Self {
-            eval_sumcheck: EvalSumcheckProof::read_from(reader)?,
-            batched_fri: BatchedFRIProof::read_from(reader)?,
-        })
-    }
-
-    fn proof_size_breakdown(&self) -> Vec<ProofSizeComponent> {
-        vec![
-            proof_component_with_breakdown("eval_sumcheck", &self.eval_sumcheck),
-            proof_component_with_breakdown("batched_fri", &self.batched_fri),
-        ]
-    }
 }
 
 #[cfg(test)]

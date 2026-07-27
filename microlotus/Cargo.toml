@@ -80,21 +80,21 @@ path = "benches/fri.rs"
 harness = false
 
 [[example]]
-name = "microlotus"
-path = "examples/pcs/microlotus.rs"
-
-[[example]]
 name = "basefold"
 path = "examples/pcs/basefold.rs"
 
 [[example]]
-name = "swifft"
-path = "examples/snark/swifft.rs"
-
-[[example]]
-name = "example_circuit"
-path = "examples/snark/example_circuit.rs"
+name = "microlotus"
+path = "examples/pcs/microlotus.rs"
 
 [[example]]
 name = "multisig"
 path = "examples/falcon/multisig.rs"
+
+# [[example]]
+# name = "swifft"
+# path = "examples/snark/swifft.rs"
+#
+# [[example]]
+# name = "example_circuit"
+# path = "examples/snark/example_circuit.rs"

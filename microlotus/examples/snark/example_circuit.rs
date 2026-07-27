@@ -13,7 +13,9 @@ use microlotus::{
     speedyspartan::compiler::circuit::{Circuit, example_circuit_log_k_valid},
     speedyspartan::{
         PCSBatchingStrategy, SpeedySpartanParams, SpeedySpartanProver,
-        preprocessor::{PreprocessedCircuit, preprocess_circuit_basefold, preprocess_circuit_microlotus},
+        preprocessor::{
+            PreprocessedCircuit, preprocess_circuit_basefold, preprocess_circuit_microlotus,
+        },
         speedy_spartan_basefold::SpeedySpartanBasefold,
         speedy_spartan_microlotus::SpeedySpartanMicrolotus,
     },
@@ -188,11 +190,10 @@ fn prove_and_verify_basefold(args: Args) {
     let preprocess_time = preprocess_start.elapsed();
 
     let commit_start = Instant::now();
-    let prover =
-        SpeedySpartanBasefold::<F, K, MT, Basefold<K, MT>, BatchedBasefold<K, MT>>::commit(
-            witness_lifted.clone(),
-            &params,
-        );
+    let prover = SpeedySpartanBasefold::<F, K, MT, Basefold<K, MT>, BatchedBasefold<K, MT>>::commit(
+        witness_lifted.clone(),
+        &params,
+    );
     let commit_time = commit_start.elapsed();
 
     let prove_start = Instant::now();

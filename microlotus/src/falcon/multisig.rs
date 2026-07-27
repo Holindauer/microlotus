@@ -1,14 +1,15 @@
 use crate::{
-    core::{proof::{Proof, ProofEncodingField, ProofProtocolParam, ProofSizeComponent, ProofSizeReport, print_proof_size_report, proof_component_with_breakdown}, proof_bytes::{ProofBytes, ProofReader}, transcript::ProofTranscript, utils::Error},
+    core::{
+        transcript::ProofTranscript,
+        utils::{Error, tensor_expand},
+    },
     falcon::{
         algebraic_check::FalconAlgebraicCheckProof,
-        constants::{
-            BETA_SQUARED, FALCON_OMEGA_2N, FALCON_OMEGA_N, FALCON_Q, LOG_B, LOGUP_LOG_TABLE_LEN,
-            LOGUP_TABLE_LEN, NUM_ACC_LIMBS, NUM_LOOKUP_LIMBS, RADIX,
-        },
-        gkr::{FalconGkrParams, FalconGkrProof, FalconGkrWitness},
-        logup::{FalconLogUpProof, build_logup_reads},
-        lookup_table::build_decomp_squared_norm_lookup_tables,
+        config::{FalconProofConfig, init_config},
+        constants::NUM_LIMBS,
+        l2normcheck::{L2NormSumcheckProof, base_b_decomp},
+        logup_star::{FalconLogUpStarProof, build_weighted_pushforward},
+        lookup_table::{build_decomp_squared_norm_lookup_tables, build_limb_reads},
         ring_ops::crt::{crt_matrix, forward_crt, inverse_crt_matrix},
     },
     field::{
@@ -16,135 +17,77 @@ use crate::{
         field::Field,
         tower::odd_prime::{OddPrimeTowerExtension, OddPrimeTowerSubfield},
     },
-    iopp::merkle_tree::MerkleTree,
-    pcs::ring_switching::lift_unpacked_mle_coeffs,
+    iopp::{
+        fri::oracle_skip_by_target_increment, merkle_tree::MerkleTree,
+        random_foldable_codes::RandomFoldableCode,
+    },
+    pcs::{
+        basefold::{Basefold, BasefoldProof, verify_basefold},
+        microlotus::{Microlotus, MicrolotusProof, verify_microlotus},
+        pcs::PCSProver,
+        ring_switching::{lift_unpacked_mle_coeffs, pack_mle},
+    },
     profile,
 };
-use std::marker::PhantomData;
+use rand::{SeedableRng, rngs::StdRng};
 
-/// Preprocessed public data
-pub struct PreProcessed<F, K> {
-    pub ring_degree: usize,
-    pub num_signatures: usize,
-    pub nu: usize,
-    pub mu: usize,
-    pub omega_2n: F,
-    pub omega_n: F,
-    pub c: Vec<K>,
-    pub c_inv: Vec<K>,
-    pub t0: Vec<F>,
-    pub t1: Vec<F>,
-    pub t2: Vec<F>,
-    pub gkr_params: FalconGkrParams,
-}
-
-impl<F, K> PreProcessed<F, K> {
-    pub fn protocol_params(&self) -> Vec<ProofProtocolParam> {
-        let g = &self.gkr_params;
-        let log_witness = (2 * self.num_signatures * self.ring_degree).ilog2() as usize;
-
-        vec![
-            ProofProtocolParam::new("q", FALCON_Q.to_string()),
-            ProofProtocolParam::new("B (radix)", format!("{RADIX} (= 2^{LOG_B})")),
-            ProofProtocolParam::new("β²", BETA_SQUARED.to_string()),
-            ProofProtocolParam::new("n (ring degree)", self.ring_degree.to_string()),
-            ProofProtocolParam::new("N (signatures)", self.num_signatures.to_string()),
-            ProofProtocolParam::new("ν", format!("{} (= log₂ n)", self.nu)),
-            ProofProtocolParam::new("μ", format!("{} (= log₂ N)", self.mu)),
-            ProofProtocolParam::new(
-                "log witness",
-                format!("{log_witness} (= log₂ 2Nn)"),
-            ),
-            ProofProtocolParam::new("lookup limbs", NUM_LOOKUP_LIMBS.to_string()),
-            ProofProtocolParam::new("acc limbs", NUM_ACC_LIMBS.to_string()),
-            ProofProtocolParam::new(
-                "LogUp table",
-                format!("2^{LOGUP_LOG_TABLE_LEN} = {LOGUP_TABLE_LEN}"),
-            ),
-            ProofProtocolParam::new("GKR add layers", g.num_add_layers.to_string()),
-            ProofProtocolParam::new("GKR carry layers", g.num_carry_layers.to_string()),
-            ProofProtocolParam::new("adds/carry", g.add_layers_per_carry.to_string()),
-        ]
-    }
-}
-
-/// Witness material derived from the signature instance and preprocessor data
-pub struct FalconMultiSignatureWitness<F: Field, K: Field> {
-    s1_lift: Vec<K>,
-    h_c_lift: Vec<K>,
-    s1_c_lift: Vec<K>,
-    a0: Vec<F>,
-    a1: Vec<F>,
-    a2: Vec<F>,
-    m: Vec<F>,
-    gkr_witness: FalconGkrWitness<F>,
-}
-
-#[derive(Clone, Debug)]
-pub struct FalconMultiSignatureProof<K: Field> {
-    pub logup: FalconLogUpProof<K>,
-    pub gkr: FalconGkrProof<K>,
-    pub algebraic_check: FalconAlgebraicCheckProof<K>,
-}
-
-impl<K: Field> ProofBytes for FalconMultiSignatureProof<K> {
-    fn write_proof(&self, out: &mut Vec<u8>) {
-        self.logup.write_proof(out);
-        self.gkr.write_proof(out);
-        self.algebraic_check.write_proof(out);
-    }
-}
-
-impl<K: Field + ProofEncodingField> Proof for FalconMultiSignatureProof<K> {
-    crate::impl_proof_field_encoding!(K);
-
-    fn read_from(reader: &mut ProofReader<'_>) -> Result<Self, Error> {
-        Ok(Self {
-            logup: FalconLogUpProof::read_from(reader)?,
-            gkr: FalconGkrProof::read_from(reader)?,
-            algebraic_check: FalconAlgebraicCheckProof::read_from(reader)?,
-        })
-    }
-
-    fn proof_size_breakdown(&self) -> Vec<ProofSizeComponent> {
-        vec![
-            proof_component_with_breakdown("logup", &self.logup),
-            proof_component_with_breakdown("gkr", &self.gkr),
-            proof_component_with_breakdown("algebraic_check", &self.algebraic_check),
-        ]
-    }
-}
-
-impl<K: Field> FalconMultiSignatureProof<K> {
-    pub fn proof_size_bytes(&self) -> usize {
-        ProofBytes::proof_size_bytes(self)
-    }
-}
-
-impl<K: Field + ProofEncodingField> FalconMultiSignatureProof<K> {
-    pub fn proof_size_report_with_pp<F: Field>(
-        &self,
-        pp: &PreProcessed<F, K>,
-    ) -> ProofSizeReport {
-        self.proof_size_report()
-            .with_protocol_params(pp.protocol_params())
-    }
-
-    pub fn print_proof_size_breakdown_with_pp<F: Field>(
-        &self,
-        pp: &PreProcessed<F, K>,
-    ) {
-        print_proof_size_report(&self.proof_size_report_with_pp(pp));
-    }
-}
-
+/// Falcon multisignature instance with prover witness material.
 pub struct FalconMultiSignature<F, K, MT>
 where
     F: Field,
     K: Field + ExtensionField<F>,
     MT: MerkleTree,
 {
-    _phantom: PhantomData<(F, K, MT)>,
+    // s1 falcon signature element collection lifted to the ext field
+    s1_lift: Vec<K>,
+    // CRT-domain public keys (flattened MLE coefficients)
+    h_c: Vec<F>,
+    // CRT domain falcon public key collection lifted to the ext field
+    h_c_lift: Vec<K>,
+    // CRT domain s1 falcon signature element collection lifted to the ext field
+    s1_c_lift: Vec<K>,
+    // Slack digits `w[k][σ]` (base field, for PCS)
+    w: Vec<Vec<F>>,
+    // Carry digits `c[k][σ]` (signed, wrapped into F; for PCS)
+    c: Vec<Vec<F>>,
+    // Extension-field lifts used by the L2 sumcheck
+    a_lift: Vec<Vec<K>>,
+    w_lift: Vec<Vec<K>>,
+    c_lift: Vec<Vec<K>>,
+    // PCS
+    s1_pcs: Option<Microlotus<F, K, MT>>,
+    h_c_pcs: Option<Microlotus<F, K, MT>>,
+    w_flat_pcs: Option<Microlotus<F, K, MT>>,
+    c_flat_pcs: Option<Microlotus<F, K, MT>>,
+}
+
+/// The following proof establishes that for a collection of N falcon signatures
+/// (s0, s1), public key h, and message hash t, where t is shared across all
+/// signatures (ie multiple signers for a single message), that the following
+/// relations hold:
+///
+/// - L2-norm sumcheck: slack/carry relation and batched limb claim
+/// - LogUp* proof that limb reads are valid squared-norm decompositions of (s0, s1)
+/// - Algebraic Check: s0 + h * s1 = t over the falcon ring
+#[derive(Clone)]
+pub struct FalconMultiSignatureProof<F: Field, K: Field, MT: MerkleTree> {
+    // message hash
+    pub t: Vec<F>,
+    // Two-stage L2-norm sumcheck
+    pub l2_norm: L2NormSumcheckProof<K>,
+    // LogUp* terminal closure for the L2 limb claim
+    pub logup_star: FalconLogUpStarProof<K>,
+    // Y commitment / Basefold opening for the LogUp* pushforward identity
+    pub logup_y_commitment: MT::Digest,
+    pub logup_y_pcs: BasefoldProof<K, MT>,
+    // Algebraic check proof for s0 + h * s1 = t
+    pub algebraic_check: FalconAlgebraicCheckProof<K>,
+    // Per-limb openings of the flattened w / c oracles at `bits_le(k) || ρ`
+    pub w_pcs: Vec<MicrolotusProof<K, MT>>,
+    pub c_pcs: Vec<MicrolotusProof<K, MT>>,
+    // PCS proofs at the algebraic-check terminal point
+    pub algebraic_s1_pcs: MicrolotusProof<K, MT>,
+    pub algebraic_h_c_pcs: MicrolotusProof<K, MT>,
 }
 
 impl<F, K, MT> FalconMultiSignature<F, K, MT>
@@ -154,28 +97,42 @@ where
     MT: MerkleTree,
 {
     pub fn preprocess(ring_degree: usize, num_signatures: usize) -> PreProcessed<F, K> {
+        Self::preprocess_with_config(init_config::<F>(ring_degree, num_signatures)).unwrap()
+    }
+
+    pub fn preprocess_with_config(
+        config: FalconProofConfig<F>,
+    ) -> Result<PreProcessed<F, K>, Error> {
         profile!("FalconMultiSignature::preprocess");
+        let num_signatures = config.num_signatures;
+        assert!(num_signatures.is_power_of_two() && num_signatures != 0);
 
-        // primitive n and 2n roots of unity
-        let omega_2n = F::from_bytes(&FALCON_OMEGA_2N.to_bytes());
-        let omega_n = F::from_bytes(&FALCON_OMEGA_N.to_bytes());
+        let ring_degree = config.ring_degree;
+        let lookup_tables = build_decomp_squared_norm_lookup_tables(&config)?;
 
-        // CRT matrix (and inverse)
+        let omega_2n = config.omega_2n;
+        let omega_n = config.omega_n;
         let c = lift_unpacked_mle_coeffs::<F, K>(&crt_matrix(ring_degree, omega_2n));
         let c_inv = lift_unpacked_mle_coeffs::<F, K>(&inverse_crt_matrix(ring_degree, omega_2n));
 
-        // squared-norm limb lookup tables (base field)
-        let (t0, t1, t2) = build_decomp_squared_norm_lookup_tables::<F>();
+        let s1_log = (num_signatures * ring_degree).ilog2() as usize;
+        let limb_slots = config.num_limbs.next_power_of_two();
+        let wc_log = (num_signatures * limb_slots).ilog2() as usize;
+        let mut pcs_log_sizes = vec![s1_log, wc_log];
+        pcs_log_sizes.sort_unstable();
+        pcs_log_sizes.dedup();
+        let max_witness_log_n = *pcs_log_sizes.last().unwrap();
+        let mut rng = StdRng::seed_from_u64(42);
+        let packed_log_n = max_witness_log_n.saturating_sub(K::LOG_DEGREE);
+        let encoding_log_n = packed_log_n.max(config.lookup_table_log);
+        let logup_encoding_log_n = config.lookup_table_log;
 
-        let gkr_params = FalconGkrParams::new(
-            FALCON_Q as usize,
-            RADIX,
-            BETA_SQUARED,
-            ring_degree,
-            num_signatures,
-        );
+        let inv_log_rate = config.inv_log_rate;
+        let num_fri_queries = config.num_fri_queries;
+        let target_oracle_skip_arity = config.oracle_skip_arity;
 
-        PreProcessed {
+        Ok(PreProcessed {
+            config,
             ring_degree,
             num_signatures,
             nu: ring_degree.ilog2() as usize,
@@ -184,167 +141,546 @@ where
             omega_n,
             c,
             c_inv,
-            t0,
-            t1,
-            t2,
-            gkr_params,
-        }
+            lookup_tables,
+            inv_log_rate,
+            num_fri_queries,
+            target_oracle_skip_arity,
+            max_witness_log_n,
+            encoding_scheme: RandomFoldableCode::new(encoding_log_n, inv_log_rate, &mut rng),
+            logup_encoding_scheme: RandomFoldableCode::new(
+                logup_encoding_log_n,
+                inv_log_rate,
+                &mut rng,
+            ),
+        })
     }
 
-    pub fn commit() {}
+    /// Generate witness data for the L2-norm / LogUp* / algebraic path.
+    pub fn generate_witness(s0: &[F], s1: &[F], h: &[F], pp: &PreProcessed<F, K>) -> Self {
+        profile!("falcon_generate_witness");
 
-    pub fn generate_witness(
-        s0: &[F],
-        s1: &[F],
-        h: &[F],
-        pp: &PreProcessed<F, K>,
-    ) -> FalconMultiSignatureWitness<F, K> {
-        profile!("FalconMultiSignature::generate_witness");
-
-        // lift s1 to the extension field
         let s1_lift = lift_unpacked_mle_coeffs::<F, K>(s1);
 
-        // h, s1 in the CRT domain, lifted to K
-        let h_c_lift = lift_unpacked_mle_coeffs::<F, K>(
-            &h.chunks(pp.ring_degree)
-                .flat_map(|row| forward_crt(row, pp.omega_2n, pp.omega_n))
-                .collect::<Vec<_>>(),
-        );
+        let h_c: Vec<F> = h
+            .chunks(pp.ring_degree)
+            .flat_map(|row| forward_crt(row, pp.omega_2n, pp.omega_n))
+            .collect();
+        let h_c_lift = lift_unpacked_mle_coeffs::<F, K>(&h_c);
+
         let s1_c_lift = lift_unpacked_mle_coeffs::<F, K>(
             &s1.chunks(pp.ring_degree)
                 .flat_map(|row| forward_crt(row, pp.omega_2n, pp.omega_n))
                 .collect::<Vec<_>>(),
         );
 
-        // compute 3-limb radix-B digit decomposition of s = s0 ‖ s1
-        let (a0, a1, a2, m) =
-            build_logup_reads(s0, s1, pp.ring_degree, &pp.t0, &pp.t1, &pp.t2).unwrap();
+        let a = build_limb_reads(s0, s1, &pp.config, &pp.lookup_tables).unwrap();
+        let num_limbs = NUM_LIMBS;
+        let total_coeffs = 2 * pp.config.ring_degree;
+        let num_signatures = pp.config.num_signatures;
+        let mut a_sums = vec![vec![0u64; num_limbs]; num_signatures];
+        for (k, reads) in a.iter().enumerate() {
+            for sigma in 0..num_signatures {
+                let mut sum = 0u64;
+                let base = sigma * total_coeffs;
+                for coeff in 0..total_coeffs {
+                    sum = sum
+                        .checked_add(reads[base + coeff].to_u64())
+                        .expect("L2: A_k accumulation overflow");
+                }
+                a_sums[sigma][k] = sum;
+            }
+        }
+        let mut beta_digits = base_b_decomp(pp.config.beta_squared - 1, pp.config.radix);
+        beta_digits.resize(num_limbs, 0);
+        let mut w_u64 = vec![vec![0u64; num_signatures]; num_limbs];
+        let mut c_i64 = vec![vec![0i64; num_signatures]; num_limbs];
+        for sigma in 0..num_signatures {
+            let mut c_in = 0i64;
+            for limb in 0..num_limbs {
+                let beta_limb = beta_digits.get(limb).copied().unwrap_or(0) as i64;
+                let a_limb = a_sums[sigma][limb] as i64;
+                let x = a_limb + c_in - beta_limb;
+                let w_limb = (-x).rem_euclid(pp.config.radix as i64) as u64;
+                let c_out = (x + w_limb as i64).div_euclid(pp.config.radix as i64);
+                w_u64[limb][sigma] = w_limb;
+                c_i64[limb][sigma] = c_out;
+                c_in = c_out;
+            }
+            assert_eq!(c_in, 0, "L2: final carry nonzero for signature {sigma}");
+        }
 
-        // compute GKR witness
-        let gkr_witness = FalconGkrWitness::generate_witness(&pp.gkr_params, &a0, &a1, &a2);
+        let w: Vec<Vec<F>> = w_u64
+            .iter()
+            .map(|limb| limb.iter().map(|&x| F::from_canonical_u64(x)).collect())
+            .collect();
+        let c: Vec<Vec<F>> = c_i64
+            .iter()
+            .map(|limb| limb.iter().copied().map(i64_to_field::<F>).collect())
+            .collect();
 
-        FalconMultiSignatureWitness {
+        let a_lift = a
+            .iter()
+            .map(|r| lift_unpacked_mle_coeffs::<F, K>(r))
+            .collect();
+        let w_lift = w
+            .iter()
+            .map(|r| lift_unpacked_mle_coeffs::<F, K>(r))
+            .collect();
+        let c_lift = c
+            .iter()
+            .map(|r| lift_unpacked_mle_coeffs::<F, K>(r))
+            .collect();
+
+        Self {
             s1_lift,
+            h_c,
             h_c_lift,
             s1_c_lift,
-            a0,
-            a1,
-            a2,
-            m,
-            gkr_witness,
+            w,
+            c,
+            a_lift,
+            w_lift,
+            c_lift,
+            s1_pcs: None,
+            h_c_pcs: None,
+            w_flat_pcs: None,
+            c_flat_pcs: None,
         }
     }
 
-    /// (s0, s1) are falcon signature collections, h are public keys, t is the target msg hash
-    pub fn prove(
-        s0: &[F],
+    pub fn commit(
+        &mut self,
         s1: &[F],
-        t: &[F],
-        witness: &FalconMultiSignatureWitness<F, K>,
-        pp: &PreProcessed<F, K>,
-    ) -> FalconMultiSignatureProof<K> {
-        profile!("FalconMultiSignature::prove");
-
-        let w = witness;
-
-        // begin proof transcript
-        let mut transcript = ProofTranscript::new();
-
-        // prove logup sumcheck
-        let (logup_proof, logup_claims) = FalconLogUpProof::prove(
-            s0,
-            s1,
-            pp.ring_degree,
-            &w.a0,
-            &w.a1,
-            &w.a2,
-            &w.m,
-            &pp.t0,
-            &pp.t1,
-            &pp.t2,
-            &mut transcript,
-        )
-        .unwrap();
-
-        // TODO this is currently unsound, we probably need to rerandomize the GKR witness evals 
-        // and batch into the base layer sumcheck to provide the link between GKR and LogUp
-
-        let gkr_proof =
-            FalconGkrProof::prove(&pp.gkr_params, &w.gkr_witness, &mut transcript).unwrap();
-
-        // retrieve the rho0, rho1 fiat shamir challenge points from the logup claims
-        // as well as the v0, v1 evaluations claims for s0, s1
-        let (rho_1, rho_0) = logup_claims.s_point.split_at(pp.nu);
-        let (v0, v1) = (logup_claims.v0_eval, logup_claims.v1_eval);
-
-        // prove algebraic check s0 + s1 * h = t
-        let (algebraic_proof, _algebraic_claims) = FalconAlgebraicCheckProof::prove(
-            t,
-            rho_0,
-            rho_1,
-            v0,
-            v1,
-            &w.h_c_lift,
-            &w.s1_c_lift,
-            &pp.c,
-            &pp.c_inv,
-            &w.s1_lift,
-            &mut transcript,
-        )
-        .unwrap();
-
-        // TODO prove evaluations claims
-
-        FalconMultiSignatureProof {
-            logup: logup_proof,
-            gkr: gkr_proof,
-            algebraic_check: algebraic_proof,
-        }
-    }
-
-    pub fn verify(
-        t: &[F],
-        proof: &FalconMultiSignatureProof<K>,
         pp: &PreProcessed<F, K>,
         transcript: &mut ProofTranscript<K>,
     ) -> Result<(), Error> {
-        profile!("FalconMultiSignature::verify");
+        profile!("falcon_commit");
 
-        let log_witness = (2 * pp.num_signatures * pp.ring_degree).ilog2() as usize;
+        let mut commit_pcs = |unpacked_mle: &[F]| -> Result<Microlotus<F, K, MT>, Error> {
+            let mut unpacked = unpacked_mle.to_vec();
+            unpacked.resize(1 << unpacked.len().ilog2() as usize, F::ZERO);
+            let packed_mle = pack_mle::<F, K>(&unpacked);
+            let small_field_log_n = unpacked.len().ilog2() as usize;
+            debug_assert_eq!(unpacked.len(), 1 << small_field_log_n);
+            debug_assert_eq!(packed_mle.len(), 1 << (small_field_log_n - K::LOG_DEGREE));
+            let mut pcs = Microlotus::<F, K, MT>::new(
+                small_field_log_n,
+                pp.inv_log_rate,
+                pp.num_fri_queries,
+                pp.target_oracle_skip_arity,
+            );
+            pcs.commit(&packed_mle, &pp.encoding_scheme, transcript)?;
+            Ok(pcs)
+        };
 
-        // verify the logup sumcheck
-        let logup_claims =
-            FalconLogUpProof::verify(log_witness, pp.ring_degree, &proof.logup, transcript)?;
+        self.s1_pcs = Some(commit_pcs(s1)?);
+        self.h_c_pcs = Some(commit_pcs(&self.h_c)?);
 
-        // verify the GKR proof
-        FalconGkrProof::verify::<F>(&pp.gkr_params, &proof.gkr, transcript)?;
+        let limb_slots = NUM_LIMBS.next_power_of_two();
+        let mut w_flat = vec![F::ZERO; self.w[0].len() * limb_slots];
+        let mut c_flat = vec![F::ZERO; self.c[0].len() * limb_slots];
+        for (k, (w_limb, c_limb)) in self.w.iter().zip(self.c.iter()).enumerate() {
+            for (sigma, (&w_val, &c_val)) in w_limb.iter().zip(c_limb.iter()).enumerate() {
+                w_flat[sigma * limb_slots + k] = w_val;
+                c_flat[sigma * limb_slots + k] = c_val;
+            }
+        }
+        self.w_flat_pcs = Some(commit_pcs(&w_flat)?);
+        self.c_flat_pcs = Some(commit_pcs(&c_flat)?);
 
-        // retrieve the rho0, rho1 fiat shamir challenge points from the logup claims
-        // as well as the v0, v1 evaluations claims for s0, s1
-        let (rho_1, rho_0) = logup_claims.s_point.split_at(pp.nu);
-        let (v0, v1) = (logup_claims.v0_eval, logup_claims.v1_eval);
-        FalconAlgebraicCheckProof::verify(
+        Ok(())
+    }
+
+    // Assumes witness material has already been bound to the transcript
+    pub fn prove(
+        &mut self,
+        s0: &[F],
+        s1: &[F],
+        t: &[F],
+        pp: &PreProcessed<F, K>,
+        transcript: &mut ProofTranscript<K>,
+    ) -> Result<FalconMultiSignatureProof<F, K, MT>, Error> {
+        profile!("falcon_prove");
+
+        let alpha = transcript.squeeze_field_vector(pp.mu);
+
+        let (l2_proof, lambda, rho, gamma, a_eval) = L2NormSumcheckProof::prove(
+            &pp.config,
+            &self.a_lift,
+            &self.w_lift,
+            &self.c_lift,
+            &alpha,
+            transcript,
+        )?;
+
+        let num_limbs = NUM_LIMBS;
+        let mut lambda_pows = Vec::with_capacity(num_limbs);
+        let mut lambda_pow = K::ONE;
+        for _ in 0..num_limbs {
+            lambda_pows.push(lambda_pow);
+            lambda_pow = lambda_pow * lambda;
+        }
+
+        let y = build_weighted_pushforward(&pp.config, s0, s1, &gamma, &rho)?;
+        let mut commit_transcript = ProofTranscript::<K>::new();
+        let mut y_basefold = Basefold::<K, MT>::new(
+            pp.config.lookup_table_log,
+            pp.inv_log_rate,
+            pp.num_fri_queries,
+            pp.target_oracle_skip_arity,
+        );
+        PCSProver::commit(
+            &mut y_basefold,
+            &y,
+            &pp.logup_encoding_scheme,
+            &mut commit_transcript,
+        )?;
+        let logup_y_commitment = y_basefold.initial_commitment();
+        transcript.absorb_bytes(MT::digest_to_bytes(&logup_y_commitment).as_slice());
+
+        let (logup_star_proof, s_point, table_point) = FalconLogUpStarProof::prove(
+            &pp.config,
+            s0,
+            s1,
+            &rho,
+            &gamma,
+            &lambda_pows,
+            a_eval,
+            &pp.lookup_tables,
+            &y,
+            transcript,
+        )?;
+        PCSProver::setup_sumcheck(
+            &mut y_basefold,
+            logup_star_proof.y_eval,
+            y,
+            tensor_expand(&table_point),
+        );
+        let logup_y_pcs = PCSProver::prove(y_basefold, &pp.logup_encoding_scheme, transcript)?;
+
+        let (rho_1, rho_0) = s_point.split_at(pp.nu);
+        let (algebraic_proof, algebraic_claims) = FalconAlgebraicCheckProof::prove(
             t,
             rho_0,
             rho_1,
-            v0,
-            v1,
+            logup_star_proof.v0_eval,
+            logup_star_proof.v1_eval,
+            &self.h_c_lift,
+            &self.s1_c_lift,
+            &pp.c,
+            &pp.c_inv,
+            &self.s1_lift,
+            transcript,
+        )?;
+
+        // All Microlotus openings at the end (w/c at ρ, then algebraic terminals).
+        let mut w_flat_pcs = Some(self.w_flat_pcs.take().unwrap());
+        let mut c_flat_pcs = Some(self.c_flat_pcs.take().unwrap());
+        let log_limb_slots = num_limbs.next_power_of_two().ilog2() as usize;
+        let mut w_pcs = Vec::with_capacity(num_limbs);
+        let mut c_pcs = Vec::with_capacity(num_limbs);
+        for k in 0..num_limbs {
+            let mut point: Vec<K> = (0..log_limb_slots)
+                .map(|b| if (k >> b) & 1 == 1 { K::ONE } else { K::ZERO })
+                .collect();
+            point.extend_from_slice(&rho);
+            let w_pcs_inst = if k + 1 == num_limbs {
+                w_flat_pcs.take().unwrap()
+            } else {
+                w_flat_pcs.as_ref().unwrap().clone()
+            };
+            w_pcs.push(prove_microlotus_opening(
+                w_pcs_inst,
+                point.clone(),
+                l2_proof.w_evals[k],
+                &pp.encoding_scheme,
+                transcript,
+            )?);
+
+            let c_pcs_inst = if k + 1 == num_limbs {
+                c_flat_pcs.take().unwrap()
+            } else {
+                c_flat_pcs.as_ref().unwrap().clone()
+            };
+            c_pcs.push(prove_microlotus_opening(
+                c_pcs_inst,
+                point,
+                l2_proof.c_evals[k],
+                &pp.encoding_scheme,
+                transcript,
+            )?);
+        }
+
+        let s1_pcs = self.s1_pcs.take().unwrap();
+        let h_c_pcs = self.h_c_pcs.take().unwrap();
+
+        let s_point = &algebraic_claims.s_point;
+        let mut algebraic_sig_point = s_point[1 + pp.mu..].to_vec();
+        algebraic_sig_point.extend_from_slice(&s_point[1..1 + pp.mu]);
+
+        let algebraic_s1_pcs = prove_microlotus_opening(
+            s1_pcs,
+            algebraic_sig_point,
+            algebraic_claims.s1_eval,
+            &pp.encoding_scheme,
+            transcript,
+        )?;
+        let algebraic_h_c_pcs = prove_microlotus_opening(
+            h_c_pcs,
+            algebraic_claims.h_c_point.clone(),
+            algebraic_claims.h_c_value,
+            &pp.encoding_scheme,
+            transcript,
+        )?;
+
+        Ok(FalconMultiSignatureProof {
+            t: t.to_vec(),
+            l2_norm: l2_proof,
+            logup_star: logup_star_proof,
+            logup_y_commitment,
+            logup_y_pcs,
+            algebraic_check: algebraic_proof,
+            w_pcs,
+            c_pcs,
+            algebraic_s1_pcs,
+            algebraic_h_c_pcs,
+        })
+    }
+
+    /// Verify a Falcon multisignature proof.
+    ///
+    /// Replays the prover transcript from scratch. Oracle Merkle roots are recovered from the
+    /// Microlotus opening proofs and absorbed first, then the interactive checks.
+    pub fn verify(
+        proof: &FalconMultiSignatureProof<F, K, MT>,
+        pp: &PreProcessed<F, K>,
+        transcript: &mut ProofTranscript<K>,
+    ) -> Result<(), Error> {
+        profile!("falcon_verify");
+
+        let num_limbs = NUM_LIMBS;
+        if proof.w_pcs.len() != num_limbs || proof.c_pcs.len() != num_limbs {
+            return Err("Falcon PCS: w/c opening count mismatch".into());
+        }
+        if proof.w_pcs.is_empty() || proof.c_pcs.is_empty() {
+            return Err("Falcon PCS: missing w/c openings".into());
+        }
+
+        let s1_root = microlotus_root::<K, MT>(&proof.algebraic_s1_pcs);
+        let h_c_root = microlotus_root::<K, MT>(&proof.algebraic_h_c_pcs);
+        let w_root = microlotus_root::<K, MT>(&proof.w_pcs[0]);
+        let c_root = microlotus_root::<K, MT>(&proof.c_pcs[0]);
+        for opening in &proof.w_pcs {
+            if microlotus_root::<K, MT>(opening) != w_root {
+                return Err("Falcon PCS: w openings disagree on commitment root".into());
+            }
+        }
+        for opening in &proof.c_pcs {
+            if microlotus_root::<K, MT>(opening) != c_root {
+                return Err("Falcon PCS: c openings disagree on commitment root".into());
+            }
+        }
+
+        for root in [&s1_root, &h_c_root, &w_root, &c_root] {
+            transcript.absorb_bytes(MT::digest_to_bytes(root).as_slice());
+        }
+
+        let alpha = transcript.squeeze_field_vector(pp.mu);
+        let (lambda, rho, gamma, a_eval, w_evals, c_evals) =
+            L2NormSumcheckProof::verify(&pp.config, &alpha, &proof.l2_norm, transcript);
+
+        let mut lambda_pows = Vec::with_capacity(num_limbs);
+        let mut lambda_pow = K::ONE;
+        for _ in 0..num_limbs {
+            lambda_pows.push(lambda_pow);
+            lambda_pow = lambda_pow * lambda;
+        }
+
+        transcript.absorb_bytes(MT::digest_to_bytes(&proof.logup_y_commitment).as_slice());
+        let (s_point, table_point) = FalconLogUpStarProof::verify(
+            &pp.config,
+            &proof.logup_star,
+            a_eval,
+            &pp.lookup_tables,
+            &rho,
+            &gamma,
+            &lambda_pows,
+            transcript,
+        );
+        let oracle_skipping_arities = oracle_skip_by_target_increment(
+            pp.config.lookup_table_log,
+            pp.target_oracle_skip_arity,
+        )
+        .ok_or_else(|| "Falcon LogUp*: invalid Basefold oracle skip arities".to_string())?;
+        verify_basefold::<K, MT>(
+            transcript,
+            &proof.logup_y_pcs,
+            &proof.logup_y_commitment,
+            proof.logup_star.y_eval,
+            &table_point,
+            &pp.logup_encoding_scheme,
+            pp.config.lookup_table_log,
+            pp.inv_log_rate,
+            &oracle_skipping_arities,
+            pp.num_fri_queries,
+            false,
+        );
+
+        let (rho_1, rho_0) = s_point.split_at(pp.nu);
+        let algebraic_claims = FalconAlgebraicCheckProof::verify(
+            &proof.t,
+            rho_0,
+            rho_1,
+            proof.logup_star.v0_eval,
+            proof.logup_star.v1_eval,
             &pp.c,
             &pp.c_inv,
             &proof.algebraic_check,
             transcript,
         )?;
 
-        // TODO verify evaluation claims
+        // All Microlotus openings at the end (w/c at ρ, then algebraic terminals).
+        let encoding_scheme = &pp.encoding_scheme;
+        let log_limb_slots = num_limbs.next_power_of_two().ilog2() as usize;
+        let wc_log_n = log_limb_slots + pp.mu;
+        for k in 0..num_limbs {
+            let mut point: Vec<K> = (0..log_limb_slots)
+                .map(|b| if (k >> b) & 1 == 1 { K::ONE } else { K::ZERO })
+                .collect();
+            point.extend_from_slice(&rho);
+            verify_microlotus::<F, K, MT>(
+                transcript,
+                &proof.w_pcs[k],
+                &w_root,
+                w_evals[k],
+                &point,
+                encoding_scheme,
+                wc_log_n,
+                pp.inv_log_rate,
+                pp.target_oracle_skip_arity,
+                pp.num_fri_queries,
+                false,
+            );
+            verify_microlotus::<F, K, MT>(
+                transcript,
+                &proof.c_pcs[k],
+                &c_root,
+                c_evals[k],
+                &point,
+                encoding_scheme,
+                wc_log_n,
+                pp.inv_log_rate,
+                pp.target_oracle_skip_arity,
+                pp.num_fri_queries,
+                false,
+            );
+        }
+
+        let s_point = &algebraic_claims.s_point;
+        if s_point.len() <= 1 + pp.mu {
+            return Err("algebraic s_point too short for sigma/position split".into());
+        }
+        let mut algebraic_sig_point = s_point[1 + pp.mu..].to_vec();
+        algebraic_sig_point.extend_from_slice(&s_point[1..1 + pp.mu]);
+        verify_microlotus::<F, K, MT>(
+            transcript,
+            &proof.algebraic_s1_pcs,
+            &s1_root,
+            algebraic_claims.s1_eval,
+            &algebraic_sig_point,
+            encoding_scheme,
+            algebraic_sig_point.len(),
+            pp.inv_log_rate,
+            pp.target_oracle_skip_arity,
+            pp.num_fri_queries,
+            false,
+        );
+
+        verify_microlotus::<F, K, MT>(
+            transcript,
+            &proof.algebraic_h_c_pcs,
+            &h_c_root,
+            algebraic_claims.h_c_value,
+            &algebraic_claims.h_c_point,
+            encoding_scheme,
+            algebraic_claims.h_c_point.len(),
+            pp.inv_log_rate,
+            pp.target_oracle_skip_arity,
+            pp.num_fri_queries,
+            false,
+        );
+
         Ok(())
     }
+}
+
+/// Preprocessed public data
+pub struct PreProcessed<F, K: Field> {
+    pub config: FalconProofConfig<F>,
+    // falcon ring degree (n)
+    pub ring_degree: usize,
+    // num falcon signatures (N)
+    pub num_signatures: usize,
+    // log ring degree
+    pub nu: usize,
+    // log num falcon signatures
+    pub mu: usize,
+    // primitive n and 2n roots of unity
+    pub omega_2n: F,
+    pub omega_n: F,
+    // CRT and inverse CRT matrices
+    pub c: Vec<K>,
+    pub c_inv: Vec<K>,
+    // limb decomposition lookup tables
+    pub lookup_tables: Vec<Vec<F>>,
+    pub inv_log_rate: usize,
+    pub num_fri_queries: usize,
+    pub target_oracle_skip_arity: usize,
+    pub max_witness_log_n: usize,
+    pub encoding_scheme: RandomFoldableCode<K>,
+    /// Encoding sized exactly to the LogUp* padded lookup domain (`2^lookup_table_log`).
+    pub logup_encoding_scheme: RandomFoldableCode<K>,
+}
+
+fn i64_to_field<F: Field + OddPrimeTowerSubfield>(x: i64) -> F {
+    if x >= 0 {
+        F::from_canonical_u64(x as u64)
+    } else {
+        -F::from_canonical_u64((-x) as u64)
+    }
+}
+
+fn microlotus_root<K: Field, MT: MerkleTree>(proof: &MicrolotusProof<K, MT>) -> MT::Digest {
+    proof
+        .basefold
+        .fri
+        .merkle_proofs
+        .first()
+        .and_then(|p| p.root.clone())
+        .unwrap()
+}
+
+fn prove_microlotus_opening<F, K, MT>(
+    mut pcs: Microlotus<F, K, MT>,
+    eval_point: Vec<K>,
+    eval_claim: K,
+    encoding_scheme: &RandomFoldableCode<K>,
+    transcript: &mut ProofTranscript<K>,
+) -> Result<MicrolotusProof<K, MT>, Error>
+where
+    F: Field,
+    K: Field + ExtensionField<F>,
+    MT: MerkleTree,
+{
+    pcs.set_eval_point(eval_point);
+    pcs.set_eval_claim(eval_claim);
+    pcs.prove(encoding_scheme, transcript)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::{
-        core::transcript::ProofTranscript,
         falcon::algebraic_check::load_from_test_vectors,
         field::FalconOddPrimeTower8,
         field::falcon::Fp12289,
@@ -355,25 +691,146 @@ mod tests {
     type K = FalconOddPrimeTower8;
     type MT = MerkleTreeKeccak;
 
-    #[test]
-    fn test_multisig() {
-        // load falcon signature test vectors
-        let test_vectors = load_from_test_vectors(16);
-
-        // extract data from test vectors
+    fn setup(
+        num_signatures: usize,
+    ) -> (
+        PreProcessed<F, K>,
+        Vec<F>,
+        Vec<F>,
+        Vec<F>,
+        Vec<F>,
+        FalconMultiSignature<F, K, MT>,
+    ) {
+        let test_vectors = load_from_test_vectors(num_signatures);
         let ring_degree = test_vectors.ring_degree;
-        let num_signatures = test_vectors.num_signers;
         let s0 = test_vectors.s0.into_iter().flatten().collect::<Vec<_>>();
         let s1 = test_vectors.s1.into_iter().flatten().collect::<Vec<_>>();
         let h = test_vectors.h.into_iter().flatten().collect::<Vec<_>>();
         let t = test_vectors.t;
-
         let pp = FalconMultiSignature::<F, K, MT>::preprocess(ring_degree, num_signatures);
-        let witness = FalconMultiSignature::<F, K, MT>::generate_witness(&s0, &s1, &h, &pp);
+        let instance = FalconMultiSignature::<F, K, MT>::generate_witness(&s0, &s1, &h, &pp);
+        (pp, s0, s1, h, t, instance)
+    }
 
-        let proof = FalconMultiSignature::<F, K, MT>::prove(&s0, &s1, &t, &witness, &pp);
-
+    fn prove_instance(
+        instance: &mut FalconMultiSignature<F, K, MT>,
+        s0: &[F],
+        s1: &[F],
+        t: &[F],
+        pp: &PreProcessed<F, K>,
+    ) -> FalconMultiSignatureProof<F, K, MT> {
         let mut transcript = ProofTranscript::new();
-        FalconMultiSignature::<F, K, MT>::verify(&t, &proof, &pp, &mut transcript).unwrap();
+        instance.commit(s1, pp, &mut transcript).unwrap();
+        instance.prove(s0, s1, t, pp, &mut transcript).unwrap()
+    }
+
+    fn valid_proof() -> (PreProcessed<F, K>, FalconMultiSignatureProof<F, K, MT>) {
+        let (pp, s0, s1, _h, t, mut instance) = setup(8);
+        let proof = prove_instance(&mut instance, &s0, &s1, &t, &pp);
+        (pp, proof)
+    }
+
+    fn assert_verify_fails(proof: &FalconMultiSignatureProof<F, K, MT>, pp: &PreProcessed<F, K>) {
+        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let mut transcript = ProofTranscript::new();
+            FalconMultiSignature::<F, K, MT>::verify(proof, pp, &mut transcript)
+        }));
+        match result {
+            Ok(Ok(())) => panic!("expected Falcon multisig verification to fail"),
+            Ok(Err(_)) => {}
+            Err(_) => {}
+        }
+    }
+
+    fn prove_verify_n(num_signatures: usize) {
+        let (pp, s0, s1, _h, t, mut instance) = setup(num_signatures);
+        let proof = prove_instance(&mut instance, &s0, &s1, &t, &pp);
+        let mut transcript = ProofTranscript::new();
+        FalconMultiSignature::<F, K, MT>::verify(&proof, &pp, &mut transcript).unwrap();
+    }
+
+    #[test]
+    fn test_multisig_roundtrip_n8() {
+        prove_verify_n(8);
+    }
+
+    #[test]
+    fn test_multisig_roundtrip_n16() {
+        prove_verify_n(16);
+    }
+
+    #[test]
+    fn test_multisig_roundtrip_n32() {
+        prove_verify_n(32);
+    }
+
+    #[test]
+    fn test_config_radix8_nine_limbs() {
+        let pp = FalconMultiSignature::<F, K, MT>::preprocess(512, 8);
+        assert_eq!(pp.config.radix, 8);
+        assert_eq!(pp.config.num_limbs, 9);
+        assert_eq!(pp.lookup_tables.len(), 9);
+    }
+
+    #[test]
+    fn test_rejects_mutated_l2_round_msg() {
+        let (pp, mut proof) = valid_proof();
+        proof.l2_norm.sumcheck.round_msgs[0][0] += K::ONE;
+        assert_verify_fails(&proof, &pp);
+    }
+
+    #[test]
+    fn test_rejects_mutated_l2_rho_round_msg() {
+        let (pp, mut proof) = valid_proof();
+        let rho_round = proof.l2_norm.sumcheck.round_msgs.len() - 1;
+        proof.l2_norm.sumcheck.round_msgs[rho_round][0] += K::ONE;
+        assert_verify_fails(&proof, &pp);
+    }
+
+    #[test]
+    fn test_rejects_mutated_w_evals() {
+        let (pp, mut proof) = valid_proof();
+        proof.l2_norm.w_evals[0] += K::ONE;
+        assert_verify_fails(&proof, &pp);
+    }
+
+    #[test]
+    fn test_rejects_mutated_w_pcs_opening() {
+        let (pp, mut proof) = valid_proof();
+        if let Some(msg) = proof.w_pcs[0]
+            .basefold
+            .eval_sumcheck
+            .round_msgs
+            .first_mut()
+        {
+            msg[0] += K::ONE;
+            assert_verify_fails(&proof, &pp);
+        } else {
+            panic!("expected w_pcs eval sumcheck round messages");
+        }
+    }
+
+    #[test]
+    fn test_rejects_mutated_logup_star_v0() {
+        let (pp, mut proof) = valid_proof();
+        proof.logup_star.v0_eval += K::ONE;
+        assert_verify_fails(&proof, &pp);
+    }
+
+    #[test]
+    fn test_rejects_mutated_algebraic_s1_pcs() {
+        let (pp, mut proof) = valid_proof();
+        if let Some(msg) = proof
+            .algebraic_s1_pcs
+            .basefold
+            .eval_sumcheck
+            .round_msgs
+            .first_mut()
+        {
+            msg[0] += K::ONE;
+            assert_verify_fails(&proof, &pp);
+        } else {
+            panic!("expected algebraic_s1_pcs eval sumcheck round messages");
+        }
     }
 }

@@ -1,10 +1,5 @@
 use crate::{
     core::{
-        proof::{
-            Proof, ProofEncodingField, ProofSizeComponent, field_elements_breakdown,
-            sumcheck_round_msgs_breakdown,
-        },
-        proof_bytes::{ProofBytes, ProofReader, write_field},
         transcript::ProofTranscript,
         utils::{Error, fold_mle_high_to_low, fold_mle_low_to_high},
     },
@@ -14,6 +9,17 @@ use crate::{
         FoldDirection, SumcheckProver, check_round_msg_quadratic, round_msg_deg_2,
     },
 };
+
+/// The sumcheck proof for f(x) = sum_x eq(x, y) f(y)
+/// Stores the round messages and final evaluation claims
+/// The challenge point recoverable from the transcript,
+/// and is not stored in the proof.
+#[derive(Clone)]
+pub struct EvalSumcheckProof<F: Field> {
+    pub round_msgs: Vec<Vec<F>>,
+    pub eq_eval_claim: F,
+    pub mle_eval_claim: F,
+}
 
 /// Evaluation sumcheck prover for the inner prod <A, B>
 #[derive(Clone, Debug)]
@@ -171,50 +177,6 @@ pub fn verify_eval_sumcheck_rounds<F: Field>(
 
     // return verified challenges and poly eval claims
     Ok((challenges, eq_eval_claim, mle_eval_claim))
-}
-
-/// The sumcheck proof for f(x) = sum_x eq(x, y) f(y)
-/// Stores the round messages and final evaluation claims
-/// The challenge point recoverable from the transcript,
-/// and is not stored in the proof.
-#[derive(Clone)]
-pub struct EvalSumcheckProof<F: Field> {
-    pub round_msgs: Vec<Vec<F>>,
-    pub eq_eval_claim: F,
-    pub mle_eval_claim: F,
-}
-
-impl<F: Field> ProofBytes for EvalSumcheckProof<F> {
-    fn write_proof(&self, out: &mut Vec<u8>) {
-        crate::core::proof_bytes::write_field_matrix(out, &self.round_msgs);
-        write_field(out, self.eq_eval_claim);
-        write_field(out, self.mle_eval_claim);
-    }
-}
-
-impl<F: Field + ProofEncodingField> Proof for EvalSumcheckProof<F> {
-    crate::impl_proof_field_encoding!(F);
-
-    fn read_from(reader: &mut ProofReader<'_>) -> Result<Self, Error> {
-        Ok(Self {
-            round_msgs: reader.read_field_matrix()?,
-            eq_eval_claim: reader.read_field()?,
-            mle_eval_claim: reader.read_field()?,
-        })
-    }
-
-    fn proof_size_breakdown(&self) -> Vec<ProofSizeComponent> {
-        vec![
-            sumcheck_round_msgs_breakdown::<F>("eval_sumcheck rounds", &self.round_msgs),
-            field_elements_breakdown::<F>("terminal eval claims (eq, mle)", 2),
-        ]
-    }
-}
-
-impl<F: Field> EvalSumcheckProof<F> {
-    pub fn proof_size_bytes(&self) -> usize {
-        ProofBytes::proof_size_bytes(self)
-    }
 }
 
 #[cfg(test)]

@@ -1,15 +1,13 @@
 use crate::{
     core::{
-        proof::{Proof, ProofEncodingField, ProofSizeComponent, proof_component_with_breakdown},
-        proof_bytes::{ProofBytes, ProofReader},
         transcript::ProofTranscript,
         utils::{Error, eq_r_eval},
     },
     field::field::Field,
     iopp::{
         fri::{
-            FRIProof, FRIProveTrait, FRIProver, oracle_skip_by_target_increment,
-            validate_fri_protocol_params, verify_final_fri_oracle, verify_fri_queries,
+            FRIProof, FRIProveTrait, FRIProver, validate_fri_protocol_params,
+            verify_final_fri_oracle, verify_fri_queries,
         },
         merkle_tree::MerkleTree,
         random_foldable_codes::RandomFoldableCode,
@@ -19,6 +17,12 @@ use crate::{
     sumcheck::evaluation_sumcheck::{EvalSumcheckProof, EvalSumcheckProver},
     sumcheck::sumcheck::{FoldDirection, SumcheckProver, check_round_msg_quadratic},
 };
+
+#[derive(Clone)]
+pub struct BasefoldProof<F: Field, MT: MerkleTree> {
+    pub eval_sumcheck: EvalSumcheckProof<F>,
+    pub fri: FRIProof<F, MT>,
+}
 
 pub trait BasefoldProver<F: Field> {
     fn execute(&mut self) -> Result<Vec<F>, Error>;
@@ -45,9 +49,7 @@ pub trait BasefoldProver<F: Field> {
 #[derive(Clone, Debug)]
 pub struct Basefold<F: Field, MT: MerkleTree> {
     log_n: usize,
-    inv_log_rate: usize,
     num_fri_queries: usize,
-    target_oracle_skip_arity: usize,
     eval_claim: Option<F>,
     fri: FRIProver<F, MT>,
     sumcheck: Option<EvalSumcheckProver<F>>,
@@ -62,9 +64,7 @@ impl<F: Field, MT: MerkleTree> Basefold<F, MT> {
     ) -> Self {
         Self {
             log_n,
-            inv_log_rate,
             num_fri_queries,
-            target_oracle_skip_arity,
             eval_claim: None,
             fri: FRIProver::new(log_n, inv_log_rate, target_oracle_skip_arity),
             sumcheck: None,
@@ -81,6 +81,18 @@ impl<F: Field, MT: MerkleTree> Basefold<F, MT> {
         let codeword = self.fri.round_codewords[0].clone();
         let merkle_tree = self.fri.merkle_trees[0].clone();
         (root_bytes, codeword, merkle_tree)
+    }
+
+    /// Restore round-0 commitment state without touching the transcript.
+    pub fn load_commitment(&mut self, commitment: (Vec<u8>, Vec<F>, MT)) -> Result<(), Error> {
+        let (root_bytes, codeword, mut merkle_tree) = commitment;
+        let computed_root_bytes = MT::digest_to_bytes(&merkle_tree.compute_root());
+        if root_bytes != computed_root_bytes {
+            return Err("Basefold: commitment root mismatch".into());
+        }
+        self.fri.merkle_trees.push(merkle_tree);
+        self.fri.round_codewords.push(codeword);
+        Ok(())
     }
 }
 
@@ -338,43 +350,6 @@ pub fn verify_basefold<F: Field, MT: MerkleTree>(
     check_fri_sumcheck_consistency(proof.fri.final_oracle, running_claim, eq_at_r);
 }
 
-#[derive(Clone)]
-pub struct BasefoldProof<F: Field, MT: MerkleTree> {
-    pub eval_sumcheck: EvalSumcheckProof<F>,
-    pub fri: FRIProof<F, MT>,
-}
-
-impl<F: Field, MT: MerkleTree> ProofBytes for BasefoldProof<F, MT> {
-    fn write_proof(&self, out: &mut Vec<u8>) {
-        self.eval_sumcheck.write_proof(out);
-        self.fri.write_proof(out);
-    }
-}
-
-impl<F: Field + ProofEncodingField, MT: MerkleTree> Proof for BasefoldProof<F, MT> {
-    crate::impl_proof_field_encoding!(F);
-
-    fn read_from(reader: &mut ProofReader<'_>) -> Result<Self, Error> {
-        Ok(Self {
-            eval_sumcheck: EvalSumcheckProof::read_from(reader)?,
-            fri: FRIProof::read_from(reader)?,
-        })
-    }
-
-    fn proof_size_breakdown(&self) -> Vec<ProofSizeComponent> {
-        vec![
-            proof_component_with_breakdown("eval_sumcheck", &self.eval_sumcheck),
-            proof_component_with_breakdown("fri", &self.fri),
-        ]
-    }
-}
-
-impl<F: Field, MT: MerkleTree> BasefoldProof<F, MT> {
-    pub fn proof_size_bytes(&self) -> usize {
-        ProofBytes::proof_size_bytes(self)
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -389,7 +364,10 @@ mod tests {
             odd_prime_tower::OddPrimeTower16,
             trinomial_tower::{TrinomialTower8, TrinomialTower16},
         },
-        iopp::{fri::DEFAULT_ORACLE_SKIP, merkle_tree::MerkleTreeKeccak},
+        iopp::{
+            fri::{DEFAULT_ORACLE_SKIP, oracle_skip_by_target_increment},
+            merkle_tree::MerkleTreeKeccak,
+        },
     };
     use rand::{SeedableRng, rngs::StdRng};
 
