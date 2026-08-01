@@ -1,15 +1,15 @@
 use crate::{
     core::{
         transcript::ProofTranscript,
-        utils::{Error, fold_mle_high_to_low},
+        utils::{Error, fold_mle_high_to_low, lerp, tensor_expand},
     },
     field::field::Field,
     profile,
     sumcheck::sumcheck::{check_round_msg_cubic, deg3_inv6},
 };
 
-/// Projective children `(p_left, p_right, q_left, q_right)` for one GKR gate.
-#[derive(Clone, Debug, PartialEq, Eq)]
+/// Rational sum projective addition operands
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ProjectiveChildren<K: Field> {
     pub p_left: K,
     pub p_right: K,
@@ -28,10 +28,17 @@ pub struct FractionalGkrLayerProof<K: Field> {
 
 /// Projective fractional-sum GKR for LogUp*.
 ///
-/// Virtualizes rational helper polynomials by summing in projective coordinates
-/// `(P0, Q0) + (P1, Q1) = (P0*Q1 + P1*Q0, Q0*Q1)`, proving the bottom-layer
-/// rational sum is zero and reducing to `(input_p_claim, input_q_claim)` at
-/// `input_point`.
+/// Bottom-layer values `(P[i], Q[i])` represent fractions `P[i]/Q[i]`. Each
+/// binary gate computes projective addition:
+///
+/// ```text
+/// parent.P = left.P * right.Q + right.P * left.Q
+/// parent.Q = left.Q * right.Q
+/// ```
+///
+/// so `parent.P/parent.Q = left.P/left.Q + right.P/right.Q`. The proof checks
+/// that the tree root numerator is zero, then reduces parent claims down to
+/// bottom-layer evaluations `(input_p_claim, input_q_claim)` at `input_point`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FractionalGkrProof<K: Field> {
     pub top: ProjectiveChildren<K>,
@@ -45,6 +52,25 @@ pub struct FractionalGkrClaims<K: Field> {
     pub input_q_claim: K,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct ProjectiveNode<K: Field> {
+    p: K,
+    q: K,
+}
+
+/// Evaluation claim on one circuit layer: `P(point) = p_claim`, `Q(point) = q_claim`.
+/// Point is high-to-low fold order: `point[0]` is folded first (MSB).
+struct LayerClaim<K: Field> {
+    point: Vec<K>,
+    p_claim: K,
+    q_claim: K,
+}
+
+struct LayerReduction<K: Field> {
+    proof: FractionalGkrLayerProof<K>,
+    next_claim: LayerClaim<K>,
+}
+
 impl<K: Field> FractionalGkrProof<K> {
     pub fn prove(
         transcript: &mut ProofTranscript<K>,
@@ -54,38 +80,16 @@ impl<K: Field> FractionalGkrProof<K> {
     ) -> Result<(Self, FractionalGkrClaims<K>), Error> {
         profile!("FractionalGkrProof::prove");
 
-        let bottom_len = 1usize << (input_log + 1);
-        assert_eq!(p_bottom.len(), bottom_len);
-        assert_eq!(q_bottom.len(), bottom_len);
+        // generate witness layers
+        let layers = build_projective_tree(p_bottom, q_bottom);
 
-        // build projective P/Q layers down to length 1
-        let mut p_layers = vec![p_bottom];
-        let mut q_layers = vec![q_bottom];
-        while p_layers.last().unwrap().len() > 1 {
-            profile!("fractional_gkr_projective_combine_layer");
-            let p_child = p_layers.last().unwrap();
-            let q_child = q_layers.last().unwrap();
-            let half = p_child.len() / 2;
-            let mut p_parent = vec![K::ZERO; half];
-            let mut q_parent = vec![K::ZERO; half];
-            for i in 0..half {
-                let (p0, p1) = (p_child[2 * i], p_child[2 * i + 1]);
-                let (q0, q1) = (q_child[2 * i], q_child[2 * i + 1]);
-                p_parent[i] = p0 * q1 + p1 * q0;
-                q_parent[i] = q0 * q1;
-            }
-            p_layers.push(p_parent);
-            q_layers.push(q_parent);
-        }
-
-        // top reduction: length-2 layer before the final combine
-        let one_var_p = &p_layers[input_log];
-        let one_var_q = &q_layers[input_log];
+        // Absorb length-2 layer, check root P/Q, sample mu_top → initial claim.
+        let top_layer = layers.last().unwrap();
         let top = ProjectiveChildren {
-            p_left: one_var_p[0],
-            p_right: one_var_p[1],
-            q_left: one_var_q[0],
-            q_right: one_var_q[1],
+            p_left: top_layer[0].p,
+            p_right: top_layer[1].p,
+            q_left: top_layer[0].q,
+            q_right: top_layer[1].q,
         };
         transcript.absorb_field_elm(top.p_left);
         transcript.absorb_field_elm(top.p_right);
@@ -94,130 +98,37 @@ impl<K: Field> FractionalGkrProof<K> {
 
         let p_top = top.p_left * top.q_right + top.p_right * top.q_left;
         let q_top = top.q_left * top.q_right;
-        if p_top != K::ZERO {
-            return Err("fractional GKR numerator is nonzero".into());
-        }
-        if q_top == K::ZERO {
-            return Err("fractional GKR denominator product is zero".into());
-        }
+        
+        assert_eq!(p_top, K::ZERO, "fractional GKR numerator is nonzero");
+        assert_ne!(q_top, K::ZERO, "fractional GKR denominator product is zero");
 
+        // sample challenge for top level claim
         let mu_top = transcript.squeeze_field_elm();
-        let mut p_claim = (K::ONE - mu_top) * top.p_left + mu_top * top.p_right;
-        let mut q_claim = (K::ONE - mu_top) * top.q_left + mu_top * top.q_right;
-        let mut gkr_point = vec![mu_top];
+        let mut claim = LayerClaim {
+            point: vec![mu_top],
+            p_claim: lerp(top.p_left, top.p_right, mu_top),
+            q_claim: lerp(top.q_left, top.q_right, mu_top),
+        };
 
-        // local projective layers
-        let inv6 = deg3_inv6::<K>();
+        // Prove each layer of the GKR circuit
         let mut local_layers = Vec::with_capacity(input_log);
-        for local_idx in 1..=input_log {
-            profile!("fractional_gkr_prove_projective_layer");
-            let child_idx = input_log - local_idx;
-            let child_p = &p_layers[child_idx];
-            let child_q = &q_layers[child_idx];
-            let child_len = child_p.len();
-            let parent_len = child_len / 2;
-            let num_rounds = parent_len.ilog2() as usize;
-            assert_eq!(gkr_point.len(), num_rounds);
-
-            // materialize sibling child tables
-            let mut p_left = vec![K::ZERO; parent_len];
-            let mut p_right = vec![K::ZERO; parent_len];
-            let mut q_left = vec![K::ZERO; parent_len];
-            let mut q_right = vec![K::ZERO; parent_len];
-            for x in 0..parent_len {
-                p_left[x] = child_p[2 * x];
-                p_right[x] = child_p[2 * x + 1];
-                q_left[x] = child_q[2 * x];
-                q_right[x] = child_q[2 * x + 1];
-            }
-
-            let lambda = transcript.squeeze_field_elm();
-            let mut claim = p_claim + lambda * q_claim;
-            let mut round_msgs = Vec::with_capacity(num_rounds);
-            let mut rho = Vec::with_capacity(num_rounds);
-            let mut eq_prefix = K::ONE;
-            let mut eq0 = Vec::new();
-            let mut eq1 = Vec::new();
-
-            for round in 0..num_rounds {
-                let n_terms = p_left.len() / 2;
-                let eq_coord = gkr_point[round];
-                refill_gate_eq_tables(&gkr_point[round..], &mut eq0, &mut eq1);
-                let (eq0_ref, eq1_ref) = if n_terms > 1 && eq0.len() == n_terms {
-                    (Some(eq0.as_slice()), Some(eq1.as_slice()))
-                } else {
-                    (None, None)
-                };
-
-                let g = projective_round_msg_cubic(
-                    &p_left,
-                    &p_right,
-                    &q_left,
-                    &q_right,
-                    eq0_ref,
-                    eq1_ref,
-                    eq_prefix,
-                    eq_coord,
-                    lambda,
-                );
-                transcript.absorb_field_vec(&g);
-                let r_j = transcript.squeeze_field_elm();
-                claim = check_round_msg_cubic(&g, claim, r_j, inv6);
-                fold_mle_high_to_low(&mut p_left, r_j);
-                fold_mle_high_to_low(&mut p_right, r_j);
-                fold_mle_high_to_low(&mut q_left, r_j);
-                fold_mle_high_to_low(&mut q_right, r_j);
-                eq_prefix *= (K::ONE - r_j) * (K::ONE - eq_coord) + r_j * eq_coord;
-                round_msgs.push(g);
-                rho.push(r_j);
-            }
-
-            let children = ProjectiveChildren {
-                p_left: p_left[0],
-                p_right: p_right[0],
-                q_left: q_left[0],
-                q_right: q_right[0],
-            };
-
-            // terminal sumcheck relation
-            let eq_weight = terminal_eq_weight(&gkr_point, &rho);
-            let expected = eq_weight
-                * (children.p_left * children.q_right
-                    + children.p_right * children.q_left
-                    + lambda * children.q_left * children.q_right);
-            if claim != expected {
-                return Err("fractional GKR terminal sumcheck relation failed".into());
-            }
-
-            transcript.absorb_field_elm(children.p_left);
-            transcript.absorb_field_elm(children.p_right);
-            transcript.absorb_field_elm(children.q_left);
-            transcript.absorb_field_elm(children.q_right);
-
-            let mu = transcript.squeeze_field_elm();
-            p_claim = (K::ONE - mu) * children.p_left + mu * children.p_right;
-            q_claim = (K::ONE - mu) * children.q_left + mu * children.q_right;
-            rho.push(mu);
-            gkr_point = rho;
-
-            local_layers.push(FractionalGkrLayerProof {
-                round_msgs,
-                p_left: children.p_left,
-                p_right: children.p_right,
-                q_left: children.q_left,
-                q_right: children.q_right,
-            });
+        for child_layer in layers.iter().rev().skip(1) {
+            let reduction = prove_layer(child_layer, claim, transcript)?;
+            local_layers.push(reduction.proof);
+            claim = reduction.next_claim;
         }
 
-        let mut input_point = gkr_point;
+        // Sumcheck challenges are stored high-to-low; reverse so `input_point`
+        // matches the usual low-to-high MLE / `tensor_expand` convention.
+        let mut input_point = claim.point;
         input_point.reverse();
 
         Ok((
             Self { top, local_layers },
             FractionalGkrClaims {
                 input_point,
-                input_p_claim: p_claim,
-                input_q_claim: q_claim,
+                input_p_claim: claim.p_claim,
+                input_q_claim: claim.q_claim,
             },
         ))
     }
@@ -231,76 +142,34 @@ impl<K: Field> FractionalGkrProof<K> {
 
         assert_eq!(proof.local_layers.len(), input_log);
 
-        // top reduction
-        transcript.absorb_field_elm(proof.top.p_left);
-        transcript.absorb_field_elm(proof.top.p_right);
-        transcript.absorb_field_elm(proof.top.q_left);
-        transcript.absorb_field_elm(proof.top.q_right);
+        let top = &proof.top;
+        transcript.absorb_field_elm(top.p_left);
+        transcript.absorb_field_elm(top.p_right);
+        transcript.absorb_field_elm(top.q_left);
+        transcript.absorb_field_elm(top.q_right);
 
-        let p_top = proof.top.p_left * proof.top.q_right + proof.top.p_right * proof.top.q_left;
-        let q_top = proof.top.q_left * proof.top.q_right;
+        let p_top = top.p_left * top.q_right + top.p_right * top.q_left;
+        let q_top = top.q_left * top.q_right;
         assert_eq!(p_top, K::ZERO, "fractional GKR numerator is nonzero");
         assert_ne!(q_top, K::ZERO, "fractional GKR denominator product is zero");
 
         let mu_top = transcript.squeeze_field_elm();
-        let mut p_claim = (K::ONE - mu_top) * proof.top.p_left + mu_top * proof.top.p_right;
-        let mut q_claim = (K::ONE - mu_top) * proof.top.q_left + mu_top * proof.top.q_right;
-        let mut gkr_point = vec![mu_top];
-
-        // local projective layers
-        let inv6 = deg3_inv6::<K>();
+        let mut claim = LayerClaim {
+            point: vec![mu_top],
+            p_claim: lerp(top.p_left, top.p_right, mu_top),
+            q_claim: lerp(top.q_left, top.q_right, mu_top),
+        };
         for layer in &proof.local_layers {
-            profile!("fractional_gkr_verify_projective_layer");
-            let num_rounds = layer.round_msgs.len();
-            assert_eq!(gkr_point.len(), num_rounds);
-
-            let lambda = transcript.squeeze_field_elm();
-            let mut claim = p_claim + lambda * q_claim;
-            let mut rho = Vec::with_capacity(num_rounds);
-
-            for g in &layer.round_msgs {
-                transcript.absorb_field_vec(g);
-                let r_j = transcript.squeeze_field_elm();
-                claim = check_round_msg_cubic(g, claim, r_j, inv6);
-                rho.push(r_j);
-            }
-
-            let children = ProjectiveChildren {
-                p_left: layer.p_left,
-                p_right: layer.p_right,
-                q_left: layer.q_left,
-                q_right: layer.q_right,
-            };
-
-            let eq_weight = terminal_eq_weight(&gkr_point, &rho);
-            let expected = eq_weight
-                * (children.p_left * children.q_right
-                    + children.p_right * children.q_left
-                    + lambda * children.q_left * children.q_right);
-            assert_eq!(
-                claim, expected,
-                "fractional GKR terminal sumcheck relation failed"
-            );
-
-            transcript.absorb_field_elm(children.p_left);
-            transcript.absorb_field_elm(children.p_right);
-            transcript.absorb_field_elm(children.q_left);
-            transcript.absorb_field_elm(children.q_right);
-
-            let mu = transcript.squeeze_field_elm();
-            p_claim = (K::ONE - mu) * children.p_left + mu * children.p_right;
-            q_claim = (K::ONE - mu) * children.q_left + mu * children.q_right;
-            rho.push(mu);
-            gkr_point = rho;
+            claim = verify_layer(layer, claim, transcript);
         }
 
-        let mut input_point = gkr_point;
+        let mut input_point = claim.point;
         input_point.reverse();
 
         FractionalGkrClaims {
             input_point,
-            input_p_claim: p_claim,
-            input_q_claim: q_claim,
+            input_p_claim: claim.p_claim,
+            input_q_claim: claim.q_claim,
         }
     }
 }
@@ -311,12 +180,202 @@ pub(crate) fn active_prefix_weight<K: Field>(common_point: &[K], native_log: usi
         .fold(K::ONE, |acc, r| acc * (K::ONE - *r))
 }
 
-fn terminal_eq_weight<K: Field>(point: &[K], rho: &[K]) -> K {
+/// Build the projective addition tree. Entry 0 is the bottom layer; the last
+/// entry has length 2 (the two children of the implicit root).
+fn build_projective_tree<K: Field>(
+    p_bottom: Vec<K>,
+    q_bottom: Vec<K>,
+) -> Vec<Vec<ProjectiveNode<K>>> {
+    profile!("fractional_gkr_build_layers");
+
+    let mut layers = vec![p_bottom
+        .into_iter()
+        .zip(q_bottom)
+        .map(|(p, q)| ProjectiveNode { p, q })
+        .collect::<Vec<_>>()];
+
+    while layers.last().unwrap().len() > 2 {
+        let child = layers.last().unwrap();
+        let half = child.len() / 2;
+        let mut parent = Vec::with_capacity(half);
+        for i in 0..half {
+            let left = child[2 * i];
+            let right = child[2 * i + 1];
+            parent.push(ProjectiveNode {
+                p: left.p * right.q + right.p * left.q,
+                q: left.q * right.q,
+            });
+        }
+        layers.push(parent);
+    }
+    layers
+}
+
+/// One layer of the GKR reduction: prove that `current_claim` on the parent
+/// layer follows from the given child layer via projective addition gates.
+fn prove_layer<K: Field>(
+    child_layer: &[ProjectiveNode<K>],
+    current_claim: LayerClaim<K>,
+    transcript: &mut ProofTranscript<K>,
+) -> Result<LayerReduction<K>, Error> {
+    profile!("fractional_gkr_prove_projective_layer");
+
+    let parent_len = child_layer.len() / 2;
+    let num_rounds = parent_len.ilog2() as usize;
+    assert_eq!(current_claim.point.len(), num_rounds);
+
+    // A. Materialize sibling child tables over the parent hypercube index `x`.
+    let mut p_left = Vec::with_capacity(parent_len);
+    let mut p_right = Vec::with_capacity(parent_len);
+    let mut q_left = Vec::with_capacity(parent_len);
+    let mut q_right = Vec::with_capacity(parent_len);
+    for x in 0..parent_len {
+        p_left.push(child_layer[2 * x].p);
+        p_right.push(child_layer[2 * x + 1].p);
+        q_left.push(child_layer[2 * x].q);
+        q_right.push(child_layer[2 * x + 1].q);
+    }
+
+    // B. Equality table for `current_claim.point` in high-to-low fold order.
+    //    `point[0]` is the first folded variable (= MSB of the table index).
+    //    `tensor_expand` places challenges[0] at the LSB, so reverse first.
+    let mut eq_table = eq_table_for_high_to_low_folds(&current_claim.point);
+
+    // C. Batch P and Q claims with lambda.
+    let lambda = transcript.squeeze_field_elm();
+    let mut running_claim = current_claim.p_claim + lambda * current_claim.q_claim;
+    let inv6 = deg3_inv6::<K>();
+
+    // Sumcheck rounds
+    let mut round_msgs = Vec::with_capacity(num_rounds);
+    let mut rho = Vec::with_capacity(num_rounds);
+    for _ in 0..num_rounds {
+        // compute and absorb round message
+        let g = round_msg_cubic_direct(&p_left, &p_right, &q_left, &q_right, &eq_table, lambda);
+        transcript.absorb_field_vec(&g);
+
+        // sample challenge
+        let r_j = transcript.squeeze_field_elm();
+
+        // compute next round claim
+        running_claim = check_round_msg_cubic(&g, running_claim, r_j, inv6);
+
+        // bind variables
+        fold_mle_high_to_low(&mut p_left, r_j);
+        fold_mle_high_to_low(&mut p_right, r_j);
+        fold_mle_high_to_low(&mut q_left, r_j);
+        fold_mle_high_to_low(&mut q_right, r_j);
+        fold_mle_high_to_low(&mut eq_table, r_j);
+
+        round_msgs.push(g);
+        rho.push(r_j);
+    }
+
+    let children = ProjectiveChildren {
+        p_left: p_left[0],
+        p_right: p_right[0],
+        q_left: q_left[0],
+        q_right: q_right[0],
+    };
+    let expected = eq_table[0]
+        * (children.p_left * children.q_right
+            + children.p_right * children.q_left
+            + lambda * children.q_left * children.q_right);
+
+    debug_assert_eq!(running_claim, expected);
+
+    // F. Fold left/right children into the next-layer claim.
+    transcript.absorb_field_elm(children.p_left);
+    transcript.absorb_field_elm(children.p_right);
+    transcript.absorb_field_elm(children.q_left);
+    transcript.absorb_field_elm(children.q_right);
+
+    let mu = transcript.squeeze_field_elm();
+    rho.push(mu);
+
+    Ok(LayerReduction {
+        proof: FractionalGkrLayerProof {
+            round_msgs,
+            p_left: children.p_left,
+            p_right: children.p_right,
+            q_left: children.q_left,
+            q_right: children.q_right,
+        },
+        next_claim: LayerClaim {
+            point: rho,
+            p_claim: lerp(children.p_left, children.p_right, mu),
+            q_claim: lerp(children.q_left, children.q_right, mu),
+        },
+    })
+}
+
+fn verify_layer<K: Field>(
+    layer: &FractionalGkrLayerProof<K>,
+    current_claim: LayerClaim<K>,
+    transcript: &mut ProofTranscript<K>,
+) -> LayerClaim<K> {
+    profile!("fractional_gkr_verify_projective_layer");
+
+    let num_rounds = layer.round_msgs.len();
+    assert_eq!(current_claim.point.len(), num_rounds);
+
+    let lambda = transcript.squeeze_field_elm();
+    let mut running_claim = current_claim.p_claim + lambda * current_claim.q_claim;
+    let inv6 = deg3_inv6::<K>();
+
+    let mut rho = Vec::with_capacity(num_rounds);
+    for g in &layer.round_msgs {
+        transcript.absorb_field_vec(g);
+        let r_j = transcript.squeeze_field_elm();
+        running_claim = check_round_msg_cubic(g, running_claim, r_j, inv6);
+        rho.push(r_j);
+    }
+
+    let children = ProjectiveChildren {
+        p_left: layer.p_left,
+        p_right: layer.p_right,
+        q_left: layer.q_left,
+        q_right: layer.q_right,
+    };
+
+    // Verifier has no equality table; evaluate eq(point, rho) directly.
+    let eq_weight = eq_eval_high_to_low(&current_claim.point, &rho);
+    let expected = eq_weight
+        * (children.p_left * children.q_right
+            + children.p_right * children.q_left
+            + lambda * children.q_left * children.q_right);
+    assert_eq!(
+        running_claim, expected,
+        "fractional GKR terminal sumcheck relation failed"
+    );
+
+    transcript.absorb_field_elm(children.p_left);
+    transcript.absorb_field_elm(children.p_right);
+    transcript.absorb_field_elm(children.q_left);
+    transcript.absorb_field_elm(children.q_right);
+
+    let mu = transcript.squeeze_field_elm();
+    rho.push(mu);
+
+    LayerClaim {
+        point: rho,
+        p_claim: lerp(children.p_left, children.p_right, mu),
+        q_claim: lerp(children.q_left, children.q_right, mu),
+    }
+}
+
+fn eq_table_for_high_to_low_folds<K: Field>(point: &[K]) -> Vec<K> {
+    let mut rev = point.to_vec();
+    rev.reverse();
+    tensor_expand(&rev)
+}
+
+fn eq_eval_high_to_low<K: Field>(point: &[K], rho: &[K]) -> K {
     let mut acc = K::ONE;
     for (round, &r_j) in rho.iter().enumerate() {
         let z = point.get(round).copied().unwrap_or(K::ZERO);
         if round < point.len() {
-            acc *= (K::ONE - r_j) * (K::ONE - z) + r_j * z;
+            acc *= lerp(K::ONE - z, z, r_j);
         } else {
             acc *= K::ONE - r_j;
         }
@@ -324,79 +383,48 @@ fn terminal_eq_weight<K: Field>(point: &[K], rho: &[K]) -> K {
     acc
 }
 
-fn write_gate_eq_weights<K: Field>(y_tail: &[K], v: K, out: &mut Vec<K>) {
-    out.clear();
-    out.push(v);
-    for y_i in y_tail.iter().rev() {
-        let len = out.len();
-        for j in 0..len {
-            let tmp = out[j] * *y_i;
-            out.push(tmp);
-            out[j] -= tmp;
-        }
-    }
-}
-
-fn refill_gate_eq_tables<K: Field>(eq_point: &[K], eq0: &mut Vec<K>, eq1: &mut Vec<K>) {
-    if eq_point.is_empty() {
-        eq0.clear();
-        eq0.push(K::ONE);
-        eq1.clear();
-        eq1.push(K::ONE);
-        return;
-    }
-    write_gate_eq_weights(&eq_point[1..], K::ONE - eq_point[0], eq0);
-    write_gate_eq_weights(&eq_point[1..], eq_point[0], eq1);
-}
-
-fn projective_round_msg_cubic<K: Field>(
-    fold_p_left: &[K],
-    fold_p_right: &[K],
-    fold_q_left: &[K],
-    fold_q_right: &[K],
-    fold_eq0: Option<&[K]>,
-    fold_eq1: Option<&[K]>,
-    eq_prefix: K,
-    eq_coord: K,
+/// Round message by evaluating the cubic univariate at `{0,1,2,3}`.
+///
+/// For each pair `(i, i+half)`:
+///
+/// ```text
+/// g(t) += eq(t) * (
+///     p_left(t) * q_right(t)
+///   + p_right(t) * q_left(t)
+///   + lambda * q_left(t) * q_right(t)
+/// )
+/// ```
+///
+/// with each coordinate affinely interpolated between the low/high halves.
+fn round_msg_cubic_direct<K: Field>(
+    p_left: &[K],
+    p_right: &[K],
+    q_left: &[K],
+    q_right: &[K],
+    eq: &[K],
     lambda: K,
 ) -> [K; 4] {
-    profile!("fractional_gkr_projective_round_msg_cubic");
-    let n = fold_p_left.len();
-    let half = n / 2;
+    debug_assert_eq!(p_left.len(), p_right.len());
+    debug_assert_eq!(p_left.len(), q_left.len());
+    debug_assert_eq!(p_left.len(), q_right.len());
+    debug_assert_eq!(p_left.len(), eq.len());
+    debug_assert!(p_left.len() >= 2 && p_left.len().is_power_of_two());
+
+    let half = p_left.len() / 2;
     let two = K::ONE + K::ONE;
     let three = two + K::ONE;
     let ts = [K::ZERO, K::ONE, two, three];
     let mut acc = [K::ZERO; 4];
 
     for i in 0..half {
-        let p_l0 = fold_p_left[i];
-        let p_l1 = fold_p_left[i + half];
-        let p_r0 = fold_p_right[i];
-        let p_r1 = fold_p_right[i + half];
-        let q_l0 = fold_q_left[i];
-        let q_l1 = fold_q_left[i + half];
-        let q_r0 = fold_q_right[i];
-        let q_r1 = fold_q_right[i + half];
-
-        let (eq_at_0, eq_at_1) = if half > 1 {
-            if let (Some(eq0), Some(eq1)) = (fold_eq0, fold_eq1) {
-                (eq_prefix * eq0[i], eq_prefix * eq1[i])
-            } else {
-                (eq_prefix * (K::ONE - eq_coord), eq_prefix * eq_coord)
-            }
-        } else {
-            (eq_prefix * (K::ONE - eq_coord), eq_prefix * eq_coord)
-        };
-
         for (t_idx, &t) in ts.iter().enumerate() {
-            let one_minus_t = K::ONE - t;
-            let p_l = one_minus_t * p_l0 + t * p_l1;
-            let p_r = one_minus_t * p_r0 + t * p_r1;
-            let q_l = one_minus_t * q_l0 + t * q_l1;
-            let q_r = one_minus_t * q_r0 + t * q_r1;
-            let eq_t = one_minus_t * eq_at_0 + t * eq_at_1;
+            let p_l = lerp(p_left[i], p_left[i + half], t);
+            let p_r = lerp(p_right[i], p_right[i + half], t);
+            let q_l = lerp(q_left[i], q_left[i + half], t);
+            let q_r = lerp(q_right[i], q_right[i + half], t);
+            let e = lerp(eq[i], eq[i + half], t);
             let kernel = p_l * q_r + p_r * q_l + lambda * q_l * q_r;
-            acc[t_idx] += eq_t * kernel;
+            acc[t_idx] += e * kernel;
         }
     }
     acc
@@ -405,8 +433,8 @@ fn projective_round_msg_cubic<K: Field>(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::core::utils::{inner_product, tensor_expand};
-    use rand::{SeedableRng, rngs::StdRng};
+    use crate::core::utils::{fold_mle_high_to_low, inner_product, tensor_expand};
+    use rand::{Rng, SeedableRng, rngs::StdRng};
 
     type K = crate::field::FalconOddPrimeTower8;
 
@@ -450,7 +478,6 @@ mod tests {
         let mut rng = StdRng::seed_from_u64(5);
         let (p_bottom, q_bottom) = build_zero_sum_bottom(&mut rng, input_log);
 
-        // init transcript
         let mut transcript = ProofTranscript::new();
         let (mut proof, claims) =
             FractionalGkrProof::prove(&mut transcript, p_bottom.clone(), q_bottom.clone(), input_log)
@@ -469,15 +496,12 @@ mod tests {
             }
         }
 
-        // verify (new fresh transcript)
         let mut verifier_transcript = ProofTranscript::new();
         let verifier_claims =
             FractionalGkrProof::verify(&mut verifier_transcript, &proof, input_log);
 
-        // Invalid mutations panic inside verify above.
         assert_eq!(claims, verifier_claims);
 
-        // check evals
         let eq = tensor_expand(&claims.input_point);
         assert_eq!(claims.input_p_claim, inner_product(&p_bottom, &eq));
         assert_eq!(claims.input_q_claim, inner_product(&q_bottom, &eq));
@@ -486,6 +510,13 @@ mod tests {
     #[test]
     fn test_fractional_gkr_prove_verify_valid() {
         run_fractional_gkr(4, GkrMutate::None);
+    }
+
+    #[test]
+    fn test_fractional_gkr_several_input_logs() {
+        for log in [1usize, 2, 3, 5, 6] {
+            run_fractional_gkr(log, GkrMutate::None);
+        }
     }
 
     #[test]
@@ -504,5 +535,67 @@ mod tests {
     #[should_panic]
     fn test_fractional_gkr_rejects_mutated_round_msg() {
         run_fractional_gkr(2, GkrMutate::RoundMsg);
+    }
+
+    #[test]
+    fn test_eq_table_is_reversed_tensor_expand() {
+        let mut rng = StdRng::seed_from_u64(17);
+        for n in 1..=5 {
+            let point: Vec<K> = (0..n).map(|_| K::random(&mut rng)).collect();
+            let table = eq_table_for_high_to_low_folds(&point);
+            let mut rev = point.clone();
+            rev.reverse();
+            assert_eq!(table, tensor_expand(&rev));
+        }
+    }
+
+    #[test]
+    fn test_folded_eq_table_matches_direct_eval() {
+        let mut rng = StdRng::seed_from_u64(19);
+        for n_rounds in 1..=5 {
+            let point: Vec<K> = (0..n_rounds).map(|_| K::random(&mut rng)).collect();
+            let mut eq = eq_table_for_high_to_low_folds(&point);
+            let mut rho = Vec::new();
+            for _ in 0..n_rounds {
+                let r = K::random(&mut rng);
+                fold_mle_high_to_low(&mut eq, r);
+                rho.push(r);
+            }
+            assert_eq!(eq.len(), 1);
+            assert_eq!(eq[0], eq_eval_high_to_low(&point, &rho));
+        }
+    }
+
+    #[test]
+    fn test_deterministic_claims_agree_prover_verifier() {
+        // Fixed seed / sizes: prover and verifier must derive identical terminal
+        // claims (transcript + proof semantics unchanged by the clarity refactor).
+        for &(seed, input_log) in &[(1u64, 1usize), (2, 3), (3, 5), (42, 4)] {
+            let mut rng = StdRng::seed_from_u64(seed);
+            let (p_bottom, q_bottom) = build_zero_sum_bottom(&mut rng, input_log);
+
+            let mut prover_transcript = ProofTranscript::new();
+            let (proof, prover_claims) = FractionalGkrProof::prove(
+                &mut prover_transcript,
+                p_bottom.clone(),
+                q_bottom.clone(),
+                input_log,
+            )
+            .unwrap();
+
+            let mut verifier_transcript = ProofTranscript::new();
+            let verifier_claims =
+                FractionalGkrProof::verify(&mut verifier_transcript, &proof, input_log);
+
+            assert_eq!(prover_claims, verifier_claims);
+            assert_eq!(
+                prover_claims.input_p_claim,
+                inner_product(&p_bottom, &tensor_expand(&prover_claims.input_point))
+            );
+            assert_eq!(
+                prover_claims.input_q_claim,
+                inner_product(&q_bottom, &tensor_expand(&prover_claims.input_point))
+            );
+        }
     }
 }
