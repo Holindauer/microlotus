@@ -352,6 +352,8 @@ pub fn fold_mle_high_to_low<F: Field>(mle: &mut Vec<F>, challenge: F) {
 /// Batch inversion via Montgomery's trick (one inversion, then O(n) multiplies).
 #[inline(always)]
 pub fn batch_invert<F: Field>(values: &[F]) -> Vec<F> {
+    profile!("batch_invert");
+    
     if values.is_empty() {
         return Vec::new();
     }

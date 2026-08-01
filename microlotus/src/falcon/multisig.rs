@@ -71,21 +71,18 @@ where
 /// - Algebraic Check: s0 + h * s1 = t over the falcon ring
 #[derive(Clone)]
 pub struct FalconMultiSignatureProof<F: Field, K: Field, MT: MerkleTree> {
-    // message hash
     pub t: Vec<F>,
-    // Two-stage L2-norm sumcheck
+
     pub l2_norm: L2NormSumcheckProof<K>,
-    // LogUp* terminal closure for the L2 limb claim
     pub logup_star: FalconLogUpStarProof<K>,
-    // Y commitment / Basefold opening for the LogUp* pushforward identity
-    pub logup_y_commitment: MT::Digest,
-    pub logup_y_pcs: BasefoldProof<K, MT>,
-    // Algebraic check proof for s0 + h * s1 = t
     pub algebraic_check: FalconAlgebraicCheckProof<K>,
-    // Per-limb openings of the flattened w / c oracles at `bits_le(k) || ρ`
+
+    pub logup_y_commitment: MT::Digest,
+    pub logup_y_pcs_logup: BasefoldProof<K, MT>,
+    pub logup_y_pcs_ip: BasefoldProof<K, MT>,
+
     pub w_pcs: Vec<MicrolotusProof<K, MT>>,
     pub c_pcs: Vec<MicrolotusProof<K, MT>>,
-    // PCS proofs at the algebraic-check terminal point
     pub algebraic_s1_pcs: MicrolotusProof<K, MT>,
     pub algebraic_h_c_pcs: MicrolotusProof<K, MT>,
 }
@@ -291,7 +288,7 @@ where
         Ok(())
     }
 
-    // Assumes witness material has already been bound to the transcript
+    // Assumes commitment has already taken place
     pub fn prove(
         &mut self,
         s0: &[F],
@@ -302,8 +299,10 @@ where
     ) -> Result<FalconMultiSignatureProof<F, K, MT>, Error> {
         profile!("falcon_prove");
 
+        // sample zerocheck challenge for the l2 norm sumcheck
         let alpha = transcript.squeeze_field_vector(pp.mu);
 
+        // prove the l2 norm sumcheck rounds
         let (l2_proof, lambda, rho, gamma, a_eval) = L2NormSumcheckProof::prove(
             &pp.config,
             &self.a_lift,
@@ -313,6 +312,7 @@ where
             transcript,
         )?;
 
+        // lambda powers from logup*
         let num_limbs = NUM_LIMBS;
         let mut lambda_pows = Vec::with_capacity(num_limbs);
         let mut lambda_pow = K::ONE;
@@ -338,7 +338,7 @@ where
         let logup_y_commitment = y_basefold.initial_commitment();
         transcript.absorb_bytes(MT::digest_to_bytes(&logup_y_commitment).as_slice());
 
-        let (logup_star_proof, s_point, table_point) = FalconLogUpStarProof::prove(
+        let (logup_star_proof, s_point, y_logup_point, y_ip_point) = FalconLogUpStarProof::prove(
             &pp.config,
             s0,
             s1,
@@ -350,13 +350,25 @@ where
             &y,
             transcript,
         )?;
+
+        // Open the same committed Y at both LogUp* evaluation points.
+        let mut y_basefold_ip = y_basefold.clone();
         PCSProver::setup_sumcheck(
             &mut y_basefold,
-            logup_star_proof.y_eval,
-            y,
-            tensor_expand(&table_point),
+            logup_star_proof.y_logup_eval,
+            y.clone(),
+            tensor_expand(&y_logup_point),
         );
-        let logup_y_pcs = PCSProver::prove(y_basefold, &pp.logup_encoding_scheme, transcript)?;
+        let logup_y_pcs_logup =
+            PCSProver::prove(y_basefold, &pp.logup_encoding_scheme, transcript)?;
+        PCSProver::setup_sumcheck(
+            &mut y_basefold_ip,
+            logup_star_proof.y_inner_product_eval,
+            y,
+            tensor_expand(&y_ip_point),
+        );
+        let logup_y_pcs_ip =
+            PCSProver::prove(y_basefold_ip, &pp.logup_encoding_scheme, transcript)?;
 
         let (rho_1, rho_0) = s_point.split_at(pp.nu);
         let (algebraic_proof, algebraic_claims) = FalconAlgebraicCheckProof::prove(
@@ -438,7 +450,8 @@ where
             l2_norm: l2_proof,
             logup_star: logup_star_proof,
             logup_y_commitment,
-            logup_y_pcs,
+            logup_y_pcs_logup,
+            logup_y_pcs_ip,
             algebraic_check: algebraic_proof,
             w_pcs,
             c_pcs,
@@ -497,7 +510,7 @@ where
         }
 
         transcript.absorb_bytes(MT::digest_to_bytes(&proof.logup_y_commitment).as_slice());
-        let (s_point, table_point) = FalconLogUpStarProof::verify(
+        let (s_point, y_logup_point, y_ip_point) = FalconLogUpStarProof::verify(
             &pp.config,
             &proof.logup_star,
             a_eval,
@@ -514,10 +527,23 @@ where
         .ok_or_else(|| "Falcon LogUp*: invalid Basefold oracle skip arities".to_string())?;
         verify_basefold::<K, MT>(
             transcript,
-            &proof.logup_y_pcs,
+            &proof.logup_y_pcs_logup,
             &proof.logup_y_commitment,
-            proof.logup_star.y_eval,
-            &table_point,
+            proof.logup_star.y_logup_eval,
+            &y_logup_point,
+            &pp.logup_encoding_scheme,
+            pp.config.lookup_table_log,
+            pp.inv_log_rate,
+            &oracle_skipping_arities,
+            pp.num_fri_queries,
+            false,
+        );
+        verify_basefold::<K, MT>(
+            transcript,
+            &proof.logup_y_pcs_ip,
+            &proof.logup_y_commitment,
+            proof.logup_star.y_inner_product_eval,
+            &y_ip_point,
             &pp.logup_encoding_scheme,
             pp.config.lookup_table_log,
             pp.inv_log_rate,

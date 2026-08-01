@@ -1,7 +1,7 @@
 use crate::{
     core::{
         transcript::ProofTranscript,
-        utils::{Error, batch_invert, eq_r_eval, inner_product, tensor_expand},
+        utils::{Error, eq_r_eval, inner_product, tensor_expand},
     },
     falcon::{
         config::FalconProofConfig,
@@ -13,25 +13,47 @@ use crate::{
         tower::odd_prime::{OddPrimeTowerExtension, OddPrimeTowerSubfield},
     },
     profile,
+    sumcheck::{
+        evaluation_sumcheck::{EvalSumcheckProof, EvalSumcheckProver},
+        sumcheck::{FoldDirection, SumcheckProver, check_round_msg_quadratic},
+    },
 };
 
-/// LogUp* check that the L2-norm `a_eval` claim comes from valid table reads.
+/// LogUp* reduces the L2-norm pullback claim `a_eval` to openings of the
+/// committed pushforward oracle `Y`.
 ///
-/// Batches limb tables with `lambda_pows` into `T_lambda`, builds the pushforward
-/// `Y = I_* eq_(gamma, rho)`, and proves `<T_lambda, Y> = a_eval` together with
-/// the witness pullback identity via fractional GKR (challenges `c`, `theta`).
+/// Caller must commit to `Y` and absorb that commitment before `prove`/`verify`
+/// (so the Fiat–Shamir challenge `c` is bound to `Y`). This module does not
+/// treat an uncommitted `y` slice as bound.
 ///
-/// Returns evaluation points `(s_point, table_point)`. The caller commits to `Y`
-/// before `c`/`theta` are sampled and opens it at `table_point` afterward.
+/// Two claims are proved separately:
+/// 1. Pushforward LogUp identity via fractional GKR (no leaf inversions):
+///    `sum_z eq_r[z]/(c-s[z]) = sum_j Y[j]/(c-label[j])`.
+/// 2. Inner-product identity via degree-2 sumcheck:
+///    `<T_lambda, Y> = a_eval`.
+///
+/// Returns `(s_point, y_logup_point, y_ip_point)` so the outer PCS can open the
+/// same committed `Y` at both evaluation points.
 #[derive(Clone)]
 pub struct FalconLogUpStarProof<K: Field> {
     pub fractional_gkr: FractionalGkrProof<K>,
+    pub inner_product_sumcheck: EvalSumcheckProof<K>,
     pub v0_eval: K,
     pub v1_eval: K,
-    pub y_eval: K,
+    pub y_logup_eval: K,
+    pub y_inner_product_eval: K,
 }
 
 impl<K: Field> FalconLogUpStarProof<K> {
+
+    /// At a conceptual level, we are proving two things. 
+    /// We have an initial claim made on the pullback (ie the table reads).
+    /// With that, we want to reduce it to a claim on the push forward (the signature coeffs mle)
+    /// as well as prove that the pushforward-pullback duality (ie, that the table reads are correct)
+    /// 
+    /// The pullback-pushforward duality is proven via a logup argument, which the rational sum 
+    /// is proven via rational-sum gkr. And an eval sc is used to relate the pullback eval with 
+    /// the pushforward eval.
     pub fn prove<F>(
         config: &FalconProofConfig<F>,
         s0: &[F],
@@ -43,7 +65,7 @@ impl<K: Field> FalconLogUpStarProof<K> {
         lookup_tables: &[Vec<F>],
         y: &[K],
         transcript: &mut ProofTranscript<K>,
-    ) -> Result<(Self, Vec<K>, Vec<K>), Error>
+    ) -> Result<(Self, Vec<K>, Vec<K>, Vec<K>), Error>
     where
         F: OddPrimeTowerSubfield,
         K: OddPrimeTowerExtension<F>,
@@ -71,46 +93,11 @@ impl<K: Field> FalconLogUpStarProof<K> {
                 });
         }
 
-        // honest-prover sanity: <T_lambda, Y> == a_eval
-        assert_eq!(
-            inner_product(&t_lambda[..table_len], &y[..table_len]),
-            a_eval
-        );
-
-        // sample fractional-GKR challenges
+        // sample LogUp* challenge (Y commitment already absorbed by caller)
         let c = transcript.squeeze_field_elm();
-        let theta = transcript.squeeze_field_elm();
 
-        // projective y-side denominators: 1 / (theta * T_lambda[j] - 1/(c - label(j)))
-        let mut linear_denominators = Vec::with_capacity(table_len);
-        for j in 0..table_len {
-            let label = if j < config.lookup_table_rows {
-                K::lift(lookup_row_label::<F>(config.modulus, j)?)
-            } else {
-                let offset = j - config.lookup_table_rows;
-                let mut coordinates = vec![F::ZERO; 1 << K::LOG_DEGREE];
-                coordinates[0] = F::from_canonical_u64(offset as u64);
-                coordinates[1] = F::ONE;
-                K::recombine_bases(coordinates)
-            };
-            let d_j = c - label;
-            if d_j.is_zero() {
-                return Err("LogUp*: denominator challenge collides with y label".into());
-            }
-            linear_denominators.push(d_j);
-        }
-        let inverse_linear_denominators = batch_invert(&linear_denominators);
-        let mut combined_denominators = Vec::with_capacity(table_len);
-        for j in 0..table_len {
-            let a_j = theta * t_lambda[j] - inverse_linear_denominators[j];
-            if a_j.is_zero() {
-                return Err("LogUp*: combined y denominator is singular".into());
-            }
-            combined_denominators.push(a_j);
-        }
-        let projective_denominators = batch_invert(&combined_denominators);
-
-        // combined projective bottom layer for A(c) + theta * B = 0
+        // fractional-GKR leaves for the pushforward identity (no inversions):
+        //   sum_z eq_r[z]/(c-s[z]) - sum_j Y[j]/(c-label[j]) = 0
         let common_len = 1usize << common_log;
         let mut p_bottom = vec![K::ZERO; 2 * common_len];
         let mut q_bottom = vec![K::ONE; 2 * common_len];
@@ -118,15 +105,18 @@ impl<K: Field> FalconLogUpStarProof<K> {
         let eq_position = tensor_expand(gamma);
         let eq_sigma = tensor_expand(rho);
 
-        for j in 0..table_len.min(common_len) {
-            p_bottom[j] = if j == 0 {
-                y[0] - theta * a_eval * projective_denominators[0]
-            } else {
-                y[j]
-            };
-            q_bottom[j] = projective_denominators[j];
+        // table side: p = -Y, q = c - label (padding: p = 0, q = 1)
+        for j in 0..config.lookup_table_rows.min(common_len) {
+            let label = K::lift(lookup_row_label::<F>(config.modulus, j)?);
+            let denom = c - label;
+            if denom.is_zero() {
+                return Err("LogUp*: denominator challenge collides with table label".into());
+            }
+            p_bottom[j] = -y[j];
+            q_bottom[j] = denom;
         }
 
+        // witness side: p = eq_r, q = c - s
         for sigma in 0..num_sig {
             let w_sigma = eq_sigma[sigma];
             for position in 0..(2 * n) {
@@ -156,10 +146,11 @@ impl<K: Field> FalconLogUpStarProof<K> {
             FractionalGkrProof::prove(transcript, p_bottom, q_bottom, common_log)?;
 
         let combined_input_point = fractional_claims.input_point;
-        assert_eq!(combined_input_point.len(), common_log + 1);
+        debug_assert_eq!(combined_input_point.len(), common_log + 1);
+
         let r_side = combined_input_point[common_log];
         let r_inner = &combined_input_point[..common_log];
-        let table_point = r_inner[..log_table].to_vec();
+        let y_logup_point = r_inner[..log_table].to_vec();
         let witness_point = r_inner[..log_witness].to_vec();
 
         // s_point drops the s0/s1 selector bit from the witness point
@@ -189,12 +180,12 @@ impl<K: Field> FalconLogUpStarProof<K> {
             }
         }
 
-        let eq_table_point = tensor_expand(&table_point);
-        let y_eval = inner_product(y, &eq_table_point);
+        let eq_logup_point = tensor_expand(&y_logup_point);
+        let y_logup_eval = inner_product(y, &eq_logup_point);
 
         transcript.absorb_field_elm(v0_eval);
         transcript.absorb_field_elm(v1_eval);
-        transcript.absorb_field_elm(y_eval);
+        transcript.absorb_field_elm(y_logup_eval);
 
         // terminal link check (honest prover)
         let mut r_virtual = gamma.to_vec();
@@ -211,37 +202,64 @@ impl<K: Field> FalconLogUpStarProof<K> {
         let p_witness_eval = chi_witness * eq_r_w;
         let q_witness_eval = chi_witness * (c - s_eval) + (K::ONE - chi_witness);
 
-        let mut q_t_native = vec![K::ONE; table_len];
-        q_t_native[..projective_denominators.len()].copy_from_slice(&projective_denominators);
+        // public denominator oracle D[j] = c - label[j] (padded rows are 1)
+        let mut d = vec![K::ONE; table_len];
+        for j in 0..config.lookup_table_rows {
+            let label = K::lift(lookup_row_label::<F>(config.modulus, j)?);
+            d[j] = c - label;
+        }
+        let d_eval = inner_product(&d, &eq_logup_point);
 
-        let q_t_eval = inner_product(&q_t_native, &eq_table_point);
-        let q_t_padded = chi_table * q_t_eval + (K::ONE - chi_table);
+        let p_table_eval = -chi_table * y_logup_eval;
+        let q_table_eval = chi_table * d_eval + (K::ONE - chi_table);
 
-        let delta_0 = table_point
-            .iter()
-            .fold(K::ONE, |acc, r| acc * (K::ONE - *r));
-        let p_y_eval = chi_table * (y_eval - theta * a_eval * q_t_native[0] * delta_0);
-        let q_y_eval = q_t_padded;
-
-        let expected_p = (K::ONE - r_side) * p_y_eval + r_side * p_witness_eval;
-        let expected_q = (K::ONE - r_side) * q_y_eval + r_side * q_witness_eval;
+        let expected_p = (K::ONE - r_side) * p_table_eval + r_side * p_witness_eval;
+        let expected_q = (K::ONE - r_side) * q_table_eval + r_side * q_witness_eval;
 
         assert_eq!(expected_p, fractional_claims.input_p_claim);
         assert_eq!(expected_q, fractional_claims.input_q_claim);
 
+        // inner-product sumcheck: <T_lambda, Y> = a_eval
+        let mut sc =
+            EvalSumcheckProver::new(y.to_vec(), t_lambda, a_eval, FoldDirection::LowToHigh);
+        let mut running_claim = a_eval;
+        let mut round_msgs = Vec::with_capacity(log_table);
+        let mut y_ip_point = Vec::with_capacity(log_table);
+        for _ in 0..log_table {
+            let msg = sc.round_msg()?;
+            transcript.absorb_field_vec(&msg);
+            let challenge = transcript.squeeze_field_elm();
+            running_claim = check_round_msg_quadratic(&msg, running_claim, challenge);
+            sc.bind_variable(challenge)?;
+            round_msgs.push(msg);
+            y_ip_point.push(challenge);
+        }
+        let evals = sc.eval_claims()?;
+        let t_claim = evals[0];
+        let y_inner_product_eval = evals[1];
+        transcript.absorb_field_vec(&[t_claim, y_inner_product_eval]);
+        debug_assert_eq!(t_claim * y_inner_product_eval, running_claim);
+
         Ok((
             Self {
                 fractional_gkr,
+                inner_product_sumcheck: EvalSumcheckProof {
+                    round_msgs,
+                    eq_eval_claim: t_claim,
+                    mle_eval_claim: y_inner_product_eval,
+                },
                 v0_eval,
                 v1_eval,
-                y_eval,
+                y_logup_eval,
+                y_inner_product_eval,
             },
             s_point,
-            table_point,
+            y_logup_point,
+            y_ip_point,
         ))
     }
 
-    /// Returns `(s_point, table_point)`.
+    /// Returns `(s_point, y_logup_point, y_ip_point)`.
     pub fn verify<F>(
         config: &FalconProofConfig<F>,
         proof: &Self,
@@ -251,7 +269,7 @@ impl<K: Field> FalconLogUpStarProof<K> {
         gamma: &[K],
         lambda_pows: &[K],
         transcript: &mut ProofTranscript<K>,
-    ) -> (Vec<K>, Vec<K>)
+    ) -> (Vec<K>, Vec<K>, Vec<K>)
     where
         F: OddPrimeTowerSubfield,
         K: OddPrimeTowerExtension<F>,
@@ -267,16 +285,15 @@ impl<K: Field> FalconLogUpStarProof<K> {
         let common_log = log_witness.max(log_table);
 
         let c = transcript.squeeze_field_elm();
-        let theta = transcript.squeeze_field_elm();
 
         let fractional_claims =
             FractionalGkrProof::verify(transcript, &proof.fractional_gkr, common_log);
 
         transcript.absorb_field_elm(proof.v0_eval);
         transcript.absorb_field_elm(proof.v1_eval);
-        transcript.absorb_field_elm(proof.y_eval);
+        transcript.absorb_field_elm(proof.y_logup_eval);
 
-        // batch public tables: T_lambda[j] = sum_k lambda_pows[k] * T_k[j]
+        // batch public tables
         let mut t_lambda = vec![K::ZERO; table_len];
         for j in 0..config.lookup_table_rows {
             t_lambda[j] = lookup_tables
@@ -287,46 +304,12 @@ impl<K: Field> FalconLogUpStarProof<K> {
                 });
         }
 
-        // projective y-side denominators
-        let mut linear_denominators = Vec::with_capacity(table_len);
-        for j in 0..table_len {
-            let label = if j < config.lookup_table_rows {
-                K::lift(
-                    lookup_row_label::<F>(config.modulus, j)
-                        .expect("LogUp*: invalid lookup row label"),
-                )
-            } else {
-                let offset = j - config.lookup_table_rows;
-                let mut coordinates = vec![F::ZERO; 1 << K::LOG_DEGREE];
-                coordinates[0] = F::from_canonical_u64(offset as u64);
-                coordinates[1] = F::ONE;
-                K::recombine_bases(coordinates)
-            };
-            let d_j = c - label;
-            assert!(
-                !d_j.is_zero(),
-                "LogUp*: denominator challenge collides with y label"
-            );
-            linear_denominators.push(d_j);
-        }
-        let inverse_linear_denominators = batch_invert(&linear_denominators);
-        let mut combined_denominators = Vec::with_capacity(table_len);
-        for j in 0..table_len {
-            let a_j = theta * t_lambda[j] - inverse_linear_denominators[j];
-            assert!(!a_j.is_zero(), "LogUp*: combined y denominator is singular");
-            combined_denominators.push(a_j);
-        }
-        let projective_denominators = batch_invert(&combined_denominators);
-
-        let mut q_t_native = vec![K::ONE; table_len];
-        q_t_native[..projective_denominators.len()].copy_from_slice(&projective_denominators);
-
         // terminal link
         let combined_input_point = &fractional_claims.input_point;
         assert_eq!(combined_input_point.len(), common_log + 1);
         let r_side = combined_input_point[common_log];
         let r_inner = &combined_input_point[..common_log];
-        let table_point = r_inner[..log_table].to_vec();
+        let y_logup_point = r_inner[..log_table].to_vec();
         let witness_point = r_inner[..log_witness].to_vec();
 
         let mut r_virtual = gamma.to_vec();
@@ -343,19 +326,27 @@ impl<K: Field> FalconLogUpStarProof<K> {
         let p_witness_eval = chi_witness * eq_r_w;
         let q_witness_eval = chi_witness * (c - s_eval) + (K::ONE - chi_witness);
 
-        let eq_table_point = tensor_expand(&table_point);
-        let q_t_eval = inner_product(&q_t_native, &eq_table_point);
-        let q_t_padded = chi_table * q_t_eval + (K::ONE - chi_table);
+        let mut d = vec![K::ONE; table_len];
+        for j in 0..config.lookup_table_rows {
+            let label = K::lift(
+                lookup_row_label::<F>(config.modulus, j)
+                    .expect("LogUp*: invalid lookup row label"),
+            );
+            let d_j = c - label;
+            assert!(
+                !d_j.is_zero(),
+                "LogUp*: denominator challenge collides with table label"
+            );
+            d[j] = d_j;
+        }
+        let eq_logup_point = tensor_expand(&y_logup_point);
+        let d_eval = inner_product(&d, &eq_logup_point);
 
-        let delta_0 = table_point
-            .iter()
-            .fold(K::ONE, |acc, r| acc * (K::ONE - *r));
-        let p_y_eval =
-            chi_table * (proof.y_eval - theta * a_eval * q_t_native[0] * delta_0);
-        let q_y_eval = q_t_padded;
+        let p_table_eval = -chi_table * proof.y_logup_eval;
+        let q_table_eval = chi_table * d_eval + (K::ONE - chi_table);
 
-        let expected_p = (K::ONE - r_side) * p_y_eval + r_side * p_witness_eval;
-        let expected_q = (K::ONE - r_side) * q_y_eval + r_side * q_witness_eval;
+        let expected_p = (K::ONE - r_side) * p_table_eval + r_side * p_witness_eval;
+        let expected_q = (K::ONE - r_side) * q_table_eval + r_side * q_witness_eval;
 
         assert_eq!(expected_p, fractional_claims.input_p_claim);
         assert_eq!(expected_q, fractional_claims.input_q_claim);
@@ -364,7 +355,34 @@ impl<K: Field> FalconLogUpStarProof<K> {
         s_point.extend_from_slice(&witness_point[..nu]);
         s_point.extend_from_slice(&witness_point[nu + 1..]);
 
-        (s_point, table_point)
+        // inner-product sumcheck: <T_lambda, Y> = a_eval
+        assert_eq!(proof.inner_product_sumcheck.round_msgs.len(), log_table);
+        assert_eq!(
+            a_eval,
+            proof.inner_product_sumcheck.round_msgs[0][0]
+                + proof.inner_product_sumcheck.round_msgs[0][1]
+        );
+
+        let mut running_claim = a_eval;
+        let mut y_ip_point = Vec::with_capacity(log_table);
+        for msg in &proof.inner_product_sumcheck.round_msgs {
+            transcript.absorb_field_vec(msg);
+            let challenge = transcript.squeeze_field_elm();
+            running_claim = check_round_msg_quadratic(msg, running_claim, challenge);
+            y_ip_point.push(challenge);
+        }
+
+        let t_claim = proof.inner_product_sumcheck.eq_eval_claim;
+        let y_claim = proof.inner_product_sumcheck.mle_eval_claim;
+        transcript.absorb_field_vec(&[t_claim, y_claim]);
+
+        assert_eq!(t_claim * y_claim, running_claim);
+        assert_eq!(y_claim, proof.y_inner_product_eval);
+
+        let expected_t = inner_product(&t_lambda, &tensor_expand(&y_ip_point));
+        assert_eq!(t_claim, expected_t);
+
+        (s_point, y_logup_point, y_ip_point)
     }
 }
 
@@ -428,13 +446,15 @@ mod tests {
     /// dubious prover lie technique for testing
     enum LogUpMutate {
         None,
-        YEval,
+        YLogupEval,
+        YInnerProductEval,
         V0Eval,
         V1Eval,
         AEval,
         TableEntry,
         FractionalGkrRound,
         FractionalGkrTerminal,
+        InnerProductRound,
     }
 
     fn run_logup_star(num_signatures: usize, mutate: LogUpMutate) {
@@ -452,6 +472,7 @@ mod tests {
 
         let nu = config.ring_degree.ilog2() as usize;
         let mu = config.num_signatures.ilog2() as usize;
+        let n = config.ring_degree;
 
         // random evaluation / batching challenges
         let mut rng = StdRng::seed_from_u64(42);
@@ -473,7 +494,7 @@ mod tests {
         // pushforward Y
         let y = build_weighted_pushforward(&config, &s0, &s1, &gamma, &rho).unwrap();
 
-        // a_eval = <T_lambda, Y>
+        // public batched table
         let table_len = 1usize << config.lookup_table_log;
         let mut t_lambda = vec![K::ZERO; table_len];
         for j in 0..config.lookup_table_rows {
@@ -484,11 +505,35 @@ mod tests {
                     acc + lambda_pows[k].scale_subfield(tk[j])
                 });
         }
-        let a_eval = inner_product(&t_lambda[..table_len], &y[..table_len]);
 
-        // init transcript
+        // a_eval from the pullback: A_lambda[z] = T_lambda[row(s[z])]
+        let eq_position = tensor_expand(&gamma);
+        let eq_sigma = tensor_expand(&rho);
+        let mut a_eval = K::ZERO;
+        for sigma in 0..config.num_signatures {
+            let w_sigma = eq_sigma[sigma];
+            for position in 0..(2 * n) {
+                let weight = eq_position[position] * w_sigma;
+                if weight.is_zero() {
+                    continue;
+                }
+                let coeff = if position < n {
+                    s0[sigma * n + position]
+                } else {
+                    s1[sigma * n + (position - n)]
+                };
+                let row = residue_to_lookup_row(config.modulus, coeff).unwrap();
+                a_eval += weight * t_lambda[row];
+            }
+        }
+
+        // pullback and pushforward agree
+        assert_eq!(a_eval, inner_product(&t_lambda, &y));
+
+        // init transcript (Y commitment binding is external; absorb a stand-in)
         let mut transcript = ProofTranscript::new();
-        let (mut proof, s_point, table_point) = FalconLogUpStarProof::prove(
+        transcript.absorb_bytes(b"y-commitment");
+        let (mut proof, s_point, y_logup_point, y_ip_point) = FalconLogUpStarProof::prove(
             &config,
             &s0,
             &s1,
@@ -504,12 +549,14 @@ mod tests {
 
         // verify (new fresh transcript)
         let mut verifier_transcript = ProofTranscript::new();
+        verifier_transcript.absorb_bytes(b"y-commitment");
         let mut verifier_a_eval = a_eval;
         let mut verifier_lookup_tables = lookup_tables.clone();
 
         match mutate {
             LogUpMutate::None => {}
-            LogUpMutate::YEval => proof.y_eval += K::ONE,
+            LogUpMutate::YLogupEval => proof.y_logup_eval += K::ONE,
+            LogUpMutate::YInnerProductEval => proof.y_inner_product_eval += K::ONE,
             LogUpMutate::V0Eval => proof.v0_eval += K::ONE,
             LogUpMutate::V1Eval => proof.v1_eval += K::ONE,
             LogUpMutate::AEval => verifier_a_eval += K::ONE,
@@ -526,32 +573,42 @@ mod tests {
                     layer.p_left += K::ONE;
                 }
             }
+            LogUpMutate::InnerProductRound => {
+                proof.inner_product_sumcheck.round_msgs[0][0] += K::ONE;
+            }
         }
 
-        let (verifier_s_point, verifier_table_point) = FalconLogUpStarProof::verify(
-            &config,
-            &proof,
-            verifier_a_eval,
-            &verifier_lookup_tables,
-            &rho,
-            &gamma,
-            &lambda_pows,
-            &mut verifier_transcript,
-        );
+        let (verifier_s_point, verifier_logup_point, verifier_ip_point) =
+            FalconLogUpStarProof::verify(
+                &config,
+                &proof,
+                verifier_a_eval,
+                &verifier_lookup_tables,
+                &rho,
+                &gamma,
+                &lambda_pows,
+                &mut verifier_transcript,
+            );
 
         // Invalid mutations panic inside verify above.
         assert_eq!(s_point, verifier_s_point);
-        assert_eq!(table_point, verifier_table_point);
+        assert_eq!(y_logup_point, verifier_logup_point);
+        assert_eq!(y_ip_point, verifier_ip_point);
 
         // check evals
-        let eq_table = tensor_expand(&table_point);
-        assert_eq!(proof.y_eval, inner_product(&y, &eq_table));
+        assert_eq!(
+            proof.y_logup_eval,
+            inner_product(&y, &tensor_expand(&y_logup_point))
+        );
+        assert_eq!(
+            proof.y_inner_product_eval,
+            inner_product(&y, &tensor_expand(&y_ip_point))
+        );
 
         let r_position = &verifier_s_point[..nu];
         let r_sigma = &verifier_s_point[nu..];
         let eq_pos = tensor_expand(r_position);
         let eq_sig = tensor_expand(r_sigma);
-        let n = config.ring_degree;
         let mut expected_v0 = K::ZERO;
         let mut expected_v1 = K::ZERO;
         for sigma in 0..(1usize << mu) {
@@ -579,8 +636,14 @@ mod tests {
 
     #[test]
     #[should_panic]
-    fn test_logup_star_rejects_mutated_y_eval() {
-        run_logup_star(8, LogUpMutate::YEval);
+    fn test_logup_star_rejects_mutated_y_logup_eval() {
+        run_logup_star(8, LogUpMutate::YLogupEval);
+    }
+
+    #[test]
+    #[should_panic]
+    fn test_logup_star_rejects_mutated_y_inner_product_eval() {
+        run_logup_star(8, LogUpMutate::YInnerProductEval);
     }
 
     #[test]
@@ -617,5 +680,22 @@ mod tests {
     #[should_panic]
     fn test_logup_star_rejects_mutated_fractional_gkr_terminal() {
         run_logup_star(8, LogUpMutate::FractionalGkrTerminal);
+    }
+
+    #[test]
+    #[should_panic]
+    fn test_logup_star_rejects_mutated_inner_product_round() {
+        run_logup_star(8, LogUpMutate::InnerProductRound);
+    }
+
+    #[test]
+    fn test_logup_star_has_no_batch_invert() {
+        let src = include_str!("logup_star.rs");
+        // Strip the test module so this assertion itself does not match.
+        let production = src.split("#[cfg(test)]").next().unwrap();
+        assert!(
+            !production.contains("batch_invert"),
+            "LogUp* prover/verifier must not call batch_invert"
+        );
     }
 }
