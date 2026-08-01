@@ -7,6 +7,10 @@ use crate::{
     profile,
     sumcheck::sumcheck::{check_round_msg_cubic, deg3_inv6},
 };
+#[cfg(feature = "parallel")]
+use crate::core::utils::PAR_THRESHOLD;
+#[cfg(feature = "parallel")]
+use rayon::prelude::*;
 
 /// Rational sum projective addition operands
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -197,15 +201,46 @@ fn build_projective_tree<K: Field>(
     while layers.last().unwrap().len() > 2 {
         let child = layers.last().unwrap();
         let half = child.len() / 2;
-        let mut parent = Vec::with_capacity(half);
-        for i in 0..half {
-            let left = child[2 * i];
-            let right = child[2 * i + 1];
-            parent.push(ProjectiveNode {
-                p: left.p * right.q + right.p * left.q,
-                q: left.q * right.q,
-            });
-        }
+
+        let parent = {
+            #[cfg(feature = "parallel")]
+            {
+                if half >= PAR_THRESHOLD {
+                    child
+                        .par_chunks_exact(2)
+                        .map(|pair| ProjectiveNode {
+                            p: pair[0].p * pair[1].q + pair[1].p * pair[0].q,
+                            q: pair[0].q * pair[1].q,
+                        })
+                        .collect()
+                } else {
+                    let mut parent = Vec::with_capacity(half);
+                    for i in 0..half {
+                        let left = child[2 * i];
+                        let right = child[2 * i + 1];
+                        parent.push(ProjectiveNode {
+                            p: left.p * right.q + right.p * left.q,
+                            q: left.q * right.q,
+                        });
+                    }
+                    parent
+                }
+            }
+            #[cfg(not(feature = "parallel"))]
+            {
+                let mut parent = Vec::with_capacity(half);
+                for i in 0..half {
+                    let left = child[2 * i];
+                    let right = child[2 * i + 1];
+                    parent.push(ProjectiveNode {
+                        p: left.p * right.q + right.p * left.q,
+                        q: left.q * right.q,
+                    });
+                }
+                parent
+            }
+        };
+
         layers.push(parent);
     }
     layers
@@ -261,11 +296,42 @@ fn prove_layer<K: Field>(
         running_claim = check_round_msg_cubic(&g, running_claim, r_j, inv6);
 
         // bind variables
-        fold_mle_high_to_low(&mut p_left, r_j);
-        fold_mle_high_to_low(&mut p_right, r_j);
-        fold_mle_high_to_low(&mut q_left, r_j);
-        fold_mle_high_to_low(&mut q_right, r_j);
-        fold_mle_high_to_low(&mut eq_table, r_j);
+        #[cfg(feature = "parallel")]
+        if p_left.len() >= PAR_THRESHOLD {
+            rayon::join(
+                || {
+                    rayon::join(
+                        || fold_mle_high_to_low(&mut p_left, r_j),
+                        || fold_mle_high_to_low(&mut p_right, r_j),
+                    )
+                },
+                || {
+                    rayon::join(
+                        || {
+                            rayon::join(
+                                || fold_mle_high_to_low(&mut q_left, r_j),
+                                || fold_mle_high_to_low(&mut q_right, r_j),
+                            )
+                        },
+                        || fold_mle_high_to_low(&mut eq_table, r_j),
+                    )
+                },
+            );
+        } else {
+            fold_mle_high_to_low(&mut p_left, r_j);
+            fold_mle_high_to_low(&mut p_right, r_j);
+            fold_mle_high_to_low(&mut q_left, r_j);
+            fold_mle_high_to_low(&mut q_right, r_j);
+            fold_mle_high_to_low(&mut eq_table, r_j);
+        }
+        #[cfg(not(feature = "parallel"))]
+        {
+            fold_mle_high_to_low(&mut p_left, r_j);
+            fold_mle_high_to_low(&mut p_right, r_j);
+            fold_mle_high_to_low(&mut q_left, r_j);
+            fold_mle_high_to_low(&mut q_right, r_j);
+            fold_mle_high_to_low(&mut eq_table, r_j);
+        }
 
         round_msgs.push(g);
         rho.push(r_j);
@@ -404,6 +470,8 @@ fn round_msg_cubic_direct<K: Field>(
     eq: &[K],
     lambda: K,
 ) -> [K; 4] {
+    profile!("fractional_gkr_round_msg_cubic_direct");
+
     debug_assert_eq!(p_left.len(), p_right.len());
     debug_assert_eq!(p_left.len(), q_left.len());
     debug_assert_eq!(p_left.len(), q_right.len());
@@ -414,8 +482,38 @@ fn round_msg_cubic_direct<K: Field>(
     let two = K::ONE + K::ONE;
     let three = two + K::ONE;
     let ts = [K::ZERO, K::ONE, two, three];
-    let mut acc = [K::ZERO; 4];
 
+    #[cfg(feature = "parallel")]
+    if half >= PAR_THRESHOLD {
+        return (0..half)
+            .into_par_iter()
+            .fold(
+                || [K::ZERO; 4],
+                |mut acc, i| {
+                    for (t_idx, &t) in ts.iter().enumerate() {
+                        let p_l = lerp(p_left[i], p_left[i + half], t);
+                        let p_r = lerp(p_right[i], p_right[i + half], t);
+                        let q_l = lerp(q_left[i], q_left[i + half], t);
+                        let q_r = lerp(q_right[i], q_right[i + half], t);
+                        let e = lerp(eq[i], eq[i + half], t);
+                        let kernel = p_l * q_r + p_r * q_l + lambda * q_l * q_r;
+                        acc[t_idx] += e * kernel;
+                    }
+                    acc
+                },
+            )
+            .reduce(
+                || [K::ZERO; 4],
+                |mut a, b| {
+                    for j in 0..4 {
+                        a[j] += b[j];
+                    }
+                    a
+                },
+            );
+    }
+
+    let mut acc = [K::ZERO; 4];
     for i in 0..half {
         for (t_idx, &t) in ts.iter().enumerate() {
             let p_l = lerp(p_left[i], p_left[i + half], t);
@@ -434,7 +532,7 @@ fn round_msg_cubic_direct<K: Field>(
 mod tests {
     use super::*;
     use crate::core::utils::{fold_mle_high_to_low, inner_product, tensor_expand};
-    use rand::{Rng, SeedableRng, rngs::StdRng};
+    use rand::{SeedableRng, rngs::StdRng};
 
     type K = crate::field::FalconOddPrimeTower8;
 

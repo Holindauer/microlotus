@@ -12,6 +12,7 @@ use crate::{
         evaluation_sumcheck::{EvalSumcheckProof, EvalSumcheckProver},
         sumcheck::{FoldDirection, SumcheckProver, check_round_msg_deg_generic},
     },
+    profile,
 };
 
 #[derive(Clone)]
@@ -34,6 +35,8 @@ impl<K: Field> L2NormSumcheckProof<K> {
         F: OddPrimeTowerSubfield,
         K: OddPrimeTowerExtension<F>,
     {
+        profile!("L2NormSumcheckProof::prove");
+
         let total_coeffs = 2 * config.ring_degree;
         let log_total_coeffs = total_coeffs.ilog2() as usize;
         let num_signatures = config.num_signatures;
@@ -193,6 +196,8 @@ impl<K: Field> L2NormSumcheckProof<K> {
         F: OddPrimeTowerSubfield,
         K: OddPrimeTowerExtension<F>,
     {
+        profile!("L2NormSumcheckProof::verify");
+
         let log_total_coeffs = (2 * config.ring_degree).ilog2() as usize;
         let mu = config.num_signatures.ilog2() as usize;
         let num_rounds = log_total_coeffs + mu;
