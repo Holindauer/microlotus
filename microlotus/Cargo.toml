@@ -18,8 +18,11 @@ indexmap = "2.12.1"
 ark-ff = { version = "0.5", features = ["std"] }
 
 [features]
+default = []
 profile = []
 parallel = ["dep:rayon"]
+rfc_table_prebuilt = []
+rfc_table_stream = []
 
 [profile.release]
 lto = "fat" 
@@ -78,6 +81,12 @@ harness = false
 name = "fri"
 path = "benches/fri.rs"
 harness = false
+
+[[bench]]
+name = "fractional_gkr"
+path = "benches/fractional_gkr.rs"
+harness = false
+required-features = ["parallel"]
 
 [[example]]
 name = "basefold"

@@ -581,7 +581,7 @@ pub fn interp_from_challenge_points<F: Field>(
 
                 // Project to the current round's low-half index
                 let i = block_idxs[lo_pos] % curr_half;
-                let (r, w) = encoding_scheme.get_level(stage_idx)[i];
+                let (r, w) = encoding_scheme.get_level_pair(stage_idx, i);
 
                 let lo = vals[lo_pos];
                 let hi = vals[hi_pos];

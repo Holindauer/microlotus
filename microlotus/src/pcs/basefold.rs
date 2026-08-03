@@ -350,6 +350,46 @@ pub fn verify_basefold<F: Field, MT: MerkleTree>(
     check_fri_sumcheck_consistency(proof.fri.final_oracle, running_claim, eq_at_r);
 }
 
+/// Verify a Basefold opening against a public transparent multilinear `Q`.
+///
+/// After replaying the opening, `transparent_at_r` is called with the sumcheck
+/// challenge point in variable order (high-to-low fold challenges reversed) and
+/// must return `Q(r)`. Use this when `Q` is not a single equality polynomial —
+/// e.g. `Q(x) = eq(p0, x) + eta * eq(p1, x)`.
+pub fn verify_basefold_transparent<F: Field, MT: MerkleTree>(
+    transcript: &mut ProofTranscript<F>,
+    proof: &BasefoldProof<F, MT>,
+    expected_initial_commitment: &MT::Digest,
+    expected_eval_claim: F,
+    transparent_at_r: impl FnOnce(&[F]) -> F,
+    encoding_scheme: &RandomFoldableCode<F>,
+    log_n: usize,
+    inv_log_rate: usize,
+    oracle_skipping_arities: &[usize],
+    num_fri_queries: usize,
+    absorb_initial_commitment: bool,
+) {
+    profile!("verify_basefold_transparent");
+
+    let (running_claim, fold_challenges) = verify_basefold_opening(
+        transcript,
+        proof,
+        expected_initial_commitment,
+        expected_eval_claim,
+        encoding_scheme,
+        log_n,
+        inv_log_rate,
+        oracle_skipping_arities,
+        num_fri_queries,
+        absorb_initial_commitment,
+    );
+
+    let mut r = fold_challenges;
+    r.reverse();
+    let q_at_r = transparent_at_r(&r);
+    check_fri_sumcheck_consistency(proof.fri.final_oracle, running_claim, q_at_r);
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -596,6 +636,116 @@ mod tests {
             &oracle_skipping_arities,
             NUM_FRI_QUERIES,
             true,
+        );
+    }
+
+    #[test]
+    fn test_basefold_combined_two_point_opening() {
+        type F = BabyBearField;
+        let mut rng = StdRng::seed_from_u64(11);
+        let mle = random_mle::<F>(&mut rng, LOG_N);
+        let p0 = random_point::<F>(&mut rng, LOG_N);
+        let p1 = random_point::<F>(&mut rng, LOG_N);
+        let y0 = inner_product(&mle, &tensor_expand(&p0));
+        let y1 = inner_product(&mle, &tensor_expand(&p1));
+
+        let encoding_scheme = RandomFoldableCode::new(LOG_N, INV_LOG_RATE, &mut rng);
+        let oracle_skipping_arities =
+            oracle_skip_by_target_increment(LOG_N, DEFAULT_ORACLE_SKIP).unwrap();
+
+        let mut transcript = ProofTranscript::new();
+        let mut prover =
+            Basefold::<F, MT>::new(LOG_N, INV_LOG_RATE, NUM_FRI_QUERIES, DEFAULT_ORACLE_SKIP);
+        prover
+            .commit(&mle, &encoding_scheme, &mut transcript)
+            .unwrap();
+        let commitment = prover.initial_commitment();
+
+        // Bind claims then sample eta (mirrors Falcon LogUp* framing).
+        transcript.absorb_field_elm(y0);
+        transcript.absorb_field_elm(y1);
+        transcript.absorb_field_vec(&p0);
+        transcript.absorb_field_vec(&p1);
+        let eta = transcript.squeeze_field_elm();
+        let combined = y0 + eta * y1;
+        let mut q = tensor_expand(&p0);
+        for (qi, &ei) in q.iter_mut().zip(tensor_expand(&p1).iter()) {
+            *qi += eta * ei;
+        }
+        prover.setup_sumcheck(combined, mle, q);
+        let proof = prover.prove(&encoding_scheme, &mut transcript).unwrap();
+
+        let mut verifier_transcript = ProofTranscript::new();
+        verifier_transcript.absorb_bytes(MT::digest_to_bytes(&commitment).as_slice());
+        verifier_transcript.absorb_field_elm(y0);
+        verifier_transcript.absorb_field_elm(y1);
+        verifier_transcript.absorb_field_vec(&p0);
+        verifier_transcript.absorb_field_vec(&p1);
+        let eta_v = verifier_transcript.squeeze_field_elm();
+        assert_eq!(eta_v, eta);
+        verify_basefold_transparent::<F, MT>(
+            &mut verifier_transcript,
+            &proof,
+            &commitment,
+            y0 + eta_v * y1,
+            |r| eq_r_eval(&p0, r) + eta_v * eq_r_eval(&p1, r),
+            &encoding_scheme,
+            LOG_N,
+            INV_LOG_RATE,
+            &oracle_skipping_arities,
+            NUM_FRI_QUERIES,
+            false,
+        );
+    }
+
+    #[test]
+    #[should_panic]
+    fn test_basefold_combined_two_point_rejects_mutated_y0() {
+        type F = BabyBearField;
+        let mut rng = StdRng::seed_from_u64(12);
+        let mle = random_mle::<F>(&mut rng, LOG_N);
+        let p0 = random_point::<F>(&mut rng, LOG_N);
+        let p1 = random_point::<F>(&mut rng, LOG_N);
+        let y0 = inner_product(&mle, &tensor_expand(&p0));
+        let y1 = inner_product(&mle, &tensor_expand(&p1));
+        let encoding_scheme = RandomFoldableCode::new(LOG_N, INV_LOG_RATE, &mut rng);
+        let oracle_skipping_arities =
+            oracle_skip_by_target_increment(LOG_N, DEFAULT_ORACLE_SKIP).unwrap();
+
+        let mut transcript = ProofTranscript::new();
+        let mut prover =
+            Basefold::<F, MT>::new(LOG_N, INV_LOG_RATE, NUM_FRI_QUERIES, DEFAULT_ORACLE_SKIP);
+        prover
+            .commit(&mle, &encoding_scheme, &mut transcript)
+            .unwrap();
+        let commitment = prover.initial_commitment();
+        transcript.absorb_field_elm(y0);
+        transcript.absorb_field_elm(y1);
+        let eta = transcript.squeeze_field_elm();
+        let mut q = tensor_expand(&p0);
+        for (qi, &ei) in q.iter_mut().zip(tensor_expand(&p1).iter()) {
+            *qi += eta * ei;
+        }
+        prover.setup_sumcheck(y0 + eta * y1, mle, q);
+        let proof = prover.prove(&encoding_scheme, &mut transcript).unwrap();
+
+        let mut verifier_transcript = ProofTranscript::new();
+        verifier_transcript.absorb_bytes(MT::digest_to_bytes(&commitment).as_slice());
+        verifier_transcript.absorb_field_elm(y0 + F::ONE); // mutated
+        verifier_transcript.absorb_field_elm(y1);
+        let eta_v = verifier_transcript.squeeze_field_elm();
+        verify_basefold_transparent::<F, MT>(
+            &mut verifier_transcript,
+            &proof,
+            &commitment,
+            (y0 + F::ONE) + eta_v * y1,
+            |r| eq_r_eval(&p0, r) + eta_v * eq_r_eval(&p1, r),
+            &encoding_scheme,
+            LOG_N,
+            INV_LOG_RATE,
+            &oracle_skipping_arities,
+            NUM_FRI_QUERIES,
+            false,
         );
     }
 }
