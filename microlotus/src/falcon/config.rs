@@ -11,7 +11,9 @@ use crate::{
     field::{field::Field, tower::odd_prime::OddPrimeTowerSubfield},
 };
 
-pub trait FalconProofParameterConfig<F: Field + OddPrimeTowerSubfield> {
+pub trait FalconProofParameterConfig<F: Field + OddPrimeTowerSubfield>: Sized {
+    fn init_config(ring_degree: usize, num_signatures: usize) -> Self;
+
     fn name(&self) -> &'static str;
     fn modulus(&self) -> usize;
     fn ring_degree(&self) -> usize;
@@ -56,6 +58,26 @@ pub struct FalconProofConfig<F> {
 }
 
 impl<F: Field + OddPrimeTowerSubfield> FalconProofParameterConfig<F> for FalconProofConfig<F> {
+    fn init_config(ring_degree: usize, num_signatures: usize) -> Self {
+        FalconProofConfig {
+            name: "Falcon-512",
+            modulus: FALCON_Q as usize,
+            ring_degree,
+            num_signatures,
+            radix: RADIX,
+            beta_squared: BETA_SQUARED as u128,
+            max_coeff_abs: ((FALCON_Q - 1) / 2) as u64,
+            num_limbs: NUM_LIMBS as usize,
+            omega_2n: F::from_canonical_u64(FALCON_OMEGA_2N_U16 as u64),
+            omega_n: F::from_canonical_u64(FALCON_OMEGA_N_U16 as u64),
+            lookup_table_rows: FALCON_Q as usize,
+            lookup_table_log: CEIL_LOG_Q,
+            inv_log_rate: DEFAULT_FALCON_INV_LOG_RATE,
+            num_fri_queries: DEFAULT_FALCON_NUM_FRI_QUERIES,
+            oracle_skip_arity: DEFAULT_FALCON_ORACLE_SKIP_ARITY,
+        }
+    }
+
     fn name(&self) -> &'static str {
         self.name
     }
@@ -122,28 +144,5 @@ impl<F: Field + OddPrimeTowerSubfield> FalconProofParameterConfig<F> for FalconP
 
     fn residue_to_lookup_row(&self, value: F) -> Result<usize, Error> {
         residue_to_lookup_row(self.modulus, value)
-    }
-}
-
-pub fn init_config<F: OddPrimeTowerSubfield>(
-    ring_degree: usize,
-    num_signatures: usize,
-) -> FalconProofConfig<F> {
-    FalconProofConfig {
-        name: "Falcon-512",
-        modulus: FALCON_Q as usize,
-        ring_degree,
-        num_signatures,
-        radix: RADIX,
-        beta_squared: BETA_SQUARED as u128,
-        max_coeff_abs: ((FALCON_Q - 1) / 2) as u64,
-        num_limbs: NUM_LIMBS as usize,
-        omega_2n: F::from_canonical_u64(FALCON_OMEGA_2N_U16 as u64),
-        omega_n: F::from_canonical_u64(FALCON_OMEGA_N_U16 as u64),
-        lookup_table_rows: FALCON_Q as usize,
-        lookup_table_log: CEIL_LOG_Q,
-        inv_log_rate: DEFAULT_FALCON_INV_LOG_RATE,
-        num_fri_queries: DEFAULT_FALCON_NUM_FRI_QUERIES,
-        oracle_skip_arity: DEFAULT_FALCON_ORACLE_SKIP_ARITY,
     }
 }

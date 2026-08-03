@@ -5,7 +5,7 @@ use crate::{
     },
     falcon::{
         algebraic_check::FalconAlgebraicCheckProof,
-        config::{FalconProofConfig, init_config},
+        config::{FalconProofConfig, FalconProofParameterConfig},
         constants::NUM_LIMBS,
         l2normcheck::{L2NormSumcheckProof, base_b_decomp},
         logup_star::{FalconLogUpStarProof, build_weighted_pushforward},
@@ -105,7 +105,8 @@ where
     MT: MerkleTree,
 {
     pub fn preprocess(ring_degree: usize, num_signatures: usize) -> PreProcessed<F, K> {
-        Self::preprocess_with_config(init_config::<F>(ring_degree, num_signatures)).unwrap()
+        Self::preprocess_with_config(FalconProofConfig::init_config(ring_degree, num_signatures))
+            .unwrap()
     }
 
     pub fn preprocess_with_config(

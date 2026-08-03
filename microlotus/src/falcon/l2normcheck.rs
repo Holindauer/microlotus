@@ -295,7 +295,7 @@ mod tests {
     use crate::{
         falcon::{
             algebraic_check::load_from_test_vectors,
-            config::init_config,
+            config::{FalconProofConfig, FalconProofParameterConfig},
             constants::BETA_SQUARED,
             lookup_table::{build_decomp_squared_norm_lookup_tables, build_limb_reads},
         },
@@ -358,7 +358,7 @@ mod tests {
     }
 
     fn run_l2norm_sc(num_signatures: usize, mutate: L2Mutate) {
-        let config = init_config::<F>(512, num_signatures);
+        let config = FalconProofConfig::<F>::init_config(512, num_signatures);
 
         // lookup tables
         let lookup_tables = build_decomp_squared_norm_lookup_tables(&config).unwrap();

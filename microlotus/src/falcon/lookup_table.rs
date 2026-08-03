@@ -170,14 +170,14 @@ pub fn build_limb_reads<F: OddPrimeTowerSubfield>(
 mod tests {
     use super::*;
     use crate::falcon::{
-        config::init_config,
+        config::{FalconProofConfig, FalconProofParameterConfig},
         constants::{FALCON_Q, RADIX},
     };
     use crate::field::falcon::Fp12289;
 
     #[test]
     fn test_squared_norm_table_read_inverse() {
-        let config = init_config::<Fp12289>(512, 32);
+        let config = FalconProofConfig::<Fp12289>::init_config(512, 32);
         assert_eq!(config.radix, 8);
         assert_eq!(config.num_limbs, 9);
         let tables = build_decomp_squared_norm_lookup_tables(&config).unwrap();

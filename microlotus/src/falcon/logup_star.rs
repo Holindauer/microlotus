@@ -432,7 +432,7 @@ mod tests {
     use crate::{
         falcon::{
             algebraic_check::load_from_test_vectors,
-            config::init_config,
+            config::{FalconProofConfig, FalconProofParameterConfig},
             lookup_table::{build_decomp_squared_norm_lookup_tables, residue_to_lookup_row},
         },
         field::{FalconOddPrimeTower8, extension_field::ExtensionField, falcon::Fp12289},
@@ -457,7 +457,7 @@ mod tests {
     }
 
     fn run_logup_star(num_signatures: usize, mutate: LogUpMutate) {
-        let config = init_config::<F>(512, num_signatures);
+        let config = FalconProofConfig::<F>::init_config(512, num_signatures);
 
         // lookup tables
         let lookup_tables = build_decomp_squared_norm_lookup_tables(&config).unwrap();
