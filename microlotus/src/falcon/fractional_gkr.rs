@@ -1,3 +1,5 @@
+#[cfg(feature = "parallel")]
+use crate::core::utils::PAR_THRESHOLD;
 use crate::{
     core::{
         transcript::ProofTranscript,
@@ -7,8 +9,6 @@ use crate::{
     profile,
     sumcheck::sumcheck::{check_round_msg_cubic, deg3_inv6},
 };
-#[cfg(feature = "parallel")]
-use crate::core::utils::PAR_THRESHOLD;
 #[cfg(feature = "parallel")]
 use rayon::prelude::*;
 
@@ -102,7 +102,7 @@ impl<K: Field> FractionalGkrProof<K> {
 
         let p_top = top.p_left * top.q_right + top.p_right * top.q_left;
         let q_top = top.q_left * top.q_right;
-        
+
         assert_eq!(p_top, K::ZERO, "fractional GKR numerator is nonzero");
         assert_ne!(q_top, K::ZERO, "fractional GKR denominator product is zero");
 
@@ -192,11 +192,13 @@ fn build_projective_tree<K: Field>(
 ) -> Vec<Vec<ProjectiveNode<K>>> {
     profile!("fractional_gkr_build_layers");
 
-    let mut layers = vec![p_bottom
-        .into_iter()
-        .zip(q_bottom)
-        .map(|(p, q)| ProjectiveNode { p, q })
-        .collect::<Vec<_>>()];
+    let mut layers = vec![
+        p_bottom
+            .into_iter()
+            .zip(q_bottom)
+            .map(|(p, q)| ProjectiveNode { p, q })
+            .collect::<Vec<_>>(),
+    ];
 
     while layers.last().unwrap().len() > 2 {
         let child = layers.last().unwrap();
@@ -547,10 +549,12 @@ mod tests {
     fn build_random_zero_sum_rational(rng: &mut StdRng, n: usize) -> (Vec<K>, Vec<K>) {
         let mut p = (0..n).map(|_| K::random(rng)).collect::<Vec<_>>();
         let q = (0..n)
-            .map(|_| loop {
-                let v = K::random(rng);
-                if v != K::ZERO {
-                    return v;
+            .map(|_| {
+                loop {
+                    let v = K::random(rng);
+                    if v != K::ZERO {
+                        return v;
+                    }
                 }
             })
             .collect::<Vec<_>>();
@@ -577,9 +581,13 @@ mod tests {
         let (p_bottom, q_bottom) = build_zero_sum_bottom(&mut rng, input_log);
 
         let mut transcript = ProofTranscript::new();
-        let (mut proof, claims) =
-            FractionalGkrProof::prove(&mut transcript, p_bottom.clone(), q_bottom.clone(), input_log)
-                .unwrap();
+        let (mut proof, claims) = FractionalGkrProof::prove(
+            &mut transcript,
+            p_bottom.clone(),
+            q_bottom.clone(),
+            input_log,
+        )
+        .unwrap();
 
         match mutate {
             GkrMutate::None => {}

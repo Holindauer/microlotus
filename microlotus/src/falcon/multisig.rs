@@ -1,7 +1,7 @@
 use crate::{
     core::{
         transcript::ProofTranscript,
-        utils::{Error, tensor_expand},
+        utils::{Error, eq_r_eval, tensor_expand},
     },
     falcon::{
         algebraic_check::FalconAlgebraicCheckProof,
@@ -22,9 +22,13 @@ use crate::{
         random_foldable_codes::RandomFoldableCode,
     },
     pcs::{
-        basefold::{Basefold, BasefoldProof, verify_basefold},
+        basefold::{Basefold, BasefoldProof, verify_basefold_transparent},
+        batched_microlotus::{
+            BatchedMicrolotus, BatchedMicrolotusProof, LowerPointClaims,
+            verify_batched_microlotus_multi_lower,
+        },
         microlotus::{Microlotus, MicrolotusProof, verify_microlotus},
-        pcs::PCSProver,
+        pcs::{BatchedPCSProver, PCSProver},
         ring_switching::{lift_unpacked_mle_coeffs, pack_mle},
     },
     profile,
@@ -57,8 +61,8 @@ where
     // PCS
     s1_pcs: Option<Microlotus<F, K, MT>>,
     h_c_pcs: Option<Microlotus<F, K, MT>>,
-    w_flat_pcs: Option<Microlotus<F, K, MT>>,
-    c_flat_pcs: Option<Microlotus<F, K, MT>>,
+    /// Batched commitment to `[W_flat, C_flat]` (index 0 = W, index 1 = C).
+    wc_pcs: Option<BatchedMicrolotus<F, K, MT>>,
 }
 
 /// The following proof establishes that for a collection of N falcon signatures
@@ -78,13 +82,20 @@ pub struct FalconMultiSignatureProof<F: Field, K: Field, MT: MerkleTree> {
     pub algebraic_check: FalconAlgebraicCheckProof<K>,
 
     pub logup_y_commitment: MT::Digest,
-    pub logup_y_pcs_logup: BasefoldProof<K, MT>,
-    pub logup_y_pcs_ip: BasefoldProof<K, MT>,
+    /// Combined Basefold opening of Y against `eq(y_logup) + eta * eq(y_ip)`.
+    pub logup_y_pcs: BasefoldProof<K, MT>,
 
-    pub w_pcs: Vec<MicrolotusProof<K, MT>>,
-    pub c_pcs: Vec<MicrolotusProof<K, MT>>,
+    /// W/C openings grouped by shared ring-switch upper point.
+    pub wc_pcs_groups: Vec<WcOpeningGroupProof<K, MT>>,
     pub algebraic_s1_pcs: MicrolotusProof<K, MT>,
     pub algebraic_h_c_pcs: MicrolotusProof<K, MT>,
+}
+
+/// One BatchedMicrolotus multi-lower proof for every limb sharing an upper point.
+#[derive(Clone)]
+pub struct WcOpeningGroupProof<K: Field, MT: MerkleTree> {
+    pub limb_indices: Vec<usize>,
+    pub proof: BatchedMicrolotusProof<K, MT>,
 }
 
 impl<F, K, MT> FalconMultiSignature<F, K, MT>
@@ -240,8 +251,7 @@ where
             c_lift,
             s1_pcs: None,
             h_c_pcs: None,
-            w_flat_pcs: None,
-            c_flat_pcs: None,
+            wc_pcs: None,
         }
     }
 
@@ -282,8 +292,27 @@ where
                 c_flat[sigma * limb_slots + k] = c_val;
             }
         }
-        self.w_flat_pcs = Some(commit_pcs(&w_flat)?);
-        self.c_flat_pcs = Some(commit_pcs(&c_flat)?);
+        // Pad both flats to the same power-of-two length, then pack.
+        let wc_len = 1usize << (w_flat.len().max(1)).ilog2() as usize;
+        w_flat.resize(wc_len, F::ZERO);
+        c_flat.resize(wc_len, F::ZERO);
+        let packed_w = pack_mle::<F, K>(&w_flat);
+        let packed_c = pack_mle::<F, K>(&c_flat);
+        let small_field_log_n = wc_len.ilog2() as usize;
+        debug_assert_eq!(packed_w.len(), packed_c.len());
+        debug_assert_eq!(packed_w.len(), 1 << (small_field_log_n - K::LOG_DEGREE));
+
+        // Index 0 = W_flat, index 1 = C_flat. Commit absorbs W root then C root.
+        let packed_mles = vec![packed_w, packed_c];
+        let mut wc_pcs = BatchedMicrolotus::<F, K, MT>::new(
+            small_field_log_n,
+            pp.inv_log_rate,
+            pp.num_fri_queries,
+            pp.target_oracle_skip_arity,
+        );
+        wc_pcs.commit(&packed_mles, &pp.encoding_scheme, transcript)?;
+        wc_pcs.set_mles(packed_mles);
+        self.wc_pcs = Some(wc_pcs);
 
         Ok(())
     }
@@ -351,24 +380,19 @@ where
             transcript,
         )?;
 
-        // Open the same committed Y at both LogUp* evaluation points.
-        let mut y_basefold_ip = y_basefold.clone();
-        PCSProver::setup_sumcheck(
-            &mut y_basefold,
+        // Combined Y opening: after LogUp*, y commitment, both points, and both
+        // evaluation claims are transcript-fixed. Sample eta and prove once that
+        // <Y, eq(y_logup) + eta * eq(y_ip)> = y0 + eta * y1.
+        let eta = transcript.squeeze_field_elm();
+        let (combined_y_claim, q_mle) = combine_y_opening_claims(
             logup_star_proof.y_logup_eval,
-            y.clone(),
-            tensor_expand(&y_logup_point),
-        );
-        let logup_y_pcs_logup =
-            PCSProver::prove(y_basefold, &pp.logup_encoding_scheme, transcript)?;
-        PCSProver::setup_sumcheck(
-            &mut y_basefold_ip,
             logup_star_proof.y_inner_product_eval,
-            y,
-            tensor_expand(&y_ip_point),
+            &y_logup_point,
+            &y_ip_point,
+            eta,
         );
-        let logup_y_pcs_ip =
-            PCSProver::prove(y_basefold_ip, &pp.logup_encoding_scheme, transcript)?;
+        PCSProver::setup_sumcheck(&mut y_basefold, combined_y_claim, y, q_mle);
+        let logup_y_pcs = PCSProver::prove(y_basefold, &pp.logup_encoding_scheme, transcript)?;
 
         let (rho_1, rho_0) = s_point.split_at(pp.nu);
         let (algebraic_proof, algebraic_claims) = FalconAlgebraicCheckProof::prove(
@@ -385,39 +409,29 @@ where
             transcript,
         )?;
 
-        // All Microlotus openings at the end (w/c at ρ, then algebraic terminals).
-        let mut w_flat_pcs = Some(self.w_flat_pcs.take().unwrap());
-        let mut c_flat_pcs = Some(self.c_flat_pcs.take().unwrap());
+        // Batched [W_flat, C_flat] openings grouped by ring-switch upper point.
+        let mut wc_pcs_state = Some(self.wc_pcs.take().unwrap());
         let log_limb_slots = num_limbs.next_power_of_two().ilog2() as usize;
-        let mut w_pcs = Vec::with_capacity(num_limbs);
-        let mut c_pcs = Vec::with_capacity(num_limbs);
-        for k in 0..num_limbs {
-            let mut point: Vec<K> = (0..log_limb_slots)
-                .map(|b| if (k >> b) & 1 == 1 { K::ONE } else { K::ZERO })
-                .collect();
-            point.extend_from_slice(&rho);
-            let w_pcs_inst = if k + 1 == num_limbs {
-                w_flat_pcs.take().unwrap()
+        let groups = group_limb_openings_by_upper_point::<F, K>(
+            &rho,
+            log_limb_slots,
+            num_limbs,
+            &l2_proof.w_evals,
+            &l2_proof.c_evals,
+        );
+        let expected_groups = 1usize << log_limb_slots.saturating_sub(K::LOG_DEGREE);
+        debug_assert_eq!(groups.len(), expected_groups);
+        let num_groups = groups.len();
+        let mut wc_pcs_groups = Vec::with_capacity(num_groups);
+        for (g_idx, group) in groups.into_iter().enumerate() {
+            let pcs_inst = if g_idx + 1 == num_groups {
+                wc_pcs_state.take().unwrap()
             } else {
-                w_flat_pcs.as_ref().unwrap().clone()
+                wc_pcs_state.as_ref().unwrap().clone()
             };
-            w_pcs.push(prove_microlotus_opening(
-                w_pcs_inst,
-                point.clone(),
-                l2_proof.w_evals[k],
-                &pp.encoding_scheme,
-                transcript,
-            )?);
-
-            let c_pcs_inst = if k + 1 == num_limbs {
-                c_flat_pcs.take().unwrap()
-            } else {
-                c_flat_pcs.as_ref().unwrap().clone()
-            };
-            c_pcs.push(prove_microlotus_opening(
-                c_pcs_inst,
-                point,
-                l2_proof.c_evals[k],
+            wc_pcs_groups.push(prove_wc_opening_group(
+                pcs_inst,
+                group,
                 &pp.encoding_scheme,
                 transcript,
             )?);
@@ -450,11 +464,9 @@ where
             l2_norm: l2_proof,
             logup_star: logup_star_proof,
             logup_y_commitment,
-            logup_y_pcs_logup,
-            logup_y_pcs_ip,
+            logup_y_pcs,
             algebraic_check: algebraic_proof,
-            w_pcs,
-            c_pcs,
+            wc_pcs_groups,
             algebraic_s1_pcs,
             algebraic_h_c_pcs,
         })
@@ -472,28 +484,36 @@ where
         profile!("falcon_verify");
 
         let num_limbs = NUM_LIMBS;
-        if proof.w_pcs.len() != num_limbs || proof.c_pcs.len() != num_limbs {
-            return Err("Falcon PCS: w/c opening count mismatch".into());
-        }
-        if proof.w_pcs.is_empty() || proof.c_pcs.is_empty() {
+        if proof.wc_pcs_groups.is_empty() {
             return Err("Falcon PCS: missing w/c openings".into());
+        }
+        let mut seen_limbs = vec![false; num_limbs];
+        for group in &proof.wc_pcs_groups {
+            if group.limb_indices.is_empty() {
+                return Err("Falcon PCS: empty w/c opening group".into());
+            }
+            for &k in &group.limb_indices {
+                if k >= num_limbs || seen_limbs[k] {
+                    return Err("Falcon PCS: invalid/duplicate limb index in w/c group".into());
+                }
+                seen_limbs[k] = true;
+            }
+        }
+        if seen_limbs.iter().any(|seen| !seen) {
+            return Err("Falcon PCS: missing limb in w/c opening groups".into());
         }
 
         let s1_root = microlotus_root::<K, MT>(&proof.algebraic_s1_pcs);
         let h_c_root = microlotus_root::<K, MT>(&proof.algebraic_h_c_pcs);
-        let w_root = microlotus_root::<K, MT>(&proof.w_pcs[0]);
-        let c_root = microlotus_root::<K, MT>(&proof.c_pcs[0]);
-        for opening in &proof.w_pcs {
-            if microlotus_root::<K, MT>(opening) != w_root {
-                return Err("Falcon PCS: w openings disagree on commitment root".into());
-            }
-        }
-        for opening in &proof.c_pcs {
-            if microlotus_root::<K, MT>(opening) != c_root {
-                return Err("Falcon PCS: c openings disagree on commitment root".into());
+        let (w_root, c_root) = batched_microlotus_wc_roots::<K, MT>(&proof.wc_pcs_groups[0].proof);
+        for group in &proof.wc_pcs_groups {
+            let (w_k, c_k) = batched_microlotus_wc_roots::<K, MT>(&group.proof);
+            if w_k != w_root || c_k != c_root {
+                return Err("Falcon PCS: w/c openings disagree on commitment roots".into());
             }
         }
 
+        // Preserve historical absorb order: s1, h_c, W, C (unaggregated roots).
         for root in [&s1_root, &h_c_root, &w_root, &c_root] {
             transcript.absorb_bytes(MT::digest_to_bytes(root).as_slice());
         }
@@ -525,25 +545,17 @@ where
             pp.target_oracle_skip_arity,
         )
         .ok_or_else(|| "Falcon LogUp*: invalid Basefold oracle skip arities".to_string())?;
-        verify_basefold::<K, MT>(
+        // Points and both Y claims were bound by LogUp*; sample eta and verify
+        // the single combined transparent-functional opening.
+        let eta = transcript.squeeze_field_elm();
+        let combined_y_claim =
+            proof.logup_star.y_logup_eval + eta * proof.logup_star.y_inner_product_eval;
+        verify_basefold_transparent::<K, MT>(
             transcript,
-            &proof.logup_y_pcs_logup,
+            &proof.logup_y_pcs,
             &proof.logup_y_commitment,
-            proof.logup_star.y_logup_eval,
-            &y_logup_point,
-            &pp.logup_encoding_scheme,
-            pp.config.lookup_table_log,
-            pp.inv_log_rate,
-            &oracle_skipping_arities,
-            pp.num_fri_queries,
-            false,
-        );
-        verify_basefold::<K, MT>(
-            transcript,
-            &proof.logup_y_pcs_ip,
-            &proof.logup_y_commitment,
-            proof.logup_star.y_inner_product_eval,
-            &y_ip_point,
+            combined_y_claim,
+            |r| combined_y_transparent_eval(&y_logup_point, &y_ip_point, eta, r),
             &pp.logup_encoding_scheme,
             pp.config.lookup_table_log,
             pp.inv_log_rate,
@@ -565,41 +577,26 @@ where
             transcript,
         )?;
 
-        // All Microlotus openings at the end (w/c at ρ, then algebraic terminals).
+        // Batched [W_flat, C_flat] multi-lower openings (roots already absorbed).
         let encoding_scheme = &pp.encoding_scheme;
         let log_limb_slots = num_limbs.next_power_of_two().ilog2() as usize;
         let wc_log_n = log_limb_slots + pp.mu;
-        for k in 0..num_limbs {
-            let mut point: Vec<K> = (0..log_limb_slots)
-                .map(|b| if (k >> b) & 1 == 1 { K::ONE } else { K::ZERO })
-                .collect();
-            point.extend_from_slice(&rho);
-            verify_microlotus::<F, K, MT>(
+        let wc_roots = [w_root.clone(), c_root.clone()];
+        for group in &proof.wc_pcs_groups {
+            verify_wc_opening_group::<F, K, MT>(
                 transcript,
-                &proof.w_pcs[k],
-                &w_root,
-                w_evals[k],
-                &point,
+                group,
+                &rho,
+                log_limb_slots,
+                &w_evals,
+                &c_evals,
+                &wc_roots,
                 encoding_scheme,
                 wc_log_n,
                 pp.inv_log_rate,
                 pp.target_oracle_skip_arity,
                 pp.num_fri_queries,
-                false,
-            );
-            verify_microlotus::<F, K, MT>(
-                transcript,
-                &proof.c_pcs[k],
-                &c_root,
-                c_evals[k],
-                &point,
-                encoding_scheme,
-                wc_log_n,
-                pp.inv_log_rate,
-                pp.target_oracle_skip_arity,
-                pp.num_fri_queries,
-                false,
-            );
+            )?;
         }
 
         let s_point = &algebraic_claims.s_point;
@@ -686,6 +683,27 @@ fn microlotus_root<K: Field, MT: MerkleTree>(proof: &MicrolotusProof<K, MT>) -> 
         .unwrap()
 }
 
+/// Unaggregated W/C roots from a batched Microlotus proof (index 0 = W, 1 = C).
+fn batched_microlotus_wc_roots<K: Field, MT: MerkleTree>(
+    proof: &BatchedMicrolotusProof<K, MT>,
+) -> (MT::Digest, MT::Digest) {
+    let unagg = &proof
+        .batched_basefold
+        .batched_fri
+        .unaggregated_merkle_proofs;
+    assert_eq!(unagg.len(), 2, "expected [W, C] unaggregated openings");
+    (unagg[0].root().clone(), unagg[1].root().clone())
+}
+
+/// Full evaluation point for limb `k`: `bits(k) || rho` (LSB-first limb bits).
+fn build_wc_full_point<K: Field>(k: usize, rho: &[K], log_limb_slots: usize) -> Vec<K> {
+    let mut point: Vec<K> = (0..log_limb_slots)
+        .map(|b| if (k >> b) & 1 == 1 { K::ONE } else { K::ZERO })
+        .collect();
+    point.extend_from_slice(rho);
+    point
+}
+
 fn prove_microlotus_opening<F, K, MT>(
     mut pcs: Microlotus<F, K, MT>,
     eval_point: Vec<K>,
@@ -703,14 +721,160 @@ where
     pcs.prove(encoding_scheme, transcript)
 }
 
+struct WcLimbGroup<K: Field> {
+    limb_indices: Vec<usize>,
+    common_upper: Vec<K>,
+    lower_points: Vec<Vec<K>>,
+    /// `eval_claims[0][j] = W(limb_j)`, `eval_claims[1][j] = C(limb_j)`.
+    eval_claims: Vec<Vec<K>>,
+}
+
+fn split_ring_switch_point<K: Field>(point: &[K], kappa: usize) -> (&[K], &[K]) {
+    point.split_at(kappa)
+}
+
+fn group_limb_openings_by_upper_point<F: Field, K: Field + ExtensionField<F>>(
+    rho: &[K],
+    log_limb_slots: usize,
+    num_limbs: usize,
+    w_evals: &[K],
+    c_evals: &[K],
+) -> Vec<WcLimbGroup<K>> {
+    let kappa = K::LOG_DEGREE;
+    let mut groups: Vec<WcLimbGroup<K>> = Vec::new();
+    for k in 0..num_limbs {
+        let full = build_wc_full_point(k, rho, log_limb_slots);
+        let (lower, upper) = split_ring_switch_point(&full, kappa);
+        if let Some(group) = groups.iter_mut().find(|g| g.common_upper == upper) {
+            group.limb_indices.push(k);
+            group.lower_points.push(lower.to_vec());
+            group.eval_claims[0].push(w_evals[k]);
+            group.eval_claims[1].push(c_evals[k]);
+        } else {
+            groups.push(WcLimbGroup {
+                limb_indices: vec![k],
+                common_upper: upper.to_vec(),
+                lower_points: vec![lower.to_vec()],
+                eval_claims: vec![vec![w_evals[k]], vec![c_evals[k]]],
+            });
+        }
+    }
+    groups
+}
+
+fn prove_wc_opening_group<F, K, MT>(
+    mut pcs: BatchedMicrolotus<F, K, MT>,
+    group: WcLimbGroup<K>,
+    encoding_scheme: &RandomFoldableCode<K>,
+    transcript: &mut ProofTranscript<K>,
+) -> Result<WcOpeningGroupProof<K, MT>, Error>
+where
+    F: Field,
+    K: Field + ExtensionField<F>,
+    MT: MerkleTree,
+{
+    pcs.set_multi_lower_claims(LowerPointClaims {
+        common_upper_point: group.common_upper,
+        lower_points: group.lower_points,
+        eval_claims: group.eval_claims,
+    });
+    let proof = pcs.prove_multi_lower(encoding_scheme, transcript)?;
+    Ok(WcOpeningGroupProof {
+        limb_indices: group.limb_indices,
+        proof,
+    })
+}
+
+fn verify_wc_opening_group<F, K, MT>(
+    transcript: &mut ProofTranscript<K>,
+    group: &WcOpeningGroupProof<K, MT>,
+    rho: &[K],
+    log_limb_slots: usize,
+    w_evals: &[K],
+    c_evals: &[K],
+    wc_roots: &[MT::Digest],
+    encoding_scheme: &RandomFoldableCode<K>,
+    wc_log_n: usize,
+    inv_log_rate: usize,
+    target_oracle_skip_arity: usize,
+    num_fri_queries: usize,
+) -> Result<(), Error>
+where
+    F: Field,
+    K: Field + ExtensionField<F>,
+    MT: MerkleTree,
+{
+    let mut lower_points = Vec::with_capacity(group.limb_indices.len());
+    let mut w_claims = Vec::with_capacity(group.limb_indices.len());
+    let mut c_claims = Vec::with_capacity(group.limb_indices.len());
+    let mut common_upper: Option<Vec<K>> = None;
+
+    for &k in &group.limb_indices {
+        let full = build_wc_full_point(k, rho, log_limb_slots);
+        let (lower, upper) = split_ring_switch_point(&full, K::LOG_DEGREE);
+        match &common_upper {
+            None => common_upper = Some(upper.to_vec()),
+            Some(u) if u.as_slice() == upper => {}
+            Some(_) => return Err("Falcon PCS: limb group upper points disagree".into()),
+        }
+        lower_points.push(lower.to_vec());
+        w_claims.push(w_evals[k]);
+        c_claims.push(c_evals[k]);
+    }
+
+    let claims = LowerPointClaims {
+        common_upper_point: common_upper.unwrap(),
+        lower_points,
+        eval_claims: vec![w_claims, c_claims],
+    };
+    verify_batched_microlotus_multi_lower::<F, K, MT>(
+        transcript,
+        &group.proof,
+        &claims,
+        wc_roots,
+        encoding_scheme,
+        wc_log_n,
+        inv_log_rate,
+        target_oracle_skip_arity,
+        num_fri_queries,
+    );
+    Ok(())
+}
+
+/// Combined claim and transparent MLE `Q = eq(p0) + eta * eq(p1)`.
+fn combine_y_opening_claims<K: Field>(
+    y0: K,
+    y1: K,
+    y_logup_point: &[K],
+    y_ip_point: &[K],
+    eta: K,
+) -> (K, Vec<K>) {
+    let combined_claim = y0 + eta * y1;
+    let mut q = tensor_expand(y_logup_point);
+    let eq_ip = tensor_expand(y_ip_point);
+    debug_assert_eq!(q.len(), eq_ip.len());
+    for (qi, &ei) in q.iter_mut().zip(eq_ip.iter()) {
+        *qi += eta * ei;
+    }
+    (combined_claim, q)
+}
+
+/// Evaluate `Q(r) = eq(y_logup, r) + eta * eq(y_ip, r)` without materializing `Q`.
+fn combined_y_transparent_eval<K: Field>(
+    y_logup_point: &[K],
+    y_ip_point: &[K],
+    eta: K,
+    r: &[K],
+) -> K {
+    eq_r_eval(y_logup_point, r) + eta * eq_r_eval(y_ip_point, r)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::{
-        falcon::algebraic_check::load_from_test_vectors,
-        field::FalconOddPrimeTower8,
-        field::falcon::Fp12289,
-        iopp::merkle_tree::MerkleTreeKeccak,
+        falcon::algebraic_check::load_from_test_vectors, field::FalconOddPrimeTower8,
+        field::falcon::Fp12289, iopp::merkle_tree::MerkleTreeKeccak,
     };
 
     type F = Fp12289;
@@ -821,10 +985,11 @@ mod tests {
     }
 
     #[test]
-    fn test_rejects_mutated_w_pcs_opening() {
+    fn test_rejects_mutated_wc_pcs_opening() {
         let (pp, mut proof) = valid_proof();
-        if let Some(msg) = proof.w_pcs[0]
-            .basefold
+        if let Some(msg) = proof.wc_pcs_groups[0]
+            .proof
+            .batched_basefold
             .eval_sumcheck
             .round_msgs
             .first_mut()
@@ -832,8 +997,52 @@ mod tests {
             msg[0] += K::ONE;
             assert_verify_fails(&proof, &pp);
         } else {
-            panic!("expected w_pcs eval sumcheck round messages");
+            panic!("expected wc_pcs_groups eval sumcheck round messages");
         }
+    }
+
+    #[test]
+    fn test_wc_unaggregated_roots_bound_to_order() {
+        let (pp, proof) = valid_proof();
+        let (w_root, c_root) = batched_microlotus_wc_roots::<K, MT>(&proof.wc_pcs_groups[0].proof);
+        assert_ne!(
+            MT::digest_to_bytes(&w_root),
+            MT::digest_to_bytes(&c_root),
+            "W and C roots should differ for nontrivial witness"
+        );
+        for group in &proof.wc_pcs_groups {
+            let (w_k, c_k) = batched_microlotus_wc_roots::<K, MT>(&group.proof);
+            assert_eq!(MT::digest_to_bytes(&w_k), MT::digest_to_bytes(&w_root));
+            assert_eq!(MT::digest_to_bytes(&c_k), MT::digest_to_bytes(&c_root));
+        }
+        let mut bad = proof.clone();
+        for group in &mut bad.wc_pcs_groups {
+            group
+                .proof
+                .batched_basefold
+                .batched_fri
+                .unaggregated_merkle_proofs
+                .swap(0, 1);
+        }
+        assert_verify_fails(&bad, &pp);
+    }
+
+    #[test]
+    fn test_wc_limb_groups_partition_limbs() {
+        let (pp, s0, s1, _h, t, mut instance) = setup(8);
+        let proof = prove_instance(&mut instance, &s0, &s1, &t, &pp);
+        let log_limb_slots = NUM_LIMBS.next_power_of_two().ilog2() as usize;
+        let expected_groups = 1usize << log_limb_slots.saturating_sub(K::LOG_DEGREE);
+        assert_eq!(proof.wc_pcs_groups.len(), expected_groups);
+
+        let mut seen = vec![false; NUM_LIMBS];
+        for group in &proof.wc_pcs_groups {
+            for &k in &group.limb_indices {
+                assert!(!seen[k]);
+                seen[k] = true;
+            }
+        }
+        assert!(seen.iter().all(|&s| s));
     }
 
     #[test]
@@ -841,6 +1050,17 @@ mod tests {
         let (pp, mut proof) = valid_proof();
         proof.logup_star.v0_eval += K::ONE;
         assert_verify_fails(&proof, &pp);
+    }
+
+    #[test]
+    fn test_rejects_mutated_combined_y_pcs() {
+        let (pp, mut proof) = valid_proof();
+        if let Some(msg) = proof.logup_y_pcs.eval_sumcheck.round_msgs.first_mut() {
+            msg[0] += K::ONE;
+            assert_verify_fails(&proof, &pp);
+        } else {
+            panic!("expected logup_y_pcs eval sumcheck round messages");
+        }
     }
 
     #[test]

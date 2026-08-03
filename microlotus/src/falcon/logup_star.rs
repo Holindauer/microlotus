@@ -4,9 +4,8 @@ use crate::{
         utils::{Error, eq_r_eval, inner_product, tensor_expand},
     },
     falcon::{
-        config::FalconProofConfig,
+        config::FalconProofParameterConfig,
         fractional_gkr::{FractionalGkrProof, active_prefix_weight},
-        lookup_table::{lookup_row_label, residue_to_lookup_row},
     },
     field::{
         field::Field,
@@ -45,17 +44,16 @@ pub struct FalconLogUpStarProof<K: Field> {
 }
 
 impl<K: Field> FalconLogUpStarProof<K> {
-
-    /// At a conceptual level, we are proving two things. 
+    /// At a conceptual level, we are proving two things.
     /// We have an initial claim made on the pullback (ie the table reads).
     /// With that, we want to reduce it to a claim on the push forward (the signature coeffs mle)
     /// as well as prove that the pushforward-pullback duality (ie, that the table reads are correct)
-    /// 
-    /// The pullback-pushforward duality is proven via a logup argument, which the rational sum 
-    /// is proven via rational-sum gkr. And an eval sc is used to relate the pullback eval with 
+    ///
+    /// The pullback-pushforward duality is proven via a logup argument, which the rational sum
+    /// is proven via rational-sum gkr. And an eval sc is used to relate the pullback eval with
     /// the pushforward eval.
     pub fn prove<F>(
-        config: &FalconProofConfig<F>,
+        config: &impl FalconProofParameterConfig<F>,
         s0: &[F],
         s1: &[F],
         rho: &[K],
@@ -72,19 +70,20 @@ impl<K: Field> FalconLogUpStarProof<K> {
     {
         profile!("FalconLogUpStarProof::prove");
 
-        let table_len = 1usize << config.lookup_table_log;
-        let witness_len = 2 * config.num_signatures * config.ring_degree;
-        let nu = config.ring_degree.ilog2() as usize;
-        let mu = config.num_signatures.ilog2() as usize;
+        let table_len = 1usize << config.lookup_table_log();
+        let witness_len = 2 * config.num_signatures() * config.ring_degree();
+        let nu = config.ring_degree().ilog2() as usize;
+        let mu = config.num_signatures().ilog2() as usize;
         let log_witness = witness_len.ilog2() as usize;
-        let log_table = config.lookup_table_log;
+        let log_table = config.lookup_table_log();
         let common_log = log_witness.max(log_table);
-        let n = config.ring_degree;
-        let num_sig = config.num_signatures;
+        let n = config.ring_degree();
+        let num_sig = config.num_signatures();
+        let lookup_table_rows = config.lookup_table_rows();
 
         // batch public tables: T_lambda[j] = sum_k lambda_pows[k] * T_k[j]
         let mut t_lambda = vec![K::ZERO; table_len];
-        for j in 0..config.lookup_table_rows {
+        for j in 0..lookup_table_rows {
             t_lambda[j] = lookup_tables
                 .iter()
                 .enumerate()
@@ -106,8 +105,8 @@ impl<K: Field> FalconLogUpStarProof<K> {
         let eq_sigma = tensor_expand(rho);
 
         // table side: p = -Y, q = c - label (padding: p = 0, q = 1)
-        for j in 0..config.lookup_table_rows.min(common_len) {
-            let label = K::lift(lookup_row_label::<F>(config.modulus, j)?);
+        for j in 0..lookup_table_rows.min(common_len) {
+            let label = K::lift(config.lookup_row_label(j)?);
             let denom = c - label;
             if denom.is_zero() {
                 return Err("LogUp*: denominator challenge collides with table label".into());
@@ -191,8 +190,7 @@ impl<K: Field> FalconLogUpStarProof<K> {
         let mut r_virtual = gamma.to_vec();
         r_virtual.extend_from_slice(rho);
 
-        let chi_witness =
-            active_prefix_weight(&combined_input_point[..common_log], log_witness);
+        let chi_witness = active_prefix_weight(&combined_input_point[..common_log], log_witness);
         let chi_table = active_prefix_weight(&combined_input_point[..common_log], log_table);
 
         let eq_r_w = eq_r_eval(&r_virtual, &witness_point);
@@ -204,8 +202,8 @@ impl<K: Field> FalconLogUpStarProof<K> {
 
         // public denominator oracle D[j] = c - label[j] (padded rows are 1)
         let mut d = vec![K::ONE; table_len];
-        for j in 0..config.lookup_table_rows {
-            let label = K::lift(lookup_row_label::<F>(config.modulus, j)?);
+        for j in 0..lookup_table_rows {
+            let label = K::lift(config.lookup_row_label(j)?);
             d[j] = c - label;
         }
         let d_eval = inner_product(&d, &eq_logup_point);
@@ -261,7 +259,7 @@ impl<K: Field> FalconLogUpStarProof<K> {
 
     /// Returns `(s_point, y_logup_point, y_ip_point)`.
     pub fn verify<F>(
-        config: &FalconProofConfig<F>,
+        config: &impl FalconProofParameterConfig<F>,
         proof: &Self,
         a_eval: K,
         lookup_tables: &[Vec<F>],
@@ -276,13 +274,14 @@ impl<K: Field> FalconLogUpStarProof<K> {
     {
         profile!("FalconLogUpStarProof::verify");
 
-        let table_len = 1usize << config.lookup_table_log;
-        let witness_len = 2 * config.num_signatures * config.ring_degree;
-        let nu = config.ring_degree.ilog2() as usize;
-        let mu = config.num_signatures.ilog2() as usize;
+        let table_len = 1usize << config.lookup_table_log();
+        let witness_len = 2 * config.num_signatures() * config.ring_degree();
+        let nu = config.ring_degree().ilog2() as usize;
+        let mu = config.num_signatures().ilog2() as usize;
         let log_witness = witness_len.ilog2() as usize;
-        let log_table = config.lookup_table_log;
+        let log_table = config.lookup_table_log();
         let common_log = log_witness.max(log_table);
+        let lookup_table_rows = config.lookup_table_rows();
 
         let c = transcript.squeeze_field_elm();
 
@@ -295,7 +294,7 @@ impl<K: Field> FalconLogUpStarProof<K> {
 
         // batch public tables
         let mut t_lambda = vec![K::ZERO; table_len];
-        for j in 0..config.lookup_table_rows {
+        for j in 0..lookup_table_rows {
             t_lambda[j] = lookup_tables
                 .iter()
                 .enumerate()
@@ -315,8 +314,7 @@ impl<K: Field> FalconLogUpStarProof<K> {
         let mut r_virtual = gamma.to_vec();
         r_virtual.extend_from_slice(rho);
 
-        let chi_witness =
-            active_prefix_weight(&combined_input_point[..common_log], log_witness);
+        let chi_witness = active_prefix_weight(&combined_input_point[..common_log], log_witness);
         let chi_table = active_prefix_weight(&combined_input_point[..common_log], log_table);
 
         let eq_r_w = eq_r_eval(&r_virtual, &witness_point);
@@ -327,9 +325,10 @@ impl<K: Field> FalconLogUpStarProof<K> {
         let q_witness_eval = chi_witness * (c - s_eval) + (K::ONE - chi_witness);
 
         let mut d = vec![K::ONE; table_len];
-        for j in 0..config.lookup_table_rows {
+        for j in 0..lookup_table_rows {
             let label = K::lift(
-                lookup_row_label::<F>(config.modulus, j)
+                config
+                    .lookup_row_label(j)
                     .expect("LogUp*: invalid lookup row label"),
             );
             let d_j = c - label;
@@ -388,7 +387,7 @@ impl<K: Field> FalconLogUpStarProof<K> {
 
 /// Build pushforward `Y[j] = sum_{z: s[z]=j} eq_(r_position, r_sigma)[z]`.
 pub fn build_weighted_pushforward<F, K>(
-    config: &FalconProofConfig<F>,
+    config: &impl FalconProofParameterConfig<F>,
     s0: &[F],
     s1: &[F],
     r_position: &[K],
@@ -400,9 +399,9 @@ where
 {
     profile!("logup_star_build_pushforward");
 
-    let n = config.ring_degree;
-    let num_sig = config.num_signatures;
-    let table_len = 1usize << config.lookup_table_log;
+    let n = config.ring_degree();
+    let num_sig = config.num_signatures();
+    let table_len = 1usize << config.lookup_table_log();
 
     let eq_position = tensor_expand(r_position);
     let eq_sigma = tensor_expand(r_sigma);
@@ -420,7 +419,7 @@ where
             } else {
                 s1[sigma * n + (position - n)]
             };
-            let row = residue_to_lookup_row(config.modulus, coeff)?;
+            let row = config.residue_to_lookup_row(coeff)?;
             y[row] += weight;
         }
     }
@@ -434,7 +433,7 @@ mod tests {
         falcon::{
             algebraic_check::load_from_test_vectors,
             config::init_config,
-            lookup_table::build_decomp_squared_norm_lookup_tables,
+            lookup_table::{build_decomp_squared_norm_lookup_tables, residue_to_lookup_row},
         },
         field::{FalconOddPrimeTower8, extension_field::ExtensionField, falcon::Fp12289},
     };

@@ -1,5 +1,5 @@
 use crate::{
-    core::utils::Error, falcon::config::FalconProofConfig,
+    core::utils::Error, falcon::config::FalconProofParameterConfig,
     field::tower::odd_prime::OddPrimeTowerSubfield,
 };
 
@@ -54,7 +54,7 @@ fn limb_decompose(x: u128, radix: usize, k_decomp: usize) -> Vec<u128> {
 
 /// Squared unsigned magnitude for one lookup row label.
 pub fn squared_magnitude_for_row<F: OddPrimeTowerSubfield>(
-    config: &FalconProofConfig<F>,
+    config: &impl FalconProofParameterConfig<F>,
     row: usize,
 ) -> Result<u128, Error> {
     let label = config.lookup_row_label(row)?;
@@ -64,11 +64,11 @@ pub fn squared_magnitude_for_row<F: OddPrimeTowerSubfield>(
 
 /// Compute one squared-norm lookup-table row without allocating the full table.
 pub fn squared_norm_table_row<F: OddPrimeTowerSubfield>(
-    config: &FalconProofConfig<F>,
+    config: &impl FalconProofParameterConfig<F>,
     row: usize,
 ) -> Result<Vec<F>, Error> {
     let squared = squared_magnitude_for_row(config, row)?;
-    let limbs = limb_decompose(squared, config.radix, config.num_limbs);
+    let limbs = limb_decompose(squared, config.radix(), config.num_limbs());
     Ok(limbs
         .into_iter()
         .map(|limb| F::from_canonical_u64(limb as u64))
@@ -78,7 +78,7 @@ pub fn squared_norm_table_row<F: OddPrimeTowerSubfield>(
 /// Convert a witness coefficient into a radix-B squared-norm limb decomposition.
 pub fn squared_norm_decomp<F: OddPrimeTowerSubfield>(
     coeff: F,
-    config: &FalconProofConfig<F>,
+    config: &impl FalconProofParameterConfig<F>,
 ) -> Result<Vec<F>, Error> {
     let row = config.residue_to_lookup_row(coeff)?;
     squared_norm_table_row(config, row)
@@ -88,17 +88,17 @@ pub fn squared_norm_decomp<F: OddPrimeTowerSubfield>(
 ///
 /// Returns `k_decomp` row-major tables, each of length `lookup_table_rows`.
 pub fn build_decomp_squared_norm_lookup_tables<F: OddPrimeTowerSubfield>(
-    config: &FalconProofConfig<F>,
+    config: &impl FalconProofParameterConfig<F>,
 ) -> Result<Vec<Vec<F>>, Error> {
-    let rows = config.lookup_table_rows;
+    let rows = config.lookup_table_rows();
     let row_bytes = rows
         .checked_mul(core::mem::size_of::<F>())
         .ok_or("lookup table row allocation overflow")?;
     let table_bytes = row_bytes
-        .checked_mul(config.num_limbs)
+        .checked_mul(config.num_limbs())
         .ok_or("lookup table allocation overflow")?;
 
-    let mut tables = vec![Vec::new(); config.num_limbs];
+    let mut tables = vec![Vec::new(); config.num_limbs()];
     for table in &mut tables {
         table
             .try_reserve_exact(rows)
@@ -119,11 +119,11 @@ pub fn build_decomp_squared_norm_lookup_tables<F: OddPrimeTowerSubfield>(
 pub fn build_limb_reads<F: OddPrimeTowerSubfield>(
     s0: &[F],
     s1: &[F],
-    config: &FalconProofConfig<F>,
+    config: &impl FalconProofParameterConfig<F>,
     lookup_tables: &[Vec<F>],
 ) -> Result<Vec<Vec<F>>, Error> {
-    let n = config.ring_degree;
-    let lookup_table_rows = config.lookup_table_rows;
+    let n = config.ring_degree();
+    let lookup_table_rows = config.lookup_table_rows();
     let n_sig = s0.len() / n;
     if s1.len() / n != n_sig {
         return Err("build_limb_reads: s0/s1 signature count mismatch".into());

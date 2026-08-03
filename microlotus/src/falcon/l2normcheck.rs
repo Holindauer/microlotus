@@ -3,16 +3,16 @@ use crate::{
         transcript::ProofTranscript,
         utils::{Error, eq_r_eval, inner_product, tensor_expand},
     },
-    falcon::config::FalconProofConfig,
+    falcon::config::FalconProofParameterConfig,
     field::{
         field::Field,
         tower::odd_prime::{OddPrimeTowerExtension, OddPrimeTowerSubfield},
     },
+    profile,
     sumcheck::{
         evaluation_sumcheck::{EvalSumcheckProof, EvalSumcheckProver},
         sumcheck::{FoldDirection, SumcheckProver, check_round_msg_deg_generic},
     },
-    profile,
 };
 
 #[derive(Clone)]
@@ -24,7 +24,7 @@ pub struct L2NormSumcheckProof<K: Field> {
 
 impl<K: Field> L2NormSumcheckProof<K> {
     pub fn prove<F>(
-        config: &FalconProofConfig<F>,
+        config: &impl FalconProofParameterConfig<F>,
         a: &[Vec<K>],
         w: &[Vec<K>],
         c: &[Vec<K>],
@@ -37,33 +37,35 @@ impl<K: Field> L2NormSumcheckProof<K> {
     {
         profile!("L2NormSumcheckProof::prove");
 
-        let total_coeffs = 2 * config.ring_degree;
+        let total_coeffs = 2 * config.ring_degree();
         let log_total_coeffs = total_coeffs.ilog2() as usize;
-        let num_signatures = config.num_signatures;
+        let num_signatures = config.num_signatures();
         let mu = num_signatures.ilog2() as usize;
+        let num_limbs = config.num_limbs();
+        let radix_u = config.radix();
 
         debug_assert_eq!(alpha.len(), mu);
-        debug_assert_eq!(a.len(), config.num_limbs);
-        debug_assert_eq!(w.len(), config.num_limbs);
-        debug_assert_eq!(c.len(), config.num_limbs);
+        debug_assert_eq!(a.len(), num_limbs);
+        debug_assert_eq!(w.len(), num_limbs);
+        debug_assert_eq!(c.len(), num_limbs);
 
         // sample batching scalar
         let lambda = transcript.squeeze_field_elm();
-        let mut lambda_pows = Vec::with_capacity(config.num_limbs);
+        let mut lambda_pows = Vec::with_capacity(num_limbs);
         let mut lambda_pow = K::ONE;
-        for _ in 0..config.num_limbs {
+        for _ in 0..num_limbs {
             lambda_pows.push(lambda_pow);
             lambda_pow = lambda_pow * lambda;
         }
 
         // limb decompose beta^2
-        let beta_digits: Vec<K> = base_b_decomp(config.beta_squared - 1, config.radix)
+        let beta_digits: Vec<K> = base_b_decomp(config.beta_squared() - 1, radix_u)
             .into_iter()
             .map(|d| K::lift(F::from_canonical_u64(d as u64)))
             .collect();
 
         // radix value over the field
-        let radix = K::lift(F::from_canonical_u64(config.radix as u64));
+        let radix = K::lift(F::from_canonical_u64(radix_u as u64));
 
         // linearly combine the polynomials over the sigma variables only
         let mut combined_over_sigma = vec![K::ZERO; num_signatures];
@@ -71,7 +73,7 @@ impl<K: Field> L2NormSumcheckProof<K> {
             // cache carry in from prev limb, zero on first limb
             let mut c_in = K::ZERO;
             // linearly combine
-            for k in 0..config.num_limbs {
+            for k in 0..num_limbs {
                 combined_over_sigma[sigma] +=
                     lambda_pows[k] * (w[k][sigma] + c_in - beta_digits[k] - radix * c[k][sigma]);
                 c_in = c[k][sigma];
@@ -86,7 +88,7 @@ impl<K: Field> L2NormSumcheckProof<K> {
         for sigma in 0..num_signatures {
             for coeff in 0..total_coeffs {
                 // batch the a polys w/ lambda pows
-                for k in 0..config.num_limbs {
+                for k in 0..num_limbs {
                     witness[sigma * total_coeffs + coeff] +=
                         lambda_pows[k] * a[k][sigma * total_coeffs + coeff];
                 }
@@ -144,9 +146,9 @@ impl<K: Field> L2NormSumcheckProof<K> {
 
         // eval claims w(rho), c(rho) for each k
         let eq_rho = tensor_expand(&rho);
-        let mut w_evals = Vec::with_capacity(config.num_limbs);
-        let mut c_evals = Vec::with_capacity(config.num_limbs);
-        for k in 0..config.num_limbs {
+        let mut w_evals = Vec::with_capacity(num_limbs);
+        let mut c_evals = Vec::with_capacity(num_limbs);
+        for k in 0..num_limbs {
             w_evals.push(inner_product(&w[k], &eq_rho));
             c_evals.push(inner_product(&c[k], &eq_rho));
         }
@@ -155,7 +157,7 @@ impl<K: Field> L2NormSumcheckProof<K> {
 
         let mut c_in = K::ZERO;
         let mut combined_over_sigma = K::ZERO;
-        for k in 0..config.num_limbs {
+        for k in 0..num_limbs {
             combined_over_sigma +=
                 lambda_pows[k] * (w_evals[k] + c_in - beta_digits[k] - radix * c_evals[k]);
             c_in = c_evals[k];
@@ -187,7 +189,7 @@ impl<K: Field> L2NormSumcheckProof<K> {
 
     /// Returns `(lambda, rho, gamma, a_eval, w_evals, c_evals)`.
     pub fn verify<F>(
-        config: &FalconProofConfig<F>,
+        config: &impl FalconProofParameterConfig<F>,
         alpha: &[K],
         proof: &Self,
         transcript: &mut ProofTranscript<K>,
@@ -198,14 +200,16 @@ impl<K: Field> L2NormSumcheckProof<K> {
     {
         profile!("L2NormSumcheckProof::verify");
 
-        let log_total_coeffs = (2 * config.ring_degree).ilog2() as usize;
-        let mu = config.num_signatures.ilog2() as usize;
+        let log_total_coeffs = (2 * config.ring_degree()).ilog2() as usize;
+        let mu = config.num_signatures().ilog2() as usize;
+        let num_limbs = config.num_limbs();
+        let radix_u = config.radix();
         let num_rounds = log_total_coeffs + mu;
 
         // proof data are of correct length
         assert_eq!(alpha.len(), mu);
-        assert_eq!(proof.w_evals.len(), config.num_limbs);
-        assert_eq!(proof.c_evals.len(), config.num_limbs);
+        assert_eq!(proof.w_evals.len(), num_limbs);
+        assert_eq!(proof.c_evals.len(), num_limbs);
         assert_eq!(proof.sumcheck.round_msgs.len(), num_rounds);
         assert_eq!(
             proof.sumcheck.round_msgs[0][0] + proof.sumcheck.round_msgs[0][1],
@@ -213,19 +217,19 @@ impl<K: Field> L2NormSumcheckProof<K> {
         );
 
         let lambda = transcript.squeeze_field_elm();
-        let mut lambda_pows = Vec::with_capacity(config.num_limbs);
+        let mut lambda_pows = Vec::with_capacity(num_limbs);
         let mut lambda_pow = K::ONE;
-        for _ in 0..config.num_limbs {
+        for _ in 0..num_limbs {
             lambda_pows.push(lambda_pow);
             lambda_pow = lambda_pow * lambda;
         }
 
-        let mut beta_digits: Vec<K> = base_b_decomp(config.beta_squared - 1, config.radix)
+        let mut beta_digits: Vec<K> = base_b_decomp(config.beta_squared() - 1, radix_u)
             .into_iter()
             .map(|d| K::lift(F::from_canonical_u64(d as u64)))
             .collect();
-        beta_digits.resize(config.num_limbs, K::ZERO);
-        let radix = K::lift(F::from_canonical_u64(config.radix as u64));
+        beta_digits.resize(num_limbs, K::ZERO);
+        let radix = K::lift(F::from_canonical_u64(radix_u as u64));
 
         let mut running_claim = K::ZERO;
         let mut gamma = Vec::with_capacity(log_total_coeffs);
@@ -255,7 +259,7 @@ impl<K: Field> L2NormSumcheckProof<K> {
 
         let mut c_in = K::ZERO;
         let mut combined_over_sigma = K::ZERO;
-        for k in 0..config.num_limbs {
+        for k in 0..num_limbs {
             combined_over_sigma += lambda_pows[k]
                 * (proof.w_evals[k] + c_in - beta_digits[k] - radix * proof.c_evals[k]);
             c_in = proof.c_evals[k];

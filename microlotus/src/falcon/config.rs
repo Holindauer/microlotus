@@ -11,6 +11,31 @@ use crate::{
     field::{field::Field, tower::odd_prime::OddPrimeTowerSubfield},
 };
 
+pub trait FalconProofParameterConfig<F: Field + OddPrimeTowerSubfield> {
+    fn name(&self) -> &'static str;
+    fn modulus(&self) -> usize;
+    fn ring_degree(&self) -> usize;
+    fn num_signatures(&self) -> usize;
+    fn radix(&self) -> usize;
+    fn beta_squared(&self) -> u128;
+    fn max_coeff_abs(&self) -> u64;
+    fn num_limbs(&self) -> usize;
+    fn omega_2n(&self) -> F;
+    fn omega_n(&self) -> F;
+    fn lookup_table_rows(&self) -> usize;
+    fn lookup_table_log(&self) -> usize;
+    fn inv_log_rate(&self) -> usize;
+    fn num_fri_queries(&self) -> usize;
+    fn oracle_skip_arity(&self) -> usize;
+
+    fn logup_table_len(&self) -> usize {
+        1usize << self.lookup_table_log()
+    }
+
+    fn lookup_row_label(&self, row: usize) -> Result<F, Error>;
+    fn residue_to_lookup_row(&self, value: F) -> Result<usize, Error>;
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FalconProofConfig<F> {
     pub name: &'static str,
@@ -30,16 +55,72 @@ pub struct FalconProofConfig<F> {
     pub oracle_skip_arity: usize,
 }
 
-impl<F: Field + OddPrimeTowerSubfield> FalconProofConfig<F> {
-    pub fn logup_table_len(&self) -> usize {
-        1usize << self.lookup_table_log
+impl<F: Field + OddPrimeTowerSubfield> FalconProofParameterConfig<F> for FalconProofConfig<F> {
+    fn name(&self) -> &'static str {
+        self.name
     }
 
-    pub fn lookup_row_label(&self, row: usize) -> Result<F, Error> {
+    fn modulus(&self) -> usize {
+        self.modulus
+    }
+
+    fn ring_degree(&self) -> usize {
+        self.ring_degree
+    }
+
+    fn num_signatures(&self) -> usize {
+        self.num_signatures
+    }
+
+    fn radix(&self) -> usize {
+        self.radix
+    }
+
+    fn beta_squared(&self) -> u128 {
+        self.beta_squared
+    }
+
+    fn max_coeff_abs(&self) -> u64 {
+        self.max_coeff_abs
+    }
+
+    fn num_limbs(&self) -> usize {
+        self.num_limbs
+    }
+
+    fn omega_2n(&self) -> F {
+        self.omega_2n
+    }
+
+    fn omega_n(&self) -> F {
+        self.omega_n
+    }
+
+    fn lookup_table_rows(&self) -> usize {
+        self.lookup_table_rows
+    }
+
+    fn lookup_table_log(&self) -> usize {
+        self.lookup_table_log
+    }
+
+    fn inv_log_rate(&self) -> usize {
+        self.inv_log_rate
+    }
+
+    fn num_fri_queries(&self) -> usize {
+        self.num_fri_queries
+    }
+
+    fn oracle_skip_arity(&self) -> usize {
+        self.oracle_skip_arity
+    }
+
+    fn lookup_row_label(&self, row: usize) -> Result<F, Error> {
         lookup_row_label(self.modulus, row)
     }
 
-    pub fn residue_to_lookup_row(&self, value: F) -> Result<usize, Error> {
+    fn residue_to_lookup_row(&self, value: F) -> Result<usize, Error> {
         residue_to_lookup_row(self.modulus, value)
     }
 }
