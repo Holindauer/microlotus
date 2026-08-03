@@ -15,7 +15,7 @@ use crate::{
     field::{Field, extension_field::ExtensionField},
     iopp::{
         merkle_tree::{KeccakDigest, MerkleTree},
-        rfc_prebuilt_table::RandomFoldableCode,
+        random_foldable_codes::RandomFoldableCode,
     },
     pcs::pcs::{BatchedPCSProver, PCSProver},
     profile,

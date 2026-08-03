@@ -1,4 +1,4 @@
-use super::codec::{hi_storage_bytes, pack_hi_bits, unpack_hi_bits};
+use super::codec::{decode_subfield_coeff, hi_storage_bytes, pack_hi_bits, unpack_hi_bits};
 use super::degree8::{
     tau3_inv, tau3_mul_karatsuba_set, tau3_mul_lazy, tau3_mul_x2_add, tau3_x2_add_lazy,
 };
@@ -63,7 +63,12 @@ impl<SF: OddPrimeTowerSubfield> OddPrimeTower16<SF> {
     #[inline(always)]
     fn mul_impl(&self, rhs: &Self) -> Self {
         let mut out = [SF::ZERO; EXT_DEGREE_16];
-        tau4_mul_lazy_set(&self.coeffs, &rhs.coeffs, &mut out);
+        // u64 lazy mul is only sound for small subfields (e.g. Fp257 / Fp12289).
+        if SF::MODULUS_U64 < (1u64 << 16) {
+            tau4_mul_lazy_set(&self.coeffs, &rhs.coeffs, &mut out);
+        } else {
+            tau4_mul_karatsuba_set(&self.coeffs, &rhs.coeffs, &mut out);
+        }
         Self { coeffs: out }
     }
 }
@@ -108,7 +113,7 @@ impl<SF: OddPrimeTowerSubfield> Field for OddPrimeTower16<SF> {
         let mut coeffs = [SF::ZERO; EXT_DEGREE_16];
         for i in 0..EXT_DEGREE_16 {
             let high = unpack_hi_bits(hi, i, SF::COEFF_HI_BITS);
-            coeffs[i] = SF::from_bytes(&(lo[i] as u16 | (high << 8)).to_le_bytes());
+            coeffs[i] = decode_subfield_coeff::<SF>(lo[i], high);
         }
         OddPrimeTower16 { coeffs }
     }
@@ -117,16 +122,15 @@ impl<SF: OddPrimeTowerSubfield> Field for OddPrimeTower16<SF> {
         let hi_len = hi_storage_bytes(EXT_DEGREE_16, SF::COEFF_HI_BITS);
         let mut lo = [0u8; EXT_DEGREE_16];
         let mut hi = vec![0u8; hi_len];
+        let hi_mask = if SF::COEFF_HI_BITS >= 64 {
+            u64::MAX
+        } else {
+            (1u64 << SF::COEFF_HI_BITS) - 1
+        };
         for (i, &coeff) in self.coeffs.iter().enumerate() {
-            let bytes = coeff.to_bytes();
-            let v = u16::from_le_bytes([bytes[0], bytes[1]]);
-            lo[i] = bytes[0];
-            pack_hi_bits(
-                &mut hi,
-                i,
-                SF::COEFF_HI_BITS,
-                (v >> 8) & ((1 << SF::COEFF_HI_BITS) - 1),
-            );
+            let v = coeff.to_u64();
+            lo[i] = (v & 0xff) as u8;
+            pack_hi_bits(&mut hi, i, SF::COEFF_HI_BITS, (v >> 8) & hi_mask);
         }
         let mut out = Vec::with_capacity(Self::N_BYTES);
         out.extend_from_slice(&lo);

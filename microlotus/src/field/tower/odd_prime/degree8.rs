@@ -1,4 +1,4 @@
-use super::codec::{hi_storage_bytes, pack_hi_bits, unpack_hi_bits};
+use super::codec::{decode_subfield_coeff, hi_storage_bytes, pack_hi_bits, unpack_hi_bits};
 use super::{OddPrimeTowerExtension, OddPrimeTowerSubfield};
 use crate::field::{extension_field::ExtensionField, falcon::Fp12289, field::Field};
 use core::convert::TryInto;
@@ -53,7 +53,11 @@ impl<SF: OddPrimeTowerSubfield> OddPrimeTower8<SF> {
     #[inline(always)]
     fn mul_impl(&self, rhs: &Self) -> Self {
         let mut out = [SF::ZERO; EXT_DEGREE_8];
-        tau3_mul_lazy_set(&self.coeffs, &rhs.coeffs, &mut out);
+        if SF::MODULUS_U64 < (1u64 << 16) {
+            tau3_mul_lazy_set(&self.coeffs, &rhs.coeffs, &mut out);
+        } else {
+            tau3_mul_karatsuba_set(&self.coeffs, &rhs.coeffs, &mut out);
+        }
         Self { coeffs: out }
     }
 }
@@ -98,7 +102,7 @@ impl<SF: OddPrimeTowerSubfield> Field for OddPrimeTower8<SF> {
         let mut coeffs = [SF::ZERO; EXT_DEGREE_8];
         for i in 0..EXT_DEGREE_8 {
             let high = unpack_hi_bits(hi, i, SF::COEFF_HI_BITS);
-            coeffs[i] = SF::from_bytes(&(lo[i] as u16 | (high << 8)).to_le_bytes());
+            coeffs[i] = decode_subfield_coeff::<SF>(lo[i], high);
         }
         Self { coeffs }
     }
@@ -107,16 +111,15 @@ impl<SF: OddPrimeTowerSubfield> Field for OddPrimeTower8<SF> {
         let hi_len = hi_storage_bytes(EXT_DEGREE_8, SF::COEFF_HI_BITS);
         let mut lo = [0u8; EXT_DEGREE_8];
         let mut hi = vec![0u8; hi_len];
+        let hi_mask = if SF::COEFF_HI_BITS >= 64 {
+            u64::MAX
+        } else {
+            (1u64 << SF::COEFF_HI_BITS) - 1
+        };
         for (i, &coeff) in self.coeffs.iter().enumerate() {
-            let bytes = coeff.to_bytes();
-            let v = u16::from_le_bytes([bytes[0], bytes[1]]);
-            lo[i] = bytes[0];
-            pack_hi_bits(
-                &mut hi,
-                i,
-                SF::COEFF_HI_BITS,
-                (v >> 8) & ((1 << SF::COEFF_HI_BITS) - 1),
-            );
+            let v = coeff.to_u64();
+            lo[i] = (v & 0xff) as u8;
+            pack_hi_bits(&mut hi, i, SF::COEFF_HI_BITS, (v >> 8) & hi_mask);
         }
         let mut out = Vec::with_capacity(Self::N_BYTES);
         out.extend_from_slice(&lo);
@@ -311,7 +314,11 @@ fn tau1_mul_karatsuba_set<SF: OddPrimeTowerSubfield>(a: &[SF; 2], b: &[SF; 2], o
 }
 
 #[inline(always)]
-fn tau2_mul_karatsuba_set<SF: OddPrimeTowerSubfield>(x: &[SF; 4], y: &[SF; 4], out: &mut [SF; 4]) {
+pub(super) fn tau2_mul_karatsuba_set<SF: OddPrimeTowerSubfield>(
+    x: &[SF; 4],
+    y: &[SF; 4],
+    out: &mut [SF; 4],
+) {
     unsafe {
         let (b, a) = as_tau1_pair(x);
         let (d, c) = as_tau1_pair(y);
@@ -391,7 +398,7 @@ fn tau1_x0_add_lazy(out: &mut [u64; 2], z: &[u64; 2], alpha: u64) {
 }
 
 #[inline(always)]
-fn tau2_mul_lazy(x: &[u64; 4], y: &[u64; 4], alpha: u64, out: &mut [u64; 4]) {
+pub(super) fn tau2_mul_lazy(x: &[u64; 4], y: &[u64; 4], alpha: u64, out: &mut [u64; 4]) {
     let b = [x[0], x[1]];
     let a = [x[2], x[3]];
     let d = [y[0], y[1]];
@@ -500,7 +507,7 @@ fn tau1_inv<SF: OddPrimeTowerSubfield>(elm: &[SF; 2], out: &mut [SF; 2]) {
 }
 
 #[inline(always)]
-fn tau2_inv<SF: OddPrimeTowerSubfield>(x: &[SF; 4], out: &mut [SF; 4]) {
+pub(super) fn tau2_inv<SF: OddPrimeTowerSubfield>(x: &[SF; 4], out: &mut [SF; 4]) {
     unsafe {
         let (b, a) = as_tau1_pair(x);
         let (out_b, out_a) = as_tau1_pair_mut(out);

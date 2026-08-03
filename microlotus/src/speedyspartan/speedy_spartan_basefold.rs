@@ -279,7 +279,7 @@ mod tests {
         },
         iopp::{
             fri::DEFAULT_ORACLE_SKIP, merkle_tree::MerkleTreeKeccak,
-            rfc_prebuilt_table::RandomFoldableCode,
+            random_foldable_codes::RandomFoldableCode,
         },
         pcs::{batched_basefold::BatchedBasefold, ring_switching::lift_unpacked_mle_coeffs},
         speedyspartan::compiler::circuit::{

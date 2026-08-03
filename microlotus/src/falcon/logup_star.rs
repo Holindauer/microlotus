@@ -17,6 +17,7 @@ use crate::{
         sumcheck::{FoldDirection, SumcheckProver, check_round_msg_quadratic},
     },
 };
+use std::time::Instant;
 
 /// LogUp* reduces the L2-norm pullback claim `a_eval` to openings of the
 /// committed pushforward oracle `Y`.
@@ -81,6 +82,10 @@ impl<K: Field> FalconLogUpStarProof<K> {
         let num_sig = config.num_signatures();
         let lookup_table_rows = config.lookup_table_rows();
 
+
+
+        let t0 = Instant::now();
+
         // batch public tables: T_lambda[j] = sum_k lambda_pows[k] * T_k[j]
         let mut t_lambda = vec![K::ZERO; table_len];
         for j in 0..lookup_table_rows {
@@ -91,9 +96,12 @@ impl<K: Field> FalconLogUpStarProof<K> {
                     acc + lambda_pows[k].scale_subfield(tk[j])
                 });
         }
+        eprintln!("logup_star: batch public tables {:?}", t0.elapsed());
 
         // sample LogUp* challenge (Y commitment already absorbed by caller)
         let c = transcript.squeeze_field_elm();
+
+        let t0 = Instant::now();
 
         // fractional-GKR leaves for the pushforward identity (no inversions):
         //   sum_z eq_r[z]/(c-s[z]) - sum_j Y[j]/(c-label[j]) = 0
@@ -139,13 +147,19 @@ impl<K: Field> FalconLogUpStarProof<K> {
                 q_bottom[common_len + z] = denom;
             }
         }
+        eprintln!("logup_star: build gkr leaves {:?}", t0.elapsed());
+
+        let t0 = Instant::now();
 
         // fractional GKR
         let (fractional_gkr, fractional_claims) =
             FractionalGkrProof::prove(transcript, p_bottom, q_bottom, common_log)?;
+        eprintln!("logup_star: fractional gkr {:?}", t0.elapsed());
 
         let combined_input_point = fractional_claims.input_point;
         debug_assert_eq!(combined_input_point.len(), common_log + 1);
+
+        let t0 = Instant::now();
 
         let r_side = combined_input_point[common_log];
         let r_inner = &combined_input_point[..common_log];
@@ -216,6 +230,9 @@ impl<K: Field> FalconLogUpStarProof<K> {
 
         assert_eq!(expected_p, fractional_claims.input_p_claim);
         assert_eq!(expected_q, fractional_claims.input_q_claim);
+        eprintln!("logup_star: terminal link check {:?}", t0.elapsed());
+
+        let t0 = Instant::now();
 
         // inner-product sumcheck: <T_lambda, Y> = a_eval
         let mut sc =
@@ -237,6 +254,7 @@ impl<K: Field> FalconLogUpStarProof<K> {
         let y_inner_product_eval = evals[1];
         transcript.absorb_field_vec(&[t_claim, y_inner_product_eval]);
         debug_assert_eq!(t_claim * y_inner_product_eval, running_claim);
+        eprintln!("logup_star: inner product sumcheck {:?}", t0.elapsed());
 
         Ok((
             Self {
@@ -521,7 +539,7 @@ mod tests {
                 } else {
                     s1[sigma * n + (position - n)]
                 };
-                let row = residue_to_lookup_row(config.modulus, coeff).unwrap();
+                let row = residue_to_lookup_row(config.max_coeff_abs, coeff).unwrap();
                 a_eval += weight * t_lambda[row];
             }
         }

@@ -1,8 +1,10 @@
 mod codec;
 mod degree16;
+mod degree4;
 mod degree8;
 mod subfield;
 
+pub use degree4::{FalconOddPrimeTower4, OddPrimeTower4};
 pub use degree8::{FalconOddPrimeTower8, OddPrimeTower8, tau3_mul_lazy_set};
 pub use degree16::{
     FalconOddPrimeTower16, OddPrimeTower16, tau4_inv, tau4_mul_karatsuba_add,

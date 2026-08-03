@@ -5,7 +5,7 @@ use rayon::prelude::*;
 pub type Error = Box<dyn std::error::Error>;
 
 /// Minimum element count before multi-threaded paths activate.
-pub const PAR_THRESHOLD: usize = 1 << 14;
+pub const PAR_THRESHOLD: usize = 1 << 12;
 
 /// Macro to conditionally compile call stack instrumentation
 /// depending on if the "profile" feature is enabled.

@@ -6,10 +6,9 @@ use crate::{
     falcon::{
         algebraic_check::FalconAlgebraicCheckProof,
         config::{FalconProofConfig, FalconProofParameterConfig},
-        constants::NUM_LIMBS,
         l2normcheck::{L2NormSumcheckProof, base_b_decomp},
         logup_star::{FalconLogUpStarProof, build_weighted_pushforward},
-        lookup_table::{build_decomp_squared_norm_lookup_tables, build_limb_reads},
+        lookup_table::{build_limb_read, build_squared_norm_lookup_limb},
         ring_ops::crt::{crt_matrix, forward_crt, inverse_crt_matrix},
     },
     field::{
@@ -34,6 +33,7 @@ use crate::{
     profile,
 };
 use rand::{SeedableRng, rngs::StdRng};
+use std::time::Instant;
 
 /// Falcon multisignature instance with prover witness material.
 pub struct FalconMultiSignature<F, K, MT>
@@ -117,7 +117,12 @@ where
         assert!(num_signatures.is_power_of_two() && num_signatures != 0);
 
         let ring_degree = config.ring_degree;
-        let lookup_tables = build_decomp_squared_norm_lookup_tables(&config)?;
+        // Build one limb at a time so peak table RAM is one column, then retain
+        // the full table for prove/verify (t_lambda batching).
+        let mut lookup_tables = Vec::with_capacity(config.num_limbs);
+        for limb_index in 0..config.num_limbs {
+            lookup_tables.push(build_squared_norm_lookup_limb(&config, limb_index)?);
+        }
 
         let omega_2n = config.omega_2n;
         let omega_n = config.omega_n;
@@ -182,12 +187,13 @@ where
                 .collect::<Vec<_>>(),
         );
 
-        let a = build_limb_reads(s0, s1, &pp.config, &pp.lookup_tables).unwrap();
-        let num_limbs = NUM_LIMBS;
+        let num_limbs = pp.config.num_limbs;
         let total_coeffs = 2 * pp.config.ring_degree;
         let num_signatures = pp.config.num_signatures;
         let mut a_sums = vec![vec![0u64; num_limbs]; num_signatures];
-        for (k, reads) in a.iter().enumerate() {
+        let mut a_lift = Vec::with_capacity(num_limbs);
+        for k in 0..num_limbs {
+            let reads = build_limb_read(s0, s1, &pp.config, k).unwrap();
             for sigma in 0..num_signatures {
                 let mut sum = 0u64;
                 let base = sigma * total_coeffs;
@@ -198,6 +204,7 @@ where
                 }
                 a_sums[sigma][k] = sum;
             }
+            a_lift.push(lift_unpacked_mle_coeffs::<F, K>(&reads));
         }
         let mut beta_digits = base_b_decomp(pp.config.beta_squared - 1, pp.config.radix);
         beta_digits.resize(num_limbs, 0);
@@ -227,10 +234,6 @@ where
             .map(|limb| limb.iter().copied().map(i64_to_field::<F>).collect())
             .collect();
 
-        let a_lift = a
-            .iter()
-            .map(|r| lift_unpacked_mle_coeffs::<F, K>(r))
-            .collect();
         let w_lift = w
             .iter()
             .map(|r| lift_unpacked_mle_coeffs::<F, K>(r))
@@ -284,7 +287,7 @@ where
         self.s1_pcs = Some(commit_pcs(s1)?);
         self.h_c_pcs = Some(commit_pcs(&self.h_c)?);
 
-        let limb_slots = NUM_LIMBS.next_power_of_two();
+        let limb_slots = pp.config.num_limbs.next_power_of_two();
         let mut w_flat = vec![F::ZERO; self.w[0].len() * limb_slots];
         let mut c_flat = vec![F::ZERO; self.c[0].len() * limb_slots];
         for (k, (w_limb, c_limb)) in self.w.iter().zip(self.c.iter()).enumerate() {
@@ -328,11 +331,13 @@ where
         transcript: &mut ProofTranscript<K>,
     ) -> Result<FalconMultiSignatureProof<F, K, MT>, Error> {
         profile!("falcon_prove");
+        let prove_start = Instant::now();
 
         // sample zerocheck challenge for the l2 norm sumcheck
         let alpha = transcript.squeeze_field_vector(pp.mu);
 
         // prove the l2 norm sumcheck rounds
+        let t0 = Instant::now();
         let (l2_proof, lambda, rho, gamma, a_eval) = L2NormSumcheckProof::prove(
             &pp.config,
             &self.a_lift,
@@ -341,9 +346,10 @@ where
             &alpha,
             transcript,
         )?;
+        eprintln!("falcon prove: l2_norm {:?}", t0.elapsed());
 
         // lambda powers from logup*
-        let num_limbs = NUM_LIMBS;
+        let num_limbs = pp.config.num_limbs;
         let mut lambda_pows = Vec::with_capacity(num_limbs);
         let mut lambda_pow = K::ONE;
         for _ in 0..num_limbs {
@@ -351,7 +357,11 @@ where
             lambda_pow = lambda_pow * lambda;
         }
 
+        let t0 = Instant::now();
         let y = build_weighted_pushforward(&pp.config, s0, s1, &gamma, &rho)?;
+        eprintln!("falcon prove: pushforward {:?}", t0.elapsed());
+
+        let t0 = Instant::now();
         let mut commit_transcript = ProofTranscript::<K>::new();
         let mut y_basefold = Basefold::<K, MT>::new(
             pp.config.lookup_table_log,
@@ -367,7 +377,9 @@ where
         )?;
         let logup_y_commitment = y_basefold.initial_commitment();
         transcript.absorb_bytes(MT::digest_to_bytes(&logup_y_commitment).as_slice());
+        eprintln!("falcon prove: logup_y_commit {:?}", t0.elapsed());
 
+        let t0 = Instant::now();
         let (logup_star_proof, s_point, y_logup_point, y_ip_point) = FalconLogUpStarProof::prove(
             &pp.config,
             s0,
@@ -380,10 +392,12 @@ where
             &y,
             transcript,
         )?;
+        eprintln!("falcon prove: logup_star {:?}", t0.elapsed());
 
         // Combined Y opening: after LogUp*, y commitment, both points, and both
         // evaluation claims are transcript-fixed. Sample eta and prove once that
         // <Y, eq(y_logup) + eta * eq(y_ip)> = y0 + eta * y1.
+        let t0 = Instant::now();
         let eta = transcript.squeeze_field_elm();
         let (combined_y_claim, q_mle) = combine_y_opening_claims(
             logup_star_proof.y_logup_eval,
@@ -394,7 +408,9 @@ where
         );
         PCSProver::setup_sumcheck(&mut y_basefold, combined_y_claim, y, q_mle);
         let logup_y_pcs = PCSProver::prove(y_basefold, &pp.logup_encoding_scheme, transcript)?;
+        eprintln!("falcon prove: logup_y_pcs {:?}", t0.elapsed());
 
+        let t0 = Instant::now();
         let (rho_1, rho_0) = s_point.split_at(pp.nu);
         let (algebraic_proof, algebraic_claims) = FalconAlgebraicCheckProof::prove(
             t,
@@ -409,8 +425,10 @@ where
             &self.s1_lift,
             transcript,
         )?;
+        eprintln!("falcon prove: algebraic_check {:?}", t0.elapsed());
 
         // Batched [W_flat, C_flat] openings grouped by ring-switch upper point.
+        let t0 = Instant::now();
         let mut wc_pcs_state = Some(self.wc_pcs.take().unwrap());
         let log_limb_slots = num_limbs.next_power_of_two().ilog2() as usize;
         let groups = group_limb_openings_by_upper_point::<F, K>(
@@ -437,6 +455,7 @@ where
                 transcript,
             )?);
         }
+        eprintln!("falcon prove: wc_pcs {:?}", t0.elapsed());
 
         let s1_pcs = self.s1_pcs.take().unwrap();
         let h_c_pcs = self.h_c_pcs.take().unwrap();
@@ -445,6 +464,7 @@ where
         let mut algebraic_sig_point = s_point[1 + pp.mu..].to_vec();
         algebraic_sig_point.extend_from_slice(&s_point[1..1 + pp.mu]);
 
+        let t0 = Instant::now();
         let algebraic_s1_pcs = prove_microlotus_opening(
             s1_pcs,
             algebraic_sig_point,
@@ -452,6 +472,9 @@ where
             &pp.encoding_scheme,
             transcript,
         )?;
+        eprintln!("falcon prove: algebraic_s1_pcs {:?}", t0.elapsed());
+
+        let t0 = Instant::now();
         let algebraic_h_c_pcs = prove_microlotus_opening(
             h_c_pcs,
             algebraic_claims.h_c_point.clone(),
@@ -459,6 +482,8 @@ where
             &pp.encoding_scheme,
             transcript,
         )?;
+        eprintln!("falcon prove: algebraic_h_c_pcs {:?}", t0.elapsed());
+        eprintln!("falcon prove: total {:?}", prove_start.elapsed());
 
         Ok(FalconMultiSignatureProof {
             t: t.to_vec(),
@@ -484,7 +509,7 @@ where
     ) -> Result<(), Error> {
         profile!("falcon_verify");
 
-        let num_limbs = NUM_LIMBS;
+        let num_limbs = pp.config.num_limbs;
         if proof.wc_pcs_groups.is_empty() {
             return Err("Falcon PCS: missing w/c openings".into());
         }
@@ -1032,11 +1057,11 @@ mod tests {
     fn test_wc_limb_groups_partition_limbs() {
         let (pp, s0, s1, _h, t, mut instance) = setup(8);
         let proof = prove_instance(&mut instance, &s0, &s1, &t, &pp);
-        let log_limb_slots = NUM_LIMBS.next_power_of_two().ilog2() as usize;
+        let log_limb_slots = pp.config.num_limbs.next_power_of_two().ilog2() as usize;
         let expected_groups = 1usize << log_limb_slots.saturating_sub(K::LOG_DEGREE);
         assert_eq!(proof.wc_pcs_groups.len(), expected_groups);
 
-        let mut seen = vec![false; NUM_LIMBS];
+        let mut seen = vec![false; pp.config.num_limbs];
         for group in &proof.wc_pcs_groups {
             for &k in &group.limb_indices {
                 assert!(!seen[k]);

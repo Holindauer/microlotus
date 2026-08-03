@@ -21,7 +21,7 @@ pub use fermat::{Fp257, Fp65537};
 pub use field::Field;
 pub use goldilocks::GoldilocksField;
 pub use tower::{
-    FalconOddPrimeTower8, FalconOddPrimeTower16, OddPrimeTower8, OddPrimeTower16, TrinomialTower8,
-    TrinomialTower16,
+    FalconOddPrimeTower4, FalconOddPrimeTower8, FalconOddPrimeTower16, OddPrimeTower4,
+    OddPrimeTower8, OddPrimeTower16, TrinomialTower8, TrinomialTower16,
 };
 pub use univariate::{GoldilocksCubic, UnivariateExtension};

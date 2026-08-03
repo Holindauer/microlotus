@@ -3,7 +3,7 @@ use crate::core::utils::PAR_THRESHOLD;
 use crate::{
     core::{
         transcript::ProofTranscript,
-        utils::{Error, fold_mle_high_to_low, lerp, tensor_expand},
+        utils::{Error, lerp, tensor_expand},
     },
     field::field::Field,
     profile,
@@ -62,6 +62,19 @@ struct ProjectiveNode<K: Field> {
     q: K,
 }
 
+/// Fused sumcheck state for one parent-hypercube index.
+///
+/// `u_left = p_left + λ·q_left` absorbs the batching challenge so the gate
+/// kernel is `u_left·q_right + p_right·q_left`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct FractionalRoundEntry<K: Field> {
+    u_left: K,
+    p_right: K,
+    q_left: K,
+    q_right: K,
+    eq: K,
+}
+
 /// Evaluation claim on one circuit layer: `P(point) = p_claim`, `Q(point) = q_claim`.
 /// Point is high-to-low fold order: `point[0]` is folded first (MSB).
 struct LayerClaim<K: Field> {
@@ -83,6 +96,35 @@ impl<K: Field> FractionalGkrProof<K> {
         input_log: usize,
     ) -> Result<(Self, FractionalGkrClaims<K>), Error> {
         profile!("FractionalGkrProof::prove");
+
+        if p_bottom.len() != q_bottom.len() {
+            return Err(format!(
+                "fractional GKR: p_bottom.len()={} != q_bottom.len()={}",
+                p_bottom.len(),
+                q_bottom.len()
+            )
+            .into());
+        }
+        if p_bottom.len() < 2 {
+            return Err("fractional GKR: bottom layer length must be >= 2".into());
+        }
+        if !p_bottom.len().is_power_of_two() {
+            return Err(format!(
+                "fractional GKR: bottom layer length {} is not a power of two",
+                p_bottom.len()
+            )
+            .into());
+        }
+        let expected_bottom_len = 1usize << (input_log + 1);
+        if p_bottom.len() != expected_bottom_len {
+            return Err(format!(
+                "fractional GKR: bottom length {} disagrees with input_log={} (expected {})",
+                p_bottom.len(),
+                input_log,
+                expected_bottom_len
+            )
+            .into());
+        }
 
         // generate witness layers
         let layers = build_projective_tree(p_bottom, q_bottom);
@@ -121,6 +163,7 @@ impl<K: Field> FractionalGkrProof<K> {
             local_layers.push(reduction.proof);
             claim = reduction.next_claim;
         }
+        debug_assert_eq!(local_layers.len(), input_log);
 
         // Sumcheck challenges are stored high-to-low; reverse so `input_point`
         // matches the usual low-to-high MLE / `tensor_expand` convention.
@@ -182,6 +225,17 @@ pub(crate) fn active_prefix_weight<K: Field>(common_point: &[K], native_log: usi
     common_point[native_log..]
         .iter()
         .fold(K::ONE, |acc, r| acc * (K::ONE - *r))
+}
+
+/// Affine evaluations of `a(t) = low + t·(high − low)` at `t ∈ {0,1,2,3}` using
+/// only additions/subtractions (no generic field multiplication by `t`).
+#[inline(always)]
+fn affine_evals_0_1_2_3<K: Field>(low: K, high: K) -> [K; 4] {
+    let two_high = high + high;
+    let at_two = two_high - low;
+    // 3·high − 2·low = (2·high − low) + high − low
+    let at_three = at_two + high - low;
+    [low, high, at_two, at_three]
 }
 
 /// Build the projective addition tree. Entry 0 is the bottom layer; the last
@@ -261,91 +315,57 @@ fn prove_layer<K: Field>(
     let num_rounds = parent_len.ilog2() as usize;
     assert_eq!(current_claim.point.len(), num_rounds);
 
-    // A. Materialize sibling child tables over the parent hypercube index `x`.
-    let mut p_left = Vec::with_capacity(parent_len);
-    let mut p_right = Vec::with_capacity(parent_len);
-    let mut q_left = Vec::with_capacity(parent_len);
-    let mut q_right = Vec::with_capacity(parent_len);
-    for x in 0..parent_len {
-        p_left.push(child_layer[2 * x].p);
-        p_right.push(child_layer[2 * x + 1].p);
-        q_left.push(child_layer[2 * x].q);
-        q_right.push(child_layer[2 * x + 1].q);
-    }
-
-    // B. Equality table for `current_claim.point` in high-to-low fold order.
-    //    `point[0]` is the first folded variable (= MSB of the table index).
-    //    `tensor_expand` places challenges[0] at the LSB, so reverse first.
-    let mut eq_table = eq_table_for_high_to_low_folds(&current_claim.point);
-
-    // C. Batch P and Q claims with lambda.
+    // C. Batch P and Q claims with lambda (same transcript position as before:
+    // no absorb/squeeze occurs between sibling construction and this squeeze).
     let lambda = transcript.squeeze_field_elm();
     let mut running_claim = current_claim.p_claim + lambda * current_claim.q_claim;
     let inv6 = deg3_inv6::<K>();
+
+    // Equality table for `current_claim.point` in high-to-low fold order, then
+    // merge into a single fused round-state vector and drop the separate table.
+    let eq_table = eq_table_for_high_to_low_folds(&current_claim.point);
+    debug_assert_eq!(eq_table.len(), parent_len);
+
+    let mut entries = Vec::with_capacity(parent_len);
+    for x in 0..parent_len {
+        let left = child_layer[2 * x];
+        let right = child_layer[2 * x + 1];
+        entries.push(FractionalRoundEntry {
+            u_left: left.p + lambda * left.q,
+            p_right: right.p,
+            q_left: left.q,
+            q_right: right.q,
+            eq: eq_table[x],
+        });
+    }
+    drop(eq_table);
 
     // Sumcheck rounds
     let mut round_msgs = Vec::with_capacity(num_rounds);
     let mut rho = Vec::with_capacity(num_rounds);
     for _ in 0..num_rounds {
-        // compute and absorb round message
-        let g = round_msg_cubic_direct(&p_left, &p_right, &q_left, &q_right, &eq_table, lambda);
+        let g = round_msg_cubic_fused(&entries);
         transcript.absorb_field_vec(&g);
 
-        // sample challenge
         let r_j = transcript.squeeze_field_elm();
-
-        // compute next round claim
         running_claim = check_round_msg_cubic(&g, running_claim, r_j, inv6);
 
-        // bind variables
-        #[cfg(feature = "parallel")]
-        if p_left.len() >= PAR_THRESHOLD {
-            rayon::join(
-                || {
-                    rayon::join(
-                        || fold_mle_high_to_low(&mut p_left, r_j),
-                        || fold_mle_high_to_low(&mut p_right, r_j),
-                    )
-                },
-                || {
-                    rayon::join(
-                        || {
-                            rayon::join(
-                                || fold_mle_high_to_low(&mut q_left, r_j),
-                                || fold_mle_high_to_low(&mut q_right, r_j),
-                            )
-                        },
-                        || fold_mle_high_to_low(&mut eq_table, r_j),
-                    )
-                },
-            );
-        } else {
-            fold_mle_high_to_low(&mut p_left, r_j);
-            fold_mle_high_to_low(&mut p_right, r_j);
-            fold_mle_high_to_low(&mut q_left, r_j);
-            fold_mle_high_to_low(&mut q_right, r_j);
-            fold_mle_high_to_low(&mut eq_table, r_j);
-        }
-        #[cfg(not(feature = "parallel"))]
-        {
-            fold_mle_high_to_low(&mut p_left, r_j);
-            fold_mle_high_to_low(&mut p_right, r_j);
-            fold_mle_high_to_low(&mut q_left, r_j);
-            fold_mle_high_to_low(&mut q_right, r_j);
-            fold_mle_high_to_low(&mut eq_table, r_j);
-        }
+        fold_fractional_round_entries(&mut entries, r_j);
 
         round_msgs.push(g);
         rho.push(r_j);
     }
 
+    debug_assert_eq!(entries.len(), 1);
+    let entry = entries[0];
+    let p_left = entry.u_left - lambda * entry.q_left;
     let children = ProjectiveChildren {
-        p_left: p_left[0],
-        p_right: p_right[0],
-        q_left: q_left[0],
-        q_right: q_right[0],
+        p_left,
+        p_right: entry.p_right,
+        q_left: entry.q_left,
+        q_right: entry.q_right,
     };
-    let expected = eq_table[0]
+    let expected = entry.eq
         * (children.p_left * children.q_right
             + children.p_right * children.q_left
             + lambda * children.q_left * children.q_right);
@@ -451,39 +471,17 @@ fn eq_eval_high_to_low<K: Field>(point: &[K], rho: &[K]) -> K {
     acc
 }
 
-/// Round message by evaluating the cubic univariate at `{0,1,2,3}`.
-///
-/// For each pair `(i, i+half)`:
+/// Round message by evaluating the cubic univariate at `{0,1,2,3}` on fused
+/// state (`u_left` already absorbs `λ`).
 ///
 /// ```text
-/// g(t) += eq(t) * (
-///     p_left(t) * q_right(t)
-///   + p_right(t) * q_left(t)
-///   + lambda * q_left(t) * q_right(t)
-/// )
+/// g(t) += eq(t) * (u_left(t) * q_right(t) + p_right(t) * q_left(t))
 /// ```
-///
-/// with each coordinate affinely interpolated between the low/high halves.
-fn round_msg_cubic_direct<K: Field>(
-    p_left: &[K],
-    p_right: &[K],
-    q_left: &[K],
-    q_right: &[K],
-    eq: &[K],
-    lambda: K,
-) -> [K; 4] {
+fn round_msg_cubic_fused<K: Field>(entries: &[FractionalRoundEntry<K>]) -> [K; 4] {
     profile!("fractional_gkr_round_msg_cubic_direct");
 
-    debug_assert_eq!(p_left.len(), p_right.len());
-    debug_assert_eq!(p_left.len(), q_left.len());
-    debug_assert_eq!(p_left.len(), q_right.len());
-    debug_assert_eq!(p_left.len(), eq.len());
-    debug_assert!(p_left.len() >= 2 && p_left.len().is_power_of_two());
-
-    let half = p_left.len() / 2;
-    let two = K::ONE + K::ONE;
-    let three = two + K::ONE;
-    let ts = [K::ZERO, K::ONE, two, three];
+    debug_assert!(entries.len() >= 2 && entries.len().is_power_of_two());
+    let half = entries.len() / 2;
 
     #[cfg(feature = "parallel")]
     if half >= PAR_THRESHOLD {
@@ -492,15 +490,8 @@ fn round_msg_cubic_direct<K: Field>(
             .fold(
                 || [K::ZERO; 4],
                 |mut acc, i| {
-                    for (t_idx, &t) in ts.iter().enumerate() {
-                        let p_l = lerp(p_left[i], p_left[i + half], t);
-                        let p_r = lerp(p_right[i], p_right[i + half], t);
-                        let q_l = lerp(q_left[i], q_left[i + half], t);
-                        let q_r = lerp(q_right[i], q_right[i + half], t);
-                        let e = lerp(eq[i], eq[i + half], t);
-                        let kernel = p_l * q_r + p_r * q_l + lambda * q_l * q_r;
-                        acc[t_idx] += e * kernel;
-                    }
+                    profile!("fractional gkr round msg hot loop");
+                    accumulate_pair_msg(&entries[i], &entries[i + half], &mut acc);
                     acc
                 },
             )
@@ -517,17 +508,60 @@ fn round_msg_cubic_direct<K: Field>(
 
     let mut acc = [K::ZERO; 4];
     for i in 0..half {
-        for (t_idx, &t) in ts.iter().enumerate() {
-            let p_l = lerp(p_left[i], p_left[i + half], t);
-            let p_r = lerp(p_right[i], p_right[i + half], t);
-            let q_l = lerp(q_left[i], q_left[i + half], t);
-            let q_r = lerp(q_right[i], q_right[i + half], t);
-            let e = lerp(eq[i], eq[i + half], t);
-            let kernel = p_l * q_r + p_r * q_l + lambda * q_l * q_r;
-            acc[t_idx] += e * kernel;
-        }
+        profile!("fractional gkr round msg hot loop");
+        accumulate_pair_msg(&entries[i], &entries[i + half], &mut acc);
     }
     acc
+}
+
+#[inline(always)]
+fn accumulate_pair_msg<K: Field>(
+    lo: &FractionalRoundEntry<K>,
+    hi: &FractionalRoundEntry<K>,
+    acc: &mut [K; 4],
+) {
+    let u = affine_evals_0_1_2_3(lo.u_left, hi.u_left);
+    let p_r = affine_evals_0_1_2_3(lo.p_right, hi.p_right);
+    let q_l = affine_evals_0_1_2_3(lo.q_left, hi.q_left);
+    let q_r = affine_evals_0_1_2_3(lo.q_right, hi.q_right);
+    let e = affine_evals_0_1_2_3(lo.eq, hi.eq);
+    for t in 0..4 {
+        let kernel = u[t] * q_r[t] + p_r[t] * q_l[t];
+        acc[t] += e[t] * kernel;
+    }
+}
+
+fn fold_fractional_round_entries<K: Field>(entries: &mut Vec<FractionalRoundEntry<K>>, r: K) {
+    profile!("fold_mle_high_to_low");
+
+    let half = entries.len() / 2;
+    debug_assert!(entries.len() >= 2 && entries.len().is_power_of_two());
+    let (low, high) = entries.split_at_mut(half);
+
+    #[cfg(feature = "parallel")]
+    if half >= PAR_THRESHOLD {
+        low.par_iter_mut()
+            .zip(high.par_iter())
+            .with_min_len(PAR_THRESHOLD / 4)
+            .for_each(|(lo, hi)| {
+                lo.u_left = lerp(lo.u_left, hi.u_left, r);
+                lo.p_right = lerp(lo.p_right, hi.p_right, r);
+                lo.q_left = lerp(lo.q_left, hi.q_left, r);
+                lo.q_right = lerp(lo.q_right, hi.q_right, r);
+                lo.eq = lerp(lo.eq, hi.eq, r);
+            });
+        entries.truncate(half);
+        return;
+    }
+
+    for (lo, hi) in low.iter_mut().zip(high.iter()) {
+        lo.u_left = lerp(lo.u_left, hi.u_left, r);
+        lo.p_right = lerp(lo.p_right, hi.p_right, r);
+        lo.q_left = lerp(lo.q_left, hi.q_left, r);
+        lo.q_right = lerp(lo.q_right, hi.q_right, r);
+        lo.eq = lerp(lo.eq, hi.eq, r);
+    }
+    entries.truncate(half);
 }
 
 #[cfg(test)]
@@ -537,6 +571,42 @@ mod tests {
     use rand::{SeedableRng, rngs::StdRng};
 
     type K = crate::field::FalconOddPrimeTower8;
+
+    /// Reference round-message using generic `lerp` at `{0,1,2,3}` and the
+    /// unoptimized three-mul gate kernel (for equivalence testing only).
+    fn round_msg_cubic_reference<K: Field>(
+        p_left: &[K],
+        p_right: &[K],
+        q_left: &[K],
+        q_right: &[K],
+        eq: &[K],
+        lambda: K,
+    ) -> [K; 4] {
+        debug_assert_eq!(p_left.len(), p_right.len());
+        debug_assert_eq!(p_left.len(), q_left.len());
+        debug_assert_eq!(p_left.len(), q_right.len());
+        debug_assert_eq!(p_left.len(), eq.len());
+        debug_assert!(p_left.len() >= 2 && p_left.len().is_power_of_two());
+
+        let half = p_left.len() / 2;
+        let two = K::ONE + K::ONE;
+        let three = two + K::ONE;
+        let ts = [K::ZERO, K::ONE, two, three];
+
+        let mut acc = [K::ZERO; 4];
+        for i in 0..half {
+            for (t_idx, &t) in ts.iter().enumerate() {
+                let p_l = lerp(p_left[i], p_left[i + half], t);
+                let p_r = lerp(p_right[i], p_right[i + half], t);
+                let q_l = lerp(q_left[i], q_left[i + half], t);
+                let q_r = lerp(q_right[i], q_right[i + half], t);
+                let e = lerp(eq[i], eq[i + half], t);
+                let kernel = p_l * q_r + p_r * q_l + lambda * q_l * q_r;
+                acc[t_idx] += e * kernel;
+            }
+        }
+        acc
+    }
 
     /// dubious prover lie technique for testing
     enum GkrMutate {
@@ -702,6 +772,160 @@ mod tests {
                 prover_claims.input_q_claim,
                 inner_product(&q_bottom, &tensor_expand(&prover_claims.input_point))
             );
+        }
+    }
+
+    #[test]
+    fn test_affine_evals_match_lerp() {
+        let mut rng = StdRng::seed_from_u64(11);
+        let two = K::ONE + K::ONE;
+        let three = two + K::ONE;
+        let ts = [K::ZERO, K::ONE, two, three];
+        for _ in 0..200 {
+            let low = K::random(&mut rng);
+            let high = K::random(&mut rng);
+            let got = affine_evals_0_1_2_3(low, high);
+            for j in 0..4 {
+                assert_eq!(got[j], lerp(low, high, ts[j]));
+            }
+        }
+    }
+
+    #[test]
+    fn test_lambda_rewrite_identity() {
+        let mut rng = StdRng::seed_from_u64(13);
+        for _ in 0..200 {
+            let p_l = K::random(&mut rng);
+            let p_r = K::random(&mut rng);
+            let q_l = K::random(&mut rng);
+            let q_r = K::random(&mut rng);
+            let lambda = K::random(&mut rng);
+            let u_l = p_l + lambda * q_l;
+            let rewritten = u_l * q_r + p_r * q_l;
+            let original = p_l * q_r + p_r * q_l + lambda * q_l * q_r;
+            assert_eq!(rewritten, original);
+        }
+    }
+
+    #[test]
+    fn test_round_msg_fused_matches_reference() {
+        let mut rng = StdRng::seed_from_u64(23);
+        for &log_n in &[1usize, 2, 3, 4, 6, 8] {
+            let n = 1usize << log_n;
+            for _seed_off in 0..4 {
+                let p_left: Vec<K> = (0..n).map(|_| K::random(&mut rng)).collect();
+                let p_right: Vec<K> = (0..n).map(|_| K::random(&mut rng)).collect();
+                let q_left: Vec<K> = (0..n).map(|_| K::random(&mut rng)).collect();
+                let q_right: Vec<K> = (0..n).map(|_| K::random(&mut rng)).collect();
+                let eq: Vec<K> = (0..n).map(|_| K::random(&mut rng)).collect();
+                let lambda = K::random(&mut rng);
+
+                let entries: Vec<FractionalRoundEntry<K>> = (0..n)
+                    .map(|i| FractionalRoundEntry {
+                        u_left: p_left[i] + lambda * q_left[i],
+                        p_right: p_right[i],
+                        q_left: q_left[i],
+                        q_right: q_right[i],
+                        eq: eq[i],
+                    })
+                    .collect();
+
+                let fused = round_msg_cubic_fused(&entries);
+                let reference =
+                    round_msg_cubic_reference(&p_left, &p_right, &q_left, &q_right, &eq, lambda);
+                assert_eq!(fused, reference, "mismatch at log_n={log_n}");
+            }
+        }
+    }
+
+    #[test]
+    fn test_fused_fold_matches_separate_folds() {
+        let mut rng = StdRng::seed_from_u64(29);
+        for &log_n in &[1usize, 2, 3, 5, 7] {
+            let n = 1usize << log_n;
+            let mut p_left: Vec<K> = (0..n).map(|_| K::random(&mut rng)).collect();
+            let mut p_right: Vec<K> = (0..n).map(|_| K::random(&mut rng)).collect();
+            let mut q_left: Vec<K> = (0..n).map(|_| K::random(&mut rng)).collect();
+            let mut q_right: Vec<K> = (0..n).map(|_| K::random(&mut rng)).collect();
+            let mut eq: Vec<K> = (0..n).map(|_| K::random(&mut rng)).collect();
+            let lambda = K::random(&mut rng);
+
+            let mut entries: Vec<FractionalRoundEntry<K>> = (0..n)
+                .map(|i| FractionalRoundEntry {
+                    u_left: p_left[i] + lambda * q_left[i],
+                    p_right: p_right[i],
+                    q_left: q_left[i],
+                    q_right: q_right[i],
+                    eq: eq[i],
+                })
+                .collect();
+
+            let num_folds = log_n;
+            for _ in 0..num_folds {
+                let r = K::random(&mut rng);
+                // Separate fold of u = p + λq via folding p and q then recombining.
+                fold_mle_high_to_low(&mut p_left, r);
+                fold_mle_high_to_low(&mut p_right, r);
+                fold_mle_high_to_low(&mut q_left, r);
+                fold_mle_high_to_low(&mut q_right, r);
+                fold_mle_high_to_low(&mut eq, r);
+                fold_fractional_round_entries(&mut entries, r);
+
+                assert_eq!(entries.len(), p_left.len());
+                for i in 0..entries.len() {
+                    assert_eq!(entries[i].u_left, p_left[i] + lambda * q_left[i]);
+                    assert_eq!(entries[i].p_right, p_right[i]);
+                    assert_eq!(entries[i].q_left, q_left[i]);
+                    assert_eq!(entries[i].q_right, q_right[i]);
+                    assert_eq!(entries[i].eq, eq[i]);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn test_rejects_mismatched_bottom_lengths() {
+        let mut transcript = ProofTranscript::new();
+        let err = FractionalGkrProof::<K>::prove(
+            &mut transcript,
+            vec![K::ZERO; 4],
+            vec![K::ONE; 8],
+            2,
+        )
+        .unwrap_err();
+        assert!(err.to_string().contains("p_bottom.len()"));
+    }
+
+    #[test]
+    fn test_rejects_input_log_mismatch() {
+        let mut transcript = ProofTranscript::new();
+        let err = FractionalGkrProof::<K>::prove(
+            &mut transcript,
+            vec![K::ZERO; 8],
+            vec![K::ONE; 8],
+            1, // expects bottom length 4
+        )
+        .unwrap_err();
+        assert!(err.to_string().contains("disagrees with input_log"));
+    }
+
+    #[test]
+    fn test_deterministic_proofs_are_stable() {
+        for &(seed, input_log) in &[(7u64, 3usize), (99, 5)] {
+            let mut rng = StdRng::seed_from_u64(seed);
+            let (p_bottom, q_bottom) = build_zero_sum_bottom(&mut rng, input_log);
+
+            let mut t1 = ProofTranscript::new();
+            let (proof1, claims1) =
+                FractionalGkrProof::prove(&mut t1, p_bottom.clone(), q_bottom.clone(), input_log)
+                    .unwrap();
+
+            let mut t2 = ProofTranscript::new();
+            let (proof2, claims2) =
+                FractionalGkrProof::prove(&mut t2, p_bottom, q_bottom, input_log).unwrap();
+
+            assert_eq!(proof1, proof2);
+            assert_eq!(claims1, claims2);
         }
     }
 }

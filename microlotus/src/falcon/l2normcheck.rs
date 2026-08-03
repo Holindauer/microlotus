@@ -37,6 +37,7 @@ impl<K: Field> L2NormSumcheckProof<K> {
     {
         profile!("L2NormSumcheckProof::prove");
 
+
         let total_coeffs = 2 * config.ring_degree();
         let log_total_coeffs = total_coeffs.ilog2() as usize;
         let num_signatures = config.num_signatures();
@@ -81,6 +82,7 @@ impl<K: Field> L2NormSumcheckProof<K> {
         }
 
         let eq_alpha = tensor_expand(alpha);
+
 
         // linearly combine the polys over x,i,sigma variables
         let mut witness = vec![K::ZERO; num_signatures * total_coeffs];

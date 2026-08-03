@@ -287,7 +287,7 @@ mod tests {
         },
         iopp::{
             fri::DEFAULT_ORACLE_SKIP, merkle_tree::MerkleTreeKeccak,
-            rfc_prebuilt_table::RandomFoldableCode,
+            random_foldable_codes::RandomFoldableCode,
         },
         pcs::{
             microlotus::Microlotus,
