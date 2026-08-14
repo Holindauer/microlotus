@@ -43,6 +43,14 @@ impl<F: Field> ProofTranscript<F> {
         self.absorb_bytes(&buf);
     }
 
+    pub fn absorb_base_field_vec<SF: Field>(&mut self, vector: &[SF]) {
+        let mut buf = Vec::with_capacity(vector.len() * SF::N_BYTES);
+        for x in vector {
+            buf.extend_from_slice(&x.to_bytes());
+        }
+        self.absorb_bytes(&buf);
+    }
+
     #[inline(always)]
     pub fn squeeze_field_elm(&mut self) -> F {
         let mut bytes = vec![0u8; F::N_BYTES];

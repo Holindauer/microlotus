@@ -340,6 +340,9 @@ where
         let f_commit = self.f_pcs.as_mut().unwrap().initial_commitment();
         let c_commit = self.c_pcs.as_mut().unwrap().initial_commitment();
 
+        // bind public message hash 
+        transcript.absorb_base_field_vec(&self.t);
+
         // lift polys to ext
         let a_lift = self
             .A
@@ -602,6 +605,9 @@ where
         ] {
             transcript.absorb_bytes(MT::digest_to_bytes(commit).as_slice());
         }
+
+        // bind public message hash 
+        transcript.absorb_base_field_vec(&proof.t);
 
         // squeeze zerocheck challenge for l2 norm sumcheck
         let alpha = transcript.squeeze_field_vector(mu);
