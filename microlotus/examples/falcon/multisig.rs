@@ -1,7 +1,11 @@
 use clap::Parser;
 use microlotus::{
     core::transcript::ProofTranscript,
-    falcon::{algebraic_check::load_from_test_vectors, multisig::FalconMultiSignature},
+    falcon::{
+        algebraic_check::load_from_test_vectors,
+        config::{FalconProofConfig, FalconProofParameterConfig},
+        multisig::{FalconMultiSignatureProof, FalconMultiSignatureProver},
+    },
     field::{
         FalconOddPrimeTower8, extension_field::ExtensionField, falcon::Fp12289, field::Field,
         tower::odd_prime::OddPrimeTowerExtension,
@@ -23,10 +27,8 @@ fn run<K>(num_signatures: usize, tower_label: &str)
 where
     K: Field + ExtensionField<F> + OddPrimeTowerExtension<F>,
 {
-    // load falcon signature test vectors
     let test_vectors = load_from_test_vectors(num_signatures);
 
-    // extract data from test vectors
     let ring_degree = test_vectors.ring_degree;
     let num_signatures = test_vectors.num_signers;
     let s0 = test_vectors.s0.into_iter().flatten().collect::<Vec<_>>();
@@ -34,27 +36,30 @@ where
     let h = test_vectors.h.into_iter().flatten().collect::<Vec<_>>();
     let t = test_vectors.t;
 
+    let config = FalconProofConfig::init_config(ring_degree, num_signatures);
+
     let preprocess_start = Instant::now();
-    let pp = FalconMultiSignature::<F, K, MT>::preprocess(ring_degree, num_signatures);
+    let mut pp = FalconMultiSignatureProver::<F, K, MT>::preprocess(&h, &config).unwrap();
     let preprocess_time = preprocess_start.elapsed();
 
     let witness_start = Instant::now();
-    let mut instance = FalconMultiSignature::<F, K, MT>::generate_witness(&s0, &s1, &h, &pp);
+    let mut instance =
+        FalconMultiSignatureProver::<F, K, MT>::gen_witness(t, s0, s1, &pp, &config).unwrap();
     let witness_time = witness_start.elapsed();
 
-    let mut transcript = ProofTranscript::<K>::new();
-
     let commit_start = Instant::now();
-    instance.commit(&s1, &pp, &mut transcript).unwrap();
+    instance
+        .commit(&config, &pp.encoding_scheme, &mut pp.transcript)
+        .unwrap();
     let commit_time = commit_start.elapsed();
 
     let prove_start = Instant::now();
-    let proof = instance.prove(&s0, &s1, &t, &pp, &mut transcript).unwrap();
+    let proof = instance.prove(&config, &mut pp).unwrap();
     let prove_time = prove_start.elapsed();
 
     let verify_start = Instant::now();
     let mut transcript = ProofTranscript::<K>::new();
-    FalconMultiSignature::<F, K, MT>::verify(&proof, &pp, &mut transcript).unwrap();
+    FalconMultiSignatureProof::<F, K, MT>::verify(&proof, &pp, &config, &mut transcript).unwrap();
     let verify_time = verify_start.elapsed();
 
     println!(
