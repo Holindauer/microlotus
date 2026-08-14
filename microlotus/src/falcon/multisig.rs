@@ -71,8 +71,6 @@ pub struct FalconMultiSignatureProof<F: Field, K: Field, MT: MerkleTree> {
     pub t: Vec<F>,
 
     pub l2_norm: L2NormSumcheckProof<K>,
-    pub a_eval: K,
-    pub y_eval: K,
     pub v0_eval: K,
     pub v1_eval: K,
 
@@ -543,8 +541,6 @@ where
         Ok(FalconMultiSignatureProof {
             t: self.t.clone(),
             l2_norm: l2_proof,
-            a_eval,
-            y_eval,
             v0_eval,
             v1_eval,
             logup_star: logup_star_proof,
@@ -629,7 +625,7 @@ where
         // verify LogUp* proof
         let (I_point, Y_logup_point, Y_ip_point) = LogUpStarProof::verify::<F>(
             &proof.logup_star,
-            proof.a_eval,
+            proof.l2_norm.a_read_sumcheck.mle_eval_claim,
             &pp.T,
             &rho,
             &gamma,
@@ -663,7 +659,7 @@ where
         transcript.absorb_bytes(MT::digest_to_bytes(&proof.logup_yf_commit).as_slice());
         let (f_point, Yf_logup_point, Yf_ip_point) = LogUpStarProof::verify::<F>(
             &proof.logup_star_f,
-            proof.y_eval,
+            proof.l2_norm.y_read_sumcheck.mle_eval_claim,
             &pp.T,
             &rho,
             &gamma_z,
@@ -772,6 +768,7 @@ where
 }
 
 /// Y(p1) + η Y(p2) = ⟨Y, eq(p1) + η eq(p2)⟩
+#[allow(non_snake_case)]
 fn prove_batched_y_open<K: Field, MT: MerkleTree>(
     mut pcs: Basefold<K, MT>,
     Y: Vec<K>,
@@ -791,6 +788,7 @@ fn prove_batched_y_open<K: Field, MT: MerkleTree>(
     PCSProver::prove(pcs, encoding_scheme, transcript)
 }
 
+#[allow(non_snake_case)]
 #[cfg(test)]
 mod tests {
     use super::*;
