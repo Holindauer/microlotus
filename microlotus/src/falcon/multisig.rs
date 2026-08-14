@@ -115,7 +115,8 @@ where
 
         // init random foldable code tables 
         let mut rng = StdRng::seed_from_u64(42);
-        let max_encode_log_n = config.lookup_table_log;
+        let packed_h_log_n = (h.len().ilog2() as usize).saturating_sub(K::LOG_DEGREE);
+        let max_encode_log_n = packed_h_log_n.max(config.lookup_table_log);
         let encoding_scheme = RandomFoldableCode::new(max_encode_log_n, config.inv_log_rate, &mut rng);
 
         // packed CRT coeffs of pub key h
