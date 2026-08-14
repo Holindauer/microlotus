@@ -1,12 +1,16 @@
 use criterion::{BatchSize, BenchmarkId, Criterion, black_box, criterion_group, criterion_main};
 use microlotus::{
-    core::transcript::ProverTranscript,
+    core::transcript::ProofTranscript,
     field::{fermat::Fp257, field::Field, tower::TrinomialTower16},
     iopp::{
-        batched_fri::{BatchedFRI, BatchedFRIProver, verify_batched_fri_non_interactive},
-        fri::{DEFAULT_ORACLE_SKIP, FRI, FRIProver, verify_fri_non_interactive},
+        batched_fri::{
+            BatchedFRI, BatchedFRIProver, powers_from_challenge, verify_batched_fri,
+        },
+        fri::{
+            DEFAULT_ORACLE_SKIP, FRIProveTrait, FRIProver, verify_fri,
+        },
         merkle_tree::MerkleTreeKeccak,
-        rfc_prebuilt_table::RandomFoldableCode,
+        random_foldable_codes::RandomFoldableCode,
     },
 };
 use rand::{SeedableRng, rngs::StdRng};
@@ -19,46 +23,74 @@ const INV_LOG_RATE: usize = 1;
 const NUM_QUERIES: usize = 20;
 const NUM_POLYNOMIALS: usize = 3;
 
-fn prove_fri(log_n: usize, polynomial: &[F], encoding_scheme: &RandomFoldableCode<F>) {
-    let mut fri = FRI::<F, MT>::new(log_n, INV_LOG_RATE, DEFAULT_ORACLE_SKIP);
-    let mut transcript = ProverTranscript::<F>::new();
+fn prove_fri(
+    log_n: usize,
+    polynomial: &[F],
+    encoding_scheme: &RandomFoldableCode<F>,
+) -> (
+    microlotus::iopp::fri::FRIProof<F, MT>,
+    Vec<usize>,
+) {
+    let mut fri = FRIProver::<F, MT>::new(log_n, INV_LOG_RATE, DEFAULT_ORACLE_SKIP);
+    let mut transcript = ProofTranscript::<F>::new();
     fri.commit(polynomial, encoding_scheme, &mut transcript)
         .unwrap();
-    for &a_i in &fri.oracle_skipping_arities.clone() {
+    let oracle_skipping_arities = fri.oracle_skipping_arities.clone();
+    for &a_i in &oracle_skipping_arities {
         for _ in 0..a_i {
-            let challenge = transcript.sample_field_elm();
+            let challenge = transcript.squeeze_field_elm();
             fri.fold(challenge, encoding_scheme, &mut transcript)
                 .unwrap();
         }
     }
     fri.finalize(&mut transcript).unwrap();
-    fri.prove_queries(NUM_QUERIES, encoding_scheme, &mut transcript)
+    let proof = fri
+        .prove_queries(NUM_QUERIES, encoding_scheme, &mut transcript)
         .unwrap();
+    (proof, oracle_skipping_arities)
 }
 
 fn prove_batched_fri(
     log_n: usize,
     polynomials: &[Vec<F>],
     encoding_scheme: &RandomFoldableCode<F>,
-) -> (BatchedFRI<F, MT>, ProverTranscript<F>) {
+) -> (
+    microlotus::iopp::batched_fri::BatchedFRIProof<F, MT>,
+    Vec<usize>,
+) {
     let mut batched = BatchedFRI::<F, MT>::new(log_n, INV_LOG_RATE, DEFAULT_ORACLE_SKIP);
-    let mut transcript = ProverTranscript::<F>::new();
+    let mut transcript = ProofTranscript::<F>::new();
     batched
-        .commit(&polynomials.to_vec(), encoding_scheme, &mut transcript)
+        .commit_unaggregated(polynomials, encoding_scheme, &mut transcript)
         .unwrap();
-    for &a_i in &batched.fri.oracle_skipping_arities.clone() {
+
+    let lambda = transcript.squeeze_field_elm();
+    let lambda_powers = powers_from_challenge(lambda, polynomials.len());
+    let n = 1 << log_n;
+    let mut aggregate = vec![F::ZERO; n];
+    for (coeff, poly) in lambda_powers.iter().zip(polynomials.iter()) {
+        for (acc, value) in aggregate.iter_mut().zip(poly.iter()) {
+            *acc += *coeff * *value;
+        }
+    }
+    batched
+        .initialize_aggregate(&aggregate, lambda_powers, encoding_scheme, &mut transcript)
+        .unwrap();
+
+    let oracle_skipping_arities = batched.fri.oracle_skipping_arities.clone();
+    for &a_i in &oracle_skipping_arities {
         for _ in 0..a_i {
-            let challenge = transcript.sample_field_elm();
+            let challenge = transcript.squeeze_field_elm();
             batched
                 .fold(challenge, encoding_scheme, &mut transcript)
                 .unwrap();
         }
     }
     batched.finalize(&mut transcript).unwrap();
-    batched
+    let proof = batched
         .prove_queries(NUM_QUERIES, encoding_scheme, &mut transcript)
         .unwrap();
-    (batched, transcript)
+    (proof, oracle_skipping_arities)
 }
 
 fn fri_bench(c: &mut Criterion) {
@@ -81,14 +113,15 @@ fn fri_bench(c: &mut Criterion) {
         group.bench_function(BenchmarkId::new("batched_verify", log_n), |b| {
             b.iter_batched(
                 || prove_batched_fri(log_n, &polynomials, &encoding_scheme),
-                |(batched, transcript)| {
-                    let mut verifier = transcript.to_verifier();
-                    black_box(verify_batched_fri_non_interactive(
-                        &mut verifier,
-                        batched.log_n,
-                        INV_LOG_RATE,
-                        &batched.fri.oracle_skipping_arities,
+                |(proof, oracle_skipping_arities)| {
+                    let mut transcript = ProofTranscript::<F>::new();
+                    black_box(verify_batched_fri::<F, MT>(
+                        &mut transcript,
+                        &proof,
                         &encoding_scheme,
+                        log_n,
+                        INV_LOG_RATE,
+                        &oracle_skipping_arities,
                         NUM_POLYNOMIALS,
                         NUM_QUERIES,
                     ));
@@ -110,33 +143,19 @@ fn fri_bench(c: &mut Criterion) {
                 || {
                     polynomials
                         .iter()
-                        .map(|polynomial| {
-                            let mut fri =
-                                FRI::<F, MT>::new(log_n, INV_LOG_RATE, DEFAULT_ORACLE_SKIP);
-                            let mut transcript = ProverTranscript::<F>::new();
-                            fri.commit(polynomial, &encoding_scheme, &mut transcript)
-                                .unwrap();
-                            for &a_i in &fri.oracle_skipping_arities.clone() {
-                                for _ in 0..a_i {
-                                    let challenge = transcript.sample_field_elm();
-                                    fri.fold(challenge, &encoding_scheme, &mut transcript)
-                                        .unwrap();
-                                }
-                            }
-                            fri.finalize(&mut transcript).unwrap();
-                            fri.prove_queries(NUM_QUERIES, &encoding_scheme, &mut transcript)
-                                .unwrap();
-                            (fri, transcript)
-                        })
+                        .map(|polynomial| prove_fri(log_n, polynomial, &encoding_scheme))
                         .collect::<Vec<_>>()
                 },
                 |instances| {
-                    for (fri, transcript) in instances {
-                        let mut verifier = transcript.to_verifier();
-                        black_box(verify_fri_non_interactive(
-                            &mut verifier,
-                            &fri,
+                    for (proof, oracle_skipping_arities) in instances {
+                        let mut transcript = ProofTranscript::<F>::new();
+                        black_box(verify_fri::<F, MT>(
+                            &mut transcript,
+                            &proof,
                             &encoding_scheme,
+                            log_n,
+                            INV_LOG_RATE,
+                            &oracle_skipping_arities,
                             NUM_QUERIES,
                         ));
                     }

@@ -1,16 +1,19 @@
 use crate::{
     core::{
-        transcript::{ProverTranscript, VerifierTranscript},
+        transcript::ProofTranscript,
         utils::{Error, eq_r_eval, tensor_expand},
     },
     field::{Field, extension_field::ExtensionField},
-    iopp::merkle_tree::{KeccakDigest, MerkleTree},
+    iopp::{fri::oracle_skip_by_target_increment, merkle_tree::MerkleTree},
     pcs::{
-        basefold::{
-            Basefold, check_fri_sumcheck_consistency, verify_basefold_non_interactive_proof,
+        basefold::{Basefold, BasefoldProof, check_fri_sumcheck_consistency, verify_basefold},
+        batched_basefold::{
+            BatchedBasefold, BatchedBasefoldProof, aggregate_eval_claim,
+            lambda_powers_from_transcript, verify_batched_basefold_opening,
         },
-        batched_basefold::{BatchedBasefold, verify_batched_basefold_non_interactive_proof},
-        hyperplonk_multi_open::{HyperPlonkMultiOpen, HyperPlonkMultiOpenBasefold},
+        hyperplonk_multi_open::{
+            HyperPlonkMultiOpen, HyperPlonkMultiOpenBasefold, HyperPlonkMultiOpenBasefoldProof,
+        },
         pcs::{BatchedPCSProver, PCSProver},
     },
     profile,
@@ -30,6 +33,7 @@ where
     BatchedPCS: BatchedPCSProver<K, MT>,
 {
     pub basefold_witness: Basefold<K, MT>,
+    pub witness_commitment: MT::Digest,
     _phantom: PhantomData<(PCS, BatchedPCS, F)>,
 }
 
@@ -40,17 +44,17 @@ where
     F: Field,
     K: ExtensionField<F> + Field,
     MT: MerkleTree,
-    PCS: PCSProver<K, MT>,
-    BatchedPCS: BatchedPCSProver<K, MT>,
+    PCS: PCSProver<K, MT, Proof = BasefoldProof<K, MT>>,
+    BatchedPCS: BatchedPCSProver<K, MT, Proof = BatchedBasefoldProof<K, MT>>,
 {
+    type WitnessOpeningProof = BasefoldProof<K, MT>;
+    type BatchedOpeningProof = BatchedBasefoldProof<K, MT>;
+    type MultiOpeningProof = HyperPlonkMultiOpenBasefoldProof<K, MT>;
+
     /// Makes a FRI commitment to the witness. Commitments to the circuit
     /// polynomials are handled during the preprocessing phase.
     #[allow(non_snake_case)]
-    fn commit(
-        witness: Vec<K>,
-        transcript: &mut ProverTranscript<K>,
-        params: &SpeedySpartanParams<K>,
-    ) -> Self {
+    fn commit(witness: Vec<K>, params: &SpeedySpartanParams<K>) -> Self {
         profile!("SpeedySpartanBasefold::commit");
 
         // commit to witness - single commitment only
@@ -61,14 +65,21 @@ where
             params.target_oracle_skip_arity,
         );
 
+        let mut commit_transcript = ProofTranscript::<K>::new();
         basefold_witness
-            .commit(&witness, &params.encoding_scheme, transcript)
+            .commit(&witness, &params.encoding_scheme, &mut commit_transcript)
             .unwrap();
+        let witness_commitment = basefold_witness.initial_commitment();
 
         Self {
             basefold_witness,
+            witness_commitment,
             _phantom: PhantomData,
         }
+    }
+
+    fn witness_commitment(&self) -> MT::Digest {
+        self.witness_commitment.clone()
     }
 
     fn prove_opening(
@@ -77,8 +88,8 @@ where
         eval_point: &Vec<K>,
         pcs_prover: PCS,
         params: &SpeedySpartanParams<K>,
-        transcript: &mut ProverTranscript<K>,
-    ) -> Result<(), Error> {
+        transcript: &mut ProofTranscript<K>,
+    ) -> Result<BasefoldProof<K, MT>, Error> {
         profile!("SpeedySpartanBasefold::prove_opening");
 
         let mut pcs_prover = pcs_prover;
@@ -86,49 +97,47 @@ where
         // set eval claim internally in pcs prover, write claim to transcript
         let eq_eval_point = tensor_expand(eval_point);
         pcs_prover.setup_sumcheck(eval_claim, mle, eq_eval_point);
-        transcript.write_field_elm(eval_claim);
+        transcript.absorb_field_elm(eval_claim);
 
         // prove eval claim
-        pcs_prover.prove(&params.encoding_scheme, transcript)?;
-
-        Ok(())
+        pcs_prover.prove(&params.encoding_scheme, transcript)
     }
 
     // Returns the verified opening if successful, otherwise returns an error
     fn verify_opening(
+        transcript: &mut ProofTranscript<K>,
+        proof: &BasefoldProof<K, MT>,
+        witness_commitment: &MT::Digest,
         eval_point: &Vec<K>,
+        eval_claim: K,
         log_n: usize,
-        transcript: &mut VerifierTranscript<K>,
-        commitment: KeccakDigest,
         params: &SpeedySpartanParams<K>,
-    ) -> Result<K, Error> {
+    ) -> Result<(), Error> {
         profile!("SpeedySpartanBasefold::verify_opening");
 
-        let eval_claim = transcript.read_field_elm();
+        transcript.absorb_field_elm(eval_claim);
 
-        let (final_fri_oracle_witness, final_sumcheck_claim_witness, basefold_challenges_witness) =
-            verify_basefold_non_interactive_proof(
-                eval_claim,
-                log_n,
-                params.num_fri_queries,
-                params.target_oracle_skip_arity,
-                &params.encoding_scheme,
-                transcript,
-                commitment,
-            );
+        let oracle_skipping_arities = oracle_skip_by_target_increment(
+            log_n,
+            params.target_oracle_skip_arity,
+        )
+        .expect("invalid oracle skipping parameters");
 
-        // fri folds high to low atm so we need to reverse the challenges
-        let mut rev_basefold_challenges: Vec<K> = basefold_challenges_witness.to_vec();
-        rev_basefold_challenges.reverse();
-        let eq_at_r = eq_r_eval(&eval_point, &rev_basefold_challenges);
-
-        check_fri_sumcheck_consistency(
-            final_fri_oracle_witness,
-            final_sumcheck_claim_witness,
-            eq_at_r,
+        verify_basefold::<K, MT>(
+            transcript,
+            proof,
+            witness_commitment,
+            eval_claim,
+            eval_point,
+            &params.encoding_scheme,
+            log_n,
+            params.inv_log_rate,
+            &oracle_skipping_arities,
+            params.num_fri_queries,
+            false,
         );
 
-        Ok(eval_claim)
+        Ok(())
     }
 
     fn prove_batched_opening(
@@ -137,59 +146,69 @@ where
         eval_point: &Vec<K>,
         pcs_prover: BatchedPCS,
         params: &SpeedySpartanParams<K>,
-        transcript: &mut ProverTranscript<K>,
-    ) -> Result<(), Error> {
+        transcript: &mut ProofTranscript<K>,
+    ) -> Result<BatchedBasefoldProof<K, MT>, Error> {
         let mut pcs_prover = pcs_prover;
-
-        // set eval claim internally in pcs prover, write claim to transcript
         let eq_eval_point = tensor_expand(eval_point);
-        pcs_prover.setup_sumcheck(eval_claims.clone(), mles, eq_eval_point);
-        transcript.write_field_vec(&eval_claims);
-
-        pcs_prover.prove(&params.encoding_scheme, transcript)?;
-
-        Ok(())
+        pcs_prover.set_eval_point(eval_point.clone());
+        // set eval claim internally in pcs prover, write claim to transcript
+        pcs_prover.setup_sumcheck(eval_claims, mles, eq_eval_point);
+        pcs_prover.prove(&params.encoding_scheme, transcript)
     }
 
     // Returns the verified opening if successful, otherwise returns an error
     fn verify_batched_opening(
+        transcript: &mut ProofTranscript<K>,
+        proof: &BatchedBasefoldProof<K, MT>,
+        unaggregated_poly_commitments: &[MT::Digest],
         eval_point: &Vec<K>,
+        eval_claims: &[K],
         log_n: usize,
-        num_polynomials: usize,
-        transcript: &mut VerifierTranscript<K>,
-        unaggregated_poly_commitments: &Vec<KeccakDigest>,
-        initial_aggregate_commitment: KeccakDigest,
-        lambda_powers: Vec<K>,
         params: &SpeedySpartanParams<K>,
-    ) -> Result<Vec<K>, Error> {
+    ) -> Result<(), Error> {
         profile!("SpeedySpartanBasefold::verify_opening");
 
-        let eval_claims = transcript.read_field_vec();
+        transcript.absorb_field_vec(eval_claims);
+        transcript.absorb_field_vec(eval_point);
 
-        let (fri_final_oracle, sumcheck_final_claim, basefold_challenges) =
-            verify_batched_basefold_non_interactive_proof(
-                &unaggregated_poly_commitments,
-                initial_aggregate_commitment,
-                lambda_powers,
-                eval_claims.clone(),
-                log_n,
-                params.inv_log_rate,
-                num_polynomials,
-                params.num_fri_queries,
-                params.target_oracle_skip_arity,
-                &params.encoding_scheme,
-                transcript,
-            )
-            .unwrap();
+        let lambda_powers = lambda_powers_from_transcript(transcript, eval_claims.len());
+        let expected_aggregate_eval_claim = aggregate_eval_claim(&lambda_powers, eval_claims);
+
+        let initial_aggregate_commitment =
+            proof.batched_fri.aggregate_merkle_proofs[0].root().clone();
+        transcript.absorb_bytes(MT::digest_to_bytes(&initial_aggregate_commitment).as_slice());
+
+        let oracle_skipping_arities = oracle_skip_by_target_increment(
+            log_n,
+            params.target_oracle_skip_arity,
+        )
+        .unwrap();
+
+        let (running_claim, fold_challenges) = verify_batched_basefold_opening(
+            transcript,
+            proof,
+            expected_aggregate_eval_claim,
+            unaggregated_poly_commitments,
+            &lambda_powers,
+            &params.encoding_scheme,
+            log_n,
+            params.inv_log_rate,
+            &oracle_skipping_arities,
+            params.num_fri_queries,
+            eval_claims.len(),
+        );
 
         // fri folds high to low atm so we need to reverse the challenges
-        let mut rev_basefold_challenges: Vec<K> = basefold_challenges.to_vec();
-        rev_basefold_challenges.reverse();
-        let eq_at_r = eq_r_eval(&eval_point, &rev_basefold_challenges);
+        let mut challenges_in_variable_order = fold_challenges;
+        challenges_in_variable_order.reverse();
+        let eq_at_r = eq_r_eval(eval_point, &challenges_in_variable_order);
+        check_fri_sumcheck_consistency(
+            proof.batched_fri.final_oracle,
+            running_claim,
+            eq_at_r,
+        );
 
-        check_fri_sumcheck_consistency(fri_final_oracle, sumcheck_final_claim, eq_at_r);
-
-        Ok(eval_claims)
+        Ok(())
     }
 
     fn prove_multi_opening(
@@ -198,11 +217,9 @@ where
         eval_points: Vec<Vec<K>>,
         batched_pcs_prover: BatchedPCS,
         params: &SpeedySpartanParams<K>,
-        mut transcript: &mut ProverTranscript<K>,
-    ) -> Result<(), Error> {
+        transcript: &mut ProofTranscript<K>,
+    ) -> Result<HyperPlonkMultiOpenBasefoldProof<K, MT>, Error> {
         profile!("SpeedySpartanBasefold::prove_multi_opening");
-
-        transcript.write_field_vec(&eval_claims);
 
         // setup multi open prover
         let hyperplonk_multi_open =
@@ -211,59 +228,59 @@ where
                 &eval_points,
                 &eval_claims,
                 FoldDirection::HighToLow,
-                &mut transcript,
+                transcript,
             );
 
         // prove multi open sumcheck
-        let (_, multi_open_challenges) = hyperplonk_multi_open
-            .prove_sumcheck(&mut transcript)
-            .unwrap();
+        let (_, multi_open_challenges, sumcheck) =
+            hyperplonk_multi_open.prove_sumcheck(transcript)?;
 
         // prove sumcheck eval reduction
-        HyperPlonkMultiOpenBasefold::prove_sumcheck_reduction_openings(
-            multi_open_challenges,
-            mles,
-            batched_pcs_prover,
-            &params.encoding_scheme,
-            transcript,
-        )
-        .unwrap();
+        let (_, evals_at_a2, batched) =
+            HyperPlonkMultiOpenBasefold::prove_sumcheck_reduction_openings(
+                multi_open_challenges,
+                mles,
+                batched_pcs_prover,
+                &params.encoding_scheme,
+                transcript,
+            )?;
 
-        Ok(())
+        Ok(HyperPlonkMultiOpenBasefoldProof {
+            sumcheck,
+            evals_at_a2,
+            batched,
+        })
     }
 
     // Returns the verified opening if successful, otherwise returns an error
     fn verify_multi_opening(
-        eval_points: &Vec<Vec<K>>,
+        transcript: &mut ProofTranscript<K>,
+        proof: &HyperPlonkMultiOpenBasefoldProof<K, MT>,
+        unaggregated_poly_commitments: &[MT::Digest],
+        eval_points: &[Vec<K>],
+        eval_claims: &[K],
         log_n: usize,
-        n_mles: usize,
-        transcript: &mut VerifierTranscript<K>,
-        unaggregated_poly_commitments: Vec<KeccakDigest>,
-        aggregate_commitment: KeccakDigest,
-        lambda_powers: Vec<K>,
         params: &SpeedySpartanParams<K>,
-    ) -> Result<Vec<K>, Error> {
+    ) -> Result<(), Error> {
         profile!("SpeedySpartanBasefold::verify_opening");
 
-        let eval_claims = transcript.read_field_vec();
-
+        let eval_claims = eval_claims.to_vec();
+        let eval_points = eval_points.to_vec();
         HyperPlonkMultiOpenBasefold::<F, K, MT, BatchedBasefold<K, MT>>::verify(
             unaggregated_poly_commitments,
-            aggregate_commitment,
-            lambda_powers,
             &eval_claims,
             &eval_points,
-            n_mles,
+            eval_points.len(),
             log_n,
             params.inv_log_rate,
             params.num_fri_queries,
             params.target_oracle_skip_arity,
             &params.encoding_scheme,
+            &proof.sumcheck,
+            &proof.evals_at_a2,
+            &proof.batched,
             transcript,
         )
-        .unwrap();
-
-        Ok(eval_claims)
     }
 }
 
@@ -271,16 +288,13 @@ where
 mod tests {
     use super::*;
     use crate::{
-        core::test_utils::check_proof_save_load_consistency,
+        core::transcript::ProofTranscript,
         field::{
             fermat::{Fp257, Fp65537},
             odd_prime_tower::OddPrimeTower16,
             trinomial_tower::{TrinomialTower8, TrinomialTower16},
         },
-        iopp::{
-            fri::DEFAULT_ORACLE_SKIP, merkle_tree::MerkleTreeKeccak,
-            rfc_prebuilt_table::RandomFoldableCode,
-        },
+        iopp::{fri::DEFAULT_ORACLE_SKIP, merkle_tree::MerkleTreeKeccak},
         pcs::{batched_basefold::BatchedBasefold, ring_switching::lift_unpacked_mle_coeffs},
         speedyspartan::compiler::circuit::{
             example_circuit_log_k_invalid, example_circuit_log_k_valid,
@@ -320,7 +334,7 @@ mod tests {
             num_fri_queries: NUM_FRI_QUERIES,
             target_oracle_skip_arity: DEFAULT_ORACLE_SKIP,
             pcs_batching_strategy: pcs_batching_strategy,
-            encoding_scheme: RandomFoldableCode::new(
+            encoding_scheme: crate::iopp::random_foldable_codes::RandomFoldableCode::new(
                 ((log_n_gates * log_n_gates) / d) + 2,
                 INV_LOG_RATE,
                 &mut rng,
@@ -331,7 +345,7 @@ mod tests {
         let lifted_witness = lift_unpacked_mle_coeffs(&circuit.z);
 
         // preprocess
-        let mut preprocessed_circuit: PreprocessedCircuit<
+        let preprocessed_circuit: PreprocessedCircuit<
             F,
             K,
             MT,
@@ -344,35 +358,29 @@ mod tests {
         let prover =
             SpeedySpartanBasefold::<F, K, MT, Basefold<K, MT>, BatchedBasefold<K, MT>>::commit(
                 lifted_witness.clone(),
-                &mut preprocessed_circuit.transcript,
                 &params,
             );
 
+        let witness_commitment = prover.witness_commitment();
+
         // prove
-        let mut verifier_transcript =
+        let proof =
             SpeedySpartanBasefold::<F, K, MT, Basefold<K, MT>, BatchedBasefold<K, MT>>::prove(
                 preprocessed_circuit.clone(),
                 &lifted_witness,
                 prover.basefold_witness,
+                witness_commitment.clone(),
             )
             .unwrap();
 
-        // save/load the proof before verifying the in memory proof
-        let mut loaded_transcript = check_proof_save_load_consistency(&verifier_transcript);
-
         // verify the in memory proof
+        let mut transcript = ProofTranscript::<K>::new();
         SpeedySpartanBasefold::<F, K, MT, Basefold<K, MT>, BatchedBasefold<K, MT>>::verify(
             &preprocessed_circuit,
-            &mut verifier_transcript,
+            &proof,
+            witness_commitment,
             &params,
-        )
-        .unwrap();
-
-        // verify loaded proof
-        SpeedySpartanBasefold::<F, K, MT, Basefold<K, MT>, BatchedBasefold<K, MT>>::verify(
-            &preprocessed_circuit,
-            &mut loaded_transcript,
-            &params,
+            &mut transcript,
         )
         .unwrap();
     }

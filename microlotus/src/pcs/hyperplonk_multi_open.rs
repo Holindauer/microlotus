@@ -1,25 +1,29 @@
 use crate::{
     core::{
-        transcript::{ProverTranscript, VerifierTranscript},
+        transcript::ProofTranscript,
         utils::{Error, eq_r_eval, inner_product, tensor_expand},
     },
     field::{extension_field::ExtensionField, field::Field},
     iopp::{
-        merkle_tree::{KeccakDigest, MerkleTree},
+        fri::oracle_skip_by_target_increment,
+        merkle_tree::MerkleTree,
         random_foldable_codes::RandomFoldableCode,
     },
     pcs::{
         batched_basefold::{
-            BatchedBasefold, check_fri_sumcheck_consistency,
-            verify_batched_basefold_non_interactive_proof,
+            BatchedBasefold, BatchedBasefoldProof, aggregate_eval_claim,
+            lambda_powers_from_transcript, verify_batched_basefold_opening,
         },
-        batched_microlotus::{BatchedMicrolotus, verify_batched_microlotus_non_interactive},
+        batched_microlotus::{
+            BatchedMicrolotus, BatchedMicrolotusProof, verify_batched_microlotus_opening,
+        },
+        basefold::check_fri_sumcheck_consistency,
         pcs::BatchedPCSProver,
         ring_switching::{lift_unpacked_mle_coeffs, unpack_mle},
     },
     sumcheck::{
-        evaluation_sumcheck::EvaluationSumcheck,
-        sumcheck::{FoldDirection, SumcheckProver, check_round_msg_consistency_quadratic},
+        evaluation_sumcheck::EvalSumcheckProver,
+        sumcheck::{FoldDirection, SumcheckProver, check_round_msg_quadratic},
     },
 };
 use std::marker::PhantomData;
@@ -32,6 +36,26 @@ use std::marker::PhantomData;
 /// each mle eval as a constaint, and prove a zerocheck that each constraint
 /// is satisfied.
 
+#[derive(Clone)]
+pub struct HyperPlonkMultiOpenSumcheckProof<K: Field> {
+    pub round_msgs: Vec<Vec<K>>,
+    pub final_msg: Vec<K>,
+}
+
+#[derive(Clone)]
+pub struct HyperPlonkMultiOpenBasefoldProof<K: Field, MT: MerkleTree> {
+    pub sumcheck: HyperPlonkMultiOpenSumcheckProof<K>,
+    pub evals_at_a2: Vec<K>,
+    pub batched: BatchedBasefoldProof<K, MT>,
+}
+
+#[derive(Clone)]
+pub struct HyperPlonkMultiOpenMicrolotusProof<K: Field, MT: MerkleTree> {
+    pub sumcheck: HyperPlonkMultiOpenSumcheckProof<K>,
+    pub evals_at_a2: Vec<K>,
+    pub batched: BatchedMicrolotusProof<K, MT>,
+}
+
 /// Basefold Implementation of the multi-open routine.
 pub struct HyperPlonkMultiOpenBasefold<F, K, MT, BatchedPCS>
 where
@@ -41,7 +65,7 @@ where
     BatchedPCS: BatchedPCSProver<K, MT>,
 {
     s: K,
-    mlecheck_prover: EvaluationSumcheck<K>,
+    mlecheck_prover: EvalSumcheckProver<K>,
     log_n_aggregate_mle: usize,
     _phantom: PhantomData<(BatchedPCS, F, MT)>,
 }
@@ -55,7 +79,7 @@ where
     BatchedPCS: BatchedPCSProver<K, MT>,
 {
     s: K,
-    mlecheck_prover: EvaluationSumcheck<K>,
+    mlecheck_prover: EvalSumcheckProver<K>,
     log_n_aggregate_mle: usize,
     _phantom: PhantomData<(BatchedPCS, F, MT)>,
 }
@@ -72,12 +96,15 @@ where
         eval_points: &Vec<Vec<K>>,
         eval_claims: &Vec<K>,
         fold_direction: FoldDirection,
-        transcript: &mut ProverTranscript<K>,
+        transcript: &mut ProofTranscript<K>,
     ) -> Self;
 
     /// Proves the sumcheck for the multi-open routine.
     /// NOTE: openings must be proven after this sumcheck
-    fn prove_sumcheck(self, transcript: &mut ProverTranscript<K>) -> Result<(K, Vec<K>), Error>;
+    fn prove_sumcheck(
+        self,
+        transcript: &mut ProofTranscript<K>,
+    ) -> Result<(K, Vec<K>, HyperPlonkMultiOpenSumcheckProof<K>), Error>;
 
     /// Verifies the sumcheck for the multi-open routine.
     /// NOTE: openings must be verified after this sumcheck
@@ -86,14 +113,16 @@ where
         eq_eval_points: &Vec<Vec<K>>,
         log_n: usize,
         log_n_polys: usize,
-        transcript: &mut VerifierTranscript<K>,
-    ) -> Result<(Vec<K>, Vec<K>, Vec<K>), Error> {
+        sumcheck: &HyperPlonkMultiOpenSumcheckProof<K>,
+        evals_at_a2: &[K],
+        transcript: &mut ProofTranscript<K>,
+    ) -> Result<(Vec<K>, Vec<K>), Error> {
         let num_polynomials = 1 << log_n_polys;
         let n = 1 << log_n;
         let log_n_aggregate_mle = log_n + log_n_polys;
 
         // sample zerocheck challenges
-        let zerocheck_challenge = transcript.sample_field_vector(log_n_polys);
+        let zerocheck_challenge = transcript.squeeze_field_vector(log_n_polys);
         let eq_zerocheck_challenge = tensor_expand(&zerocheck_challenge);
 
         // compute expected sum claim from evals
@@ -105,9 +134,13 @@ where
         let mut folding_challenges = Vec::with_capacity(log_n_aggregate_mle);
         let mut claim = s;
         for i in 0..log_n_aggregate_mle {
-            let g = transcript.read_field_vec();
-            folding_challenges.push(transcript.sample_field_elm());
-            claim = check_round_msg_consistency_quadratic(&g, claim, folding_challenges[i]);
+            transcript.absorb_field_vec(&sumcheck.round_msgs[i]);
+            folding_challenges.push(transcript.squeeze_field_elm());
+            claim = check_round_msg_quadratic(
+                &sumcheck.round_msgs[i],
+                claim,
+                folding_challenges[i],
+            );
         }
 
         // reverse because we pushed challenges in rev order
@@ -127,8 +160,8 @@ where
         let eq_constructed_a1_cat_a2 = inner_product(&eq_a1_cat_a2, &eq_constructed);
 
         // check final sumcheck claim matches expected
-        let final_msg = transcript.read_field_vec();
-        let final_claim = final_msg[0] * eq_constructed_a1_cat_a2; // g(a1 || a2) * eq_constructed(a1 || a2)
+        transcript.absorb_field_vec(&sumcheck.final_msg);
+        let final_claim = sumcheck.final_msg[0] * eq_constructed_a1_cat_a2; // g(a1 || a2) * eq_constructed(a1 || a2)
         assert_eq!(final_claim, claim);
 
         // Here we invoke remark 3.3 of Hyperplonk regarding batch openings https://eprint.iacr.org/2022/1355.pdf
@@ -138,7 +171,6 @@ where
         //
         // ! There openings openings must be proven too. Here, we just check they are consistent with the g eval at
         // (a1, a2) by checking the g' eval.
-        let claimed_evals_at_a2 = transcript.read_field_vec();
 
         // get a1 suffix
         let (a1, a2) = point.split_at(log_n_polys); // a1 = i prefix, a2 = b suffix
@@ -148,13 +180,13 @@ where
         // this should be algebraically equivalent to g(a1 || a2) from remark 3.3
         let mut g_prime = K::ZERO;
         for i in 0..(1 << log_n_polys) {
-            g_prime += eq_a1[i] * eq_zerocheck_challenge[i] * claimed_evals_at_a2[i];
+            g_prime += eq_a1[i] * eq_zerocheck_challenge[i] * evals_at_a2[i];
         }
 
         // verify consistency with g(a1 || a2)
-        assert_eq!(g_prime, final_msg[0]);
+        assert_eq!(g_prime, sumcheck.final_msg[0]);
 
-        Ok((claimed_evals_at_a2, a1.to_vec(), a2.to_vec()))
+        Ok((a1.to_vec(), a2.to_vec()))
     }
 
     fn prove_sumcheck_reduction_openings(
@@ -162,13 +194,11 @@ where
         polynomials: Vec<Vec<K>>,
         batched_pcs: BatchedPCS,
         encoding_scheme: &RandomFoldableCode<K>,
-        transcript: &mut ProverTranscript<K>,
-    ) -> Result<(Vec<K>, Vec<K>), Error>;
+        transcript: &mut ProofTranscript<K>,
+    ) -> Result<(Vec<K>, Vec<K>, BatchedPCS::Proof), Error>;
 
     fn verify(
-        unaggregated_poly_commitments: Vec<KeccakDigest>,
-        aggregate_commitment: KeccakDigest,
-        lambda_powers: Vec<K>,
+        unaggregated_poly_commitments: &[MT::Digest],
         eval_claims: &Vec<K>,
         eval_points: &Vec<Vec<K>>,
         n_polys: usize,
@@ -177,7 +207,10 @@ where
         num_fri_queries: usize,
         target_oracle_skip_arity: usize,
         encoding_scheme: &RandomFoldableCode<K>,
-        transcript: &mut VerifierTranscript<K>,
+        sumcheck: &HyperPlonkMultiOpenSumcheckProof<K>,
+        evals_at_a2: &[K],
+        batched_proof: &BatchedPCS::Proof,
+        transcript: &mut ProofTranscript<K>,
     ) -> Result<(), Error>;
 }
 
@@ -187,7 +220,7 @@ where
     F: Field,
     K: Field + ExtensionField<F>,
     MT: MerkleTree,
-    BatchedPCS: BatchedPCSProver<K, MT>,
+    BatchedPCS: BatchedPCSProver<K, MT, Proof = BatchedBasefoldProof<K, MT>>,
 {
     /// Sets up the multi-open constraint mles and zerocheck. Uses batched fri
     /// (witin batched basefold) to commit and open each polynomial at its point.
@@ -197,7 +230,7 @@ where
         eval_points: &Vec<Vec<K>>,
         eval_claims: &Vec<K>,
         fold_direction: FoldDirection,
-        transcript: &mut ProverTranscript<K>,
+        transcript: &mut ProofTranscript<K>,
     ) -> Self {
         let num_polynomials = polynomials.len();
         let log_num_polynomials = num_polynomials.ilog2() as usize;
@@ -210,7 +243,7 @@ where
             .collect();
 
         // sample zerocheck challenges
-        let zerocheck_challenge = transcript.sample_field_vector(log_num_polynomials);
+        let zerocheck_challenge = transcript.squeeze_field_vector(log_num_polynomials);
         let eq_zerocheck_challenge = tensor_expand(&zerocheck_challenge);
 
         // construct aggregate mles
@@ -232,7 +265,7 @@ where
 
         let log_n_aggregate_mle = g_i_b.len().ilog2() as usize;
 
-        let mlecheck_prover = EvaluationSumcheck::new(g_i_b, eq_constructed, s, fold_direction);
+        let mlecheck_prover = EvalSumcheckProver::new(g_i_b, eq_constructed, s, fold_direction);
 
         // MultiOpen::new(polynomials, eval_points, eval_claims, fold_direction, transcript)
         Self {
@@ -243,7 +276,10 @@ where
         }
     }
 
-    fn prove_sumcheck(self, transcript: &mut ProverTranscript<K>) -> Result<(K, Vec<K>), Error> {
+    fn prove_sumcheck(
+        self,
+        transcript: &mut ProofTranscript<K>,
+    ) -> Result<(K, Vec<K>, HyperPlonkMultiOpenSumcheckProof<K>), Error> {
         prove_sumcheck::<F, K, MT, BatchedPCS, Self>(
             self.mlecheck_prover,
             self.s,
@@ -264,8 +300,8 @@ where
         polynomials: Vec<Vec<K>>,
         batched_pcs: BatchedPCS,
         encoding_scheme: &RandomFoldableCode<K>,
-        transcript: &mut ProverTranscript<K>,
-    ) -> Result<(Vec<K>, Vec<K>), Error> {
+        transcript: &mut ProofTranscript<K>,
+    ) -> Result<(Vec<K>, Vec<K>, BatchedPCS::Proof), Error> {
         let n_polynomials = polynomials.len();
         let log_n_polynomials = n_polynomials.ilog2() as usize;
 
@@ -280,19 +316,16 @@ where
             .map(|i| inner_product(&eq_a2, &polynomials[i]))
             .collect();
 
-        transcript.write_field_vec(&evals_at_a2);
-
         let mut batched_pcs = batched_pcs;
+        batched_pcs.set_eval_point(a2.to_vec());
         batched_pcs.setup_sumcheck(evals_at_a2.clone(), polynomials, eq_a2.clone());
-        batched_pcs.prove(&encoding_scheme, transcript)?;
+        let batched = batched_pcs.prove(&encoding_scheme, transcript)?;
 
-        Ok((a2.to_vec(), evals_at_a2))
+        Ok((a2.to_vec(), evals_at_a2, batched))
     }
 
     fn verify(
-        unaggregated_poly_commitments: Vec<KeccakDigest>,
-        aggregate_commitment: KeccakDigest,
-        lambda_powers: Vec<K>,
+        unaggregated_poly_commitments: &[MT::Digest],
         eval_claims: &Vec<K>,
         eval_points: &Vec<Vec<K>>,
         n_polys: usize,
@@ -301,7 +334,10 @@ where
         num_fri_queries: usize,
         target_oracle_skip_arity: usize,
         encoding_scheme: &RandomFoldableCode<K>,
-        transcript: &mut VerifierTranscript<K>,
+        sumcheck: &HyperPlonkMultiOpenSumcheckProof<K>,
+        evals_at_a2: &[K],
+        batched_proof: &BatchedPCS::Proof,
+        transcript: &mut ProofTranscript<K>,
     ) -> Result<(), Error> {
         let log_n_polys = n_polys.ilog2() as usize;
 
@@ -311,41 +347,54 @@ where
             .collect();
 
         // verify multi openings
-        let (claimed_evals_at_a2, _, a2) =
+        let (_, a2) =
             HyperPlonkMultiOpenBasefold::<F, K, MT, BatchedBasefold<K, MT>>::verify_sumcheck(
                 &eval_claims,
                 &eq_eval_points,
                 log_n,
                 log_n_polys,
+                sumcheck,
+                evals_at_a2,
                 transcript,
             )
             .unwrap();
 
-        // verify batched basefold openings
-        let (fri_final_oracle, sumcheck_final_claim, basefold_challenges) =
-            verify_batched_basefold_non_interactive_proof(
-                &unaggregated_poly_commitments,
-                aggregate_commitment,
-                lambda_powers,
-                claimed_evals_at_a2,
-                log_n,
-                inv_log_rate,
-                n_polys,
-                num_fri_queries,
-                target_oracle_skip_arity,
-                &encoding_scheme,
-                transcript,
-            )
-            .unwrap();
+        transcript.absorb_field_vec(evals_at_a2);
+        transcript.absorb_field_vec(&a2);
 
-        // fri folds high to low atm so we need to reverse the challenges
-        let mut rev_basefold_challenges: Vec<K> = basefold_challenges.to_vec();
-        rev_basefold_challenges.reverse();
+        let lambda_powers = lambda_powers_from_transcript(transcript, evals_at_a2.len());
+        let expected_aggregate_eval_claim = aggregate_eval_claim(&lambda_powers, evals_at_a2);
 
-        let eq_at_r = eq_r_eval(&a2, &rev_basefold_challenges);
+        let initial_aggregate_commitment = batched_proof.batched_fri.aggregate_merkle_proofs[0]
+            .root()
+            .clone();
+        transcript.absorb_bytes(MT::digest_to_bytes(&initial_aggregate_commitment).as_slice());
 
-        check_fri_sumcheck_consistency(fri_final_oracle, sumcheck_final_claim, eq_at_r);
+        let oracle_skipping_arities =
+            oracle_skip_by_target_increment(log_n, target_oracle_skip_arity).unwrap();
 
+        let (running_claim, fold_challenges) = verify_batched_basefold_opening(
+            transcript,
+            batched_proof,
+            expected_aggregate_eval_claim,
+            unaggregated_poly_commitments,
+            &lambda_powers,
+            encoding_scheme,
+            log_n,
+            inv_log_rate,
+            &oracle_skipping_arities,
+            num_fri_queries,
+            evals_at_a2.len(),
+        );
+
+        let mut challenges_in_variable_order = fold_challenges;
+        challenges_in_variable_order.reverse();
+        let eq_at_r = eq_r_eval(&a2, &challenges_in_variable_order);
+        check_fri_sumcheck_consistency(
+            batched_proof.batched_fri.final_oracle,
+            running_claim,
+            eq_at_r,
+        );
         Ok(())
     }
 }
@@ -356,7 +405,7 @@ where
     F: Field,
     K: Field + ExtensionField<F>,
     MT: MerkleTree,
-    BatchedPCS: BatchedPCSProver<K, MT>,
+    BatchedPCS: BatchedPCSProver<K, MT, Proof = BatchedMicrolotusProof<K, MT>>,
 {
     /// Sets up the multi-open constraint mles and zerocheck. Uses batched fri
     /// (witin batched basefold) to commit and open each polynomial at its point.
@@ -366,7 +415,7 @@ where
         eval_points: &Vec<Vec<K>>,
         eval_claims: &Vec<K>,
         fold_direction: FoldDirection,
-        transcript: &mut ProverTranscript<K>,
+        transcript: &mut ProofTranscript<K>,
     ) -> Self {
         let num_polynomials = polynomials.len();
         let log_num_polynomials = num_polynomials.ilog2() as usize;
@@ -379,7 +428,7 @@ where
             .collect();
 
         // sample zerocheck challenges
-        let zerocheck_challenge = transcript.sample_field_vector(log_num_polynomials);
+        let zerocheck_challenge = transcript.squeeze_field_vector(log_num_polynomials);
         let eq_zerocheck_challenge = tensor_expand(&zerocheck_challenge);
 
         // construct aggregate mles
@@ -401,7 +450,7 @@ where
 
         let log_n_aggregate_mle = g_i_b.len().ilog2() as usize;
 
-        let mlecheck_prover = EvaluationSumcheck::new(g_i_b, eq_constructed, s, fold_direction);
+        let mlecheck_prover = EvalSumcheckProver::new(g_i_b, eq_constructed, s, fold_direction);
 
         // MultiOpen::new(polynomials, eval_points, eval_claims, fold_direction, transcript)
         Self {
@@ -412,7 +461,10 @@ where
         }
     }
 
-    fn prove_sumcheck(self, transcript: &mut ProverTranscript<K>) -> Result<(K, Vec<K>), Error> {
+    fn prove_sumcheck(
+        self,
+        transcript: &mut ProofTranscript<K>,
+    ) -> Result<(K, Vec<K>, HyperPlonkMultiOpenSumcheckProof<K>), Error> {
         prove_sumcheck::<F, K, MT, BatchedPCS, Self>(
             self.mlecheck_prover,
             self.s,
@@ -433,8 +485,8 @@ where
         packed_polynomials: Vec<Vec<K>>,
         mut batched_pcs: BatchedPCS,
         encoding_scheme: &RandomFoldableCode<K>,
-        transcript: &mut ProverTranscript<K>,
-    ) -> Result<(Vec<K>, Vec<K>), Error> {
+        transcript: &mut ProofTranscript<K>,
+    ) -> Result<(Vec<K>, Vec<K>, BatchedPCS::Proof), Error> {
         let unpacked_polynomials: Vec<Vec<F>> = packed_polynomials
             .iter()
             .map(|mle| unpack_mle::<F, K>(mle))
@@ -459,22 +511,18 @@ where
             .map(|i| inner_product(&eq_a2, &lifted_polynomials[i]))
             .collect();
 
-        transcript.write_field_vec(&evals_at_a2);
-
         // setup batched microlotus proof
         batched_pcs.set_eval_claims(evals_at_a2.clone());
         batched_pcs.set_eval_point(a2.to_vec());
         batched_pcs.set_mles(packed_polynomials);
 
-        batched_pcs.prove(&encoding_scheme, transcript)?;
+        let batched = batched_pcs.prove(&encoding_scheme, transcript)?;
 
-        Ok((a2.to_vec(), evals_at_a2))
+        Ok((a2.to_vec(), evals_at_a2, batched))
     }
 
     fn verify(
-        unaggregated_poly_commitments: Vec<KeccakDigest>,
-        aggregate_commitment: KeccakDigest,
-        lambda_powers: Vec<K>,
+        unaggregated_poly_commitments: &[MT::Digest],
         eval_claims: &Vec<K>,
         eval_points: &Vec<Vec<K>>,
         n_polys: usize,
@@ -483,7 +531,10 @@ where
         num_fri_queries: usize,
         target_oracle_skip_arity: usize,
         encoding_scheme: &RandomFoldableCode<K>,
-        transcript: &mut VerifierTranscript<K>,
+        sumcheck: &HyperPlonkMultiOpenSumcheckProof<K>,
+        evals_at_a2: &[K],
+        batched_proof: &BatchedPCS::Proof,
+        transcript: &mut ProofTranscript<K>,
     ) -> Result<(), Error> {
         let log_n_polys = n_polys.ilog2() as usize;
 
@@ -493,7 +544,7 @@ where
             .collect();
 
         // verify multi openings
-        let (claimed_evals_at_a2, _, a2) = HyperPlonkMultiOpenMicrolotus::<
+        let (_, a2) = HyperPlonkMultiOpenMicrolotus::<
             F,
             K,
             MT,
@@ -503,28 +554,24 @@ where
             &eq_eval_points,
             log_n,
             log_n_polys,
+            sumcheck,
+            evals_at_a2,
             transcript,
         )
         .unwrap();
 
-        let (verified_eval_claim, verified_eval_point) =
-            verify_batched_microlotus_non_interactive::<F, K, MT>(
-                &unaggregated_poly_commitments,
-                aggregate_commitment,
-                lambda_powers,
-                transcript,
-                &encoding_scheme,
-                inv_log_rate,
-                target_oracle_skip_arity,
-                num_fri_queries,
-            )
-            .unwrap();
-
-        // verify eval claims and point from the reduction proof
-        for (i, eval_claim) in verified_eval_claim.iter().enumerate() {
-            assert_eq!(*eval_claim, claimed_evals_at_a2[i]);
-        }
-        assert_eq!(verified_eval_point, a2);
+        verify_batched_microlotus_opening::<F, K, MT>(
+            transcript,
+            batched_proof,
+            evals_at_a2,
+            &a2,
+            unaggregated_poly_commitments,
+            encoding_scheme,
+            log_n,
+            inv_log_rate,
+            target_oracle_skip_arity,
+            num_fri_queries,
+        );
 
         Ok(())
     }
@@ -533,11 +580,11 @@ where
 /// Proves the sumcheck for the multi-open routine.
 /// NOTE: openings must be proven after this sumcheck
 fn prove_sumcheck<F, K, MT, BatchedPCS, MultiOpen>(
-    mlecheck_prover: EvaluationSumcheck<K>,
+    mlecheck_prover: EvalSumcheckProver<K>,
     s: K,
     log_n_aggregate_mle: usize,
-    transcript: &mut ProverTranscript<K>,
-) -> Result<(K, Vec<K>), Error>
+    transcript: &mut ProofTranscript<K>,
+) -> Result<(K, Vec<K>, HyperPlonkMultiOpenSumcheckProof<K>), Error>
 where
     F: Field,
     K: Field + ExtensionField<F>,
@@ -547,28 +594,40 @@ where
 {
     let mut mlecheck_prover = mlecheck_prover;
     let mut challenges = Vec::with_capacity(log_n_aggregate_mle);
+    let mut round_msgs = Vec::with_capacity(log_n_aggregate_mle);
 
     // run sumcheck
     let mut claim = s;
     for i in 0..log_n_aggregate_mle {
-        let g = mlecheck_prover.execute().unwrap();
-        transcript.write_field_vec(&g);
+        let g = mlecheck_prover.round_msg().unwrap();
+        transcript.absorb_field_vec(&g);
+        round_msgs.push(g);
 
-        challenges.push(transcript.sample_field_elm());
-        claim = check_round_msg_consistency_quadratic(&g, claim, challenges[i]);
+        challenges.push(transcript.squeeze_field_elm());
+        claim = check_round_msg_quadratic(&round_msgs[i], claim, challenges[i]);
 
-        mlecheck_prover.fold(challenges[i]).unwrap();
+        mlecheck_prover.bind_variable(challenges[i]).unwrap();
     }
 
     // write final sumcheck check to transcript
-    let final_msg = mlecheck_prover.finalize().unwrap();
-    transcript.write_field_vec(&final_msg);
+    // EvalSumcheckProver returns [eq_constructed(r), g(r)]; store as [g, eq]
+    // so verify can treat final_msg[0] as g(a1 || a2).
+    let eval_claims = mlecheck_prover.eval_claims().unwrap();
+    let final_msg = vec![eval_claims[1], eval_claims[0]];
+    transcript.absorb_field_vec(&final_msg);
 
     // sumcheck eval reduction
     let final_claim = final_msg[0] * final_msg[1];
     debug_assert_eq!(final_claim, claim);
 
-    Ok((final_claim, challenges))
+    Ok((
+        final_claim,
+        challenges,
+        HyperPlonkMultiOpenSumcheckProof {
+            round_msgs,
+            final_msg,
+        },
+    ))
 }
 
 #[cfg(test)]
@@ -581,7 +640,7 @@ mod tests {
         },
         field::extension_field::ExtensionField,
         field::{fermat::Fp257, field::Field, trinomial_tower::TrinomialTower16},
-        iopp::{fri::DEFAULT_ORACLE_SKIP, merkle_tree::MerkleTreeKeccak},
+        iopp::{fri::DEFAULT_ORACLE_SKIP, merkle_tree::{MerkleTree, MerkleTreeKeccak}},
         pcs::{
             batched_basefold::BatchedBasefold,
             batched_microlotus::BatchedMicrolotus,
@@ -639,7 +698,7 @@ mod tests {
         let mut rng = StdRng::seed_from_u64(0u64);
 
         // setup
-        let mut transcript = ProverTranscript::<K>::new();
+        let mut transcript = ProofTranscript::<K>::new();
         let fold_direction = FoldDirection::HighToLow;
         let encoding_scheme = RandomFoldableCode::new(LOG_N, INV_LOG_RATE, &mut rng);
 
@@ -655,6 +714,7 @@ mod tests {
         batched_pcs
             .commit(&polynomials, &encoding_scheme, &mut transcript)
             .unwrap();
+        let unaggregated_poly_commitments = batched_pcs.unaggregated_commitments();
 
         // setup multi open prover
         let hyperplonk_multi_open =
@@ -667,34 +727,29 @@ mod tests {
             );
 
         // prove multi open sumcheck
-        let (_, multi_open_challenges) = hyperplonk_multi_open
+        let (_, multi_open_challenges, sumcheck) = hyperplonk_multi_open
             .prove_sumcheck(&mut transcript)
             .unwrap();
 
         // prove sumcheck eval reduction
-        HyperPlonkMultiOpenBasefold::prove_sumcheck_reduction_openings(
-            multi_open_challenges,
-            polynomials,
-            batched_pcs,
-            &encoding_scheme,
-            &mut transcript,
-        )
-        .unwrap();
-
-        let mut verifier_transcript = transcript.to_verifier();
-
-        // read batched basefold aggregated commitments
-        let (unaggregated_poly_commitments, aggregate_commitment, lambda_powers) =
-            BatchedBasefold::<K, MT>::read_aggregate_commitment(
-                NUM_POLYNOMIALS,
-                &mut verifier_transcript,
+        let (_, evals_at_a2, batched) =
+            HyperPlonkMultiOpenBasefold::prove_sumcheck_reduction_openings(
+                multi_open_challenges,
+                polynomials,
+                batched_pcs,
+                &encoding_scheme,
+                &mut transcript,
             )
             .unwrap();
 
+        let mut verifier_transcript = ProofTranscript::<K>::new();
+        for commitment in &unaggregated_poly_commitments {
+            verifier_transcript
+                .absorb_bytes(MT::digest_to_bytes(commitment).as_slice());
+        }
+
         HyperPlonkMultiOpenBasefold::<F, K, MT, BatchedBasefold<K, MT>>::verify(
-            unaggregated_poly_commitments,
-            aggregate_commitment,
-            lambda_powers,
+            &unaggregated_poly_commitments,
             &eval_claims,
             &eval_points,
             NUM_POLYNOMIALS,
@@ -703,6 +758,9 @@ mod tests {
             NUM_FRI_QUERIES,
             DEFAULT_ORACLE_SKIP,
             &encoding_scheme,
+            &sumcheck,
+            &evals_at_a2,
+            &batched,
             &mut verifier_transcript,
         )
         .unwrap();
@@ -735,7 +793,7 @@ mod tests {
             .collect();
 
         // setup
-        let mut transcript = ProverTranscript::<K>::new();
+        let mut transcript = ProofTranscript::<K>::new();
         let fold_direction = FoldDirection::HighToLow;
 
         let mut rng = StdRng::seed_from_u64(0u64);
@@ -753,6 +811,7 @@ mod tests {
         batched_pcs
             .commit(&packed_polynomials, &encoding_scheme, &mut transcript)
             .unwrap();
+        let unaggregated_poly_commitments = batched_pcs.unaggregated_commitments();
 
         // setup multi open prover
         let hyperplonk_multi_open =
@@ -765,34 +824,29 @@ mod tests {
             );
 
         // prove multi open sumcheck
-        let (_, multi_open_challenges) = hyperplonk_multi_open
+        let (_, multi_open_challenges, sumcheck) = hyperplonk_multi_open
             .prove_sumcheck(&mut transcript)
             .unwrap();
 
         // prove sumcheck eval reduction
-        HyperPlonkMultiOpenMicrolotus::prove_sumcheck_reduction_openings(
-            multi_open_challenges,
-            packed_polynomials,
-            batched_pcs,
-            &encoding_scheme,
-            &mut transcript,
-        )
-        .unwrap();
-
-        let mut verifier_transcript = transcript.to_verifier();
-
-        // read batched basefold aggregated commitments
-        let (unaggregated_poly_commitments, aggregate_commitment, lambda_powers) =
-            BatchedMicrolotus::<F, K, MT>::read_aggregate_commitment(
-                NUM_POLYNOMIALS,
-                &mut verifier_transcript,
+        let (_, evals_at_a2, batched) =
+            HyperPlonkMultiOpenMicrolotus::prove_sumcheck_reduction_openings(
+                multi_open_challenges,
+                packed_polynomials,
+                batched_pcs,
+                &encoding_scheme,
+                &mut transcript,
             )
             .unwrap();
 
+        let mut verifier_transcript = ProofTranscript::<K>::new();
+        for commitment in &unaggregated_poly_commitments {
+            verifier_transcript
+                .absorb_bytes(MT::digest_to_bytes(commitment).as_slice());
+        }
+
         HyperPlonkMultiOpenMicrolotus::<F, K, MT, BatchedMicrolotus<F, K, MT>>::verify(
-            unaggregated_poly_commitments,
-            aggregate_commitment,
-            lambda_powers,
+            &unaggregated_poly_commitments,
             &lifted_eval_claims,
             &lifted_eval_points,
             NUM_POLYNOMIALS,
@@ -801,6 +855,9 @@ mod tests {
             NUM_FRI_QUERIES,
             DEFAULT_ORACLE_SKIP,
             &encoding_scheme,
+            &sumcheck,
+            &evals_at_a2,
+            &batched,
             &mut verifier_transcript,
         )
         .unwrap();

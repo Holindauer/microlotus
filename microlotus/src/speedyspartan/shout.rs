@@ -1,13 +1,11 @@
 use crate::{
     core::{
-        transcript::{ProverTranscript, VerifierTranscript},
+        transcript::ProofTranscript,
         utils::{Error, eq_r_eval, fold_mle_low_to_high, lerp, tensor_expand},
     },
     field::field::Field,
     profile,
-    sumcheck::sumcheck::{
-        check_round_msg_consistency_deg_generic, check_round_msg_consistency_quadratic,
-    },
+    sumcheck::sumcheck::{check_round_msg_deg_generic, check_round_msg_quadratic},
 };
 
 /// Prefix Suffix Table Optimization for the SHOUT PIOP
@@ -195,8 +193,8 @@ impl<F: Field> ShoutReadCheck<F> {
     /// Proves the SHOUT read check sumcheck for general d.
     pub fn prove(
         mut self,
-        transcript: &mut ProverTranscript<F>,
-    ) -> Result<(F, Vec<F>, Vec<F>), Error> {
+        transcript: &mut ProofTranscript<F>,
+    ) -> Result<(F, Vec<F>, Vec<F>, Vec<Vec<F>>, Vec<Vec<F>>), Error> {
         profile!("ShoutReadCheck::prove");
 
         let bits_per_chunk = self.log_k / self.d;
@@ -209,6 +207,8 @@ impl<F: Field> ShoutReadCheck<F> {
         // holds challenges sampled across sumcheck rounds
         let mut r_address = Vec::with_capacity(self.log_k); // first log_k rounds
         let mut r_cycle_prime = Vec::with_capacity(self.log_t); // final log_t rounds
+        let mut k_round_msgs = Vec::with_capacity(self.log_k);
+        let mut j_round_msgs = Vec::with_capacity(self.log_t);
 
         // set initial sumcheck claim
         let mut claim = self.eval_claim;
@@ -223,11 +223,12 @@ impl<F: Field> ShoutReadCheck<F> {
                 bit_position_in_chunk,
                 k_idx,
             );
-            transcript.write_field_vec(&g);
+            transcript.absorb_field_vec(&g);
+            k_round_msgs.push(g.to_vec());
 
-            r_address.push(transcript.sample_field_elm());
+            r_address.push(transcript.squeeze_field_elm());
 
-            claim = check_round_msg_consistency_quadratic(&g, claim, r_address[k_idx]);
+            claim = check_round_msg_quadratic(&k_round_msgs[k_idx], claim, r_address[k_idx]);
 
             // update prefix for the active chunk
             self.prefix_suffix_table
@@ -253,11 +254,17 @@ impl<F: Field> ShoutReadCheck<F> {
                 &fold_addr_M_d,
                 fold_val[0],
             );
-            transcript.write_field_vec(&g);
+            transcript.absorb_field_vec(&g);
+            j_round_msgs.push(g);
 
-            r_cycle_prime.push(transcript.sample_field_elm());
+            r_cycle_prime.push(transcript.squeeze_field_elm());
 
-            claim = check_round_msg_consistency_deg_generic(&g, claim, r_cycle_prime[j]);
+            claim = check_round_msg_deg_generic(
+                &j_round_msgs[j],
+                claim,
+                r_cycle_prime[j],
+                j_round_msgs[j].len() - 1,
+            );
 
             // folding for the final log_t rounds is more straightforward that the first log_k rounds.
             // This is becasue we have already dealt with the tricky indexing/selection logic in the
@@ -270,38 +277,35 @@ impl<F: Field> ShoutReadCheck<F> {
             fold_mle_low_to_high(&mut fold_eq_r_cycle, r_cycle_prime[j]);
         }
 
-        Ok((claim, r_address, r_cycle_prime))
+        Ok((claim, r_address, r_cycle_prime, k_round_msgs, j_round_msgs))
     }
 
     /// Verifies the provers sumcheck proof. Openings must be proven on top of this to verify the sumcheck reduction.
     pub fn verify(
         eval_claim: F,
-        log_k: usize,
-        log_t: usize,
-        transcript: &mut VerifierTranscript<F>,
+        k_round_msgs: &[Vec<F>],
+        j_round_msgs: &[Vec<F>],
+        transcript: &mut ProofTranscript<F>,
     ) -> Result<(F, Vec<F>, Vec<F>), Error> {
         profile!("ShoutReadCheck::verify");
 
-        let mut r_address = Vec::with_capacity(log_k);
-        let mut r_cycle_prime = Vec::with_capacity(log_t);
+        let mut r_address = Vec::with_capacity(k_round_msgs.len());
+        let mut r_cycle_prime = Vec::with_capacity(j_round_msgs.len());
         let mut claim = eval_claim;
 
-        for _ in 0..log_k {
-            let round_msg = transcript.read_field_vec();
-            r_address.push(transcript.sample_field_elm());
-            claim = check_round_msg_consistency_quadratic(
-                &round_msg,
-                claim,
-                *r_address.last().unwrap(),
-            );
+        for round_msg in k_round_msgs {
+            transcript.absorb_field_vec(round_msg);
+            r_address.push(transcript.squeeze_field_elm());
+            claim = check_round_msg_quadratic(round_msg, claim, *r_address.last().unwrap());
         }
-        for _ in 0..log_t {
-            let round_msg = transcript.read_field_vec();
-            r_cycle_prime.push(transcript.sample_field_elm());
-            claim = check_round_msg_consistency_deg_generic(
-                &round_msg,
+        for round_msg in j_round_msgs {
+            transcript.absorb_field_vec(round_msg);
+            r_cycle_prime.push(transcript.squeeze_field_elm());
+            claim = check_round_msg_deg_generic(
+                round_msg,
                 claim,
                 *r_cycle_prime.last().unwrap(),
+                round_msg.len() - 1,
             );
         }
 
@@ -447,9 +451,7 @@ mod tests {
         field::{fermat::Fp257, field::Field, trinomial_tower::TrinomialTower16},
         speedyspartan::compiler::circuit::example_circuit_log_k_valid,
         speedyspartan::r_address_chunks_lsb,
-        sumcheck::sumcheck::{
-            check_round_msg_consistency_deg_generic, check_round_msg_consistency_quadratic,
-        },
+        sumcheck::sumcheck::{check_round_msg_deg_generic, check_round_msg_quadratic},
     };
     use rand::{Rng, SeedableRng, rngs::StdRng};
 
@@ -482,7 +484,7 @@ mod tests {
         let eq_r_cycle = tensor_expand(&r_cycle);
         let vM = inner_product(&eq_r_cycle, &rv);
 
-        let mut prover_transcript = ProverTranscript::<F>::new();
+        let mut prover_transcript = ProofTranscript::<F>::new();
         let prover = ShoutReadCheck::new(
             val.clone(),
             addr_M_d.clone(),
@@ -494,7 +496,8 @@ mod tests {
             d,
         );
 
-        let (claim, r_address, r_cycle_prime) = prover.prove(&mut prover_transcript).unwrap();
+        let (claim, r_address, r_cycle_prime, _k_round_msgs, _j_round_msgs) =
+            prover.prove(&mut prover_transcript).unwrap();
 
         // Verify openings
         let eq_r_address = tensor_expand(&r_address);
@@ -598,7 +601,7 @@ mod tests {
                 k_idx,
             );
 
-            claim = check_round_msg_consistency_quadratic(&g, claim, r_address[k_idx]);
+            claim = check_round_msg_quadratic(&g, claim, r_address[k_idx]);
 
             // update prefix for the active chunk
             prefix_suffix_table.update(r_address[k_idx], bit_chunk_idx, bit_position_in_chunk);
@@ -622,7 +625,7 @@ mod tests {
                 &fold_addr_M_d,
                 fold_val[0],
             );
-            claim = check_round_msg_consistency_deg_generic(&g, claim, r_cycle_prime[j]);
+            claim = check_round_msg_deg_generic(&g, claim, r_cycle_prime[j], g.len() - 1);
 
             // folding for the final log_t rounds is more straightforward that the first log_k rounds.
             // This is becasue we have already dealt with the tricky indexing/selection logic in the
