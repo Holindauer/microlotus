@@ -1,7 +1,8 @@
 use clap::Parser;
 use microlotus::{
+    core::{proof::Proof, proof_bytes::ProofBytes, transcript::ProofTranscript},
     field::{fermat::Fp257, field::Field, odd_prime_tower::OddPrimeTower16},
-    iopp::{merkle_tree::MerkleTreeKeccak, rfc_prebuilt_table::RandomFoldableCode},
+    iopp::{merkle_tree::MerkleTreeKeccak, random_foldable_codes::RandomFoldableCode},
     pcs::{
         basefold::Basefold,
         batched_basefold::BatchedBasefold,
@@ -35,9 +36,9 @@ struct Args {
     num_fri_queries: usize,
     #[arg(long, default_value_t = 7)]
     shout_d: usize,
-    #[arg(long, default_value = "microlotus")] // or "basefold"
+    #[arg(long, default_value = "microlotus")]
     pcs: String,
-    #[arg(long, default_value = "batch_open")] // or "multi_open"
+    #[arg(long, default_value = "batch_open")]
     pcs_batching_strategy: String,
     #[arg(long, default_value = "swifft_gadget_proof.bin")]
     proof_file: String,
@@ -52,21 +53,12 @@ type MT = MerkleTreeKeccak;
 #[inline]
 fn setup_swifft() -> (Vec<F>, Vec<F>, Vec<F>) {
     let mut rng = StdRng::seed_from_u64(0u64);
-
-    // input msgs in swifft are interpreted as binary NxM matrices
     let message: Vec<F> = (0..(N * M)).map(|_| F::ONE).collect();
-
-    // fixed multipliers will vary depending on the specific
-    // instantiation of the SWIFFT compression function.
     let fixed_multipliers: Vec<F> = (0..(M * N)).map(|_| F::random(&mut rng)).collect();
-
-    // compute the true output of the SWIFFT compression function on the input msg
     let expected_output = swifft(&message, &fixed_multipliers);
-
     (message, fixed_multipliers, expected_output)
 }
 
-/// proves using microlotus pcs in snark backend
 fn prove_and_verify_swifft_microlotus(args: Args, compiled_circuit: Circuit<F, K>) {
     let mut rng = StdRng::seed_from_u64(0);
     let max_log_h =
@@ -84,7 +76,7 @@ fn prove_and_verify_swifft_microlotus(args: Args, compiled_circuit: Circuit<F, K
         num_fri_queries: args.num_fri_queries,
         target_oracle_skip_arity: args.oracle_skip_arity,
         pcs_batching_strategy: batching_strategy,
-        encoding_scheme: encoding_scheme,
+        encoding_scheme,
         d: args.shout_d,
     };
 
@@ -92,7 +84,7 @@ fn prove_and_verify_swifft_microlotus(args: Args, compiled_circuit: Circuit<F, K
     let witness_packed = pack_mle(&compiled_circuit.z);
 
     let preprocess_start = Instant::now();
-    let mut preprocessed_circuit: PreprocessedCircuit<
+    let preprocessed_circuit: PreprocessedCircuit<
         F,
         K,
         MT,
@@ -105,7 +97,6 @@ fn prove_and_verify_swifft_microlotus(args: Args, compiled_circuit: Circuit<F, K
     .unwrap();
     let preprocess_time = preprocess_start.elapsed();
 
-    // Commit to witness
     let commit_start = Instant::now();
     let prover = SpeedySpartanMicrolotus::<
         F,
@@ -113,16 +104,12 @@ fn prove_and_verify_swifft_microlotus(args: Args, compiled_circuit: Circuit<F, K
         MT,
         Microlotus<F, K, MT>,
         BatchedMicrolotus<F, K, MT>,
-    >::commit(
-        witness_packed,
-        &mut preprocessed_circuit.transcript,
-        &params,
-    );
+    >::commit(witness_packed, &params);
     let commit_time = commit_start.elapsed();
 
-    // Prove
     let prove_start = Instant::now();
-    let mut verifier_transcript = SpeedySpartanMicrolotus::<
+    let witness_commitment = prover.witness_commitment();
+    let proof = SpeedySpartanMicrolotus::<
         F,
         K,
         MT,
@@ -132,26 +119,28 @@ fn prove_and_verify_swifft_microlotus(args: Args, compiled_circuit: Circuit<F, K
         preprocessed_circuit.clone(),
         &witness_lifted,
         prover.microlotus_witness,
+        witness_commitment.clone(),
     )
     .unwrap();
     let prove_time = prove_start.elapsed();
 
-    // save proof to file
-    verifier_transcript.save_proof(&args.proof_file).unwrap();
+    std::fs::write(&args.proof_file, proof.to_proof_bytes()).unwrap();
+    let proof_bytes = proof.proof_size_bytes();
+    proof.print_proof_size_breakdown();
 
-    let proof_bytes = verifier_transcript.n_bytes();
-
-    // Verify
     let verify_start = Instant::now();
+    let mut transcript = ProofTranscript::<K>::new();
     SpeedySpartanMicrolotus::<F, K, MT, Microlotus<F, K, MT>, BatchedMicrolotus<F, K, MT>>::verify(
         &preprocessed_circuit,
-        &mut verifier_transcript,
+        &proof,
+        witness_commitment,
+        &preprocessed_circuit.public_inputs,
         &params,
+        &mut transcript,
     )
     .unwrap();
     let verify_time = verify_start.elapsed();
 
-    // print output as a jsonl
     println!(
         r#"{{"bench":"swifft_microlotus","shout_d":{},"inv_log_rate":{},"num_fri_queries":{},"pcs_batching_strategy":"{}","oracle_skip_arity":{},"proof_bytes":{},"preprocess":"{:?}","commit":"{:?}","prove":"{:?}","verify":"{:?}"}}"#,
         args.shout_d,
@@ -167,7 +156,6 @@ fn prove_and_verify_swifft_microlotus(args: Args, compiled_circuit: Circuit<F, K
     );
 }
 
-/// proves using basefold pcs in snark backend
 fn prove_and_verify_swifft_basefold(args: Args, compiled_circuit: Circuit<F, K>) {
     let mut rng = StdRng::seed_from_u64(0);
     let max_log_h =
@@ -185,14 +173,13 @@ fn prove_and_verify_swifft_basefold(args: Args, compiled_circuit: Circuit<F, K>)
         num_fri_queries: args.num_fri_queries,
         target_oracle_skip_arity: args.oracle_skip_arity,
         pcs_batching_strategy: batching_strategy,
-        encoding_scheme: encoding_scheme,
+        encoding_scheme,
         d: args.shout_d,
     };
-    let lifted_witness: Vec<K> = lift_unpacked_mle_coeffs(&compiled_circuit.z);
+    let lifted_witness = lift_unpacked_mle_coeffs(&compiled_circuit.z);
 
-    // Preprocess/commit to circuit
     let preprocess_start = Instant::now();
-    let mut preprocessed_circuit: PreprocessedCircuit<
+    let preprocessed_circuit: PreprocessedCircuit<
         F,
         K,
         MT,
@@ -202,42 +189,41 @@ fn prove_and_verify_swifft_basefold(args: Args, compiled_circuit: Circuit<F, K>)
         .unwrap();
     let preprocess_time = preprocess_start.elapsed();
 
-    // Commit to witness
     let commit_start = Instant::now();
     let prover = SpeedySpartanBasefold::<F, K, MT, Basefold<K, MT>, BatchedBasefold<K, MT>>::commit(
         lifted_witness.clone(),
-        &mut preprocessed_circuit.transcript,
         &params,
     );
     let commit_time = commit_start.elapsed();
 
-    // Prove
     let prove_start = Instant::now();
-    let mut verifier_transcript =
-        SpeedySpartanBasefold::<F, K, MT, Basefold<K, MT>, BatchedBasefold<K, MT>>::prove(
-            preprocessed_circuit.clone(),
-            &lifted_witness,
-            prover.basefold_witness,
-        )
-        .unwrap();
+    let witness_commitment = prover.witness_commitment();
+    let proof = SpeedySpartanBasefold::<F, K, MT, Basefold<K, MT>, BatchedBasefold<K, MT>>::prove(
+        preprocessed_circuit.clone(),
+        &lifted_witness,
+        prover.basefold_witness,
+        witness_commitment.clone(),
+    )
+    .unwrap();
     let prove_time = prove_start.elapsed();
 
-    // save proof to file
-    verifier_transcript.save_proof(&args.proof_file).unwrap();
+    std::fs::write(&args.proof_file, proof.to_proof_bytes()).unwrap();
+    let proof_bytes = proof.proof_size_bytes();
+    proof.print_proof_size_breakdown();
 
-    let proof_bytes = verifier_transcript.n_bytes();
-
-    // Verify
     let verify_start = Instant::now();
+    let mut transcript = ProofTranscript::<K>::new();
     SpeedySpartanBasefold::<F, K, MT, Basefold<K, MT>, BatchedBasefold<K, MT>>::verify(
         &preprocessed_circuit,
-        &mut verifier_transcript,
+        &proof,
+        witness_commitment,
+        &preprocessed_circuit.public_inputs,
         &params,
+        &mut transcript,
     )
     .unwrap();
     let verify_time = verify_start.elapsed();
 
-    // print output as a jsonl
     println!(
         r#"{{"bench":"swifft_basefold","shout_d":{},"inv_log_rate":{},"num_fri_queries":{},"pcs_batching_strategy":"{}","oracle_skip_arity":{},"proof_bytes":{},"preprocess":"{:?}","commit":"{:?}","prove":"{:?}","verify":"{:?}"}}"#,
         args.shout_d,
@@ -256,11 +242,9 @@ fn prove_and_verify_swifft_basefold(args: Args, compiled_circuit: Circuit<F, K>)
 fn main() {
     let args = Args::parse();
 
-    // init a tracing profile guard if rust flag parallel is enabled
     #[cfg(feature = "profile")]
     let _guard = tracing_profile::init_tracing().unwrap();
 
-    // swifft msg, output, and parameters to prove
     let (message, fixed_multipliers, _) = setup_swifft();
 
     let mut circuit = CircuitDAG::<F, K>::new();

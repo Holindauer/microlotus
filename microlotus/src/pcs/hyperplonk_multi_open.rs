@@ -6,7 +6,7 @@ use crate::{
     field::{extension_field::ExtensionField, field::Field},
     iopp::{
         merkle_tree::{KeccakDigest, MerkleTree},
-        rfc_prebuilt_table::RandomFoldableCode,
+        random_foldable_codes::RandomFoldableCode,
     },
     pcs::{
         batched_basefold::{

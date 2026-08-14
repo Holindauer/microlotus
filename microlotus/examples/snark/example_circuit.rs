@@ -1,7 +1,8 @@
 use clap::Parser;
 use microlotus::{
+    core::{proof::Proof, proof_bytes::ProofBytes, transcript::ProofTranscript},
     field::{fermat::Fp257, odd_prime_tower::OddPrimeTower16},
-    iopp::{merkle_tree::MerkleTreeKeccak, rfc_prebuilt_table::RandomFoldableCode},
+    iopp::{merkle_tree::MerkleTreeKeccak, random_foldable_codes::RandomFoldableCode},
     pcs::{
         basefold::Basefold,
         batched_basefold::BatchedBasefold,
@@ -35,9 +36,9 @@ struct Args {
     shout_d: usize,
     #[arg(long, default_value_t = 9)]
     log_n_gates: usize,
-    #[arg(long, default_value = "microlotus")] // or "basefold"
+    #[arg(long, default_value = "microlotus")]
     pcs: String,
-    #[arg(long, default_value = "batch_open")] // or "multi_open"
+    #[arg(long, default_value = "batch_open")]
     pcs_batching_strategy: String,
     #[arg(long, default_value_t = 1)]
     oracle_skip_arity: usize,
@@ -48,7 +49,6 @@ type K = OddPrimeTower16<F>;
 type MT = MerkleTreeKeccak;
 
 fn prove_and_verify_microlotus(args: Args) {
-    // init a tracing profile guard if rust flag parallel is enabled
     #[cfg(feature = "profile")]
     let _guard = tracing_profile::init_tracing().unwrap();
 
@@ -73,12 +73,12 @@ fn prove_and_verify_microlotus(args: Args) {
         num_fri_queries: args.num_fri_queries,
         target_oracle_skip_arity: args.oracle_skip_arity,
         pcs_batching_strategy: batching_strategy,
-        encoding_scheme: encoding_scheme,
+        encoding_scheme,
         d: args.shout_d,
     };
 
     let preprocess_start = Instant::now();
-    let mut preprocessed_circuit: PreprocessedCircuit<
+    let preprocessed_circuit: PreprocessedCircuit<
         F,
         K,
         MT,
@@ -91,7 +91,6 @@ fn prove_and_verify_microlotus(args: Args) {
     .unwrap();
     let preprocess_time = preprocess_start.elapsed();
 
-    // Commit to witness
     let commit_start = Instant::now();
     let prover = SpeedySpartanMicrolotus::<
         F,
@@ -99,16 +98,12 @@ fn prove_and_verify_microlotus(args: Args) {
         MT,
         Microlotus<F, K, MT>,
         BatchedMicrolotus<F, K, MT>,
-    >::commit(
-        witness_packed,
-        &mut preprocessed_circuit.transcript,
-        &params,
-    );
+    >::commit(witness_packed, &params);
     let commit_time = commit_start.elapsed();
 
-    // Prove
     let prove_start = Instant::now();
-    let mut verifier_transcript = SpeedySpartanMicrolotus::<
+    let witness_commitment = prover.witness_commitment();
+    let proof = SpeedySpartanMicrolotus::<
         F,
         K,
         MT,
@@ -118,26 +113,28 @@ fn prove_and_verify_microlotus(args: Args) {
         preprocessed_circuit.clone(),
         &witness_lifted,
         prover.microlotus_witness,
+        witness_commitment.clone(),
     )
     .unwrap();
     let prove_time = prove_start.elapsed();
 
-    // save proof to file
-    verifier_transcript.save_proof(&args.proof_file).unwrap();
+    std::fs::write(&args.proof_file, proof.to_proof_bytes()).unwrap();
+    let proof_bytes = proof.proof_size_bytes();
+    proof.print_proof_size_breakdown();
 
-    let proof_bytes = verifier_transcript.n_bytes();
-
-    // Verify
     let verify_start = Instant::now();
+    let mut transcript = ProofTranscript::<K>::new();
     SpeedySpartanMicrolotus::<F, K, MT, Microlotus<F, K, MT>, BatchedMicrolotus<F, K, MT>>::verify(
         &preprocessed_circuit,
-        &mut verifier_transcript,
+        &proof,
+        witness_commitment,
+        &preprocessed_circuit.public_inputs,
         &params,
+        &mut transcript,
     )
     .unwrap();
     let verify_time = verify_start.elapsed();
 
-    // print output as a jsonl
     println!(
         r#"{{"bench":"snark_microlotus","shout_d":{},"log_n_gates":{},"inv_log_rate":{},"num_fri_queries":{},"pcs_batching_strategy":"{}","oracle_skip_arity":{},"proof_bytes":{},"preprocess":"{:?}","commit":"{:?}","prove":"{:?}","verify":"{:?}"}}"#,
         args.shout_d,
@@ -155,12 +152,10 @@ fn prove_and_verify_microlotus(args: Args) {
 }
 
 fn prove_and_verify_basefold(args: Args) {
-    // init a tracing profile guard if rust flag parallel is enabled
     #[cfg(feature = "profile")]
     let _guard = tracing_profile::init_tracing().unwrap();
 
     let compiled_circuit: Circuit<F, K> = example_circuit_log_k_valid::<F, K>(args.log_n_gates);
-
     let witness_lifted = lift_unpacked_mle_coeffs(&compiled_circuit.z);
 
     let mut rng = StdRng::seed_from_u64(0);
@@ -179,12 +174,12 @@ fn prove_and_verify_basefold(args: Args) {
         num_fri_queries: args.num_fri_queries,
         target_oracle_skip_arity: args.oracle_skip_arity,
         pcs_batching_strategy: batching_strategy,
-        encoding_scheme: encoding_scheme,
+        encoding_scheme,
         d: args.shout_d,
     };
 
     let preprocess_start = Instant::now();
-    let mut preprocessed_circuit: PreprocessedCircuit<
+    let preprocessed_circuit: PreprocessedCircuit<
         F,
         K,
         MT,
@@ -194,42 +189,41 @@ fn prove_and_verify_basefold(args: Args) {
         .unwrap();
     let preprocess_time = preprocess_start.elapsed();
 
-    // Commit to witness
     let commit_start = Instant::now();
     let prover = SpeedySpartanBasefold::<F, K, MT, Basefold<K, MT>, BatchedBasefold<K, MT>>::commit(
         witness_lifted.clone(),
-        &mut preprocessed_circuit.transcript,
         &params,
     );
     let commit_time = commit_start.elapsed();
 
-    // Prove
     let prove_start = Instant::now();
-    let mut verifier_transcript =
-        SpeedySpartanBasefold::<F, K, MT, Basefold<K, MT>, BatchedBasefold<K, MT>>::prove(
-            preprocessed_circuit.clone(),
-            &witness_lifted,
-            prover.basefold_witness,
-        )
-        .unwrap();
+    let witness_commitment = prover.witness_commitment();
+    let proof = SpeedySpartanBasefold::<F, K, MT, Basefold<K, MT>, BatchedBasefold<K, MT>>::prove(
+        preprocessed_circuit.clone(),
+        &witness_lifted,
+        prover.basefold_witness,
+        witness_commitment.clone(),
+    )
+    .unwrap();
     let prove_time = prove_start.elapsed();
 
-    // save proof to file
-    verifier_transcript.save_proof(&args.proof_file).unwrap();
+    std::fs::write(&args.proof_file, proof.to_proof_bytes()).unwrap();
+    let proof_bytes = proof.proof_size_bytes();
+    proof.print_proof_size_breakdown();
 
-    // Verify
     let verify_start = Instant::now();
+    let mut transcript = ProofTranscript::<K>::new();
     SpeedySpartanBasefold::<F, K, MT, Basefold<K, MT>, BatchedBasefold<K, MT>>::verify(
         &preprocessed_circuit,
-        &mut verifier_transcript,
+        &proof,
+        witness_commitment,
+        &preprocessed_circuit.public_inputs,
         &params,
+        &mut transcript,
     )
     .unwrap();
     let verify_time = verify_start.elapsed();
 
-    let proof_bytes = verifier_transcript.n_bytes();
-
-    // print output as a jsonl
     println!(
         r#"{{"bench":"snark_basefold","shout_d":{},"log_n_gates":{},"inv_log_rate":{},"num_fri_queries":{},"pcs_batching_strategy":"{}","oracle_skip_arity":{},"proof_bytes":{},"preprocess":"{:?}","commit":"{:?}","prove":"{:?}","verify":"{:?}"}}"#,
         args.shout_d,
@@ -248,8 +242,7 @@ fn prove_and_verify_basefold(args: Args) {
 
 fn main() {
     let args = Args::parse();
-    let pcs_backend: &str = &args.pcs;
-    match pcs_backend {
+    match args.pcs.as_str() {
         "microlotus" => prove_and_verify_microlotus(args),
         "basefold" => prove_and_verify_basefold(args),
         _ => panic!(),

@@ -14,12 +14,18 @@ clap = { version = "4.0", features = ["derive"] }
 chacha20 = "0.9.1"
 blake3 = "1.8.2"
 merlin = "3.0.0"
-indexmap = "2.12.1"
+indexmap = { version = "2.12.1", features = ["serde"] }
 ark-ff = { version = "0.5", features = ["std"] }
+serde = { version = "1.0", features = ["derive"] }
+bincode = "1"
+flate2 = "1"
 
 [features]
+default = []
 profile = []
 parallel = ["dep:rayon"]
+rfc_table_prebuilt = []
+rfc_table_stream = []
 
 [profile.release]
 lto = "fat" 
@@ -79,21 +85,27 @@ name = "fri"
 path = "benches/fri.rs"
 harness = false
 
-[[example]]
-name = "microlotus"
-path = "examples/pcs/microlotus.rs"
+[[bench]]
+name = "fractional_gkr"
+path = "benches/fractional_gkr.rs"
+harness = false
+required-features = ["parallel"]
 
 [[example]]
 name = "basefold"
 path = "examples/pcs/basefold.rs"
 
 [[example]]
-name = "swifft"
-path = "examples/snark/swifft.rs"
+name = "microlotus"
+path = "examples/pcs/microlotus.rs"
 
-[[example]]
-name = "example_circuit"
-path = "examples/snark/example_circuit.rs"
+# [[example]]
+# name = "swifft"
+# path = "examples/snark/swifft.rs"
+#
+# [[example]]
+# name = "example_circuit"
+# path = "examples/snark/example_circuit.rs"
 
 [[example]]
 name = "multisig"

@@ -17,7 +17,8 @@ const EXT_DEGREE_8: usize = 8;
 
 pub type FalconOddPrimeTower8 = OddPrimeTower8<Fp12289>;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize)]
+#[serde(bound(serialize = "SF: serde::Serialize"))]
 pub struct OddPrimeTower8<SF: Field> {
     pub coeffs: [SF; EXT_DEGREE_8],
 }

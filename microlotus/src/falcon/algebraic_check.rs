@@ -1,12 +1,12 @@
 use crate::{
     core::{
-        transcript::{ProverTranscript, VerifierTranscript},
+        transcript::ProofTranscript,
         utils::{Error, fold_mle_high_to_low, fold_mle_low_to_high, inner_product, tensor_expand},
     },
     field::{extension_field::ExtensionField, field::Field},
     pcs::ring_switching::lift_unpacked_mle_coeffs,
     profile,
-    sumcheck::sumcheck::check_round_msg_consistency_deg_generic,
+    sumcheck::sumcheck::check_round_msg_deg_generic,
 };
 use crate::{
     falcon::{
@@ -61,15 +61,24 @@ use rayon::prelude::*;
 ///
 /// The prover provides an oracle for the s1 mle table. At the end of the IOP, the verifier queries the
 /// s1 MLE table, and directly queries the t and C polynomials. Note there is only one t.
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
+#[serde(bound(serialize = "K: serde::Serialize"))]
+pub struct FalconAlgebraicCheckProof<K> {
+    pub round_msgs: Vec<Vec<K>>,
+    pub h_c_value: K,
+    pub s1_eval: K,
+}
+
+/// Terminal opening claims returned by prove/verify, including FS-derived points.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct FalconAlgebraicCheck<K> {
+pub struct FalconAlgebraicCheckClaims<K> {
     pub s_point: Vec<K>,
-    pub s_eval: K,
+    pub s1_eval: K,
     pub h_c_point: Vec<K>,
     pub h_c_value: K,
 }
 
-impl<K: Field> FalconAlgebraicCheck<K> {
+impl<K: Field> FalconAlgebraicCheckProof<K> {
     /// Recieves l2-norm terminal claims v0 = s0(rho_0, rho_1) and s1(rho_0, rho_1). Proves
     /// the algebraic check for all falcon signatures. Reduces to evaluation claims on s1 and h_c.
     ///
@@ -98,18 +107,18 @@ impl<K: Field> FalconAlgebraicCheck<K> {
         c_matrix: &[K],
         c_inv: &[K],
         s1_original: &[K],
-        transcript: &mut ProverTranscript<K>,
-    ) -> Result<Self, Error>
+        transcript: &mut ProofTranscript<K>,
+    ) -> Result<(Self, FalconAlgebraicCheckClaims<K>), Error>
     where
         K: ExtensionField<F>,
     {
-        profile!("FalconAlgebraicCheck::prove");
+        profile!("FalconAlgebraicCheckProof::prove");
 
         // dimensions
         let (nu, mu) = (rho_1.len(), rho_0.len());
 
         // sample challenge
-        let tau = transcript.sample_field_elm();
+        let tau = transcript.squeeze_field_elm();
 
         // claim = t(rho_1) - v0 + tau * v1
         let mut running_claim =
@@ -126,6 +135,7 @@ impl<K: Field> FalconAlgebraicCheck<K> {
         let mut r_k = Vec::with_capacity(nu);
         let mut r_sigma = Vec::with_capacity(mu);
         let mut r_i = Vec::with_capacity(nu);
+        let mut round_msgs = Vec::with_capacity(2 * nu + mu);
 
         // first nu rounds of the sumcheck (bind k variables)
         for _ in 0..nu {
@@ -139,13 +149,14 @@ impl<K: Field> FalconAlgebraicCheck<K> {
                 &s1_c,
                 tau,
             );
-            transcript.write_field_vec(&g);
+            round_msgs.push(g.to_vec());
+            transcript.absorb_field_vec(&round_msgs[round_msgs.len() - 1]);
 
             // sample challenge
-            let r = transcript.sample_field_elm();
+            let r = transcript.squeeze_field_elm();
 
             // compute next round claim
-            running_claim = check_round_msg_consistency_deg_generic(&g, running_claim, r);
+            running_claim = check_round_msg_deg_generic(&g, running_claim, r, 3);
             r_k.push(r);
 
             // bind MLE variables
@@ -167,13 +178,14 @@ impl<K: Field> FalconAlgebraicCheck<K> {
                 &s1_c,
                 tau,
             );
-            transcript.write_field_vec(&g);
+            round_msgs.push(g.to_vec());
+            transcript.absorb_field_vec(&round_msgs[round_msgs.len() - 1]);
 
             // sample challenge
-            let r = transcript.sample_field_elm();
+            let r = transcript.squeeze_field_elm();
 
             // compute next round claim
-            running_claim = check_round_msg_consistency_deg_generic(&g, running_claim, r);
+            running_claim = check_round_msg_deg_generic(&g, running_claim, r, 3);
             r_sigma.push(r);
 
             // bind MLE variables
@@ -203,39 +215,46 @@ impl<K: Field> FalconAlgebraicCheck<K> {
         // final nu rounds of the sumcheck (bind j variables)
         for _ in 0..nu {
             let g = j_variables_round_msg_deg_2(&c_i, &s1_i, eq, c_inv_scalar, tau_plus_h);
-            transcript.write_field_vec(&g);
-            let r = transcript.sample_field_elm();
-            running_claim = check_round_msg_consistency_deg_generic(&g, running_claim, r);
+            round_msgs.push(g.to_vec());
+            transcript.absorb_field_vec(&round_msgs[round_msgs.len() - 1]);
+            let r = transcript.squeeze_field_elm();
+            running_claim = check_round_msg_deg_generic(&g, running_claim, r, 2);
             r_i.push(r);
             fold_mle_low_to_high(&mut c_i, r);
             fold_mle_low_to_high(&mut s1_i, r);
         }
 
-        let s_eval = s1_i[0];
+        let s1_eval = s1_i[0];
         assert_eq!(
             running_claim,
-            eq * c_inv_scalar * tau_plus_h * c_i[0] * s_eval,
+            eq * c_inv_scalar * tau_plus_h * c_i[0] * s1_eval,
             "terminal claim mismatch"
         );
-
-        // write terminal claims to the transcript
-        transcript.write_field_elm(h_c_value);
-        transcript.write_field_elm(s_eval);
 
         let mut s_point = Vec::with_capacity(1 + mu + nu);
         s_point.push(K::ZERO);
         s_point.extend(r_sigma.iter().copied());
         s_point.extend(r_i.iter().copied());
 
-        let mut h_c_point = r_k;
-        h_c_point.extend(r_sigma);
+        let mut h_c_point = r_k.to_vec();
+        h_c_point.extend(r_sigma.iter().copied());
 
-        Ok(Self {
+        // write terminal claims to the transcript
+        transcript.absorb_field_elm(h_c_value);
+        transcript.absorb_field_elm(s1_eval);
+
+        let proof = Self {
+            round_msgs,
+            h_c_value,
+            s1_eval,
+        };
+        let claims = FalconAlgebraicCheckClaims {
             s_point,
-            s_eval,
+            s1_eval,
             h_c_point,
             h_c_value,
-        })
+        };
+        Ok((proof, claims))
     }
 
     /// Verify the Falcon algebraic sumcheck (no PCS).
@@ -249,18 +268,19 @@ impl<K: Field> FalconAlgebraicCheck<K> {
         v1: K,
         c_matrix: &[K],
         c_inv: &[K],
-        transcript: &mut VerifierTranscript<K>,
-    ) -> Result<Self, Error>
+        proof: &Self,
+        transcript: &mut ProofTranscript<K>,
+    ) -> Result<FalconAlgebraicCheckClaims<K>, Error>
     where
         K: ExtensionField<F>,
     {
-        profile!("FalconAlgebraicCheck::verify");
+        profile!("FalconAlgebraicCheckProof::verify");
 
         // dimensions
         let (nu, mu) = (rho_1.len(), rho_0.len());
 
         // sample challenge
-        let tau = transcript.sample_field_elm();
+        let tau = transcript.squeeze_field_elm();
 
         // compute initial claim
         let mut running_claim =
@@ -270,39 +290,48 @@ impl<K: Field> FalconAlgebraicCheck<K> {
         let mut r_k = Vec::with_capacity(nu);
         let mut r_sigma = Vec::with_capacity(mu);
         let mut r_i = Vec::with_capacity(nu);
+        let mut round_idx = 0;
 
         // verify sumcheck rounds
         for _ in 0..nu {
-            let g = transcript.read_field_vec();
+            let g = &proof.round_msgs[round_idx];
             if g.len() != 4 {
                 return Err("falcon algebraic check: malformed k-round message".into());
             }
-            let r = transcript.sample_field_elm();
-            running_claim = check_round_msg_consistency_deg_generic(&g, running_claim, r);
+            transcript.absorb_field_vec(g);
+            let r = transcript.squeeze_field_elm();
+            running_claim = check_round_msg_deg_generic(g, running_claim, r, 3);
             r_k.push(r);
+            round_idx += 1;
         }
         for _ in 0..mu {
-            let g = transcript.read_field_vec();
+            let g = &proof.round_msgs[round_idx];
             if g.len() != 4 {
                 return Err("falcon algebraic check: malformed sigma-round message".into());
             }
-            let r = transcript.sample_field_elm();
-            running_claim = check_round_msg_consistency_deg_generic(&g, running_claim, r);
+            transcript.absorb_field_vec(g);
+            let r = transcript.squeeze_field_elm();
+            running_claim = check_round_msg_deg_generic(g, running_claim, r, 3);
             r_sigma.push(r);
+            round_idx += 1;
         }
         for _ in 0..nu {
-            let g = transcript.read_field_vec();
+            let g = &proof.round_msgs[round_idx];
             if g.len() != 3 {
                 return Err("falcon algebraic check: malformed i-round message".into());
             }
-            let r = transcript.sample_field_elm();
-            running_claim = check_round_msg_consistency_deg_generic(&g, running_claim, r);
+            transcript.absorb_field_vec(g);
+            let r = transcript.squeeze_field_elm();
+            running_claim = check_round_msg_deg_generic(g, running_claim, r, 2);
             r_i.push(r);
+            round_idx += 1;
         }
 
-        // read terminal claims from the transcript
-        let h_c_value = transcript.read_field_elm();
-        let s_eval = transcript.read_field_elm();
+        // read terminal claims from the proof
+        let h_c_value = proof.h_c_value;
+        let s1_eval = proof.s1_eval;
+        transcript.absorb_field_elm(h_c_value);
+        transcript.absorb_field_elm(s1_eval);
 
         let c_inv_rho_1 = partial_eval_c_inv_rho1(rho_1, c_inv, 1 << nu);
         let c_inv = inner_product(&tensor_expand(&r_k), &c_inv_rho_1);
@@ -311,7 +340,7 @@ impl<K: Field> FalconAlgebraicCheck<K> {
 
         let c_i = falcon_crt_rebuild_c_i(c_matrix, &r_k);
         let c_eval = inner_product(&tensor_expand(&r_i), &c_i);
-        if running_claim != eq * c_inv * tau_plus_h * c_eval * s_eval {
+        if running_claim != eq * c_inv * tau_plus_h * c_eval * s1_eval {
             return Err("falcon algebraic check: final sumcheck claim mismatch".into());
         }
 
@@ -320,12 +349,12 @@ impl<K: Field> FalconAlgebraicCheck<K> {
         s_point.extend(r_sigma.iter().copied());
         s_point.extend(r_i.iter().copied());
 
-        let mut h_c_point = r_k;
-        h_c_point.extend(r_sigma);
+        let mut h_c_point = r_k.to_vec();
+        h_c_point.extend(r_sigma.iter().copied());
 
-        Ok(Self {
+        Ok(FalconAlgebraicCheckClaims {
             s_point,
-            s_eval,
+            s1_eval,
             h_c_point,
             h_c_value,
         })
@@ -613,7 +642,7 @@ mod tests {
     use super::*;
     use crate::{
         core::{
-            transcript::ProverTranscript,
+            transcript::ProofTranscript,
             utils::{inner_product, tensor_expand},
         },
         field::{FalconOddPrimeTower16, falcon::Fp12289, field::Field},
@@ -644,7 +673,8 @@ mod tests {
         let t = witness.t;
 
         // signature coefficeints
-        let s0 = lift_unpacked_mle_coeffs(&witness.s0.into_iter().flatten().collect::<Vec<F>>());
+        let s0_base = witness.s0.into_iter().flatten().collect::<Vec<F>>();
+        let s0 = lift_unpacked_mle_coeffs(&s0_base);
         let s1 = lift_unpacked_mle_coeffs(&witness.s1.into_iter().flatten().collect::<Vec<F>>());
 
         // crt domain coeffis
@@ -668,8 +698,8 @@ mod tests {
         let v1 = inner_product(&eq_rho_1_rho_0, &s1);
 
         // prove
-        let mut prover_transcript = ProverTranscript::new();
-        let prover_reduction = FalconAlgebraicCheck::prove(
+        let mut prover_transcript = ProofTranscript::new();
+        let (prover_proof, prover_reduction) = FalconAlgebraicCheckProof::prove(
             &t,
             &rho_0,
             &rho_1,
@@ -685,8 +715,8 @@ mod tests {
         .unwrap();
 
         // verify
-        let mut verifier_transcript = prover_transcript.to_verifier();
-        let verifier_reduction = FalconAlgebraicCheck::verify(
+        let mut verifier_transcript = ProofTranscript::new();
+        let verifier_reduction = FalconAlgebraicCheckProof::verify(
             &t,
             &rho_0,
             &rho_1,
@@ -694,6 +724,7 @@ mod tests {
             v1,
             &c,
             &c_inv,
+            &prover_proof,
             &mut verifier_transcript,
         )
         .unwrap();
@@ -705,11 +736,15 @@ mod tests {
             prover_reduction.h_c_value
         );
 
-        let mut s1_point = prover_reduction.s_point[1 + mu..].to_vec();
-        s1_point.extend_from_slice(&prover_reduction.s_point[1..1 + mu]);
+        let sig_oracle_point = {
+            let s_point = &prover_reduction.s_point;
+            let mut point = s_point[1 + mu..].to_vec();
+            point.extend_from_slice(&s_point[1..1 + mu]);
+            point
+        };
         assert_eq!(
-            inner_product(&tensor_expand(&s1_point), &s1),
-            prover_reduction.s_eval
+            inner_product(&tensor_expand(&sig_oracle_point), &s1),
+            prover_reduction.s1_eval
         );
     }
 

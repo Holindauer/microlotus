@@ -101,8 +101,14 @@ impl<F: Field> RandomFoldableCode<F> {
         coeffs_with_rep
     }
 
-    pub fn get_level(&self, stage_idx: usize) -> &[(F, F)] {
-        &self.table_w_weights[stage_idx]
+    /// Full `(r, w)` level for `stage_idx` (`w = (-2r)^{-1}`).
+    pub fn get_level(&self, stage_idx: usize) -> Vec<(F, F)> {
+        self.table_w_weights[stage_idx].clone()
+    }
+
+    /// Single `(r, w)` entry without cloning the whole level.
+    pub fn get_level_pair(&self, stage_idx: usize, j: usize) -> (F, F) {
+        self.table_w_weights[stage_idx][j]
     }
 }
 
