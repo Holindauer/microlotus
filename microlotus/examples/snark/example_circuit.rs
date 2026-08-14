@@ -1,6 +1,6 @@
 use clap::Parser;
 use microlotus::{
-    core::{proof::Proof, proof_bytes::ProofBytes, transcript::ProofTranscript},
+    core::transcript::ProofTranscript,
     field::{fermat::Fp257, odd_prime_tower::OddPrimeTower16},
     iopp::{merkle_tree::MerkleTreeKeccak, random_foldable_codes::RandomFoldableCode},
     pcs::{
@@ -31,6 +31,7 @@ struct Args {
     #[arg(long, default_value_t = 100)]
     num_fri_queries: usize,
     #[arg(long, default_value = "snark_proof.bin")]
+    #[allow(dead_code)]
     proof_file: String,
     #[arg(long, default_value_t = 3)]
     shout_d: usize,
@@ -118,17 +119,12 @@ fn prove_and_verify_microlotus(args: Args) {
     .unwrap();
     let prove_time = prove_start.elapsed();
 
-    std::fs::write(&args.proof_file, proof.to_proof_bytes()).unwrap();
-    let proof_bytes = proof.proof_size_bytes();
-    proof.print_proof_size_breakdown();
-
     let verify_start = Instant::now();
     let mut transcript = ProofTranscript::<K>::new();
     SpeedySpartanMicrolotus::<F, K, MT, Microlotus<F, K, MT>, BatchedMicrolotus<F, K, MT>>::verify(
         &preprocessed_circuit,
         &proof,
         witness_commitment,
-        &preprocessed_circuit.public_inputs,
         &params,
         &mut transcript,
     )
@@ -136,14 +132,13 @@ fn prove_and_verify_microlotus(args: Args) {
     let verify_time = verify_start.elapsed();
 
     println!(
-        r#"{{"bench":"snark_microlotus","shout_d":{},"log_n_gates":{},"inv_log_rate":{},"num_fri_queries":{},"pcs_batching_strategy":"{}","oracle_skip_arity":{},"proof_bytes":{},"preprocess":"{:?}","commit":"{:?}","prove":"{:?}","verify":"{:?}"}}"#,
+        r#"{{"bench":"snark_microlotus","shout_d":{},"log_n_gates":{},"inv_log_rate":{},"num_fri_queries":{},"pcs_batching_strategy":"{}","oracle_skip_arity":{},"preprocess":"{:?}","commit":"{:?}","prove":"{:?}","verify":"{:?}"}}"#,
         args.shout_d,
         args.log_n_gates,
         args.inv_log_rate,
         args.num_fri_queries,
         args.pcs_batching_strategy,
         args.oracle_skip_arity,
-        proof_bytes,
         preprocess_time,
         commit_time,
         prove_time,
@@ -207,17 +202,12 @@ fn prove_and_verify_basefold(args: Args) {
     .unwrap();
     let prove_time = prove_start.elapsed();
 
-    std::fs::write(&args.proof_file, proof.to_proof_bytes()).unwrap();
-    let proof_bytes = proof.proof_size_bytes();
-    proof.print_proof_size_breakdown();
-
     let verify_start = Instant::now();
     let mut transcript = ProofTranscript::<K>::new();
     SpeedySpartanBasefold::<F, K, MT, Basefold<K, MT>, BatchedBasefold<K, MT>>::verify(
         &preprocessed_circuit,
         &proof,
         witness_commitment,
-        &preprocessed_circuit.public_inputs,
         &params,
         &mut transcript,
     )
@@ -225,14 +215,13 @@ fn prove_and_verify_basefold(args: Args) {
     let verify_time = verify_start.elapsed();
 
     println!(
-        r#"{{"bench":"snark_basefold","shout_d":{},"log_n_gates":{},"inv_log_rate":{},"num_fri_queries":{},"pcs_batching_strategy":"{}","oracle_skip_arity":{},"proof_bytes":{},"preprocess":"{:?}","commit":"{:?}","prove":"{:?}","verify":"{:?}"}}"#,
+        r#"{{"bench":"snark_basefold","shout_d":{},"log_n_gates":{},"inv_log_rate":{},"num_fri_queries":{},"pcs_batching_strategy":"{}","oracle_skip_arity":{},"preprocess":"{:?}","commit":"{:?}","prove":"{:?}","verify":"{:?}"}}"#,
         args.shout_d,
         args.log_n_gates,
         args.inv_log_rate,
         args.num_fri_queries,
         args.pcs_batching_strategy,
         args.oracle_skip_arity,
-        proof_bytes,
         preprocess_time,
         commit_time,
         prove_time,

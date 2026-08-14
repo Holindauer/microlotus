@@ -1,7 +1,7 @@
 use criterion::{Criterion, criterion_group, criterion_main};
 use microlotus::{
     field::{fermat::Fp257, field::Field, tower::TrinomialTower16},
-    iopp::rfc_prebuilt_table::RandomFoldableCode,
+    iopp::random_foldable_codes::RandomFoldableCode,
 };
 use rand::{SeedableRng, rngs::StdRng};
 

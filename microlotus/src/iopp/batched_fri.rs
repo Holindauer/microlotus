@@ -304,10 +304,16 @@ impl<F: Field, MT: MerkleTree> BatchedFRIProver<F, MT> for BatchedFRI<F, MT> {
             if proof.root.is_none() {
                 proof.root = Some(self.fri.merkle_trees[i].compute_root());
             }
+            if proof.level_sizes.is_empty() {
+                proof.level_sizes = self.fri.merkle_trees[i].get_level_sizes();
+            }
         }
         for (i, proof) in unaggregated_multi_proofs.iter_mut().enumerate() {
             if proof.root.is_none() {
                 proof.root = Some(self.unaggregated_merkle_trees[i].compute_root());
+            }
+            if proof.level_sizes.is_empty() {
+                proof.level_sizes = self.unaggregated_merkle_trees[i].get_level_sizes();
             }
         }
 

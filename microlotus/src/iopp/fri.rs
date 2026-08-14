@@ -298,6 +298,9 @@ impl<'a, F: Field, MT: MerkleTree> FRIProveTrait<F, MT> for FRIProver<F, MT> {
             if proof.root.is_none() {
                 proof.root = Some(self.merkle_trees[i].compute_root());
             }
+            if proof.level_sizes.is_empty() {
+                proof.level_sizes = self.merkle_trees[i].get_level_sizes();
+            }
         }
 
         Ok(FRIProof {

@@ -1,14 +1,15 @@
 use crate::{
-    core::{
-        transcript::{ProverTranscript, VerifierTranscript},
-        utils::Error,
-    },
+    core::{transcript::ProofTranscript, utils::Error},
     field::{Field, extension_field::ExtensionField},
-    iopp::merkle_tree::{KeccakDigest, MerkleTree},
+    iopp::merkle_tree::MerkleTree,
     pcs::{
-        batched_microlotus::{BatchedMicrolotus, verify_batched_microlotus_non_interactive},
-        hyperplonk_multi_open::{HyperPlonkMultiOpen, HyperPlonkMultiOpenMicrolotus},
-        microlotus::{Microlotus, verify_microlotus_non_interactive},
+        batched_microlotus::{
+            BatchedMicrolotus, BatchedMicrolotusProof, verify_batched_microlotus_opening,
+        },
+        hyperplonk_multi_open::{
+            HyperPlonkMultiOpen, HyperPlonkMultiOpenMicrolotus, HyperPlonkMultiOpenMicrolotusProof,
+        },
+        microlotus::{Microlotus, MicrolotusProof, verify_microlotus},
         pcs::{BatchedPCSProver, PCSProver},
         ring_switching::{pack_mle, unlift_mle_coeffs},
     },
@@ -28,6 +29,7 @@ where
     BatchedPCS: BatchedPCSProver<K, MT>,
 {
     pub microlotus_witness: Microlotus<F, K, MT>,
+    pub witness_commitment: MT::Digest,
     _phantom: PhantomData<(PCS, BatchedPCS, F)>,
 }
 
@@ -38,17 +40,17 @@ where
     F: Field,
     K: ExtensionField<F> + Field,
     MT: MerkleTree,
-    PCS: PCSProver<K, MT>,
-    BatchedPCS: BatchedPCSProver<K, MT>,
+    PCS: PCSProver<K, MT, Proof = MicrolotusProof<K, MT>>,
+    BatchedPCS: BatchedPCSProver<K, MT, Proof = BatchedMicrolotusProof<K, MT>>,
 {
+    type WitnessOpeningProof = MicrolotusProof<K, MT>;
+    type BatchedOpeningProof = BatchedMicrolotusProof<K, MT>;
+    type MultiOpeningProof = HyperPlonkMultiOpenMicrolotusProof<K, MT>;
+
     /// Makes a FRI commitment to the witness. Commitments to the circuit
     /// polynomials are handled during the preprocessing phase.
     #[allow(non_snake_case)]
-    fn commit(
-        packed_witness: Vec<K>,
-        transcript: &mut ProverTranscript<K>,
-        params: &SpeedySpartanParams<K>,
-    ) -> Self {
+    fn commit(packed_witness: Vec<K>, params: &SpeedySpartanParams<K>) -> Self {
         profile!("SpeedySpartanMicrolotus::commit");
 
         let packed_log_n = packed_witness.len().ilog2() as usize;
@@ -62,14 +64,25 @@ where
             params.target_oracle_skip_arity,
         );
 
+        let mut commit_transcript = ProofTranscript::<K>::new();
         microlotus_witness
-            .commit(&packed_witness, &params.encoding_scheme, transcript)
+            .commit(
+                &packed_witness,
+                &params.encoding_scheme,
+                &mut commit_transcript,
+            )
             .unwrap();
+        let witness_commitment = microlotus_witness.initial_commitment();
 
         Self {
             microlotus_witness,
+            witness_commitment,
             _phantom: PhantomData,
         }
+    }
+
+    fn witness_commitment(&self) -> MT::Digest {
+        self.witness_commitment.clone()
     }
 
     fn prove_opening(
@@ -78,8 +91,8 @@ where
         eval_point: &Vec<K>,
         pcs_prover: PCS,
         params: &SpeedySpartanParams<K>,
-        transcript: &mut ProverTranscript<K>,
-    ) -> Result<(), Error> {
+        transcript: &mut ProofTranscript<K>,
+    ) -> Result<MicrolotusProof<K, MT>, Error> {
         profile!("SpeedySpartanMicrolotus::prove_opening");
 
         let mut pcs_prover = pcs_prover;
@@ -92,43 +105,37 @@ where
         pcs_prover.set_mle(packed_mle);
         pcs_prover.set_eval_point(eval_point.clone());
 
-        // write claim to transcript
-        transcript.write_field_elm(eval_claim);
-
-        // prove eval claim
-        pcs_prover.prove(&params.encoding_scheme, transcript)?;
-
-        Ok(())
+        // prove eval claim (Microlotus::prove absorbs the claim and eval point)
+        pcs_prover.prove(&params.encoding_scheme, transcript)
     }
 
     // Returns the verified opening if successful, otherwise returns an error
     fn verify_opening(
+        transcript: &mut ProofTranscript<K>,
+        proof: &MicrolotusProof<K, MT>,
+        witness_commitment: &MT::Digest,
         eval_point: &Vec<K>,
+        eval_claim: K,
         log_n: usize,
-        transcript: &mut VerifierTranscript<K>,
-        commitment: KeccakDigest,
         params: &SpeedySpartanParams<K>,
-    ) -> Result<K, Error> {
+    ) -> Result<(), Error> {
         profile!("SpeedySpartanMicrolotus::verify_opening");
 
-        let eval_claim = transcript.read_field_elm();
+        verify_microlotus::<F, K, MT>(
+            transcript,
+            proof,
+            witness_commitment,
+            eval_claim,
+            eval_point,
+            &params.encoding_scheme,
+            log_n,
+            params.inv_log_rate,
+            params.target_oracle_skip_arity,
+            params.num_fri_queries,
+            false,
+        );
 
-        let (verified_eval_claim, verified_eval_point, _verified_packed_mle_commit) =
-            verify_microlotus_non_interactive::<F, K, MT>(
-                commitment,
-                transcript,
-                &params.encoding_scheme,
-                params.target_oracle_skip_arity,
-                params.num_fri_queries,
-            )?;
-
-        // sanity checks
-        assert_eq!(verified_eval_point.len(), log_n);
-        assert_eq!(verified_eval_claim, eval_claim);
-        assert_eq!(verified_eval_point, *eval_point);
-        assert_eq!(_verified_packed_mle_commit, commitment);
-
-        Ok(eval_claim)
+        Ok(())
     }
 
     fn prove_batched_opening(
@@ -137,8 +144,8 @@ where
         eval_point: &Vec<K>,
         pcs_prover: BatchedPCS,
         params: &SpeedySpartanParams<K>,
-        transcript: &mut ProverTranscript<K>,
-    ) -> Result<(), Error> {
+        transcript: &mut ProofTranscript<K>,
+    ) -> Result<BatchedMicrolotusProof<K, MT>, Error> {
         let mut pcs_prover = pcs_prover;
 
         let unpacked_mles: Vec<Vec<F>> = mles.iter().map(|mle| unlift_mle_coeffs(mle)).collect();
@@ -148,52 +155,37 @@ where
             .collect::<Vec<Vec<K>>>();
 
         // set eval claim internally in pcs prover
-        pcs_prover.set_eval_claims(eval_claims.clone());
+        pcs_prover.set_eval_claims(eval_claims);
         pcs_prover.set_mles(packed_mles);
         pcs_prover.set_eval_point(eval_point.clone());
 
-        // write claim to transcript
-        transcript.write_field_vec(&eval_claims);
-
-        // prove eval claim
-        pcs_prover.prove(&params.encoding_scheme, transcript)?;
-
-        Ok(())
+        // prove eval claim (BatchedMicrolotus::prove absorbs claims and eval point)
+        pcs_prover.prove(&params.encoding_scheme, transcript)
     }
 
     fn verify_batched_opening(
+        transcript: &mut ProofTranscript<K>,
+        proof: &BatchedMicrolotusProof<K, MT>,
+        unaggregated_poly_commitments: &[MT::Digest],
         eval_point: &Vec<K>,
+        eval_claims: &[K],
         log_n: usize,
-        num_polynomials: usize,
-        transcript: &mut VerifierTranscript<K>,
-        unaggregated_poly_commitments: &Vec<KeccakDigest>,
-        initial_aggregate_commitment: KeccakDigest,
-        lambda_powers: Vec<K>,
         params: &SpeedySpartanParams<K>,
-    ) -> Result<Vec<K>, Error> {
-        let eval_claims = transcript.read_field_vec();
+    ) -> Result<(), Error> {
+        verify_batched_microlotus_opening::<F, K, MT>(
+            transcript,
+            proof,
+            eval_claims,
+            eval_point,
+            unaggregated_poly_commitments,
+            &params.encoding_scheme,
+            log_n,
+            params.inv_log_rate,
+            params.target_oracle_skip_arity,
+            params.num_fri_queries,
+        );
 
-        let (verified_eval_claim, verified_eval_point) =
-            verify_batched_microlotus_non_interactive::<F, K, MT>(
-                &unaggregated_poly_commitments,
-                initial_aggregate_commitment,
-                lambda_powers,
-                transcript,
-                &params.encoding_scheme,
-                params.inv_log_rate,
-                params.target_oracle_skip_arity,
-                params.num_fri_queries,
-            )
-            .unwrap();
-
-        // sanity checks
-        assert_eq!(verified_eval_point.len(), log_n);
-        for i in 0..num_polynomials {
-            assert_eq!(verified_eval_claim[i], eval_claims[i]);
-        }
-        assert_eq!(verified_eval_point, *eval_point);
-
-        Ok(eval_claims)
+        Ok(())
     }
 
     fn prove_multi_opening(
@@ -202,10 +194,8 @@ where
         eval_points: Vec<Vec<K>>,
         batched_pcs_prover: BatchedPCS,
         params: &SpeedySpartanParams<K>,
-        transcript: &mut ProverTranscript<K>,
-    ) -> Result<(), Error> {
-        transcript.write_field_vec(&eval_claims);
-
+        transcript: &mut ProofTranscript<K>,
+    ) -> Result<HyperPlonkMultiOpenMicrolotusProof<K, MT>, Error> {
         // setup multi open prover
         let hyperplonk_multi_open =
             HyperPlonkMultiOpenMicrolotus::<F, K, MT, BatchedMicrolotus<F, K, MT>>::new(
@@ -217,7 +207,8 @@ where
             );
 
         // prove multi open sumcheck
-        let (_, multi_open_challenges) = hyperplonk_multi_open.prove_sumcheck(transcript).unwrap();
+        let (_, multi_open_challenges, sumcheck) =
+            hyperplonk_multi_open.prove_sumcheck(transcript)?;
 
         // convert lifted unpacked mles to packed mles for Microlotus
         // prove_sumcheck_reduction_openings expects packed polynomials
@@ -228,49 +219,50 @@ where
             .collect();
 
         // prove sumcheck eval reduction
-        HyperPlonkMultiOpenMicrolotus::prove_sumcheck_reduction_openings(
-            multi_open_challenges,
-            packed_mles,
-            batched_pcs_prover,
-            &params.encoding_scheme,
-            transcript,
-        )
-        .unwrap();
+        let (_, evals_at_a2, batched) =
+            HyperPlonkMultiOpenMicrolotus::prove_sumcheck_reduction_openings(
+                multi_open_challenges,
+                packed_mles,
+                batched_pcs_prover,
+                &params.encoding_scheme,
+                transcript,
+            )?;
 
-        Ok(())
+        Ok(HyperPlonkMultiOpenMicrolotusProof {
+            sumcheck,
+            evals_at_a2,
+            batched,
+        })
     }
 
     fn verify_multi_opening(
-        eval_points: &Vec<Vec<K>>,
+        transcript: &mut ProofTranscript<K>,
+        proof: &HyperPlonkMultiOpenMicrolotusProof<K, MT>,
+        unaggregated_poly_commitments: &[MT::Digest],
+        eval_points: &[Vec<K>],
+        eval_claims: &[K],
         log_n: usize,
-        num_polynomials: usize,
-        transcript: &mut VerifierTranscript<K>,
-        unaggregated_poly_commitments: Vec<KeccakDigest>,
-        initial_aggregate_commitment: KeccakDigest,
-        lambda_powers: Vec<K>,
         params: &SpeedySpartanParams<K>,
-    ) -> Result<Vec<K>, Error> {
+    ) -> Result<(), Error> {
         profile!("SpeedySpartanMicrolotus::verify_multi_opening");
 
-        let eval_claims = transcript.read_field_vec();
-
+        let eval_claims = eval_claims.to_vec();
+        let eval_points = eval_points.to_vec();
         HyperPlonkMultiOpenMicrolotus::<F, K, MT, BatchedMicrolotus<F, K, MT>>::verify(
             unaggregated_poly_commitments,
-            initial_aggregate_commitment,
-            lambda_powers,
             &eval_claims,
             &eval_points,
-            num_polynomials,
+            eval_points.len(),
             log_n,
             params.inv_log_rate,
             params.num_fri_queries,
             params.target_oracle_skip_arity,
             &params.encoding_scheme,
+            &proof.sumcheck,
+            &proof.evals_at_a2,
+            &proof.batched,
             transcript,
         )
-        .unwrap();
-
-        Ok(eval_claims)
     }
 }
 
@@ -278,17 +270,14 @@ where
 mod tests {
     use super::*;
     use crate::{
-        core::test_utils::check_proof_save_load_consistency,
+        core::transcript::ProofTranscript,
         field::{
             extension_field::ExtensionField,
             fermat::{Fp257, Fp65537},
             odd_prime_tower::OddPrimeTower16,
             trinomial_tower::{TrinomialTower8, TrinomialTower16},
         },
-        iopp::{
-            fri::DEFAULT_ORACLE_SKIP, merkle_tree::MerkleTreeKeccak,
-            rfc_prebuilt_table::RandomFoldableCode,
-        },
+        iopp::{fri::DEFAULT_ORACLE_SKIP, merkle_tree::MerkleTreeKeccak},
         pcs::{
             microlotus::Microlotus,
             ring_switching::{lift_unpacked_mle_coeffs, pack_mle},
@@ -334,7 +323,7 @@ mod tests {
             num_fri_queries: NUM_FRI_QUERIES,
             target_oracle_skip_arity: DEFAULT_ORACLE_SKIP,
             pcs_batching_strategy: pcs_batching_strategy,
-            encoding_scheme: RandomFoldableCode::new(
+            encoding_scheme: crate::iopp::random_foldable_codes::RandomFoldableCode::new(
                 (log_n_gates * log_n_gates) / d,
                 INV_LOG_RATE,
                 &mut rng,
@@ -343,7 +332,7 @@ mod tests {
         };
 
         // preprocess
-        let mut preprocessed_circuit: PreprocessedCircuit<
+        let preprocessed_circuit: PreprocessedCircuit<
             F,
             K,
             MT,
@@ -362,14 +351,12 @@ mod tests {
             MT,
             Microlotus<F, K, MT>,
             BatchedMicrolotus<F, K, MT>,
-        >::commit(
-            witness_packed,
-            &mut preprocessed_circuit.transcript,
-            &params,
-        );
+        >::commit(witness_packed, &params);
+
+        let witness_commitment = prover.witness_commitment();
 
         // prove
-        let mut verifier_transcript = SpeedySpartanMicrolotus::<
+        let proof = SpeedySpartanMicrolotus::<
             F,
             K,
             MT,
@@ -379,19 +366,20 @@ mod tests {
             preprocessed_circuit.clone(),
             &witness_lifted,
             prover.microlotus_witness,
+            witness_commitment.clone(),
         )
         .unwrap();
 
-        // save/load the proof before verifying the in memory proof
-        let mut loaded_transcript = check_proof_save_load_consistency(&verifier_transcript);
-
         // verify the in memory proof
+        let mut transcript = ProofTranscript::<K>::new();
         SpeedySpartanMicrolotus::<F, K, MT, Microlotus<F, K, MT>, BatchedMicrolotus<F, K, MT>>::verify(
-            &preprocessed_circuit, &mut verifier_transcript, &params).unwrap();
-
-        // verify loaded proof
-        SpeedySpartanMicrolotus::<F, K, MT, Microlotus<F, K, MT>, BatchedMicrolotus<F, K, MT>>::verify(
-            &preprocessed_circuit, &mut loaded_transcript, &params).unwrap();
+            &preprocessed_circuit,
+            &proof,
+            witness_commitment,
+            &params,
+            &mut transcript,
+        )
+        .unwrap();
     }
 
     /// tower16, fp257, multi open, valid circuit, d=1,2,4

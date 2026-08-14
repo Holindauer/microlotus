@@ -2,7 +2,7 @@ use criterion::{Criterion, criterion_group, criterion_main};
 use microlotus::{
     core::{test_utils::random_mle, utils::*},
     field::{fermat::Fp257, field::Field, tower::TrinomialTower16},
-    iopp::{fri::fold_codeword_high_to_low, rfc_prebuilt_table::RandomFoldableCode},
+    iopp::{fri::fold_codeword_high_to_low, random_foldable_codes::RandomFoldableCode},
 };
 use rand::{SeedableRng, rngs::StdRng};
 

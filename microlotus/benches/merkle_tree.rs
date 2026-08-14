@@ -1,5 +1,5 @@
 use criterion::{Criterion, criterion_group, criterion_main};
-use microlotus::iopp::merkle_tree::{InclusionProof, MerkleTree, MerkleTreeKeccak};
+use microlotus::iopp::merkle_tree::{MerkleTree, MerkleTreeKeccak, MultiInclusionProof};
 use rand::{Rng, SeedableRng, rngs::StdRng};
 
 const DATA_SIZE: usize = 32;
@@ -48,7 +48,9 @@ fn merkle_tree_bench(c: &mut Criterion) {
         c.bench_function(&format!("inclusion_proof_{size}"), |b| {
             b.iter(|| {
                 let mut tree = tree.clone();
-                tree.inclusion_proof_by_index(size / 2)
+                let mut proof = MultiInclusionProof::<MerkleTreeKeccak>::new();
+                proof.append_proof_by_index(&mut tree, size / 2, &leaves[size / 2]);
+                proof
             })
         });
 
@@ -58,17 +60,12 @@ fn merkle_tree_bench(c: &mut Criterion) {
         };
         let proof = {
             let mut t = tree.clone();
-            t.inclusion_proof(&leaves[0])
+            let mut proof = MultiInclusionProof::<MerkleTreeKeccak>::new();
+            proof.append_proof_by_index(&mut t, 0, &leaves[0]);
+            proof
         };
         c.bench_function(&format!("verify_inclusion_{size}"), |b| {
-            b.iter(|| MerkleTreeKeccak::verify_inclusion_proof(&leaves[0], &proof, &root))
-        });
-
-        c.bench_function(&format!("proof_serde_{size}"), |b| {
-            b.iter(|| {
-                let bytes = proof.to_bytes();
-                InclusionProof::from_bytes(&bytes)
-            })
+            b.iter(|| proof.verify(&root, &[0], size))
         });
     }
 }

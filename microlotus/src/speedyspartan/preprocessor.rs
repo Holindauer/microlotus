@@ -1,11 +1,10 @@
-#[allow(unused_imports)]
 use crate::{
     core::{
-        transcript::ProverTranscript,
+        transcript::ProofTranscript,
         utils::{Error, d_dim_one_hot_matrix, flatten_matrix},
     },
     field::{Field, extension_field::ExtensionField},
-    iopp::{batched_fri::BatchedFRI, fri::compute_merkle_commitment, merkle_tree::MerkleTree},
+    iopp::{fri::build_merkle_tree_from_codeword, merkle_tree::MerkleTree},
     pcs::{
         basefold::Basefold,
         batched_basefold::BatchedBasefold,
@@ -34,10 +33,9 @@ where
     PCS: PCSProver<K, MT>,
     BatchedPCS: BatchedPCSProver<K, MT>,
 {
-    pub transcript: ProverTranscript<K>,
-
     pub multi_open_pcs_prover: Option<BatchedPCS>,
     pub batched_pcs_provers: Option<Vec<BatchedPCS>>,
+    pub addr_unaggregated_commitments: Vec<MT::Digest>,
 
     pub addr_A_d: Vec<Vec<K>>,
     pub addr_B_d: Vec<Vec<K>>,
@@ -73,8 +71,6 @@ where
 {
     profile!("preprocess_circuit_basefold");
 
-    let mut transcript = ProverTranscript::<K>::new();
-
     let q_m = circuit.q_m;
     let (m, n) = (circuit.m, circuit.n); // num constraints, num witness elms + io
 
@@ -99,6 +95,7 @@ where
         .map(|i| lift_unpacked_mle_coeffs(&flatten_matrix(&C_d[i])))
         .collect::<Vec<Vec<K>>>();
 
+    let mut addr_unaggregated_commitments = Vec::new();
     let (multi_open_pcs_prover, batched_pcs_provers) = match params.pcs_batching_strategy {
         PCSBatchingStrategy::BatchedOpen => {
             let mut batched_pcs_provers = Vec::with_capacity(params.d);
@@ -118,7 +115,7 @@ where
                         let codeword = params.encoding_scheme.encode(polynomial);
                         let mut merkle_tree = MT::new();
                         let root_bytes =
-                            compute_merkle_commitment::<K, MT>(&codeword, &mut merkle_tree)
+                            build_merkle_tree_from_codeword::<K, MT>(&codeword, &mut merkle_tree)
                                 .unwrap();
                         (root_bytes, codeword, merkle_tree)
                     })
@@ -147,14 +144,17 @@ where
                     all_commits[3 * i + 2].clone(),
                 ];
 
+                let mut commit_transcript = ProofTranscript::<K>::new();
                 batched_basefold_prover
                     .accept_commitments(
                         &mles,
                         commits_for_i,
                         &params.encoding_scheme,
-                        &mut transcript,
+                        &mut commit_transcript,
                     )
                     .unwrap();
+                addr_unaggregated_commitments
+                    .extend(batched_basefold_prover.unaggregated_commitments());
                 batched_pcs_provers.push(batched_basefold_prover);
             }
 
@@ -184,18 +184,20 @@ where
                 mles.push(vec![K::ZERO; addr_A_d[0].len()]);
             }
 
+            let mut commit_transcript = ProofTranscript::<K>::new();
             multi_open_pcs_prover
-                .commit(&mles, &params.encoding_scheme, &mut transcript)
+                .commit(&mles, &params.encoding_scheme, &mut commit_transcript)
                 .unwrap();
+            addr_unaggregated_commitments = multi_open_pcs_prover.unaggregated_commitments();
 
             (Some(multi_open_pcs_prover), None)
         }
     };
 
     Ok(PreprocessedCircuit {
-        transcript,
         multi_open_pcs_prover,
         batched_pcs_provers,
+        addr_unaggregated_commitments,
         addr_A_d,
         addr_B_d,
         addr_C_d,
@@ -226,8 +228,6 @@ where
     PCS: PCSProver<K, MT>,
 {
     profile!("preprocess_circuit_microlotus");
-
-    let mut transcript = ProverTranscript::<K>::new();
 
     // get polynomials/matrices from arithmetized circuit
     let q_m = circuit.q_m;
@@ -276,6 +276,7 @@ where
     // for each matrix M, commit to each of the d addr_M_i polynomials
     let unpacked_log_n = addr_A_d[0].len().ilog2() as usize;
 
+    let mut addr_unaggregated_commitments = Vec::new();
     let (multi_open_pcs_prover, batched_pcs_provers) = match params.pcs_batching_strategy {
         PCSBatchingStrategy::BatchedOpen => {
             let mut batched_pcs_provers = Vec::with_capacity(params.d);
@@ -287,7 +288,7 @@ where
                         let codeword = params.encoding_scheme.encode(polynomial);
                         let mut merkle_tree = MT::new();
                         let root_bytes =
-                            compute_merkle_commitment::<K, MT>(&codeword, &mut merkle_tree)
+                            build_merkle_tree_from_codeword::<K, MT>(&codeword, &mut merkle_tree)
                                 .unwrap();
 
                         (root_bytes, codeword, merkle_tree)
@@ -318,14 +319,16 @@ where
                     all_commits[3 * i + 2].clone(),
                 ];
 
+                let mut commit_transcript = ProofTranscript::<K>::new();
                 batched_pcs_prover
                     .accept_commitments(
                         &packed_mles,
                         commits_for_i,
                         &params.encoding_scheme,
-                        &mut transcript,
+                        &mut commit_transcript,
                     )
                     .unwrap();
+                addr_unaggregated_commitments.extend(batched_pcs_prover.unaggregated_commitments());
                 batched_pcs_provers.push(batched_pcs_prover);
             }
 
@@ -355,18 +358,20 @@ where
             }
 
             // commit to packed mles
+            let mut commit_transcript = ProofTranscript::<K>::new();
             multi_open_pcs_prover
-                .commit(&packed_mles, &params.encoding_scheme, &mut transcript)
+                .commit(&packed_mles, &params.encoding_scheme, &mut commit_transcript)
                 .unwrap();
+            addr_unaggregated_commitments = multi_open_pcs_prover.unaggregated_commitments();
 
             (Some(multi_open_pcs_prover), None)
         }
     };
 
     Ok(PreprocessedCircuit {
-        transcript,
         multi_open_pcs_prover,
         batched_pcs_provers,
+        addr_unaggregated_commitments,
         addr_A_d: lift_subfield_matrix_elements(&addr_A_d),
         addr_B_d: lift_subfield_matrix_elements(&addr_B_d),
         addr_C_d: lift_subfield_matrix_elements(&addr_C_d),
