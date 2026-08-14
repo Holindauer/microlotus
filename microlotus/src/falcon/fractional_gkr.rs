@@ -13,7 +13,8 @@ use crate::{
 use rayon::prelude::*;
 
 /// Rational sum projective addition operands
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
+#[serde(bound(serialize = "K: serde::Serialize"))]
 pub struct ProjectiveChildren<K: Field> {
     pub p_left: K,
     pub p_right: K,
@@ -21,7 +22,8 @@ pub struct ProjectiveChildren<K: Field> {
     pub q_right: K,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
+#[serde(bound(serialize = "K: serde::Serialize"))]
 pub struct FractionalGkrLayerProof<K: Field> {
     pub round_msgs: Vec<[K; 4]>,
     pub p_left: K,
@@ -43,7 +45,8 @@ pub struct FractionalGkrLayerProof<K: Field> {
 /// so `parent.P/parent.Q = left.P/left.Q + right.P/right.Q`. The proof checks
 /// that the tree root numerator is zero, then reduces parent claims down to
 /// bottom-layer evaluations `(input_p_claim, input_q_claim)` at `input_point`.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
+#[serde(bound(serialize = "K: serde::Serialize"))]
 pub struct FractionalGkrProof<K: Field> {
     pub top: ProjectiveChildren<K>,
     pub local_layers: Vec<FractionalGkrLayerProof<K>>,

@@ -15,7 +15,8 @@ use crate::{
     },
 };
 
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize)]
+#[serde(bound(serialize = "K: serde::Serialize"))]
 pub struct L2NormSumcheckProof<K: Field> {
     pub sumcheck: EvalSumcheckProof<K>,
     /// `A(k, ρ)` — limb sums already include the four-square slack.

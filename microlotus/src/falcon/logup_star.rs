@@ -25,7 +25,8 @@ use crate::{
 /// Caller must commit to `Y` before `prove`/`verify`.
 ///
 /// Returns `(I_point, Y_logup_point, Y_ip_point)`.
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize)]
+#[serde(bound(serialize = "K: serde::Serialize"))]
 pub struct LogUpStarProof<K: Field> {
     pub fractional_gkr: FractionalGkrProof<K>,
     pub inner_product_sumcheck: EvalSumcheckProof<K>,

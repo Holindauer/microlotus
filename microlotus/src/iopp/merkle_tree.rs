@@ -25,7 +25,7 @@ pub trait MerkleTree: Clone + Send + Sync {
 const N_KECCAK_BYTES: usize = 32;
 
 /// keccak 256 bit digest
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize)]
 pub struct KeccakDigest(pub [u8; N_KECCAK_BYTES]);
 
 /// Merkle tree with Keccak 256 hashes.
@@ -247,7 +247,8 @@ pub fn expected_merkle_level_sizes(mut num_leaves: usize) -> Vec<usize> {
 /// The verify method will accept the bytes hashed and the index associated w/ its corresponding
 /// leaf. From that point, assuming it has the indices and digests necessary, the verifier will
 /// be able to infer which of the written nodes to use for a particular data/leaf opening
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize)]
+#[serde(bound(serialize = "MT::Digest: serde::Serialize"))]
 pub struct MultiInclusionProof<MT: MerkleTree> {
     pub root: Option<MT::Digest>,
     pub digests: IndexMap<usize, MT::Digest>,

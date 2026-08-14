@@ -30,7 +30,8 @@ pub fn expected_fri_codeword_lens(
     (lens, len)
 }
 
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize)]
+#[serde(bound(serialize = "F: serde::Serialize, MT::Digest: serde::Serialize"))]
 pub struct FRIProof<F: Field, MT: MerkleTree> {
     pub merkle_proofs: Vec<MultiInclusionProof<MT>>,
     pub final_oracle: F,

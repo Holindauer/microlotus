@@ -65,7 +65,8 @@ pub struct PreProcessed<F: Field, K: ExtensionField<F>, MT: MerkleTree> {
     pub transcript: ProofTranscript<K>, // preloaded w/ pub commitments 
 }
 
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize)]
+#[serde(bound(serialize = "F: serde::Serialize, K: serde::Serialize, MT::Digest: serde::Serialize"))]
 #[allow(non_snake_case)]
 pub struct FalconMultiSignatureProof<F: Field, K: Field, MT: MerkleTree> {
     pub t: Vec<F>,

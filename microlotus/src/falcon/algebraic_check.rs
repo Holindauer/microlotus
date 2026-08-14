@@ -61,7 +61,8 @@ use rayon::prelude::*;
 ///
 /// The prover provides an oracle for the s1 mle table. At the end of the IOP, the verifier queries the
 /// s1 MLE table, and directly queries the t and C polynomials. Note there is only one t.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
+#[serde(bound(serialize = "K: serde::Serialize"))]
 pub struct FalconAlgebraicCheckProof<K> {
     pub round_msgs: Vec<Vec<K>>,
     pub h_c_value: K,

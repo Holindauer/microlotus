@@ -18,7 +18,8 @@ use crate::{
     sumcheck::sumcheck::{FoldDirection, SumcheckProver, check_round_msg_quadratic},
 };
 
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize)]
+#[serde(bound(serialize = "F: serde::Serialize, MT::Digest: serde::Serialize"))]
 pub struct BasefoldProof<F: Field, MT: MerkleTree> {
     pub eval_sumcheck: EvalSumcheckProof<F>,
     pub fri: FRIProof<F, MT>,

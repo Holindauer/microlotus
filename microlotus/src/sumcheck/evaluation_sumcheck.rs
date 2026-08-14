@@ -14,7 +14,8 @@ use crate::{
 /// Stores the round messages and final evaluation claims
 /// The challenge point recoverable from the transcript,
 /// and is not stored in the proof.
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize)]
+#[serde(bound(serialize = "F: serde::Serialize"))]
 pub struct EvalSumcheckProof<F: Field> {
     pub round_msgs: Vec<Vec<F>>,
     pub eq_eval_claim: F,

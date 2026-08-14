@@ -1,4 +1,5 @@
 use clap::Parser;
+use flate2::{Compression, write::GzEncoder};
 use microlotus::{
     core::transcript::ProofTranscript,
     falcon::{
@@ -12,6 +13,7 @@ use microlotus::{
     },
     iopp::merkle_tree::MerkleTreeKeccak,
 };
+use std::io::Write;
 use std::time::Instant;
 
 #[derive(Parser, Debug)]
@@ -25,7 +27,7 @@ type MT = MerkleTreeKeccak;
 
 fn run<K>(num_signatures: usize, tower_label: &str)
 where
-    K: Field + ExtensionField<F> + OddPrimeTowerExtension<F>,
+    K: Field + ExtensionField<F> + OddPrimeTowerExtension<F> + serde::Serialize,
 {
     let test_vectors = load_from_test_vectors(num_signatures);
 
@@ -56,6 +58,11 @@ where
     let prove_start = Instant::now();
     let proof = instance.prove(&config, &mut pp).unwrap();
     let prove_time = prove_start.elapsed();
+    let proof_bytes = bincode::serialize(&proof).unwrap();
+    let mut encoder = GzEncoder::new(Vec::new(), Compression::best());
+    encoder.write_all(&proof_bytes).unwrap();
+    let proof_bytes_len = proof_bytes.len();
+    let proof_bytes_zipped = encoder.finish().unwrap().len();
 
     let verify_start = Instant::now();
     let mut transcript = ProofTranscript::<K>::new();
@@ -63,7 +70,7 @@ where
     let verify_time = verify_start.elapsed();
 
     println!(
-        r#"{{"bench":"falcon_multisig","tower":"{}","ring_degree":{},"num_signers":{},"preprocess":"{:?}","witness":"{:?}","commit":"{:?}","prove":"{:?}","verify":"{:?}"}}"#,
+        r#"{{"bench":"falcon_multisig","tower":"{}","ring_degree":{},"num_signers":{},"preprocess":"{:?}","witness":"{:?}","commit":"{:?}","prove":"{:?}","verify":"{:?}","proof_bytes":{},"proof_bytes_zipped":{}}}"#,
         tower_label,
         ring_degree,
         num_signatures,
@@ -72,6 +79,8 @@ where
         commit_time,
         prove_time,
         verify_time,
+        proof_bytes_len,
+        proof_bytes_zipped,
     );
 }
 

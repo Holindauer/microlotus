@@ -20,7 +20,8 @@ use crate::{
 };
 use std::marker::PhantomData;
 
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize)]
+#[serde(bound(serialize = "K: serde::Serialize, MT::Digest: serde::Serialize"))]
 pub struct MicrolotusProof<K: Field, MT: MerkleTree> {
     pub s_hat_v: Vec<K>,
     pub basefold: BasefoldProof<K, MT>,

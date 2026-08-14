@@ -256,7 +256,7 @@ pub fn barrett_reduce_signed(a: i32) -> i32 {
 /// reduces with [`reduce_rem`] (`%`), which the compiler lowers to an optimal
 /// Barrett sequence and which benchmarks fastest among the exact scalar
 /// reductions here (see the module-level note).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize)]
 pub struct Fp12289(pub u16);
 
 impl Field for Fp12289 {
