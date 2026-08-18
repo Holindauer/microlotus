@@ -1,4 +1,5 @@
 use clap::Parser;
+use flate2::{Compression, write::GzEncoder};
 use microlotus::{
     core::{
         test_utils::random_mle,
@@ -17,7 +18,7 @@ use microlotus::{
     },
 };
 use rand::{SeedableRng, rngs::StdRng};
-use std::time::Instant;
+use std::{io::Write, time::Instant};
 
 #[derive(Parser, Debug)]
 #[command(author, version, about, long_about = None)]
@@ -93,6 +94,15 @@ fn main() {
     let proof = pcs.prove(&encoding_scheme, &mut transcript).unwrap();
     let prove_time = prove_start.elapsed();
 
+    // proof size
+    let proof_bytes = bincode::serialize(&proof).unwrap();
+
+    // zipped proof size
+    let mut encoder = GzEncoder::new(Vec::new(), Compression::best());
+    encoder.write_all(&proof_bytes).unwrap();
+    let proof_bytes_len = proof_bytes.len();
+    let proof_bytes_zipped = encoder.finish().unwrap().len();
+
     // verify
     let verify_start = Instant::now();
     let mut verify_transcript = ProofTranscript::new();
@@ -113,7 +123,7 @@ fn main() {
 
     // print output as a jsonl
     println!(
-        r#"{{"bench":"microlotus","log_n":{},"inv_log_rate":{},"num_fri_queries":{},"oracle_skip_arity":{},"commit":"{:?}","prove":"{:?}","verify":"{:?}"}}"#,
+        r#"{{"bench":"microlotus","log_n":{},"inv_log_rate":{},"num_fri_queries":{},"oracle_skip_arity":{},"commit":"{:?}","prove":"{:?}","verify":"{:?}","proof_bytes":{},"proof_bytes_zipped":{}}}"#,
         args.log_n,
         args.inv_log_rate,
         args.num_fri_queries,
@@ -121,5 +131,7 @@ fn main() {
         commit_time,
         prove_time,
         verify_time,
+        proof_bytes_len,
+        proof_bytes_zipped,
     );
 }

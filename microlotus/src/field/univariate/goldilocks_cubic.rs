@@ -45,6 +45,13 @@ pub type ArkGoldilocksCubic = Fp3<F3Config64>;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct GoldilocksCubic(pub ArkGoldilocksCubic);
 
+impl serde::Serialize for GoldilocksCubic {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let (c0, c1, c2) = self.coeffs();
+        (c0.to_u64(), c1.to_u64(), c2.to_u64()).serialize(serializer)
+    }
+}
+
 impl GoldilocksCubic {
     pub fn new(c0: GoldilocksField, c1: GoldilocksField, c2: GoldilocksField) -> Self {
         Self(ArkGoldilocksCubic::new(

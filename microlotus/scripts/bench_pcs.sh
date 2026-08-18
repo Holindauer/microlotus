@@ -30,6 +30,3 @@ for ORACLE_SKIP_ARITY in $(seq $LOWER_ORACLE_SKIP_ARITY $UPPER_ORACLE_SKIP_ARITY
         --oracle-skip-arity $ORACLE_SKIP_ARITY
     done
 done
-
-echo
-ls -lh *.bin 
