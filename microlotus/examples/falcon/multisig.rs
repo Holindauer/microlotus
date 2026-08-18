@@ -70,7 +70,12 @@ where
     let verify_time = verify_start.elapsed();
 
     println!(
-        r#"{{"bench":"falcon_multisig","tower":"{}","ring_degree":{},"num_signers":{},"preprocess":"{:?}","witness":"{:?}","commit":"{:?}","prove":"{:?}","verify":"{:?}","proof_bytes":{},"proof_bytes_zipped":{}}}"#,
+        r#"{{"bench":"falcon_multisig","threads":"{}","tower":"{}","ring_degree":{},"num_signers":{},"preprocess":"{:?}","witness":"{:?}","commit":"{:?}","prove":"{:?}","verify":"{:?}","proof_bytes":{},"proof_bytes_zipped":{}}}"#,
+        if cfg!(feature = "parallel") {
+            "multi-threaded"
+        } else {
+            "single-threaded"
+        },
         tower_label,
         ring_degree,
         num_signatures,
