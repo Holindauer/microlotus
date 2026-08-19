@@ -8,7 +8,9 @@ use crate::{
         config::{FalconProofConfig, FalconProofParameterConfig},
         l2normcheck::{L2NormSumcheckProof, base_b_decomp},
         logup_star::{LogUpStarProof, build_weighted_pushforward},
-        lookup_table::{build_decomp_squared_norm_lookup_tables, build_limb_reads},
+        lookup_table::{
+            build_decomp_squared_norm_lookup_tables, build_limb_reads, squared_norm_decomp,
+        },
         ring_ops::crt::{crt_matrix, forward_crt, inverse_crt_matrix},
     },
     field::{
@@ -230,17 +232,15 @@ where
             for z in 0..4 {
                 let fz = F::from_canonical_u64(squares[z]);
                 f[sigma * 4 + z] = fz;
-                let row = config.residue_to_lookup_row(fz)?;
+                let digits = squared_norm_decomp(fz, config)?;
                 for k in 0..num_limbs {
-                    y[k][sigma * 4 + z] = pp.T[k][row];
-                    y_sums[sigma][k] += pp.T[k][row].to_u64() as i64;
+                    y[k][sigma * 4 + z] = digits[k];
+                    y_sums[sigma][k] += digits[k].to_u64() as i64;
                 }
             }
         }
 
-        // carries
-        // 0 = A(k, σ) + c_{k-1}(σ) − B · c_k(σ) − b_k
-        // with c_{-1}(σ) = c_{L-1}(σ) = 0 and c_k(σ) ∈ [0, 1023]
+        // A_k + c_{k-1} = β_k + RADIX · c_k, with c_{-1} = 0 and honest c_{L-1} = 0.
         let mut A = vec![vec![F::ZERO; num_signatures]; num_limbs];
         let mut c = vec![vec![F::ZERO; num_signatures]; num_limbs];
         for sigma in 0..num_signatures {
@@ -248,8 +248,8 @@ where
             for k in 0..num_limbs {
                 let a_k = a_sums[sigma][k] + y_sums[sigma][k];
                 A[k][sigma] = F::from_canonical_u64(a_k as u64);
-                let tmp = a_k + c_in - beta_digits[k] as i64;
-                let c_out = tmp / radix;
+                let remainder = a_k + c_in - beta_digits[k] as i64;
+                let c_out = remainder / radix;
                 c[k][sigma] = F::from_canonical_u64(c_out as u64);
                 c_in = c_out;
             }
@@ -801,8 +801,13 @@ fn prove_batched_y_open<K: Field, MT: MerkleTree>(
 mod tests {
     use super::*;
     use crate::{
-        falcon::algebraic_check::load_from_test_vectors, field::FalconOddPrimeTower8,
-        field::falcon::Fp12289, iopp::merkle_tree::MerkleTreeKeccak,
+        falcon::{
+            algebraic_check::load_from_test_vectors,
+            constants::{NUM_LIMBS, RADIX},
+        },
+        field::FalconOddPrimeTower8,
+        field::falcon::Fp12289,
+        iopp::merkle_tree::MerkleTreeKeccak,
     };
 
     type F = Fp12289;
@@ -847,6 +852,31 @@ mod tests {
 
         let mut verifier_transcript = ProofTranscript::new();
         FalconMultiSignatureProof::<F, K, MT>::verify(&proof, &pp, &config, &mut verifier_transcript).unwrap();
+    }
+
+    #[test]
+    fn test_honest_witness_final_carry_is_zero() {
+        assert_eq!(RADIX, 9);
+        assert_eq!(NUM_LIMBS, 8);
+
+        let num_signatures = 8;
+        let test_vectors = load_from_test_vectors(num_signatures);
+        let s0 = test_vectors.s0.into_iter().flatten().collect::<Vec<_>>();
+        let s1 = test_vectors.s1.into_iter().flatten().collect::<Vec<_>>();
+        let h = test_vectors.h.into_iter().flatten().collect::<Vec<_>>();
+        let t = test_vectors.t;
+        let config = FalconProofConfig::init_config(test_vectors.ring_degree, num_signatures);
+        assert_eq!(config.radix, RADIX);
+        assert_eq!(config.num_limbs, NUM_LIMBS);
+
+        let pp = FalconMultiSignatureProver::<F, K, MT>::preprocess(&h, &config).unwrap();
+        let prover =
+            FalconMultiSignatureProver::<F, K, MT>::gen_witness(t, s0, s1, &pp, &config).unwrap();
+
+        assert_eq!(prover.c.len(), NUM_LIMBS);
+        for &carry in &prover.c[NUM_LIMBS - 1] {
+            assert_eq!(carry, F::ZERO, "honest final carry c_7 must be 0");
+        }
     }
 
     #[test]

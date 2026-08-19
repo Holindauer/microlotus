@@ -171,17 +171,69 @@ mod tests {
     use super::*;
     use crate::falcon::{
         config::{FalconProofConfig, FalconProofParameterConfig},
-        constants::{FALCON_Q, RADIX},
+        constants::{BETA_SQUARED, BETA_SQUARED_DIGITS, FALCON_Q, NUM_LIMBS, RADIX},
     };
     use crate::field::falcon::Fp12289;
 
     #[test]
+    fn test_config_radix_is_nine() {
+        assert_eq!(RADIX, 9);
+        assert_eq!(NUM_LIMBS, 8);
+        let config = FalconProofConfig::<Fp12289>::init_config(512, 32);
+        assert_eq!(config.radix, RADIX);
+        assert_eq!(config.num_limbs, NUM_LIMBS);
+    }
+
+    #[test]
+    fn test_beta_squared_little_endian_base9_digits() {
+        assert_eq!(RADIX, 9);
+        assert_eq!(NUM_LIMBS, 8);
+        let mut value = BETA_SQUARED as u128;
+        let mut digits = [0u64; NUM_LIMBS];
+        for digit in &mut digits {
+            *digit = (value % RADIX as u128) as u64;
+            value /= RADIX as u128;
+        }
+        assert_eq!(value, 0);
+        assert_eq!(digits, BETA_SQUARED_DIGITS);
+        assert_eq!(digits, [2, 7, 7, 3, 3, 0, 1, 7]);
+    }
+
+    #[test]
+    fn test_square_digits_reconstruct_centered_square() {
+        assert_eq!(RADIX, 9);
+        assert_eq!(NUM_LIMBS, 8);
+        assert!(6144u128 * 6144 < (RADIX as u128).pow(NUM_LIMBS as u32));
+
+        let config = FalconProofConfig::<Fp12289>::init_config(512, 32);
+        assert_eq!(config.radix, RADIX);
+        assert_eq!(config.num_limbs, NUM_LIMBS);
+
+        for raw in 0..FALCON_Q {
+            let coeff = Fp12289(raw);
+            let digits = squared_norm_decomp(coeff, &config).unwrap();
+            assert_eq!(digits.len(), NUM_LIMBS);
+            let mut reconstructed = 0u128;
+            let mut pow = 1u128;
+            for digit in &digits {
+                reconstructed += digit.to_u64() as u128 * pow;
+                pow *= RADIX as u128;
+            }
+            let centered = center_coeff_i64(coeff);
+            let centered_sq = (centered as i128).pow(2) as u128;
+            assert_eq!(reconstructed, centered_sq);
+        }
+    }
+
+    #[test]
     fn test_squared_norm_table_read_inverse() {
         let config = FalconProofConfig::<Fp12289>::init_config(512, 32);
-        assert_eq!(config.radix, 8);
-        assert_eq!(config.num_limbs, 9);
+        assert_eq!(RADIX, 9);
+        assert_eq!(NUM_LIMBS, 8);
+        assert_eq!(config.radix, RADIX);
+        assert_eq!(config.num_limbs, NUM_LIMBS);
         let tables = build_decomp_squared_norm_lookup_tables(&config).unwrap();
-        assert_eq!(tables.len(), 9);
+        assert_eq!(tables.len(), NUM_LIMBS);
 
         for i in 0..FALCON_Q {
             let coeff = Fp12289(i as u16);

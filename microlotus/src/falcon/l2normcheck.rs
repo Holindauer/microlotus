@@ -381,7 +381,7 @@ mod tests {
         falcon::{
             algebraic_check::load_from_test_vectors,
             config::{FalconProofConfig, FalconProofParameterConfig},
-            constants::BETA_SQUARED,
+            constants::{BETA_SQUARED, BETA_SQUARED_DIGITS, NUM_LIMBS, RADIX},
             lookup_table::{build_decomp_squared_norm_lookup_tables, build_limb_reads},
         },
         field::{FalconOddPrimeTower8, extension_field::ExtensionField, falcon::Fp12289},
@@ -581,9 +581,16 @@ mod tests {
 
     #[test]
     fn test_base_b_decomp_round_trip() {
+        assert_eq!(RADIX, 9);
+        assert_eq!(NUM_LIMBS, 8);
         assert_eq!(
-            recombine_limbs(&base_b_decomp((BETA_SQUARED as u128) - 1, 8), 8),
+            recombine_limbs(&base_b_decomp((BETA_SQUARED as u128) - 1, RADIX), RADIX),
             (BETA_SQUARED as u128) - 1
         );
+        let mut digits = base_b_decomp(BETA_SQUARED as u128, RADIX);
+        digits.resize(NUM_LIMBS, 0);
+        assert_eq!(digits, BETA_SQUARED_DIGITS);
+        assert_eq!(digits, vec![2, 7, 7, 3, 3, 0, 1, 7]);
+        assert_eq!(recombine_limbs(&digits, RADIX), BETA_SQUARED as u128);
     }
 }
