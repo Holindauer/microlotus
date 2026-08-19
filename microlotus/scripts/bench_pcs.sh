@@ -10,28 +10,23 @@ UPPER_ORACLE_SKIP_ARITY=4
 RUSTFLAGS="-C target-cpu=native" cargo build --release --examples 
 
 echo
-echo "microlotus" 
+echo "microlotus single threaded" 
 echo 
 for ORACLE_SKIP_ARITY in $(seq $LOWER_ORACLE_SKIP_ARITY $UPPER_ORACLE_SKIP_ARITY); do
     for i in $(seq $LOWER_LOG_N $UPPER_LOG_N); do
-        ./../../target/release/examples/microlotus \
+        ./../target/release/examples/microlotus \
         --log-n $i \
-        --proof-file microlotus_logn_${i}_oracle_skip_${ORACLE_SKIP_ARITY}.bin \
         --oracle-skip-arity $ORACLE_SKIP_ARITY
     done
 done
 
 echo
-echo "basefold" 
+echo "basefold single threaded" 
 echo 
 for ORACLE_SKIP_ARITY in $(seq $LOWER_ORACLE_SKIP_ARITY $UPPER_ORACLE_SKIP_ARITY); do
     for i in $(seq $LOWER_LOG_N $UPPER_LOG_N); do
-        ./../../target/release/examples/basefold \
+        ./../target/release/examples/basefold \
         --log-n $i \
-        --proof-file basefold_logn_${i}_oracle_skip_${ORACLE_SKIP_ARITY}.bin \
         --oracle-skip-arity $ORACLE_SKIP_ARITY
     done
 done
-
-echo
-ls -lh *.bin 

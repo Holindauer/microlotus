@@ -1,11 +1,12 @@
 use clap::Parser;
+use flate2::{Compression, write::GzEncoder};
 use microlotus::{
     core::{
         test_utils::random_mle,
         transcript::ProofTranscript,
         utils::{inner_product, tensor_expand},
     },
-    field::goldilocks_cubic::GoldilocksCubic,
+    field::{fermat::Fp257, field::Field, odd_prime_tower::OddPrimeTower16},
     iopp::{
         fri::oracle_skip_by_target_increment, merkle_tree::MerkleTreeKeccak,
         random_foldable_codes::RandomFoldableCode,
@@ -16,7 +17,7 @@ use microlotus::{
     },
 };
 use rand::{SeedableRng, rngs::StdRng};
-use std::time::Instant;
+use std::{io::Write, time::Instant};
 
 #[derive(Parser, Debug)]
 #[command(author, version, about, long_about = None)]
@@ -31,7 +32,9 @@ struct Args {
     oracle_skip_arity: usize,
 }
 
-type L = GoldilocksCubic;
+type F = Fp257;
+type K = OddPrimeTower16<F>;
+type MT = MerkleTreeKeccak;
 
 fn main() {
     let args = Args::parse();
@@ -42,15 +45,15 @@ fn main() {
 
     // eval point over the large field
     let eval_point = (0..args.log_n)
-        .map(|_| L::random(&mut rng))
-        .collect::<Vec<L>>();
+        .map(|_| K::random(&mut rng))
+        .collect::<Vec<K>>();
 
     // expected eval of the small field mle at the full eval point
     let eval_point_tensor = tensor_expand(&eval_point);
     let eval_claim = inner_product(&eval_point_tensor, &mle);
 
     // Create encoding scheme for FRI
-    let encoding_scheme: RandomFoldableCode<L> =
+    let encoding_scheme: RandomFoldableCode<K> =
         RandomFoldableCode::new(args.log_n, args.inv_log_rate, &mut rng);
 
     let oracle_skipping_arities =
@@ -62,7 +65,7 @@ fn main() {
 
     let mut transcript = ProofTranscript::new();
 
-    let mut basefold_prover = Basefold::<L, MerkleTreeKeccak>::new(
+    let mut basefold_prover = Basefold::<K, MT>::new(
         args.log_n,
         args.inv_log_rate,
         args.num_fri_queries,
@@ -86,6 +89,15 @@ fn main() {
         .unwrap();
     let prove_time = prove_start.elapsed();
 
+    // get proof size
+    let proof_bytes = bincode::serialize(&proof).unwrap();
+
+    // zipped proof size
+    let mut encoder = GzEncoder::new(Vec::new(), Compression::best());
+    encoder.write_all(&proof_bytes).unwrap();
+    let proof_bytes_len = proof_bytes.len();
+    let proof_bytes_zipped = encoder.finish().unwrap().len();
+
     // verify basefold
     let verify_start = Instant::now();
     let mut verify_transcript = ProofTranscript::new();
@@ -106,7 +118,7 @@ fn main() {
 
     // print output as a jsonl
     println!(
-        r#"{{"bench":"basefold","log_n":{},"inv_log_rate":{},"num_fri_queries":{},"oracle_skip_arity":{},"commit":"{:?}","prove":"{:?}","verify":"{:?}"}}"#,
+        r#"{{"bench":"basefold","log_n":{},"inv_log_rate":{},"num_fri_queries":{},"oracle_skip_arity":{},"commit":"{:?}","prove":"{:?}","verify":"{:?}","proof_bytes":{},"proof_bytes_zipped":{}}}"#,
         args.log_n,
         args.inv_log_rate,
         args.num_fri_queries,
@@ -114,5 +126,7 @@ fn main() {
         commit_time,
         prove_time,
         verify_time,
+        proof_bytes_len,
+        proof_bytes_zipped,
     );
 }

@@ -8,7 +8,7 @@ use std::{
 const MODULUS_FERMAT_257: u16 = 257;
 const MODULUS_FERMAT_65537: u32 = 65537;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize)]
 pub struct Fp257(pub u16);
 
 impl Field for Fp257 {
