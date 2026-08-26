@@ -18,7 +18,8 @@ use crate::{
     sumcheck::sumcheck::{FoldDirection, SumcheckProver, check_round_msg_quadratic},
 };
 
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize)]
+#[serde(bound(serialize = "F: serde::Serialize, MT::Digest: serde::Serialize"))]
 pub struct BatchedBasefoldProof<F: Field, MT: MerkleTree> {
     pub eval_sumcheck: EvalSumcheckProof<F>,
     pub batched_fri: BatchedFRIProof<F, MT>,
@@ -78,6 +79,14 @@ impl<F: Field, MT: MerkleTree> BatchedBasefold<F, MT> {
             pending_eval_point: None,
             pending_transparent_mle: None,
         }
+    }
+
+    /// Restore unaggregated commitments without re-absorbing their roots.
+    pub fn load_unaggregated(
+        &mut self,
+        commitments: Vec<(Vec<u8>, Vec<F>, MT)>,
+    ) -> Result<(), Error> {
+        self.batched_fri.load_unaggregated(commitments)
     }
 
     pub fn unaggregated_commitments(&mut self) -> Vec<MT::Digest> {

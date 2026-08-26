@@ -142,6 +142,89 @@ impl<F: Field> RandomFoldableCode<F> {
         code
     }
 
+    /// Encode several equal-length messages, sharing one ChaCha20 table stream.
+    ///
+    /// Each output codeword is identical to `encode` on the corresponding input.
+    pub fn encode_batch(&self, polynomials: &[&[F]]) -> Vec<Vec<F>> {
+        profile!("RandomFoldableCode::encode_batch");
+
+        if polynomials.len() <= 1 {
+            return polynomials.iter().map(|p| self.encode(p)).collect();
+        }
+
+        let k = polynomials[0].len();
+        assert!(k.is_power_of_two(), "input length must be a power of 2");
+        assert!(k <= (1 << self.max_log_h), "input too large");
+        for coeffs in polynomials {
+            assert_eq!(
+                coeffs.len(),
+                k,
+                "batched RFC messages must have equal length"
+            );
+        }
+
+        let cl = k << self.log_rate;
+        let rate = 1 << self.log_rate;
+        let log_k = k.ilog2() as usize;
+
+        let mut codewords: Vec<Vec<F>> = polynomials
+            .iter()
+            .map(|coeffs| {
+                let mut code = vec![F::ZERO; cl];
+                for i in 0..k {
+                    let v = coeffs[i];
+                    for j in 0..rate {
+                        code[i * rate + j] = v;
+                    }
+                }
+                code
+            })
+            .collect();
+
+        let mut chunk_size = rate;
+        for stage in 0..log_k {
+            chunk_size <<= 1;
+            let half_chunk = chunk_size >> 1;
+
+            let mut cipher = chacha20_init::<F>(stage + self.log_rate, self.seed);
+            let mut tmp_bytes = vec![0u8; F::N_BYTES];
+
+            for j in 0..half_chunk {
+                tmp_bytes.fill(0);
+                cipher.apply_keystream(&mut tmp_bytes);
+                let level_j = nonzero_from_bytes::<F>(&tmp_bytes);
+
+                for code in codewords.iter_mut() {
+                    #[cfg(feature = "parallel")]
+                    {
+                        code.par_chunks_mut(chunk_size).for_each(|chunk| {
+                            let (lo, hi) = chunk.split_at_mut(half_chunk);
+                            let a = lo[j];
+                            let b = hi[j];
+                            let diff = (b - a) * level_j;
+                            lo[j] = a + diff;
+                            hi[j] = a - diff;
+                        });
+                    }
+                    #[cfg(not(feature = "parallel"))]
+                    {
+                        for chunk_offset in (0..cl).step_by(chunk_size) {
+                            let idx_low = chunk_offset + j;
+                            let idx_high = chunk_offset + half_chunk + j;
+                            let low = code[idx_low];
+                            let high = code[idx_high];
+                            let diff = (high - low) * level_j;
+                            code[idx_low] = low + diff;
+                            code[idx_high] = low - diff;
+                        }
+                    }
+                }
+            }
+        }
+
+        codewords
+    }
+
     /// Full `(r, w)` level for `stage_idx` (`w = (-2r)^{-1}`).
     pub fn get_level(&self, stage_idx: usize) -> Vec<(F, F)> {
         let rs = self.get_full_level_r(stage_idx);
@@ -241,6 +324,21 @@ mod tests {
             .map(|(a, b)| *a + *b)
             .collect();
         assert_eq!(encoded_x_plus_y, encoded_sum);
+    }
+
+    #[test]
+    fn test_encode_batch_matches_encode() {
+        let mut rng = rand::rng();
+        let code = RandomFoldableCode::<F>::new(6, 2, &mut rng);
+        let k = 1 << 6;
+        let xs: Vec<Vec<F>> = (0..3)
+            .map(|_| (0..k).map(|_| F::random(&mut rng)).collect())
+            .collect();
+        let refs: Vec<&[F]> = xs.iter().map(|x| x.as_slice()).collect();
+        let batched = code.encode_batch(&refs);
+        for (x, batched_x) in xs.iter().zip(batched.iter()) {
+            assert_eq!(batched_x, &code.encode(x));
+        }
     }
 
     #[cfg(feature = "parallel")]

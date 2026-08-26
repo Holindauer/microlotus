@@ -27,7 +27,8 @@ pub fn powers_from_challenge<F: Field>(lambda: F, num_polynomials: usize) -> Vec
     powers
 }
 
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize)]
+#[serde(bound(serialize = "F: serde::Serialize, MT::Digest: serde::Serialize"))]
 pub struct BatchedFRIProof<F: Field, MT: MerkleTree> {
     pub unaggregated_merkle_proofs: Vec<MultiInclusionProof<MT>>,
     pub aggregate_merkle_proofs: Vec<MultiInclusionProof<MT>>,
@@ -115,6 +116,27 @@ impl<F: Field, MT: MerkleTree> BatchedFRI<F, MT> {
         }
     }
 
+    /// Encode and Merkle-commit many equal-length polynomials without absorbing.
+    ///
+    /// Logical roots match independent `FRI::commit` roots. The caller binds each
+    /// root at the protocol's Fiat-Shamir slot (for example via
+    /// `Basefold::accept_commitment`).
+    pub fn prepare_unaggregated(
+        polynomials: &[&[F]],
+        encoding_scheme: &RandomFoldableCode<F>,
+    ) -> Result<Vec<(Vec<u8>, Vec<F>, MT)>, Error> {
+        profile!("BatchedFRI::prepare_unaggregated");
+
+        let codewords = encoding_scheme.encode_batch(polynomials);
+        let mut prepared = Vec::with_capacity(codewords.len());
+        for codeword in codewords {
+            let mut merkle_tree = MT::new();
+            let root = build_merkle_tree_from_codeword(&codeword, &mut merkle_tree)?;
+            prepared.push((root, codeword, merkle_tree));
+        }
+        Ok(prepared)
+    }
+
     pub fn commit_unaggregated(
         &mut self,
         polynomials: &[Vec<F>],
@@ -123,16 +145,33 @@ impl<F: Field, MT: MerkleTree> BatchedFRI<F, MT> {
     ) -> Result<(), Error> {
         profile!("BatchedFRI::commit_unaggregated");
 
-        for polynomial in polynomials {
-            let codeword = encoding_scheme.encode(polynomial);
-            let mut merkle_tree = MT::new();
-            let root = build_merkle_tree_from_codeword(&codeword, &mut merkle_tree)?;
+        let refs: Vec<&[F]> = polynomials.iter().map(|p| p.as_slice()).collect();
+        let prepared = Self::prepare_unaggregated(&refs, encoding_scheme)?;
+        for (root, codeword, merkle_tree) in prepared {
             transcript.absorb_bytes(&root);
-
             self.unaggregated_merkle_trees.push(merkle_tree);
             self.unaggregated_codewords.push(codeword);
         }
 
+        Ok(())
+    }
+
+    /// Restore unaggregated commitment state without touching the transcript.
+    ///
+    /// Use when the logical roots were already absorbed at an earlier Fiat-Shamir
+    /// slot (Falcon `Π_LU`) and `Π_open` must not re-bind them.
+    pub fn load_unaggregated(
+        &mut self,
+        commitments: Vec<(Vec<u8>, Vec<F>, MT)>,
+    ) -> Result<(), Error> {
+        for (root_bytes, codeword, mut merkle_tree) in commitments {
+            let computed = MT::digest_to_bytes(&merkle_tree.compute_root());
+            if root_bytes != computed {
+                return Err("BatchedFRI: commitment root mismatch".into());
+            }
+            self.unaggregated_merkle_trees.push(merkle_tree);
+            self.unaggregated_codewords.push(codeword);
+        }
         Ok(())
     }
 
