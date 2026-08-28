@@ -1,60 +1,240 @@
 
 falcon aggregation multi threaded
 
+   Compiling proc-macro2 v1.0.107
+   Compiling unicode-ident v1.0.24
+   Compiling quote v1.0.47
+   Compiling libc v0.2.189
+   Compiling cfg-if v1.0.4
+   Compiling stable_deref_trait v1.2.1
+   Compiling find-msvc-tools v0.1.11
+   Compiling shlex v2.0.1
+   Compiling version_check v0.9.5
+   Compiling serde_core v1.0.229
+   Compiling writeable v0.6.4
+   Compiling zerocopy v0.8.56
+   Compiling litemap v0.8.3
+   Compiling icu_normalizer_data v2.3.0
+   Compiling once_cell v1.21.4
+   Compiling icu_properties_data v2.3.0
+   Compiling pkg-config v0.3.34
+   Compiling typenum v1.20.1
+   Compiling utf8_iter v1.0.4
+   Compiling vcpkg v0.2.15
+   Compiling autocfg v1.5.1
+   Compiling smallvec v1.15.2
+   Compiling crossbeam-utils v0.8.22
+   Compiling generic-array v0.14.7
+   Compiling bitflags v2.13.1
+   Compiling rustix v1.1.4
+   Compiling num-traits v0.2.19
+   Compiling serde v1.0.229
+   Compiling regex-syntax v0.8.11
+   Compiling crossbeam-epoch v0.9.20
+   Compiling utf8parse v0.2.2
+   Compiling crossbeam-deque v0.8.7
+   Compiling getrandom v0.4.3
+   Compiling getrandom v0.3.4
+   Compiling regex-automata v0.4.18
+   Compiling syn v2.0.119
+   Compiling syn v3.0.3
+   Compiling anstyle-parse v1.0.0
+   Compiling tracing-core v0.1.36
+   Compiling errno v0.3.14
+   Compiling is_terminal_polyfill v1.70.2
+   Compiling percent-encoding v2.3.2
+   Compiling anstyle-query v1.1.5
+   Compiling either v1.18.0
+   Compiling anstyle v1.0.14
+   Compiling colorchoice v1.0.5
+   Compiling jobserver v0.1.35
+   Compiling memchr v2.8.3
+   Compiling rayon-core v1.13.0
+   Compiling cc v1.4.3
+   Compiling cfg_aliases v0.2.2
+   Compiling log v0.4.33
+   Compiling crypto-common v0.1.7
+   Compiling thiserror v1.0.69
+   Compiling zmij v1.0.23
+   Compiling nix v0.29.0
+   Compiling anstream v1.0.0
+   Compiling form_urlencoded v1.2.2
+   Compiling cpufeatures v0.2.17
+   Compiling itoa v1.0.18
+   Compiling fastrand v2.5.0
+   Compiling synstructure v0.13.2
+   Compiling core-foundation-sys v0.8.7
+   Compiling clap_lex v1.1.0
+   Compiling libz-sys v1.1.29
+   Compiling libgit2-sys v0.18.7+1.9.6
+   Compiling tracing-profile-perfetto-sys v0.10.1
+   Compiling heck v0.5.0
+   Compiling thiserror v2.0.20
+   Compiling crc32fast v1.5.0
+   Compiling pin-project-lite v0.2.17
+   Compiling lazy_static v1.5.0
+   Compiling strsim v0.11.1
+   Compiling serde_json v1.0.151
+   Compiling clap_builder v4.6.6
+   Compiling sharded-slab v0.1.7
+   Compiling zerovec-derive v0.11.5
+   Compiling displaydoc v0.2.7
+   Compiling serde_derive v1.0.229
+   Compiling zerofrom-derive v0.1.7
+   Compiling yoke-derive v0.8.2
+   Compiling zerocopy-derive v0.8.56
+   Compiling thiserror-impl v1.0.69
+   Compiling tracing-attributes v0.1.31
+   Compiling rand_core v0.9.5
+   Compiling tempfile v3.27.0
+   Compiling zeroize_derive v1.5.0
+   Compiling thiserror-impl v2.0.20
+   Compiling clap_derive v4.6.4
+   Compiling zerofrom v0.1.8
+   Compiling blake3 v1.8.7
+   Compiling tracing v0.1.44
+   Compiling iana-time-zone v0.1.65
+   Compiling keccak v0.1.6
+   Compiling inout v0.1.4
+   Compiling block-buffer v0.10.4
+   Compiling tracing-log v0.2.0
+   Compiling getrandom v0.2.17
+   Compiling matchers v0.2.0
+   Compiling thread_local v1.1.10
+   Compiling simd-adler32 v0.3.10
+   Compiling adler2 v2.0.1
+   Compiling ciborium-io v0.2.2
+   Compiling nu-ansi-term v0.50.3
+   Compiling plotters-backend v0.3.7
+   Compiling clap v4.6.6
+   Compiling plotters-svg v0.3.7
+   Compiling miniz_oxide v0.8.9
+   Compiling rand_core v0.6.4
+   Compiling digest v0.10.7
+   Compiling cipher v0.4.4
+   Compiling chrono v0.4.45
+   Compiling rayon v1.12.0
+   Compiling zeroize v1.9.0
+   Compiling yoke v0.8.3
+   Compiling bytemuck_derive v1.12.0
+   Compiling gethostname v1.1.0
+   Compiling csv-core v0.1.13
+   Compiling itertools v0.10.5
+   Compiling linear-map v1.2.0
+   Compiling arrayvec v0.7.8
+   Compiling cast v0.3.0
+   Compiling same-file v1.0.6
+   Compiling byteorder v1.5.0
+   Compiling constant_time_eq v0.4.2
+   Compiling ryu v1.0.23
+   Compiling hashbrown v0.17.1
+   Compiling equivalent v1.0.2
+   Compiling csv v1.4.0
+   Compiling walkdir v2.5.0
+   Compiling tracing-subscriber v0.3.23
+   Compiling criterion-plot v0.5.0
+   Compiling bytemuck v1.25.2
+   Compiling indexmap v2.14.0
+   Compiling flate2 v1.1.9
+   Compiling chacha20 v0.9.1
+   Compiling sha3 v0.10.9
+   Compiling plotters v0.3.7
+   Compiling is-terminal v0.4.17
+   Compiling regex v1.13.1
+   Compiling oorandom v11.1.5
+   Compiling anes v0.1.6
+   Compiling tinytemplate v1.2.1
+   Compiling bincode v1.3.3
+   Compiling ppv-lite86 v0.2.21
+   Compiling half v2.7.1
+   Compiling rand_chacha v0.9.0
+   Compiling ciborium-ll v0.2.2
+   Compiling merlin v3.0.0
+   Compiling rand v0.9.5
+   Compiling ciborium v0.2.2
+   Compiling criterion v0.5.1
+   Compiling zerovec v0.11.8
+   Compiling zerotrie v0.2.5
+   Compiling tinystr v0.8.4
+   Compiling icu_locale_core v2.3.0
+   Compiling potential_utf v0.1.6
+   Compiling icu_collections v2.3.0
+   Compiling icu_provider v2.3.0
+   Compiling icu_normalizer v2.3.0
+   Compiling icu_properties v2.3.0
+   Compiling idna_adapter v1.2.2
+   Compiling idna v1.1.0
+   Compiling url v2.5.8
+   Compiling git2 v0.20.4
+   Compiling tracing-profile v0.10.11
    Compiling microlotus v0.1.0 (/Users/hol/pursuits/repos/lab/impl/microlotus/microlotus)
-warning: field `challenges` is never read
-  --> src/falcon/prover/crt_bridge.rs:90:5
-   |
-87 | struct CrtBridgeOutput<K: Field> {
-   |        --------------- field in this struct
-...
-90 |     challenges: CrtBridgeChallenges<K>,
-   |     ^^^^^^^^^^
-   |
-   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+    Finished `release` profile [optimized] target(s) in 1m 42s
 
-warning: `microlotus` (lib) generated 1 warning
-    Finished `release` profile [optimized] target(s) in 23.96s
-{"bench":"falcon_multisig","threads":"multi-threaded","tower":"8","ring_degree":512,"num_signers":16,"preprocess":"7.016125ms","witness":"610.917µs","commit":"2.360708ms","prove":"139.86825ms","verify":"13.181167ms","proof_bytes":883781,"proof_bytes_zipped":744370}
-{"bench":"falcon_multisig","threads":"multi-threaded","tower":"8","ring_degree":512,"num_signers":32,"preprocess":"4.567458ms","witness":"933.458µs","commit":"2.389875ms","prove":"135.887416ms","verify":"13.516125ms","proof_bytes":950057,"proof_bytes_zipped":797496}
-{"bench":"falcon_multisig","threads":"multi-threaded","tower":"8","ring_degree":512,"num_signers":64,"preprocess":"6.883667ms","witness":"970.708µs","commit":"4.733583ms","prove":"145.098292ms","verify":"14.578416ms","proof_bytes":1041898,"proof_bytes_zipped":872208}
-{"bench":"falcon_multisig","threads":"multi-threaded","tower":"8","ring_degree":512,"num_signers":128,"preprocess":"9.457666ms","witness":"821.459µs","commit":"6.8735ms","prove":"166.543375ms","verify":"15.191458ms","proof_bytes":1127734,"proof_bytes_zipped":943901}
-{"bench":"falcon_multisig","threads":"multi-threaded","tower":"8","ring_degree":512,"num_signers":256,"preprocess":"14.16975ms","witness":"1.218959ms","commit":"12.027958ms","prove":"207.103792ms","verify":"17.613875ms","proof_bytes":1250719,"proof_bytes_zipped":1057857}
-{"bench":"falcon_multisig","threads":"multi-threaded","tower":"8","ring_degree":512,"num_signers":512,"preprocess":"26.705583ms","witness":"2.688042ms","commit":"22.451416ms","prove":"264.158334ms","verify":"17.394291ms","proof_bytes":1390923,"proof_bytes_zipped":1178881}
-{"bench":"falcon_multisig","threads":"multi-threaded","tower":"8","ring_degree":512,"num_signers":1024,"preprocess":"49.408084ms","witness":"4.39675ms","commit":"50.466083ms","prove":"369.015083ms","verify":"19.594083ms","proof_bytes":1548484,"proof_bytes_zipped":1315126}
-{"bench":"falcon_multisig","threads":"multi-threaded","tower":"8","ring_degree":512,"num_signers":2048,"preprocess":"101.112458ms","witness":"8.24075ms","commit":"91.990667ms","prove":"547.723125ms","verify":"22.29575ms","proof_bytes":1735584,"proof_bytes_zipped":1477128}
-{"bench":"falcon_multisig","threads":"multi-threaded","tower":"8","ring_degree":512,"num_signers":4096,"preprocess":"201.5355ms","witness":"16.453167ms","commit":"181.8515ms","prove":"898.465042ms","verify":"22.179958ms","proof_bytes":1953241,"proof_bytes_zipped":1563490}
-{"bench":"falcon_multisig","threads":"multi-threaded","tower":"8","ring_degree":512,"num_signers":8192,"preprocess":"404.390209ms","witness":"31.907209ms","commit":"369.982083ms","prove":"1.554392584s","verify":"24.166125ms","proof_bytes":2161509,"proof_bytes_zipped":1652811}
-{"bench":"falcon_multisig","threads":"multi-threaded","tower":"8","ring_degree":512,"num_signers":16384,"preprocess":"848.544583ms","witness":"62.761167ms","commit":"745.372ms","prove":"2.83951975s","verify":"27.277708ms","proof_bytes":2413598,"proof_bytes_zipped":1725930}
-{"bench":"falcon_multisig","threads":"multi-threaded","tower":"8","ring_degree":512,"num_signers":32768,"preprocess":"1.69491975s","witness":"125.911375ms","commit":"1.55594775s","prove":"5.389710333s","verify":"29.889709ms","proof_bytes":2681810,"proof_bytes_zipped":1837588}
-{"bench":"falcon_multisig","threads":"multi-threaded","tower":"8","ring_degree":512,"num_signers":65536,"preprocess":"3.487155917s","witness":"253.573875ms","commit":"3.188581291s","prove":"10.589775792s","verify":"32.705458ms","proof_bytes":2925883,"proof_bytes_zipped":1882251}
+tower 8
+
+{"bench":"falcon_multisig","threads":"multi-threaded","tower":"8","ring_degree":512,"num_signers":16,"preprocess":"7.347541ms","witness":"591.458µs","prove":"130.921041ms","verify":"11.440084ms","proof_bytes":877614,"proof_bytes_zipped":742458}
+{"bench":"falcon_multisig","threads":"multi-threaded","tower":"8","ring_degree":512,"num_signers":32,"preprocess":"4.293625ms","witness":"557µs","prove":"118.45275ms","verify":"12.316375ms","proof_bytes":932377,"proof_bytes_zipped":787902}
+{"bench":"falcon_multisig","threads":"multi-threaded","tower":"8","ring_degree":512,"num_signers":64,"preprocess":"6.972375ms","witness":"519.5µs","prove":"136.988208ms","verify":"13.117667ms","proof_bytes":998258,"proof_bytes_zipped":844465}
+{"bench":"falcon_multisig","threads":"multi-threaded","tower":"8","ring_degree":512,"num_signers":128,"preprocess":"9.287625ms","witness":"887.5µs","prove":"157.563583ms","verify":"13.96825ms","proof_bytes":1101277,"proof_bytes_zipped":932193}
+{"bench":"falcon_multisig","threads":"multi-threaded","tower":"8","ring_degree":512,"num_signers":256,"preprocess":"14.503708ms","witness":"1.385083ms","prove":"196.604917ms","verify":"15.125958ms","proof_bytes":1211046,"proof_bytes_zipped":1025826}
+{"bench":"falcon_multisig","threads":"multi-threaded","tower":"8","ring_degree":512,"num_signers":512,"preprocess":"26.733625ms","witness":"2.711667ms","prove":"258.65475ms","verify":"15.986959ms","proof_bytes":1329201,"proof_bytes_zipped":1127795}
+{"bench":"falcon_multisig","threads":"multi-threaded","tower":"8","ring_degree":512,"num_signers":1024,"preprocess":"51.747542ms","witness":"4.081084ms","prove":"368.55575ms","verify":"16.945917ms","proof_bytes":1459034,"proof_bytes_zipped":1240610}
+{"bench":"falcon_multisig","threads":"multi-threaded","tower":"8","ring_degree":512,"num_signers":2048,"preprocess":"109.741708ms","witness":"8.123417ms","prove":"578.964708ms","verify":"18.388875ms","proof_bytes":1589733,"proof_bytes_zipped":1354025}
+{"bench":"falcon_multisig","threads":"multi-threaded","tower":"8","ring_degree":512,"num_signers":4096,"preprocess":"211.52325ms","witness":"15.722833ms","prove":"974.940125ms","verify":"19.900625ms","proof_bytes":1779990,"proof_bytes_zipped":1419497}
+{"bench":"falcon_multisig","threads":"multi-threaded","tower":"8","ring_degree":512,"num_signers":8192,"preprocess":"422.720334ms","witness":"31.069833ms","prove":"1.757405542s","verify":"21.406167ms","proof_bytes":1979625,"proof_bytes_zipped":1510729}
+{"bench":"falcon_multisig","threads":"multi-threaded","tower":"8","ring_degree":512,"num_signers":16384,"preprocess":"878.814958ms","witness":"63.4775ms","prove":"3.372535334s","verify":"23.505416ms","proof_bytes":2167426,"proof_bytes_zipped":1543771}
+{"bench":"falcon_multisig","threads":"multi-threaded","tower":"8","ring_degree":512,"num_signers":32768,"preprocess":"1.783404875s","witness":"124.362833ms","prove":"6.440100875s","verify":"24.683917ms","proof_bytes":2384741,"proof_bytes_zipped":1631329}
+{"bench":"falcon_multisig","threads":"multi-threaded","tower":"8","ring_degree":512,"num_signers":65536,"preprocess":"3.543018125s","witness":"249.157833ms","prove":"12.822087084s","verify":"27.243459ms","proof_bytes":2638102,"proof_bytes_zipped":1696781}
+
+tower 16
+
+{"bench":"falcon_multisig","threads":"multi-threaded","tower":"16","ring_degree":512,"num_signers":16,"preprocess":"5.419583ms","witness":"321.458µs","prove":"251.5435ms","verify":"18.165208ms","proof_bytes":891049,"proof_bytes_zipped":763255}
+{"bench":"falcon_multisig","threads":"multi-threaded","tower":"16","ring_degree":512,"num_signers":32,"preprocess":"6.286541ms","witness":"641.333µs","prove":"254.75475ms","verify":"18.350417ms","proof_bytes":948114,"proof_bytes_zipped":811640}
+{"bench":"falcon_multisig","threads":"multi-threaded","tower":"16","ring_degree":512,"num_signers":64,"preprocess":"8.341417ms","witness":"662.084µs","prove":"294.3255ms","verify":"19.391958ms","proof_bytes":1017597,"proof_bytes_zipped":871298}
+{"bench":"falcon_multisig","threads":"multi-threaded","tower":"16","ring_degree":512,"num_signers":128,"preprocess":"11.979541ms","witness":"1.337625ms","prove":"345.783791ms","verify":"20.396333ms","proof_bytes":1096350,"proof_bytes_zipped":938939}
+{"bench":"falcon_multisig","threads":"multi-threaded","tower":"16","ring_degree":512,"num_signers":256,"preprocess":"17.333375ms","witness":"1.405375ms","prove":"424.964917ms","verify":"21.587917ms","proof_bytes":1187313,"proof_bytes_zipped":1017494}
+{"bench":"falcon_multisig","threads":"multi-threaded","tower":"16","ring_degree":512,"num_signers":512,"preprocess":"28.471334ms","witness":"2.925166ms","prove":"564.756292ms","verify":"22.941709ms","proof_bytes":1294330,"proof_bytes_zipped":1110593}
+{"bench":"falcon_multisig","threads":"multi-threaded","tower":"16","ring_degree":512,"num_signers":1024,"preprocess":"55.929ms","witness":"3.994583ms","prove":"788.092375ms","verify":"25.719042ms","proof_bytes":1444893,"proof_bytes_zipped":1240653}
+{"bench":"falcon_multisig","threads":"multi-threaded","tower":"16","ring_degree":512,"num_signers":2048,"preprocess":"108.079167ms","witness":"8.140625ms","prove":"1.224348292s","verify":"25.945167ms","proof_bytes":1545750,"proof_bytes_zipped":1329594}
+{"bench":"falcon_multisig","threads":"multi-threaded","tower":"16","ring_degree":512,"num_signers":4096,"preprocess":"213.341375ms","witness":"15.591542ms","prove":"1.99569s","verify":"27.314542ms","proof_bytes":1741481,"proof_bytes_zipped":1404568}
+{"bench":"falcon_multisig","threads":"multi-threaded","tower":"16","ring_degree":512,"num_signers":8192,"preprocess":"442.718792ms","witness":"30.745958ms","prove":"3.621809333s","verify":"29.083333ms","proof_bytes":1929770,"proof_bytes_zipped":1491240}
+{"bench":"falcon_multisig","threads":"multi-threaded","tower":"16","ring_degree":512,"num_signers":16384,"preprocess":"902.376ms","witness":"63.806166ms","prove":"6.733928334s","verify":"30.679833ms","proof_bytes":2114389,"proof_bytes_zipped":1533408}
+{"bench":"falcon_multisig","threads":"multi-threaded","tower":"16","ring_degree":512,"num_signers":32768,"preprocess":"1.874058667s","witness":"124.429875ms","prove":"13.058396958s","verify":"32.579041ms","proof_bytes":2333702,"proof_bytes_zipped":1622050}
+{"bench":"falcon_multisig","threads":"multi-threaded","tower":"16","ring_degree":512,"num_signers":65536,"preprocess":"3.564030875s","witness":"249.712834ms","prove":"29.686311209s","verify":"34.8235ms","proof_bytes":2570817,"proof_bytes_zipped":1682135}
 
 falcon aggregation single threaded
 
    Compiling microlotus v0.1.0 (/Users/hol/pursuits/repos/lab/impl/microlotus/microlotus)
-warning: field `challenges` is never read
-  --> src/falcon/prover/crt_bridge.rs:90:5
-   |
-87 | struct CrtBridgeOutput<K: Field> {
-   |        --------------- field in this struct
-...
-90 |     challenges: CrtBridgeChallenges<K>,
-   |     ^^^^^^^^^^
-   |
-   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+    Finished `release` profile [optimized] target(s) in 1m 20s
 
-warning: `microlotus` (lib) generated 1 warning
-    Finished `release` profile [optimized] target(s) in 21.56s
-{"bench":"falcon_multisig","threads":"single-threaded","tower":"8","ring_degree":512,"num_signers":16,"preprocess":"6.640458ms","witness":"1.598375ms","commit":"2.14325ms","prove":"180.903084ms","verify":"14.120292ms","proof_bytes":883781,"proof_bytes_zipped":744370}
-{"bench":"falcon_multisig","threads":"single-threaded","tower":"8","ring_degree":512,"num_signers":32,"preprocess":"4.417958ms","witness":"1.800292ms","commit":"2.417291ms","prove":"165.257542ms","verify":"14.433375ms","proof_bytes":950057,"proof_bytes_zipped":797496}
-{"bench":"falcon_multisig","threads":"single-threaded","tower":"8","ring_degree":512,"num_signers":64,"preprocess":"7.103708ms","witness":"3.152166ms","commit":"4.904625ms","prove":"203.841583ms","verify":"15.581459ms","proof_bytes":1041898,"proof_bytes_zipped":872208}
-{"bench":"falcon_multisig","threads":"single-threaded","tower":"8","ring_degree":512,"num_signers":128,"preprocess":"12.11775ms","witness":"5.924375ms","commit":"9.858875ms","prove":"291.165667ms","verify":"16.598875ms","proof_bytes":1127734,"proof_bytes_zipped":943901}
-{"bench":"falcon_multisig","threads":"single-threaded","tower":"8","ring_degree":512,"num_signers":256,"preprocess":"22.592459ms","witness":"10.793ms","commit":"19.853917ms","prove":"447.80575ms","verify":"17.74625ms","proof_bytes":1250719,"proof_bytes_zipped":1057857}
-{"bench":"falcon_multisig","threads":"single-threaded","tower":"8","ring_degree":512,"num_signers":512,"preprocess":"45.98ms","witness":"22.779167ms","commit":"40.509708ms","prove":"790.185292ms","verify":"19.063166ms","proof_bytes":1390923,"proof_bytes_zipped":1178881}
-{"bench":"falcon_multisig","threads":"single-threaded","tower":"8","ring_degree":512,"num_signers":1024,"preprocess":"93.2775ms","witness":"42.86425ms","commit":"85.213334ms","prove":"1.441921459s","verify":"20.386625ms","proof_bytes":1548484,"proof_bytes_zipped":1315126}
-{"bench":"falcon_multisig","threads":"single-threaded","tower":"8","ring_degree":512,"num_signers":2048,"preprocess":"188.860584ms","witness":"88.546417ms","commit":"172.914583ms","prove":"2.746795583s","verify":"22.421291ms","proof_bytes":1735584,"proof_bytes_zipped":1477128}
-{"bench":"falcon_multisig","threads":"single-threaded","tower":"8","ring_degree":512,"num_signers":4096,"preprocess":"387.325333ms","witness":"177.475333ms","commit":"345.754084ms","prove":"5.376217584s","verify":"23.359333ms","proof_bytes":1953241,"proof_bytes_zipped":1563490}
-{"bench":"falcon_multisig","threads":"single-threaded","tower":"8","ring_degree":512,"num_signers":8192,"preprocess":"788.944292ms","witness":"354.169917ms","commit":"689.240125ms","prove":"10.610543792s","verify":"27.549875ms","proof_bytes":2161509,"proof_bytes_zipped":1652811}
-{"bench":"falcon_multisig","threads":"single-threaded","tower":"8","ring_degree":512,"num_signers":16384,"preprocess":"1.544641s","witness":"718.129833ms","commit":"1.377831291s","prove":"21.117015833s","verify":"27.858292ms","proof_bytes":2413598,"proof_bytes_zipped":1725930}
-{"bench":"falcon_multisig","threads":"single-threaded","tower":"8","ring_degree":512,"num_signers":32768,"preprocess":"3.136631625s","witness":"1.417117125s","commit":"2.788069375s","prove":"42.263983458s","verify":"30.352459ms","proof_bytes":2681810,"proof_bytes_zipped":1837588}
-{"bench":"falcon_multisig","threads":"single-threaded","tower":"8","ring_degree":512,"num_signers":65536,"preprocess":"6.358397625s","witness":"2.815965625s","commit":"5.688009625s","prove":"84.390016208s","verify":"33.078333ms","proof_bytes":2925883,"proof_bytes_zipped":1882251}
+tower 8
+
+{"bench":"falcon_multisig","threads":"single-threaded","tower":"8","ring_degree":512,"num_signers":16,"preprocess":"6.831209ms","witness":"1.611667ms","prove":"161.287916ms","verify":"12.108833ms","proof_bytes":877614,"proof_bytes_zipped":742458}
+{"bench":"falcon_multisig","threads":"single-threaded","tower":"8","ring_degree":512,"num_signers":32,"preprocess":"4.488625ms","witness":"1.819625ms","prove":"151.065958ms","verify":"12.879875ms","proof_bytes":932377,"proof_bytes_zipped":787902}
+{"bench":"falcon_multisig","threads":"single-threaded","tower":"8","ring_degree":512,"num_signers":64,"preprocess":"7.032125ms","witness":"3.207458ms","prove":"182.937708ms","verify":"13.657625ms","proof_bytes":998258,"proof_bytes_zipped":844465}
+{"bench":"falcon_multisig","threads":"single-threaded","tower":"8","ring_degree":512,"num_signers":128,"preprocess":"12.297916ms","witness":"5.988542ms","prove":"243.801292ms","verify":"14.864291ms","proof_bytes":1101277,"proof_bytes_zipped":932193}
+{"bench":"falcon_multisig","threads":"single-threaded","tower":"8","ring_degree":512,"num_signers":256,"preprocess":"23.821583ms","witness":"11.10625ms","prove":"377.607583ms","verify":"15.83575ms","proof_bytes":1211046,"proof_bytes_zipped":1025826}
+{"bench":"falcon_multisig","threads":"single-threaded","tower":"8","ring_degree":512,"num_signers":512,"preprocess":"46.374459ms","witness":"22.875875ms","prove":"628.11925ms","verify":"17.1825ms","proof_bytes":1329201,"proof_bytes_zipped":1127795}
+{"bench":"falcon_multisig","threads":"single-threaded","tower":"8","ring_degree":512,"num_signers":1024,"preprocess":"98.860917ms","witness":"43.338333ms","prove":"1.137424792s","verify":"18.520583ms","proof_bytes":1459034,"proof_bytes_zipped":1240610}
+{"bench":"falcon_multisig","threads":"single-threaded","tower":"8","ring_degree":512,"num_signers":2048,"preprocess":"189.462459ms","witness":"91.43875ms","prove":"2.154063667s","verify":"19.320208ms","proof_bytes":1589733,"proof_bytes_zipped":1354025}
+{"bench":"falcon_multisig","threads":"single-threaded","tower":"8","ring_degree":512,"num_signers":4096,"preprocess":"382.25575ms","witness":"180.337417ms","prove":"4.181698375s","verify":"20.622958ms","proof_bytes":1779990,"proof_bytes_zipped":1419497}
+{"bench":"falcon_multisig","threads":"single-threaded","tower":"8","ring_degree":512,"num_signers":8192,"preprocess":"784.0875ms","witness":"362.01625ms","prove":"8.2537465s","verify":"22.095292ms","proof_bytes":1979625,"proof_bytes_zipped":1510729}
+{"bench":"falcon_multisig","threads":"single-threaded","tower":"8","ring_degree":512,"num_signers":16384,"preprocess":"1.57264525s","witness":"723.871792ms","prove":"16.458511791s","verify":"23.657ms","proof_bytes":2167426,"proof_bytes_zipped":1543771}
+{"bench":"falcon_multisig","threads":"single-threaded","tower":"8","ring_degree":512,"num_signers":32768,"preprocess":"3.199129375s","witness":"1.436268791s","prove":"32.8359405s","verify":"25.047708ms","proof_bytes":2384741,"proof_bytes_zipped":1631329}
+{"bench":"falcon_multisig","threads":"single-threaded","tower":"8","ring_degree":512,"num_signers":65536,"preprocess":"6.370488916s","witness":"2.846557292s","prove":"65.732006709s","verify":"27.022791ms","proof_bytes":2638102,"proof_bytes_zipped":1696781}
+
+tower 16
+
+{"bench":"falcon_multisig","threads":"single-threaded","tower":"16","ring_degree":512,"num_signers":16,"preprocess":"5.971ms","witness":"797.083µs","prove":"285.855167ms","verify":"18.086875ms","proof_bytes":891049,"proof_bytes_zipped":763255}
+{"bench":"falcon_multisig","threads":"single-threaded","tower":"16","ring_degree":512,"num_signers":32,"preprocess":"7.067917ms","witness":"1.835ms","prove":"295.270875ms","verify":"18.560125ms","proof_bytes":948114,"proof_bytes_zipped":811640}
+{"bench":"falcon_multisig","threads":"single-threaded","tower":"16","ring_degree":512,"num_signers":64,"preprocess":"9.141958ms","witness":"3.171542ms","prove":"380.173583ms","verify":"19.277916ms","proof_bytes":1017597,"proof_bytes_zipped":871298}
+{"bench":"falcon_multisig","threads":"single-threaded","tower":"16","ring_degree":512,"num_signers":128,"preprocess":"12.700333ms","witness":"5.801083ms","prove":"555.783875ms","verify":"20.755666ms","proof_bytes":1096350,"proof_bytes_zipped":938939}
+{"bench":"falcon_multisig","threads":"single-threaded","tower":"16","ring_degree":512,"num_signers":256,"preprocess":"20.407167ms","witness":"10.700917ms","prove":"896.066542ms","verify":"21.589292ms","proof_bytes":1187313,"proof_bytes_zipped":1017494}
+{"bench":"falcon_multisig","threads":"single-threaded","tower":"16","ring_degree":512,"num_signers":512,"preprocess":"36.551458ms","witness":"22.477917ms","prove":"1.588303416s","verify":"22.858708ms","proof_bytes":1294330,"proof_bytes_zipped":1110593}
+{"bench":"falcon_multisig","threads":"single-threaded","tower":"16","ring_degree":512,"num_signers":1024,"preprocess":"76.480042ms","witness":"42.660583ms","prove":"2.973370291s","verify":"24.39375ms","proof_bytes":1444893,"proof_bytes_zipped":1240653}
+{"bench":"falcon_multisig","threads":"single-threaded","tower":"16","ring_degree":512,"num_signers":2048,"preprocess":"153.164625ms","witness":"89.029416ms","prove":"5.727813458s","verify":"25.510791ms","proof_bytes":1545750,"proof_bytes_zipped":1329594}
+{"bench":"falcon_multisig","threads":"single-threaded","tower":"16","ring_degree":512,"num_signers":4096,"preprocess":"315.12725ms","witness":"177.372458ms","prove":"11.234619916s","verify":"27.288417ms","proof_bytes":1741481,"proof_bytes_zipped":1404568}
+{"bench":"falcon_multisig","threads":"single-threaded","tower":"16","ring_degree":512,"num_signers":8192,"preprocess":"624.38675ms","witness":"352.267375ms","prove":"22.308483625s","verify":"29.087166ms","proof_bytes":1929770,"proof_bytes_zipped":1491240}
+{"bench":"falcon_multisig","threads":"single-threaded","tower":"16","ring_degree":512,"num_signers":16384,"preprocess":"1.269928209s","witness":"706.861125ms","prove":"44.7930465s","verify":"30.161417ms","proof_bytes":2114389,"proof_bytes_zipped":1533408}
+{"bench":"falcon_multisig","threads":"single-threaded","tower":"16","ring_degree":512,"num_signers":32768,"preprocess":"2.613126542s","witness":"1.408153375s","prove":"89.463416167s","verify":"32.408792ms","proof_bytes":2333702,"proof_bytes_zipped":1622050}
+{"bench":"falcon_multisig","threads":"single-threaded","tower":"16","ring_degree":512,"num_signers":65536,"preprocess":"5.227872167s","witness":"2.802542458s","prove":"182.204958667s","verify":"34.346667ms","proof_bytes":2570817,"proof_bytes_zipped":1682135}

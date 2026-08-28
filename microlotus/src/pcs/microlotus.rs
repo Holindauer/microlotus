@@ -141,6 +141,8 @@ where
         encoding_scheme: &RandomFoldableCode<K>,
         transcript: &mut ProofTranscript<K>,
     ) -> Result<(), Error> {
+        profile!("Microlotus::commit");
+        
         self.packed_mle = Some(packed_mle.clone());
         self.basefold_prover
             .commit(packed_mle, encoding_scheme, transcript)
