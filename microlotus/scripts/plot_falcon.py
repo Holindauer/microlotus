@@ -67,6 +67,8 @@ def load_rows(path):
         for field in TIME_FIELDS:
             row[field + "_ms"] = to_ms(row[field])
 
+        row["proof_mb"] = row["proof_bytes"] / 1e6
+        row["proof_zipped_mb"] = row["proof_bytes_zipped"] / 1e6
         row["proof_mib"] = row["proof_bytes"] / (1024 * 1024)
         row["proof_zipped_mib"] = row["proof_bytes_zipped"] / (1024 * 1024)
         row["prove_throughput"] = (
@@ -116,6 +118,8 @@ def save_csv(rows, path):
         "verify_throughput",
         "proof_bytes",
         "proof_bytes_zipped",
+        "proof_mb",
+        "proof_zipped_mb",
         "proof_mib",
         "proof_zipped_mib",
     ]
@@ -126,31 +130,68 @@ def save_csv(rows, path):
         writer.writerows(rows)
 
 
-def save_latex(rows, path):
-    """Write a compact table suitable for a paper appendix."""
-    with open(path, "w", encoding="utf-8") as f:
-        f.write("\\begin{tabular}{llrrrrrr}\n")
-        f.write("\\toprule\n")
-        f.write(
-            "Threads & Tower & $N$ & Witness & Prove & Verify "
-            "& Proof & Zipped \\\\\n"
-        )
-        f.write("\\midrule\n")
+THREAD_CAPTION = {
+    "multi-threaded": "Multi-threaded",
+    "single-threaded": "Single-threaded",
+}
 
-        for r in rows:
-            f.write(
-                f"{r['threads']} & "
-                f"{r['tower']} & "
-                f"{r['num_signers']} & "
+THREAD_LABEL = {
+    "multi-threaded": "mt",
+    "single-threaded": "st",
+}
+
+
+def save_latex(rows, path):
+    """Write one paper table per (thread mode, tower) pair."""
+    groups = group_by_series(rows)
+    keys = sorted(
+        groups,
+        key=lambda k: (
+            0 if k[0] == "multi-threaded" else 1,
+            -int(k[1]),
+        ),
+    )
+
+    parts = []
+    for threads, tower in keys:
+        group = groups[(threads, tower)]
+        thread_caption = THREAD_CAPTION.get(threads, threads)
+        label = f"tab:falcon-{THREAD_LABEL.get(threads, threads)}-tower{tower}"
+        lines = [
+            "\\begin{table}[H]",
+            "\\centering",
+            "\\small",
+            "\\begin{tabular}{lrrrrrr}",
+            "    \\toprule",
+            r"    Tower & $\log_2 N$ & Witness (ms) & Prove (ms) & Verify (ms) "
+            r"& Proof (MB) & Zipped (MB) \\",
+            "    \\midrule",
+        ]
+        for r in group:
+            lines.append(
+                f"    {r['tower']} & "
+                f"{r['num_signers'].bit_length() - 1} & "
                 f"{r['witness_ms']:.2f} & "
                 f"{r['prove_ms']:.2f} & "
                 f"{r['verify_ms']:.2f} & "
-                f"{r['proof_mib']:.3f} & "
-                f"{r['proof_zipped_mib']:.3f} \\\\\n"
+                f"{r['proof_mb']:.3f} & "
+                f"{r['proof_zipped_mb']:.3f} \\\\"
             )
+        lines.extend(
+            [
+                "    \\bottomrule",
+                "\\end{tabular}",
+                f"\\caption{{{thread_caption} Falcon aggregation over the "
+                f"degree-${tower}$ odd-prime tower of $\\field_{{12289}}$. "
+                r"$\log_2 N$ is the logarithm of the number of aggregated "
+                r"signatures.}",
+                f"\\label{{{label}}}",
+                "\\end{table}",
+            ]
+        )
+        parts.append("\n".join(lines))
 
-        f.write("\\bottomrule\n")
-        f.write("\\end{tabular}\n")
+    Path(path).write_text("\n\n".join(parts) + "\n", encoding="utf-8")
 
 
 def style_x_axis():
@@ -195,19 +236,19 @@ def save_proof_size_plot(groups, output):
         rows = [by_key[k] for k in sorted(by_key) if k[0] == tower]
         plt.plot(
             [r["num_signers"] for r in rows],
-            [r["proof_mib"] for r in rows],
+            [r["proof_mb"] for r in rows],
             marker="o",
             label=f"raw, tower {tower}",
         )
         plt.plot(
             [r["num_signers"] for r in rows],
-            [r["proof_zipped_mib"] for r in rows],
+            [r["proof_zipped_mb"] for r in rows],
             marker="o",
             label=f"zipped, tower {tower}",
         )
 
     style_x_axis()
-    plt.ylabel("Proof size (MiB)")
+    plt.ylabel("Proof size (MB)")
     plt.title("Falcon aggregation proof size")
     plt.legend()
     plt.tight_layout()

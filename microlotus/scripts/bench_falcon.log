@@ -2,239 +2,239 @@
 falcon aggregation multi threaded
 
    Compiling proc-macro2 v1.0.107
-   Compiling unicode-ident v1.0.24
    Compiling quote v1.0.47
+   Compiling unicode-ident v1.0.24
    Compiling libc v0.2.189
    Compiling cfg-if v1.0.4
-   Compiling stable_deref_trait v1.2.1
    Compiling find-msvc-tools v0.1.11
    Compiling shlex v2.0.1
+   Compiling stable_deref_trait v1.2.1
    Compiling version_check v0.9.5
    Compiling serde_core v1.0.229
-   Compiling writeable v0.6.4
-   Compiling zerocopy v0.8.56
    Compiling litemap v0.8.3
-   Compiling icu_normalizer_data v2.3.0
-   Compiling once_cell v1.21.4
+   Compiling zerocopy v0.8.56
+   Compiling writeable v0.6.4
    Compiling icu_properties_data v2.3.0
+   Compiling once_cell v1.21.4
+   Compiling utf8_iter v1.0.4
    Compiling pkg-config v0.3.34
    Compiling typenum v1.20.1
-   Compiling utf8_iter v1.0.4
-   Compiling vcpkg v0.2.15
-   Compiling autocfg v1.5.1
-   Compiling smallvec v1.15.2
-   Compiling crossbeam-utils v0.8.22
-   Compiling generic-array v0.14.7
+   Compiling icu_normalizer_data v2.3.0
    Compiling bitflags v2.13.1
+   Compiling autocfg v1.5.1
+   Compiling crossbeam-utils v0.8.22
+   Compiling smallvec v1.15.2
+   Compiling vcpkg v0.2.15
+   Compiling generic-array v0.14.7
+   Compiling regex-syntax v0.8.11
    Compiling rustix v1.1.4
    Compiling num-traits v0.2.19
-   Compiling serde v1.0.229
-   Compiling regex-syntax v0.8.11
    Compiling crossbeam-epoch v0.9.20
-   Compiling utf8parse v0.2.2
+   Compiling serde v1.0.229
    Compiling crossbeam-deque v0.8.7
+   Compiling utf8parse v0.2.2
    Compiling getrandom v0.4.3
    Compiling getrandom v0.3.4
-   Compiling regex-automata v0.4.18
    Compiling syn v2.0.119
    Compiling syn v3.0.3
+   Compiling regex-automata v0.4.18
    Compiling anstyle-parse v1.0.0
    Compiling tracing-core v0.1.36
-   Compiling errno v0.3.14
-   Compiling is_terminal_polyfill v1.70.2
-   Compiling percent-encoding v2.3.2
-   Compiling anstyle-query v1.1.5
-   Compiling either v1.18.0
    Compiling anstyle v1.0.14
-   Compiling colorchoice v1.0.5
-   Compiling jobserver v0.1.35
+   Compiling errno v0.3.14
    Compiling memchr v2.8.3
-   Compiling rayon-core v1.13.0
+   Compiling jobserver v0.1.35
+   Compiling anstyle-query v1.1.5
+   Compiling is_terminal_polyfill v1.70.2
+   Compiling zmij v1.0.23
    Compiling cc v1.4.3
    Compiling cfg_aliases v0.2.2
-   Compiling log v0.4.33
+   Compiling rayon-core v1.13.0
+   Compiling either v1.18.0
    Compiling crypto-common v0.1.7
+   Compiling percent-encoding v2.3.2
+   Compiling colorchoice v1.0.5
+   Compiling log v0.4.33
    Compiling thiserror v1.0.69
-   Compiling zmij v1.0.23
-   Compiling nix v0.29.0
    Compiling anstream v1.0.0
    Compiling form_urlencoded v1.2.2
+   Compiling synstructure v0.13.2
+   Compiling nix v0.29.0
    Compiling cpufeatures v0.2.17
    Compiling itoa v1.0.18
    Compiling fastrand v2.5.0
-   Compiling synstructure v0.13.2
-   Compiling core-foundation-sys v0.8.7
+   Compiling pin-project-lite v0.2.17
+   Compiling serde_json v1.0.151
+   Compiling heck v0.5.0
+   Compiling crc32fast v1.5.0
+   Compiling thiserror v2.0.20
    Compiling clap_lex v1.1.0
+   Compiling lazy_static v1.5.0
+   Compiling strsim v0.11.1
    Compiling libz-sys v1.1.29
    Compiling libgit2-sys v0.18.7+1.9.6
    Compiling tracing-profile-perfetto-sys v0.10.1
-   Compiling heck v0.5.0
-   Compiling thiserror v2.0.20
-   Compiling crc32fast v1.5.0
-   Compiling pin-project-lite v0.2.17
-   Compiling lazy_static v1.5.0
-   Compiling strsim v0.11.1
-   Compiling serde_json v1.0.151
+   Compiling core-foundation-sys v0.8.7
+   Compiling iana-time-zone v0.1.65
    Compiling clap_builder v4.6.6
-   Compiling sharded-slab v0.1.7
    Compiling zerovec-derive v0.11.5
    Compiling displaydoc v0.2.7
-   Compiling serde_derive v1.0.229
    Compiling zerofrom-derive v0.1.7
    Compiling yoke-derive v0.8.2
    Compiling zerocopy-derive v0.8.56
+   Compiling serde_derive v1.0.229
    Compiling thiserror-impl v1.0.69
    Compiling tracing-attributes v0.1.31
-   Compiling rand_core v0.9.5
    Compiling tempfile v3.27.0
-   Compiling zeroize_derive v1.5.0
-   Compiling thiserror-impl v2.0.20
-   Compiling clap_derive v4.6.4
    Compiling zerofrom v0.1.8
+   Compiling rand_core v0.9.5
+   Compiling zeroize_derive v1.5.0
+   Compiling clap_derive v4.6.4
+   Compiling thiserror-impl v2.0.20
    Compiling blake3 v1.8.7
    Compiling tracing v0.1.44
-   Compiling iana-time-zone v0.1.65
+   Compiling sharded-slab v0.1.7
    Compiling keccak v0.1.6
-   Compiling inout v0.1.4
-   Compiling block-buffer v0.10.4
-   Compiling tracing-log v0.2.0
-   Compiling getrandom v0.2.17
    Compiling matchers v0.2.0
+   Compiling tracing-log v0.2.0
+   Compiling block-buffer v0.10.4
+   Compiling inout v0.1.4
+   Compiling getrandom v0.2.17
    Compiling thread_local v1.1.10
-   Compiling simd-adler32 v0.3.10
-   Compiling adler2 v2.0.1
    Compiling ciborium-io v0.2.2
+   Compiling simd-adler32 v0.3.10
    Compiling nu-ansi-term v0.50.3
+   Compiling adler2 v2.0.1
    Compiling plotters-backend v0.3.7
-   Compiling clap v4.6.6
    Compiling plotters-svg v0.3.7
    Compiling miniz_oxide v0.8.9
    Compiling rand_core v0.6.4
-   Compiling digest v0.10.7
    Compiling cipher v0.4.4
-   Compiling chrono v0.4.45
+   Compiling digest v0.10.7
+   Compiling clap v4.6.6
    Compiling rayon v1.12.0
    Compiling zeroize v1.9.0
    Compiling yoke v0.8.3
-   Compiling bytemuck_derive v1.12.0
    Compiling gethostname v1.1.0
-   Compiling csv-core v0.1.13
+   Compiling bytemuck_derive v1.12.0
+   Compiling chrono v0.4.45
+   Compiling tracing-subscriber v0.3.23
    Compiling itertools v0.10.5
+   Compiling csv-core v0.1.13
    Compiling linear-map v1.2.0
-   Compiling arrayvec v0.7.8
-   Compiling cast v0.3.0
-   Compiling same-file v1.0.6
-   Compiling byteorder v1.5.0
-   Compiling constant_time_eq v0.4.2
-   Compiling ryu v1.0.23
-   Compiling hashbrown v0.17.1
    Compiling equivalent v1.0.2
+   Compiling constant_time_eq v0.4.2
+   Compiling same-file v1.0.6
+   Compiling arrayvec v0.7.8
+   Compiling hashbrown v0.17.1
+   Compiling cast v0.3.0
+   Compiling byteorder v1.5.0
+   Compiling ryu v1.0.23
+   Compiling criterion-plot v0.5.0
+   Compiling indexmap v2.14.0
    Compiling csv v1.4.0
    Compiling walkdir v2.5.0
-   Compiling tracing-subscriber v0.3.23
-   Compiling criterion-plot v0.5.0
    Compiling bytemuck v1.25.2
-   Compiling indexmap v2.14.0
    Compiling flate2 v1.1.9
-   Compiling chacha20 v0.9.1
    Compiling sha3 v0.10.9
+   Compiling chacha20 v0.9.1
    Compiling plotters v0.3.7
-   Compiling is-terminal v0.4.17
    Compiling regex v1.13.1
-   Compiling oorandom v11.1.5
-   Compiling anes v0.1.6
-   Compiling tinytemplate v1.2.1
+   Compiling is-terminal v0.4.17
    Compiling bincode v1.3.3
-   Compiling ppv-lite86 v0.2.21
+   Compiling tinytemplate v1.2.1
+   Compiling anes v0.1.6
+   Compiling oorandom v11.1.5
    Compiling half v2.7.1
+   Compiling ppv-lite86 v0.2.21
    Compiling rand_chacha v0.9.0
    Compiling ciborium-ll v0.2.2
-   Compiling merlin v3.0.0
    Compiling rand v0.9.5
    Compiling ciborium v0.2.2
    Compiling criterion v0.5.1
+   Compiling merlin v3.0.0
    Compiling zerovec v0.11.8
    Compiling zerotrie v0.2.5
    Compiling tinystr v0.8.4
-   Compiling icu_locale_core v2.3.0
    Compiling potential_utf v0.1.6
+   Compiling icu_locale_core v2.3.0
    Compiling icu_collections v2.3.0
    Compiling icu_provider v2.3.0
-   Compiling icu_normalizer v2.3.0
    Compiling icu_properties v2.3.0
+   Compiling icu_normalizer v2.3.0
    Compiling idna_adapter v1.2.2
    Compiling idna v1.1.0
    Compiling url v2.5.8
    Compiling git2 v0.20.4
    Compiling tracing-profile v0.10.11
    Compiling microlotus v0.1.0 (/Users/hol/pursuits/repos/lab/impl/microlotus/microlotus)
-    Finished `release` profile [optimized] target(s) in 1m 42s
+    Finished `release` profile [optimized] target(s) in 1m 44s
 
 tower 8
 
-{"bench":"falcon_multisig","threads":"multi-threaded","tower":"8","ring_degree":512,"num_signers":16,"preprocess":"7.347541ms","witness":"591.458µs","prove":"130.921041ms","verify":"11.440084ms","proof_bytes":877614,"proof_bytes_zipped":742458}
-{"bench":"falcon_multisig","threads":"multi-threaded","tower":"8","ring_degree":512,"num_signers":32,"preprocess":"4.293625ms","witness":"557µs","prove":"118.45275ms","verify":"12.316375ms","proof_bytes":932377,"proof_bytes_zipped":787902}
-{"bench":"falcon_multisig","threads":"multi-threaded","tower":"8","ring_degree":512,"num_signers":64,"preprocess":"6.972375ms","witness":"519.5µs","prove":"136.988208ms","verify":"13.117667ms","proof_bytes":998258,"proof_bytes_zipped":844465}
-{"bench":"falcon_multisig","threads":"multi-threaded","tower":"8","ring_degree":512,"num_signers":128,"preprocess":"9.287625ms","witness":"887.5µs","prove":"157.563583ms","verify":"13.96825ms","proof_bytes":1101277,"proof_bytes_zipped":932193}
-{"bench":"falcon_multisig","threads":"multi-threaded","tower":"8","ring_degree":512,"num_signers":256,"preprocess":"14.503708ms","witness":"1.385083ms","prove":"196.604917ms","verify":"15.125958ms","proof_bytes":1211046,"proof_bytes_zipped":1025826}
-{"bench":"falcon_multisig","threads":"multi-threaded","tower":"8","ring_degree":512,"num_signers":512,"preprocess":"26.733625ms","witness":"2.711667ms","prove":"258.65475ms","verify":"15.986959ms","proof_bytes":1329201,"proof_bytes_zipped":1127795}
-{"bench":"falcon_multisig","threads":"multi-threaded","tower":"8","ring_degree":512,"num_signers":1024,"preprocess":"51.747542ms","witness":"4.081084ms","prove":"368.55575ms","verify":"16.945917ms","proof_bytes":1459034,"proof_bytes_zipped":1240610}
-{"bench":"falcon_multisig","threads":"multi-threaded","tower":"8","ring_degree":512,"num_signers":2048,"preprocess":"109.741708ms","witness":"8.123417ms","prove":"578.964708ms","verify":"18.388875ms","proof_bytes":1589733,"proof_bytes_zipped":1354025}
-{"bench":"falcon_multisig","threads":"multi-threaded","tower":"8","ring_degree":512,"num_signers":4096,"preprocess":"211.52325ms","witness":"15.722833ms","prove":"974.940125ms","verify":"19.900625ms","proof_bytes":1779990,"proof_bytes_zipped":1419497}
-{"bench":"falcon_multisig","threads":"multi-threaded","tower":"8","ring_degree":512,"num_signers":8192,"preprocess":"422.720334ms","witness":"31.069833ms","prove":"1.757405542s","verify":"21.406167ms","proof_bytes":1979625,"proof_bytes_zipped":1510729}
-{"bench":"falcon_multisig","threads":"multi-threaded","tower":"8","ring_degree":512,"num_signers":16384,"preprocess":"878.814958ms","witness":"63.4775ms","prove":"3.372535334s","verify":"23.505416ms","proof_bytes":2167426,"proof_bytes_zipped":1543771}
-{"bench":"falcon_multisig","threads":"multi-threaded","tower":"8","ring_degree":512,"num_signers":32768,"preprocess":"1.783404875s","witness":"124.362833ms","prove":"6.440100875s","verify":"24.683917ms","proof_bytes":2384741,"proof_bytes_zipped":1631329}
-{"bench":"falcon_multisig","threads":"multi-threaded","tower":"8","ring_degree":512,"num_signers":65536,"preprocess":"3.543018125s","witness":"249.157833ms","prove":"12.822087084s","verify":"27.243459ms","proof_bytes":2638102,"proof_bytes_zipped":1696781}
+{"bench":"falcon_multisig","threads":"multi-threaded","tower":"8","ring_degree":512,"num_signers":16,"preprocess":"7.17175ms","witness":"598.084µs","prove":"131.323417ms","verify":"19.423958ms","proof_bytes":1387574,"proof_bytes_zipped":1169516}
+{"bench":"falcon_multisig","threads":"multi-threaded","tower":"8","ring_degree":512,"num_signers":32,"preprocess":"4.464417ms","witness":"517.583µs","prove":"125.34775ms","verify":"20.629125ms","proof_bytes":1476777,"proof_bytes_zipped":1244843}
+{"bench":"falcon_multisig","threads":"multi-threaded","tower":"8","ring_degree":512,"num_signers":64,"preprocess":"6.959417ms","witness":"842µs","prove":"141.150708ms","verify":"22.008875ms","proof_bytes":1601858,"proof_bytes_zipped":1351386}
+{"bench":"falcon_multisig","threads":"multi-threaded","tower":"8","ring_degree":512,"num_signers":128,"preprocess":"9.043875ms","witness":"831.667µs","prove":"161.550542ms","verify":"23.772959ms","proof_bytes":1740397,"proof_bytes_zipped":1469110}
+{"bench":"falcon_multisig","threads":"multi-threaded","tower":"8","ring_degree":512,"num_signers":256,"preprocess":"15.366875ms","witness":"1.264375ms","prove":"201.824708ms","verify":"26.619875ms","proof_bytes":1948166,"proof_bytes_zipped":1647596}
+{"bench":"falcon_multisig","threads":"multi-threaded","tower":"8","ring_degree":512,"num_signers":512,"preprocess":"27.959042ms","witness":"2.298833ms","prove":"261.833458ms","verify":"27.791208ms","proof_bytes":2169321,"proof_bytes_zipped":1837957}
+{"bench":"falcon_multisig","threads":"multi-threaded","tower":"8","ring_degree":512,"num_signers":1024,"preprocess":"54.083708ms","witness":"4.018125ms","prove":"376.523375ms","verify":"30.231875ms","proof_bytes":2361714,"proof_bytes_zipped":2004401}
+{"bench":"falcon_multisig","threads":"multi-threaded","tower":"8","ring_degree":512,"num_signers":2048,"preprocess":"104.787333ms","witness":"7.972792ms","prove":"584.46325ms","verify":"32.922ms","proof_bytes":2659293,"proof_bytes_zipped":2261408}
+{"bench":"falcon_multisig","threads":"multi-threaded","tower":"8","ring_degree":512,"num_signers":4096,"preprocess":"216.703958ms","witness":"15.476042ms","prove":"994.694083ms","verify":"36.139584ms","proof_bytes":2969150,"proof_bytes_zipped":2347729}
+{"bench":"falcon_multisig","threads":"multi-threaded","tower":"8","ring_degree":512,"num_signers":8192,"preprocess":"432.815125ms","witness":"30.607583ms","prove":"1.766938875s","verify":"38.508167ms","proof_bytes":3267425,"proof_bytes_zipped":2467294}
+{"bench":"falcon_multisig","threads":"multi-threaded","tower":"8","ring_degree":512,"num_signers":16384,"preprocess":"900.87225ms","witness":"61.9805ms","prove":"3.372667458s","verify":"42.434084ms","proof_bytes":3679986,"proof_bytes_zipped":2586779}
+{"bench":"falcon_multisig","threads":"multi-threaded","tower":"8","ring_degree":512,"num_signers":32768,"preprocess":"1.829907084s","witness":"121.498875ms","prove":"6.410020584s","verify":"45.43525ms","proof_bytes":4056981,"proof_bytes_zipped":2731397}
+{"bench":"falcon_multisig","threads":"multi-threaded","tower":"8","ring_degree":512,"num_signers":65536,"preprocess":"3.531072708s","witness":"246.111125ms","prove":"12.661484958s","verify":"48.80625ms","proof_bytes":4504702,"proof_bytes_zipped":2844956}
 
 tower 16
 
-{"bench":"falcon_multisig","threads":"multi-threaded","tower":"16","ring_degree":512,"num_signers":16,"preprocess":"5.419583ms","witness":"321.458µs","prove":"251.5435ms","verify":"18.165208ms","proof_bytes":891049,"proof_bytes_zipped":763255}
-{"bench":"falcon_multisig","threads":"multi-threaded","tower":"16","ring_degree":512,"num_signers":32,"preprocess":"6.286541ms","witness":"641.333µs","prove":"254.75475ms","verify":"18.350417ms","proof_bytes":948114,"proof_bytes_zipped":811640}
-{"bench":"falcon_multisig","threads":"multi-threaded","tower":"16","ring_degree":512,"num_signers":64,"preprocess":"8.341417ms","witness":"662.084µs","prove":"294.3255ms","verify":"19.391958ms","proof_bytes":1017597,"proof_bytes_zipped":871298}
-{"bench":"falcon_multisig","threads":"multi-threaded","tower":"16","ring_degree":512,"num_signers":128,"preprocess":"11.979541ms","witness":"1.337625ms","prove":"345.783791ms","verify":"20.396333ms","proof_bytes":1096350,"proof_bytes_zipped":938939}
-{"bench":"falcon_multisig","threads":"multi-threaded","tower":"16","ring_degree":512,"num_signers":256,"preprocess":"17.333375ms","witness":"1.405375ms","prove":"424.964917ms","verify":"21.587917ms","proof_bytes":1187313,"proof_bytes_zipped":1017494}
-{"bench":"falcon_multisig","threads":"multi-threaded","tower":"16","ring_degree":512,"num_signers":512,"preprocess":"28.471334ms","witness":"2.925166ms","prove":"564.756292ms","verify":"22.941709ms","proof_bytes":1294330,"proof_bytes_zipped":1110593}
-{"bench":"falcon_multisig","threads":"multi-threaded","tower":"16","ring_degree":512,"num_signers":1024,"preprocess":"55.929ms","witness":"3.994583ms","prove":"788.092375ms","verify":"25.719042ms","proof_bytes":1444893,"proof_bytes_zipped":1240653}
-{"bench":"falcon_multisig","threads":"multi-threaded","tower":"16","ring_degree":512,"num_signers":2048,"preprocess":"108.079167ms","witness":"8.140625ms","prove":"1.224348292s","verify":"25.945167ms","proof_bytes":1545750,"proof_bytes_zipped":1329594}
-{"bench":"falcon_multisig","threads":"multi-threaded","tower":"16","ring_degree":512,"num_signers":4096,"preprocess":"213.341375ms","witness":"15.591542ms","prove":"1.99569s","verify":"27.314542ms","proof_bytes":1741481,"proof_bytes_zipped":1404568}
-{"bench":"falcon_multisig","threads":"multi-threaded","tower":"16","ring_degree":512,"num_signers":8192,"preprocess":"442.718792ms","witness":"30.745958ms","prove":"3.621809333s","verify":"29.083333ms","proof_bytes":1929770,"proof_bytes_zipped":1491240}
-{"bench":"falcon_multisig","threads":"multi-threaded","tower":"16","ring_degree":512,"num_signers":16384,"preprocess":"902.376ms","witness":"63.806166ms","prove":"6.733928334s","verify":"30.679833ms","proof_bytes":2114389,"proof_bytes_zipped":1533408}
-{"bench":"falcon_multisig","threads":"multi-threaded","tower":"16","ring_degree":512,"num_signers":32768,"preprocess":"1.874058667s","witness":"124.429875ms","prove":"13.058396958s","verify":"32.579041ms","proof_bytes":2333702,"proof_bytes_zipped":1622050}
-{"bench":"falcon_multisig","threads":"multi-threaded","tower":"16","ring_degree":512,"num_signers":65536,"preprocess":"3.564030875s","witness":"249.712834ms","prove":"29.686311209s","verify":"34.8235ms","proof_bytes":2570817,"proof_bytes_zipped":1682135}
+{"bench":"falcon_multisig","threads":"multi-threaded","tower":"16","ring_degree":512,"num_signers":16,"preprocess":"5.593666ms","witness":"382.792µs","prove":"263.43875ms","verify":"27.197458ms","proof_bytes":1414409,"proof_bytes_zipped":1209372}
+{"bench":"falcon_multisig","threads":"multi-threaded","tower":"16","ring_degree":512,"num_signers":32,"preprocess":"6.388459ms","witness":"500.584µs","prove":"263.14225ms","verify":"28.81275ms","proof_bytes":1495314,"proof_bytes_zipped":1276790}
+{"bench":"falcon_multisig","threads":"multi-threaded","tower":"16","ring_degree":512,"num_signers":64,"preprocess":"8.523208ms","witness":"646.583µs","prove":"303.928167ms","verify":"30.067541ms","proof_bytes":1598093,"proof_bytes_zipped":1365291}
+{"bench":"falcon_multisig","threads":"multi-threaded","tower":"16","ring_degree":512,"num_signers":128,"preprocess":"12.163417ms","witness":"1.227ms","prove":"355.063875ms","verify":"32.344041ms","proof_bytes":1726046,"proof_bytes_zipped":1475077}
+{"bench":"falcon_multisig","threads":"multi-threaded","tower":"16","ring_degree":512,"num_signers":256,"preprocess":"18.113792ms","witness":"1.372959ms","prove":"435.078ms","verify":"34.997708ms","proof_bytes":1873169,"proof_bytes_zipped":1602242}
+{"bench":"falcon_multisig","threads":"multi-threaded","tower":"16","ring_degree":512,"num_signers":512,"preprocess":"28.759583ms","witness":"2.3615ms","prove":"565.520833ms","verify":"36.719458ms","proof_bytes":2070538,"proof_bytes_zipped":1772865}
+{"bench":"falcon_multisig","threads":"multi-threaded","tower":"16","ring_degree":512,"num_signers":1024,"preprocess":"54.025417ms","witness":"4.072625ms","prove":"803.371ms","verify":"38.916708ms","proof_bytes":2324125,"proof_bytes_zipped":1992031}
+{"bench":"falcon_multisig","threads":"multi-threaded","tower":"16","ring_degree":512,"num_signers":2048,"preprocess":"108.322875ms","witness":"8.100833ms","prove":"1.204645583s","verify":"41.575583ms","proof_bytes":2526950,"proof_bytes_zipped":2169916}
+{"bench":"falcon_multisig","threads":"multi-threaded","tower":"16","ring_degree":512,"num_signers":4096,"preprocess":"220.606417ms","witness":"15.691875ms","prove":"2.022371083s","verify":"45.825291ms","proof_bytes":2806841,"proof_bytes_zipped":2242912}
+{"bench":"falcon_multisig","threads":"multi-threaded","tower":"16","ring_degree":512,"num_signers":8192,"preprocess":"437.281834ms","witness":"30.499083ms","prove":"3.590896375s","verify":"47.378083ms","proof_bytes":3133130,"proof_bytes_zipped":2393249}
+{"bench":"falcon_multisig","threads":"multi-threaded","tower":"16","ring_degree":512,"num_signers":16384,"preprocess":"878.732833ms","witness":"61.659833ms","prove":"6.744389917s","verify":"51.72025ms","proof_bytes":3531125,"proof_bytes_zipped":2511588}
+{"bench":"falcon_multisig","threads":"multi-threaded","tower":"16","ring_degree":512,"num_signers":32768,"preprocess":"1.740446708s","witness":"121.12825ms","prove":"13.108666375s","verify":"53.98925ms","proof_bytes":3887702,"proof_bytes_zipped":2652978}
+{"bench":"falcon_multisig","threads":"multi-threaded","tower":"16","ring_degree":512,"num_signers":65536,"preprocess":"3.655425833s","witness":"245.927708ms","prove":"28.5464675s","verify":"58.385542ms","proof_bytes":4350545,"proof_bytes_zipped":2777271}
 
 falcon aggregation single threaded
 
    Compiling microlotus v0.1.0 (/Users/hol/pursuits/repos/lab/impl/microlotus/microlotus)
-    Finished `release` profile [optimized] target(s) in 1m 20s
+    Finished `release` profile [optimized] target(s) in 1m 21s
 
 tower 8
 
-{"bench":"falcon_multisig","threads":"single-threaded","tower":"8","ring_degree":512,"num_signers":16,"preprocess":"6.831209ms","witness":"1.611667ms","prove":"161.287916ms","verify":"12.108833ms","proof_bytes":877614,"proof_bytes_zipped":742458}
-{"bench":"falcon_multisig","threads":"single-threaded","tower":"8","ring_degree":512,"num_signers":32,"preprocess":"4.488625ms","witness":"1.819625ms","prove":"151.065958ms","verify":"12.879875ms","proof_bytes":932377,"proof_bytes_zipped":787902}
-{"bench":"falcon_multisig","threads":"single-threaded","tower":"8","ring_degree":512,"num_signers":64,"preprocess":"7.032125ms","witness":"3.207458ms","prove":"182.937708ms","verify":"13.657625ms","proof_bytes":998258,"proof_bytes_zipped":844465}
-{"bench":"falcon_multisig","threads":"single-threaded","tower":"8","ring_degree":512,"num_signers":128,"preprocess":"12.297916ms","witness":"5.988542ms","prove":"243.801292ms","verify":"14.864291ms","proof_bytes":1101277,"proof_bytes_zipped":932193}
-{"bench":"falcon_multisig","threads":"single-threaded","tower":"8","ring_degree":512,"num_signers":256,"preprocess":"23.821583ms","witness":"11.10625ms","prove":"377.607583ms","verify":"15.83575ms","proof_bytes":1211046,"proof_bytes_zipped":1025826}
-{"bench":"falcon_multisig","threads":"single-threaded","tower":"8","ring_degree":512,"num_signers":512,"preprocess":"46.374459ms","witness":"22.875875ms","prove":"628.11925ms","verify":"17.1825ms","proof_bytes":1329201,"proof_bytes_zipped":1127795}
-{"bench":"falcon_multisig","threads":"single-threaded","tower":"8","ring_degree":512,"num_signers":1024,"preprocess":"98.860917ms","witness":"43.338333ms","prove":"1.137424792s","verify":"18.520583ms","proof_bytes":1459034,"proof_bytes_zipped":1240610}
-{"bench":"falcon_multisig","threads":"single-threaded","tower":"8","ring_degree":512,"num_signers":2048,"preprocess":"189.462459ms","witness":"91.43875ms","prove":"2.154063667s","verify":"19.320208ms","proof_bytes":1589733,"proof_bytes_zipped":1354025}
-{"bench":"falcon_multisig","threads":"single-threaded","tower":"8","ring_degree":512,"num_signers":4096,"preprocess":"382.25575ms","witness":"180.337417ms","prove":"4.181698375s","verify":"20.622958ms","proof_bytes":1779990,"proof_bytes_zipped":1419497}
-{"bench":"falcon_multisig","threads":"single-threaded","tower":"8","ring_degree":512,"num_signers":8192,"preprocess":"784.0875ms","witness":"362.01625ms","prove":"8.2537465s","verify":"22.095292ms","proof_bytes":1979625,"proof_bytes_zipped":1510729}
-{"bench":"falcon_multisig","threads":"single-threaded","tower":"8","ring_degree":512,"num_signers":16384,"preprocess":"1.57264525s","witness":"723.871792ms","prove":"16.458511791s","verify":"23.657ms","proof_bytes":2167426,"proof_bytes_zipped":1543771}
-{"bench":"falcon_multisig","threads":"single-threaded","tower":"8","ring_degree":512,"num_signers":32768,"preprocess":"3.199129375s","witness":"1.436268791s","prove":"32.8359405s","verify":"25.047708ms","proof_bytes":2384741,"proof_bytes_zipped":1631329}
-{"bench":"falcon_multisig","threads":"single-threaded","tower":"8","ring_degree":512,"num_signers":65536,"preprocess":"6.370488916s","witness":"2.846557292s","prove":"65.732006709s","verify":"27.022791ms","proof_bytes":2638102,"proof_bytes_zipped":1696781}
+{"bench":"falcon_multisig","threads":"single-threaded","tower":"8","ring_degree":512,"num_signers":16,"preprocess":"6.236875ms","witness":"1.491333ms","prove":"163.040791ms","verify":"20.675167ms","proof_bytes":1387574,"proof_bytes_zipped":1169516}
+{"bench":"falcon_multisig","threads":"single-threaded","tower":"8","ring_degree":512,"num_signers":32,"preprocess":"4.542459ms","witness":"1.880625ms","prove":"155.84275ms","verify":"21.684458ms","proof_bytes":1476777,"proof_bytes_zipped":1244843}
+{"bench":"falcon_multisig","threads":"single-threaded","tower":"8","ring_degree":512,"num_signers":64,"preprocess":"7.224708ms","witness":"3.27975ms","prove":"186.907166ms","verify":"22.790416ms","proof_bytes":1601858,"proof_bytes_zipped":1351386}
+{"bench":"falcon_multisig","threads":"single-threaded","tower":"8","ring_degree":512,"num_signers":128,"preprocess":"13.130333ms","witness":"6.247625ms","prove":"251.796584ms","verify":"24.684375ms","proof_bytes":1740397,"proof_bytes_zipped":1469110}
+{"bench":"falcon_multisig","threads":"single-threaded","tower":"8","ring_degree":512,"num_signers":256,"preprocess":"23.2705ms","witness":"11.162375ms","prove":"380.009125ms","verify":"26.947958ms","proof_bytes":1948166,"proof_bytes_zipped":1647596}
+{"bench":"falcon_multisig","threads":"single-threaded","tower":"8","ring_degree":512,"num_signers":512,"preprocess":"47.019417ms","witness":"23.226875ms","prove":"637.373916ms","verify":"28.813083ms","proof_bytes":2169321,"proof_bytes_zipped":1837957}
+{"bench":"falcon_multisig","threads":"single-threaded","tower":"8","ring_degree":512,"num_signers":1024,"preprocess":"94.311ms","witness":"44.150042ms","prove":"1.143524333s","verify":"31.102958ms","proof_bytes":2361714,"proof_bytes_zipped":2004401}
+{"bench":"falcon_multisig","threads":"single-threaded","tower":"8","ring_degree":512,"num_signers":2048,"preprocess":"194.455458ms","witness":"91.722208ms","prove":"2.1674915s","verify":"34.145667ms","proof_bytes":2659293,"proof_bytes_zipped":2261408}
+{"bench":"falcon_multisig","threads":"single-threaded","tower":"8","ring_degree":512,"num_signers":4096,"preprocess":"380.942542ms","witness":"184.141208ms","prove":"4.193879s","verify":"36.839833ms","proof_bytes":2969150,"proof_bytes_zipped":2347729}
+{"bench":"falcon_multisig","threads":"single-threaded","tower":"8","ring_degree":512,"num_signers":8192,"preprocess":"775.500042ms","witness":"367.434333ms","prove":"8.275242583s","verify":"39.147ms","proof_bytes":3267425,"proof_bytes_zipped":2467294}
+{"bench":"falcon_multisig","threads":"single-threaded","tower":"8","ring_degree":512,"num_signers":16384,"preprocess":"1.59889375s","witness":"731.692542ms","prove":"16.465029917s","verify":"42.534667ms","proof_bytes":3679986,"proof_bytes_zipped":2586779}
+{"bench":"falcon_multisig","threads":"single-threaded","tower":"8","ring_degree":512,"num_signers":32768,"preprocess":"3.176744083s","witness":"1.458631083s","prove":"32.80884475s","verify":"45.408709ms","proof_bytes":4056981,"proof_bytes_zipped":2731397}
+{"bench":"falcon_multisig","threads":"single-threaded","tower":"8","ring_degree":512,"num_signers":65536,"preprocess":"6.382916417s","witness":"2.865451291s","prove":"65.69575875s","verify":"48.827583ms","proof_bytes":4504702,"proof_bytes_zipped":2844956}
 
 tower 16
 
-{"bench":"falcon_multisig","threads":"single-threaded","tower":"16","ring_degree":512,"num_signers":16,"preprocess":"5.971ms","witness":"797.083µs","prove":"285.855167ms","verify":"18.086875ms","proof_bytes":891049,"proof_bytes_zipped":763255}
-{"bench":"falcon_multisig","threads":"single-threaded","tower":"16","ring_degree":512,"num_signers":32,"preprocess":"7.067917ms","witness":"1.835ms","prove":"295.270875ms","verify":"18.560125ms","proof_bytes":948114,"proof_bytes_zipped":811640}
-{"bench":"falcon_multisig","threads":"single-threaded","tower":"16","ring_degree":512,"num_signers":64,"preprocess":"9.141958ms","witness":"3.171542ms","prove":"380.173583ms","verify":"19.277916ms","proof_bytes":1017597,"proof_bytes_zipped":871298}
-{"bench":"falcon_multisig","threads":"single-threaded","tower":"16","ring_degree":512,"num_signers":128,"preprocess":"12.700333ms","witness":"5.801083ms","prove":"555.783875ms","verify":"20.755666ms","proof_bytes":1096350,"proof_bytes_zipped":938939}
-{"bench":"falcon_multisig","threads":"single-threaded","tower":"16","ring_degree":512,"num_signers":256,"preprocess":"20.407167ms","witness":"10.700917ms","prove":"896.066542ms","verify":"21.589292ms","proof_bytes":1187313,"proof_bytes_zipped":1017494}
-{"bench":"falcon_multisig","threads":"single-threaded","tower":"16","ring_degree":512,"num_signers":512,"preprocess":"36.551458ms","witness":"22.477917ms","prove":"1.588303416s","verify":"22.858708ms","proof_bytes":1294330,"proof_bytes_zipped":1110593}
-{"bench":"falcon_multisig","threads":"single-threaded","tower":"16","ring_degree":512,"num_signers":1024,"preprocess":"76.480042ms","witness":"42.660583ms","prove":"2.973370291s","verify":"24.39375ms","proof_bytes":1444893,"proof_bytes_zipped":1240653}
-{"bench":"falcon_multisig","threads":"single-threaded","tower":"16","ring_degree":512,"num_signers":2048,"preprocess":"153.164625ms","witness":"89.029416ms","prove":"5.727813458s","verify":"25.510791ms","proof_bytes":1545750,"proof_bytes_zipped":1329594}
-{"bench":"falcon_multisig","threads":"single-threaded","tower":"16","ring_degree":512,"num_signers":4096,"preprocess":"315.12725ms","witness":"177.372458ms","prove":"11.234619916s","verify":"27.288417ms","proof_bytes":1741481,"proof_bytes_zipped":1404568}
-{"bench":"falcon_multisig","threads":"single-threaded","tower":"16","ring_degree":512,"num_signers":8192,"preprocess":"624.38675ms","witness":"352.267375ms","prove":"22.308483625s","verify":"29.087166ms","proof_bytes":1929770,"proof_bytes_zipped":1491240}
-{"bench":"falcon_multisig","threads":"single-threaded","tower":"16","ring_degree":512,"num_signers":16384,"preprocess":"1.269928209s","witness":"706.861125ms","prove":"44.7930465s","verify":"30.161417ms","proof_bytes":2114389,"proof_bytes_zipped":1533408}
-{"bench":"falcon_multisig","threads":"single-threaded","tower":"16","ring_degree":512,"num_signers":32768,"preprocess":"2.613126542s","witness":"1.408153375s","prove":"89.463416167s","verify":"32.408792ms","proof_bytes":2333702,"proof_bytes_zipped":1622050}
-{"bench":"falcon_multisig","threads":"single-threaded","tower":"16","ring_degree":512,"num_signers":65536,"preprocess":"5.227872167s","witness":"2.802542458s","prove":"182.204958667s","verify":"34.346667ms","proof_bytes":2570817,"proof_bytes_zipped":1682135}
+{"bench":"falcon_multisig","threads":"single-threaded","tower":"16","ring_degree":512,"num_signers":16,"preprocess":"6.151958ms","witness":"848.333µs","prove":"294.731625ms","verify":"27.684083ms","proof_bytes":1414409,"proof_bytes_zipped":1209372}
+{"bench":"falcon_multisig","threads":"single-threaded","tower":"16","ring_degree":512,"num_signers":32,"preprocess":"6.953334ms","witness":"1.826042ms","prove":"305.505833ms","verify":"29.462375ms","proof_bytes":1495314,"proof_bytes_zipped":1276790}
+{"bench":"falcon_multisig","threads":"single-threaded","tower":"16","ring_degree":512,"num_signers":64,"preprocess":"9.100958ms","witness":"3.223ms","prove":"385.514875ms","verify":"30.356625ms","proof_bytes":1598093,"proof_bytes_zipped":1365291}
+{"bench":"falcon_multisig","threads":"single-threaded","tower":"16","ring_degree":512,"num_signers":128,"preprocess":"12.916166ms","witness":"5.985542ms","prove":"561.092416ms","verify":"32.682917ms","proof_bytes":1726046,"proof_bytes_zipped":1475077}
+{"bench":"falcon_multisig","threads":"single-threaded","tower":"16","ring_degree":512,"num_signers":256,"preprocess":"20.711875ms","witness":"10.98875ms","prove":"906.268667ms","verify":"34.14275ms","proof_bytes":1873169,"proof_bytes_zipped":1602242}
+{"bench":"falcon_multisig","threads":"single-threaded","tower":"16","ring_degree":512,"num_signers":512,"preprocess":"37.911958ms","witness":"22.723708ms","prove":"1.598380125s","verify":"36.35575ms","proof_bytes":2070538,"proof_bytes_zipped":1772865}
+{"bench":"falcon_multisig","threads":"single-threaded","tower":"16","ring_degree":512,"num_signers":1024,"preprocess":"75.000083ms","witness":"43.939375ms","prove":"2.9743565s","verify":"39.178833ms","proof_bytes":2324125,"proof_bytes_zipped":1992031}
+{"bench":"falcon_multisig","threads":"single-threaded","tower":"16","ring_degree":512,"num_signers":2048,"preprocess":"151.259959ms","witness":"90.70125ms","prove":"5.726682667s","verify":"41.334625ms","proof_bytes":2526950,"proof_bytes_zipped":2169916}
+{"bench":"falcon_multisig","threads":"single-threaded","tower":"16","ring_degree":512,"num_signers":4096,"preprocess":"318.265625ms","witness":"179.951334ms","prove":"11.273078167s","verify":"44.510667ms","proof_bytes":2806841,"proof_bytes_zipped":2242912}
+{"bench":"falcon_multisig","threads":"single-threaded","tower":"16","ring_degree":512,"num_signers":8192,"preprocess":"651.383625ms","witness":"361.809ms","prove":"22.390974417s","verify":"47.58825ms","proof_bytes":3133130,"proof_bytes_zipped":2393249}
+{"bench":"falcon_multisig","threads":"single-threaded","tower":"16","ring_degree":512,"num_signers":16384,"preprocess":"1.2776s","witness":"713.765667ms","prove":"44.542456458s","verify":"51.46325ms","proof_bytes":3531125,"proof_bytes_zipped":2511588}
+{"bench":"falcon_multisig","threads":"single-threaded","tower":"16","ring_degree":512,"num_signers":32768,"preprocess":"2.585039917s","witness":"1.434557333s","prove":"89.894055416s","verify":"53.666916ms","proof_bytes":3887702,"proof_bytes_zipped":2652978}
+{"bench":"falcon_multisig","threads":"single-threaded","tower":"16","ring_degree":512,"num_signers":65536,"preprocess":"5.272079916s","witness":"2.885441084s","prove":"182.089548708s","verify":"58.890458ms","proof_bytes":4350545,"proof_bytes_zipped":2777271}

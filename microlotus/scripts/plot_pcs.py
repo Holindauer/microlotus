@@ -32,13 +32,32 @@ with open(out / "benchmarks.csv", "w", newline="") as f:
     w.writerows(rows)
 
 with open(out / "benchmarks.tex", "w") as f:
-    f.write("\\begin{tabular}{lrrrrrrr}\n\\toprule\n")
-    f.write("Bench & $\\log_2 n$ & Arity & Commit & Prove & Verify & Proof & Zipped \\\\\n\\midrule\n")
+    f.write("\\begin{table}[H]\n")
+    f.write("\\centering\n")
+    f.write("\\scriptsize\n")
+    f.write("\\setlength{\\tabcolsep}{4pt}\n")
+    f.write("\\begin{tabular}{lrrrrrrr}\n")
+    f.write("    \\toprule\n")
+    f.write(
+        r"    Bench & $\log_2 n$ & Arity & Commit (ms) & Prove (ms) "
+        r"& Verify (ms) & Proof (B) & Zipped (B) \\" + "\n"
+    )
+    f.write("    \\midrule\n")
     for r in rows:
-        f.write(f"{r['bench']} & {r['log_n']} & {r['oracle_skip_arity']} & "
-                f"{r['commit_ms']:.3f} & {r['prove_ms']:.3f} & {r['verify_ms']:.3f} & "
-                f"{r['proof_bytes']} & {r['proof_bytes_zipped']} \\\\\n")
-    f.write("\\bottomrule\n\\end{tabular}\n")
+        f.write(
+            f"    {r['bench']} & {r['log_n']} & {r['oracle_skip_arity']} & "
+            f"{r['commit_ms']:.3f} & {r['prove_ms']:.3f} & {r['verify_ms']:.3f} & "
+            f"{r['proof_bytes']} & {r['proof_bytes_zipped']} \\\\\n"
+        )
+    f.write("    \\bottomrule\n")
+    f.write("\\end{tabular}\n")
+    f.write(
+        "\\caption{Polynomial-commitment benchmarks for \\textsc{Microlotus} "
+        "and Basefold. $\\log_2 n$ is the number of variables and arity is "
+        "the folding arity.}\n"
+    )
+    f.write("\\label{tab:pcs-microlotus-basefold}\n")
+    f.write("\\end{table}\n")
 
 plots = [
     ("commit_ms", "Commit time (ms)", "commit.png"),
