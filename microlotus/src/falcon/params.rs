@@ -36,7 +36,7 @@ pub struct PcsParameters {
 impl PcsParameters {
     pub const DEFAULT: Self = Self {
         inv_log_rate: 1,
-        num_fri_queries: 50,
+        num_fri_queries: 100,
         oracle_skip_arity: 2,
     };
 }
