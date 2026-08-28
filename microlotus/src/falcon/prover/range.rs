@@ -5,7 +5,7 @@ use crate::core::utils::PAR_THRESHOLD;
 use crate::{
     core::{transcript::ProofTranscript, utils::Error, utils::tensor_expand},
     falcon::{
-        logup_star::LogUpStarProof,
+        logup_star::{LogUpStarProof, LogUpTable, identity_table_eval},
         params::{CARRY_BOUND, FalconParameters, L, RANGE_TABLE_LOG},
         proof::RangeStageProof,
         prover::opening::PushforwardPolyEval,
@@ -20,6 +20,14 @@ use crate::{
 #[cfg(feature = "parallel")]
 use rayon::prelude::*;
 
+/// `(proof, LogUp* points, committed `Y_c`)`.
+type RangeProveOutput<K, MT> = (
+    RangeStageProof<K, MT>,
+    crate::falcon::logup_star::LogUpPoints<K>,
+    PushforwardPolyEval<K, MT>,
+);
+
+#[allow(clippy::too_many_arguments)]
 pub fn prove<F, K, MT>(
     c: &[F],
     rho: &[K],
@@ -29,14 +37,7 @@ pub fn prove<F, K, MT>(
     config: &FalconParameters,
     encoding_scheme: &RandomFoldableCode<K>,
     transcript: &mut ProofTranscript<K>,
-) -> Result<
-    (
-        RangeStageProof<K, MT>,
-        crate::falcon::logup_star::LogUpPoints<K>,
-        PushforwardPolyEval<K, MT>,
-    ),
-    Error,
->
+) -> Result<RangeProveOutput<K, MT>, Error>
 where
     F: OddPrimeTowerSubfield,
     K: Field + ExtensionField<F> + OddPrimeTowerExtension<F>,
@@ -109,12 +110,15 @@ where
         }
     };
 
+    // The prover still folds the identity table in the ip-sumcheck; only the
+    // verifier's `T̃_id` evaluation uses the closed form.
     let mut t_id = Vec::with_capacity(table_len);
     let mut x = K::ZERO;
     for _ in 0..table_len {
         t_id.push(x);
         x += K::ONE;
     }
+    let table = LogUpTable::with_eval(&t_id, identity_table_eval);
 
     let (yc, yc_commit) =
         PushforwardPolyEval::commit(yc, RANGE_TABLE_LOG, config, encoding_scheme, transcript)?;
@@ -122,7 +126,7 @@ where
         c,
         y,
         rho,
-        &t_id,
+        &table,
         CARRY_BOUND as usize,
         vc,
         &yc.poly,

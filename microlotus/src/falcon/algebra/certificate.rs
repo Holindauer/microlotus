@@ -52,7 +52,7 @@ pub fn four_squares(n: u128) -> [u64; 4] {
     for a in 0..=max_a {
         let n1 = n - (a as u128) * (a as u128);
         let mut m = n1;
-        while m > 0 && m % 4 == 0 {
+        while m > 0 && m.is_multiple_of(4) {
             m /= 4;
         }
         if m % 8 == 7 {
@@ -127,8 +127,8 @@ pub fn extend_witness<F: OddPrimeTowerSubfield>(
 
         let mut l2 = 0u128;
         let mut pow = 1u128;
-        for k in 0..L {
-            l2 += digit_sums[k] as u128 * pow;
+        for &sum in &digit_sums {
+            l2 += sum as u128 * pow;
             pow *= B as u128;
         }
         assert!(l2 <= S);

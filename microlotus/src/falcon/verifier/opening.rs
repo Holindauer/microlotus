@@ -20,6 +20,7 @@ use crate::{
 };
 
 /// Verifies all openings for a Falcon aggregation proof.
+#[allow(clippy::too_many_arguments)]
 pub fn verify<F, K, MT>(
     targets: &OpeningTargets<'_, K>,
     openings: &OpeningProofs<K, MT>,
@@ -41,20 +42,7 @@ pub fn verify<F, K, MT>(
 {
     verify_microlotus::<F, K, MT>(
         transcript,
-        &openings.c[0],
-        c_commit,
-        targets.vc,
-        &targets.carry_norm_point,
-        encoding_scheme,
-        config.carry_log_n(),
-        config.pcs.inv_log_rate,
-        config.pcs.oracle_skip_arity,
-        config.pcs.num_fri_queries,
-        false,
-    );
-    verify_microlotus::<F, K, MT>(
-        transcript,
-        &openings.c[1],
+        &openings.c,
         c_commit,
         targets.range_i_eval,
         targets.range_i,

@@ -26,6 +26,16 @@ impl<F: Field> NttPlan<F> {
     /// Three field inversions, batched into one (`ω_n`, `ω_{2n}`, `n`).
     pub fn new(n: usize, omega_2n: F, omega_n: F) -> Self {
         assert!(n.is_power_of_two() && n > 0);
+        debug_assert_eq!(
+            omega_2n * omega_2n,
+            omega_n,
+            "NttPlan: omega_n must be omega_2n^2"
+        );
+        debug_assert_eq!(
+            omega_n.power(n as u32),
+            F::ONE,
+            "NttPlan: omega_n must be an n-th root of unity"
+        );
         let bits = n.ilog2();
         let bitrev: Vec<usize> = (0..n).map(|i| bit_reverse(i, bits)).collect();
 
@@ -88,12 +98,12 @@ impl<F: Field> NttPlan<F> {
         }
         self.ntt(&mut a);
         self.ntt(&mut b);
-        for i in 0..n {
-            a[i] *= b[i];
+        for (x, y) in a.iter_mut().zip(&b) {
+            *x *= *y;
         }
         self.intt(&mut a);
-        for i in 0..n {
-            a[i] *= self.inv_twist[i];
+        for (x, tw) in a.iter_mut().zip(&self.inv_twist) {
+            *x *= *tw;
         }
         a
     }
@@ -101,8 +111,8 @@ impl<F: Field> NttPlan<F> {
     pub fn forward_crt(&self, coeffs: &[F]) -> Vec<F> {
         debug_assert_eq!(coeffs.len(), self.n);
         let mut out = coeffs.to_vec();
-        for i in 0..self.n {
-            out[i] *= self.twist[i];
+        for (x, tw) in out.iter_mut().zip(&self.twist) {
+            *x *= *tw;
         }
         self.ntt(&mut out);
         out
@@ -147,8 +157,7 @@ fn ntt_with_twiddles<F: Field>(vector: &mut [F], twiddles: &[F], bitrev: &[usize
     debug_assert_eq!(twiddles.len(), n);
     debug_assert_eq!(bitrev.len(), n);
 
-    for i in 0..n {
-        let j = bitrev[i];
+    for (i, &j) in bitrev.iter().enumerate() {
         if i < j {
             vector.swap(i, j);
         }

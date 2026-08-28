@@ -1,7 +1,7 @@
 use crate::{
     core::transcript::ProofTranscript,
     falcon::{
-        logup_star::{LogUpPoints, LogUpStarProof},
+        logup_star::{LogUpPoints, LogUpStarProof, LogUpTable, identity_table_eval},
         params::{CARRY_BOUND, RANGE_TABLE_LOG},
         proof::RangeStageProof,
     },
@@ -21,20 +21,15 @@ where
     K: OddPrimeTowerExtension<F>,
     MT: MerkleTree,
 {
-    let table_len = CARRY_BOUND as usize;
-    let mut t_id = Vec::with_capacity(table_len);
-    let mut x = K::ZERO;
-    for _ in 0..table_len {
-        t_id.push(x);
-        x += K::ONE;
-    }
+    // `T̃_id(r) = Σ_b 2^b r_b`, so the verifier never materializes the table.
+    let table = LogUpTable::eval_only(identity_table_eval);
 
     transcript.absorb_bytes(MT::digest_to_bytes(&proof.yc_commit).as_slice());
 
     LogUpStarProof::verify::<F>(
         &proof.logup,
         vc,
-        &t_id,
+        &table,
         CARRY_BOUND as usize,
         y,
         rho,

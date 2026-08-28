@@ -7,7 +7,11 @@
 
 use crate::{
     core::utils::tensor_expand,
-    field::{extension_field::ExtensionField, field::Field},
+    falcon::algebra::scale_subfield_sum,
+    field::{
+        field::Field,
+        tower::odd_prime::{OddPrimeTowerExtension, OddPrimeTowerSubfield},
+    },
 };
 #[cfg(feature = "parallel")]
 use rayon::prelude::*;
@@ -58,23 +62,19 @@ pub fn u_r_k_structured<K: Field>(r_k: &[K], omega_2n: K, omega_n: K, n: usize) 
 /// Mixed-field `s2(r_σ, j)`: fold base-field `s2` into `n` extension values.
 pub fn s2_at_r_sigma_mixed<F, K>(s2: &[F], r_sigma: &[K], n: usize) -> Vec<K>
 where
-    F: Field,
-    K: Field + ExtensionField<F>,
+    F: OddPrimeTowerSubfield,
+    K: Field + OddPrimeTowerExtension<F>,
 {
     debug_assert_eq!(s2.len() % n, 0);
     let eq = tensor_expand(r_sigma);
     let n_sig = s2.len() / n;
     debug_assert_eq!(eq.len(), n_sig);
     let eval_j = |j: usize| {
-        let mut acc = K::ZERO;
-        for sigma in 0..n_sig {
-            let w = eq[sigma];
-            if w.is_zero() {
-                continue;
-            }
-            acc += w * K::lift(s2[sigma * n + j]);
-        }
-        acc
+        scale_subfield_sum(
+            (0..n_sig)
+                .map(|sigma| (eq[sigma], s2[sigma * n + j]))
+                .filter(|(w, _)| !w.is_zero()),
+        )
     };
     #[cfg(feature = "parallel")]
     {

@@ -7,8 +7,12 @@ use crate::{
         transcript::ProofTranscript,
         utils::{eq_r_eval, inner_product, tensor_expand},
     },
-    falcon::fractional_gkr::{
-        BatchedFractionalGkrProof, FractionalGkrClaims, FractionalGkrProof, active_prefix_weight,
+    falcon::{
+        algebra::scale_subfield_sum,
+        fractional_gkr::{
+            BatchedFractionalGkrProof, FractionalGkrClaims, FractionalGkrProof,
+            active_prefix_weight,
+        },
     },
     field::{
         field::Field,
@@ -38,6 +42,70 @@ pub struct LogUpPoints<K: Field> {
     pub y_ip: Vec<K>,
 }
 
+/// A public LogUp* table, split into what each party actually needs.
+///
+/// The prover folds `values` in the inner-product sumcheck; the verifier only
+/// ever needs `T̃` at the sumcheck's terminal point. Keeping the evaluation as a
+/// closure lets tables with a closed form (the range stage's identity table)
+/// skip materializing `2^log_table` entries on the verifier side, while tables
+/// without one (`T_y`) fall back to `⟨values, eq(r)⟩`.
+pub struct LogUpTable<'a, K: Field> {
+    values: &'a [K],
+    eval_at: TableEval<'a, K>,
+}
+
+/// A table's multilinear extension as a callable, `T̃(r)`.
+type TableEval<'a, K> = Box<dyn Fn(&[K]) -> K + 'a>;
+
+impl<'a, K: Field> LogUpTable<'a, K> {
+    /// Table backed only by its vector; evaluation costs `O(2^log_table)`.
+    pub fn from_values(values: &'a [K]) -> Self {
+        Self {
+            values,
+            eval_at: Box::new(move |r| inner_product(values, &tensor_expand(r))),
+        }
+    }
+
+    /// Table with a closed-form multilinear extension, plus the prover's vector.
+    pub fn with_eval(values: &'a [K], eval_at: impl Fn(&[K]) -> K + 'a) -> Self {
+        Self {
+            values,
+            eval_at: Box::new(eval_at),
+        }
+    }
+
+    /// Verifier-side view: a closed form with no vector behind it.
+    pub fn eval_only(eval_at: impl Fn(&[K]) -> K + 'a) -> Self {
+        Self {
+            values: &[],
+            eval_at: Box::new(eval_at),
+        }
+    }
+
+    /// The padded table vector. Empty for [`LogUpTable::eval_only`].
+    pub fn values(&self) -> &[K] {
+        self.values
+    }
+
+    /// `T̃(r)`.
+    pub fn eval_at(&self, r: &[K]) -> K {
+        (self.eval_at)(r)
+    }
+}
+
+/// `T̃_id(r) = Σ_b 2^b r_b` — the MLE of the identity table `T_id[i] = i`.
+///
+/// LSB-first, matching `tensor_expand`.
+pub fn identity_table_eval<K: Field>(r: &[K]) -> K {
+    let mut acc = K::ZERO;
+    let mut pow = K::ONE;
+    for &rb in r {
+        acc += pow * rb;
+        pow = pow + pow;
+    }
+    acc
+}
+
 /// Round messages of a `<T_y, Y>` inner-product sumcheck.
 ///
 /// Each message is the three evaluations of a degree-2 univariate. Terminals
@@ -49,48 +117,160 @@ pub struct InnerProductSumcheckProof<K: Field> {
     pub round_msgs: Vec<[K; 3]>,
 }
 
-/// Caller must commit to `Y` first. Prove/verify return the Fiat–Shamir points.
-#[derive(Clone, serde::Serialize)]
-#[serde(bound(serialize = "K: serde::Serialize"))]
-pub struct LogUpStarProof<K: Field> {
-    pub fractional_gkr: FractionalGkrProof<K>,
-    pub inner_product_sumcheck: InnerProductSumcheckProof<K>,
-    pub terminals: LogUpStarInstanceTerminals<K>,
-    pub T_eval: K,
-}
-
-/// Constituent terminals of one LogUp* instance inside a batched pair.
-///
-/// These are **not** γ-combined. The CRT bridge consumes `I_eval` from each
-/// instance separately; `Π_open` opens each `Y` at the shared points.
+/// Terminals linking one LogUp* instance's fractional-GKR leaves to its
+/// committed oracles: the source MLE at the GKR source point and `Y` at the
+/// LogUp* point. These are **not** batched across instances — the CRT bridge
+/// consumes each `I_eval` separately.
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
 #[serde(bound(serialize = "K: serde::Serialize"))]
-pub struct LogUpStarInstanceTerminals<K: Field> {
+pub struct LogUpStarGkrTerminals<K: Field> {
     pub I_eval: K,
     pub Y_logup_eval: K,
-    pub Y_inner_product_eval: K,
 }
 
-/// Pairwise-batched proof of two LogUp* instances.
+/// Fiat–Shamir points produced by the GKR half of a LogUp* instance.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LogUpGkrPoints<K: Field> {
+    pub i: Vec<K>,
+    pub y_logup: Vec<K>,
+}
+
+/// The GKR half of a LogUp* instance, with no `⟨Y, T⟩` inner-product sumcheck.
 ///
-/// See `lookup_reduction` for Falcon's mapping `first = s1/Y1`, `second = s2/Y2`.
-/// This type implements the generic two-instance protocol: distinct Y polynomials,
-/// shared challenges, RLC round messages, separate source terminals.
+/// Splitting it out lets several instances over a shared table domain batch
+/// their inner-product claims into one sumcheck (see `lookup_reduction`), while
+/// a lone instance can pair it with its own (see [`LogUpStarProof`]).
 ///
-/// Soundness of the RLC step is the standard degree-1 batching lemma.
+/// Caller must commit to `Y` before `prove`/`verify`.
 #[derive(Clone, serde::Serialize)]
 #[serde(bound(serialize = "K: serde::Serialize"))]
-pub struct BatchedLogUpStarPairProof<K: Field> {
-    pub batched_gkr: BatchedFractionalGkrProof<K>,
-    pub inner_product_sumcheck: InnerProductSumcheckProof<K>,
-    pub first: LogUpStarInstanceTerminals<K>,
-    pub second: LogUpStarInstanceTerminals<K>,
-    pub T_eval: K,
+pub struct LogUpStarGkrProof<K: Field> {
+    pub fractional_gkr: FractionalGkrProof<K>,
+    pub terminals: LogUpStarGkrTerminals<K>,
 }
 
-impl<K: Field> BatchedLogUpStarPairProof<K> {
-    /// Prove two LogUp* instances with lockstep GKR and a batched `<Y, T_y>` sumcheck.
-    ///
+impl<K: Field> LogUpStarGkrProof<K> {
+    #[allow(clippy::too_many_arguments)]
+    pub fn prove<F>(
+        I: &[F],
+        rho: &[K],
+        gamma: &[K],
+        log_table: usize,
+        table_rows: usize,
+        Y: &[K],
+        transcript: &mut ProofTranscript<K>,
+    ) -> (Self, LogUpGkrPoints<K>)
+    where
+        F: OddPrimeTowerSubfield,
+        K: OddPrimeTowerExtension<F>,
+    {
+        profile!("LogUpStarGkrProof::prove");
+
+        let dims = instance_dims(I, Y, gamma, rho);
+        assert_eq!(dims.log_table, log_table, "LogUp*: log_table mismatch");
+
+        let c = transcript.squeeze_field_elm();
+        let eq_gamma = tensor_expand(gamma);
+        let eq_rho = tensor_expand(rho);
+        let (p_bottom, q_bottom) =
+            build_gkr_leaves(I, Y, &eq_gamma, &eq_rho, c, table_rows, dims.common_len);
+
+        let (fractional_gkr, claims) =
+            FractionalGkrProof::prove(transcript, p_bottom, q_bottom, dims.common_log);
+
+        let (i_point, y_logup_point) = points_from_gkr(&claims, dims.log_table, dims.log_witness);
+        let I_eval = eval_index(I, &i_point);
+        let Y_logup_eval = inner_product(Y, &tensor_expand(&y_logup_point));
+
+        transcript.absorb_field_elm(I_eval);
+        transcript.absorb_field_elm(Y_logup_eval);
+
+        check_leaf_link::<F, K>(
+            gamma,
+            rho,
+            c,
+            table_rows,
+            dims.log_table,
+            dims.log_witness,
+            I_eval,
+            Y_logup_eval,
+            &claims,
+        );
+
+        (
+            Self {
+                fractional_gkr,
+                terminals: LogUpStarGkrTerminals {
+                    I_eval,
+                    Y_logup_eval,
+                },
+            },
+            LogUpGkrPoints {
+                i: i_point,
+                y_logup: y_logup_point,
+            },
+        )
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn verify<F>(
+        proof: &Self,
+        table_rows: usize,
+        rho: &[K],
+        gamma: &[K],
+        log_table: usize,
+        transcript: &mut ProofTranscript<K>,
+    ) -> LogUpGkrPoints<K>
+    where
+        F: OddPrimeTowerSubfield,
+        K: OddPrimeTowerExtension<F>,
+    {
+        profile!("LogUpStarGkrProof::verify");
+
+        let log_witness = gamma.len() + rho.len();
+        let common_log = log_witness.max(log_table);
+
+        let c = transcript.squeeze_field_elm();
+        let claims = FractionalGkrProof::verify(transcript, &proof.fractional_gkr, common_log);
+
+        transcript.absorb_field_elm(proof.terminals.I_eval);
+        transcript.absorb_field_elm(proof.terminals.Y_logup_eval);
+
+        let (i_point, y_logup_point) = points_from_gkr(&claims, log_table, log_witness);
+        check_leaf_link::<F, K>(
+            gamma,
+            rho,
+            c,
+            table_rows,
+            log_table,
+            log_witness,
+            proof.terminals.I_eval,
+            proof.terminals.Y_logup_eval,
+            &claims,
+        );
+
+        LogUpGkrPoints {
+            i: i_point,
+            y_logup: y_logup_point,
+        }
+    }
+}
+
+/// The GKR halves of two LogUp* instances proved in lockstep.
+///
+/// See `lookup_reduction` for Falcon's mapping `first = s1/Y1`,
+/// `second = s2/Y2`: distinct `Y` polynomials, shared challenges, RLC round
+/// messages, separate source terminals. Soundness of the RLC step is the
+/// standard degree-1 batching lemma.
+#[derive(Clone, serde::Serialize)]
+#[serde(bound(serialize = "K: serde::Serialize"))]
+pub struct BatchedLogUpStarPairGkrProof<K: Field> {
+    pub batched_gkr: BatchedFractionalGkrProof<K>,
+    pub first: LogUpStarGkrTerminals<K>,
+    pub second: LogUpStarGkrTerminals<K>,
+}
+
+impl<K: Field> BatchedLogUpStarPairGkrProof<K> {
     /// Caller must absorb `[[Y1]]` then `[[Y2]]` immediately before this call.
     /// `γ` is squeezed here, then one shared `c`.
     #[allow(clippy::too_many_arguments)]
@@ -99,23 +279,23 @@ impl<K: Field> BatchedLogUpStarPairProof<K> {
         I2: &[F],
         rho: &[K],
         gamma: &[K],
-        t_y: &[K],
+        log_table: usize,
         table_rows: usize,
-        pullback1: K,
-        pullback2: K,
         Y1: &[K],
         Y2: &[K],
         transcript: &mut ProofTranscript<K>,
-    ) -> (Self, LogUpPoints<K>)
+    ) -> (Self, LogUpGkrPoints<K>)
     where
         F: OddPrimeTowerSubfield,
         K: OddPrimeTowerExtension<F>,
     {
-        profile!("BatchedLogUpStarPairProof::prove");
+        profile!("BatchedLogUpStarPairGkrProof::prove");
 
-        let dims = instance_dims(I1, Y1, t_y, gamma, rho);
-        assert_eq!(I2.len(), I1.len(),);
-        assert_eq!(Y1.len(), Y2.len(),);
+        let dims = instance_dims(I1, Y1, gamma, rho);
+        assert_eq!(dims.log_table, log_table, "LogUp*: log_table mismatch");
+        assert_eq!(I2.len(), I1.len());
+        assert_eq!(Y1.len(), Y2.len());
+
         let batching_gamma = transcript.squeeze_field_elm();
         let c = transcript.squeeze_field_elm();
 
@@ -173,57 +353,21 @@ impl<K: Field> BatchedLogUpStarPairProof<K> {
             &gkr2,
         );
 
-        let mut y_comb = Y1.to_vec();
-        for (dst, &y2) in y_comb.iter_mut().zip(Y2.iter()) {
-            *dst += batching_gamma * y2;
-        }
-        let pullback_comb = pullback1 + batching_gamma * pullback2;
-        let (ip, Y_ip_point, y_comb_eval, t_claim) = {
-            profile!("BatchedLogUpStarPair::inner_product_sumcheck");
-            prove_inner_product_rounds(
-                y_comb,
-                t_y.to_vec(),
-                pullback_comb,
-                dims.log_table,
-                transcript,
-            )
-        };
-        let eq_ip = tensor_expand(&Y_ip_point);
-        let y1_ip = inner_product(Y1, &eq_ip);
-        let y2_ip = inner_product(Y2, &eq_ip);
-        assert_eq!(
-            y1_ip + batching_gamma * y2_ip,
-            y_comb_eval,
-            "batched LogUp*: combined Y inner-product eval mismatch"
-        );
-        transcript.absorb_field_vec(&[t_claim, y1_ip, y2_ip]);
-        debug_assert_eq!(
-            t_claim * y_comb_eval,
-            t_claim * (y1_ip + batching_gamma * y2_ip)
-        );
-
-        let first = LogUpStarInstanceTerminals {
-            I_eval: I1_eval,
-            Y_logup_eval: Y1_logup_eval,
-            Y_inner_product_eval: y1_ip,
-        };
-        let second = LogUpStarInstanceTerminals {
-            I_eval: I2_eval,
-            Y_logup_eval: Y2_logup_eval,
-            Y_inner_product_eval: y2_ip,
-        };
         (
             Self {
                 batched_gkr,
-                inner_product_sumcheck: ip,
-                first,
-                second,
-                T_eval: t_claim,
+                first: LogUpStarGkrTerminals {
+                    I_eval: I1_eval,
+                    Y_logup_eval: Y1_logup_eval,
+                },
+                second: LogUpStarGkrTerminals {
+                    I_eval: I2_eval,
+                    Y_logup_eval: Y2_logup_eval,
+                },
             },
-            LogUpPoints {
+            LogUpGkrPoints {
                 i: i_point,
                 y_logup: y_logup_point,
-                y_ip: Y_ip_point,
             },
         )
     }
@@ -231,27 +375,18 @@ impl<K: Field> BatchedLogUpStarPairProof<K> {
     #[allow(clippy::too_many_arguments)]
     pub fn verify<F>(
         proof: &Self,
-        pullback1: K,
-        pullback2: K,
-        t_y: &[K],
         table_rows: usize,
         rho: &[K],
         gamma: &[K],
         log_table: usize,
         transcript: &mut ProofTranscript<K>,
-    ) -> LogUpPoints<K>
+    ) -> LogUpGkrPoints<K>
     where
         F: OddPrimeTowerSubfield,
         K: OddPrimeTowerExtension<F>,
     {
-        profile!("BatchedLogUpStarPairProof::verify");
+        profile!("BatchedLogUpStarPairGkrProof::verify");
 
-        let table_len = 1usize << log_table;
-        assert_eq!(
-            t_y.len(),
-            table_len,
-            "LogUp*: T_y length must be 2^{{log_table}}"
-        );
         let log_witness = gamma.len() + rho.len();
         let common_log = log_witness.max(log_table);
 
@@ -298,37 +433,25 @@ impl<K: Field> BatchedLogUpStarPairProof<K> {
             &gkr2,
         );
 
-        let pullback_comb = pullback1 + batching_gamma * pullback2;
-        let (Y_ip_point, terminal_claim) = verify_inner_product_rounds(
-            &proof.inner_product_sumcheck,
-            pullback_comb,
-            log_table,
-            transcript,
-        );
-
-        let t_claim = proof.T_eval;
-        let y1 = proof.first.Y_inner_product_eval;
-        let y2 = proof.second.Y_inner_product_eval;
-        transcript.absorb_field_vec(&[t_claim, y1, y2]);
-        let y_comb = y1 + batching_gamma * y2;
-        assert_eq!(
-            t_claim * y_comb,
-            terminal_claim,
-            "LogUp*: inner-product terminal product mismatch"
-        );
-        // public T_y opening at the inner-product point
-        let expected_t = inner_product(t_y, &tensor_expand(&Y_ip_point));
-        assert_eq!(
-            t_claim, expected_t,
-            "LogUp*: public T_y evaluation mismatch"
-        );
-
-        LogUpPoints {
+        LogUpGkrPoints {
             i: i_point,
             y_logup: y_logup_point,
-            y_ip: Y_ip_point,
         }
     }
+}
+
+/// Caller must commit to `Y` first. Prove/verify return the Fiat–Shamir points.
+///
+/// One LogUp* instance carrying its own `⟨Y, T⟩` inner-product sumcheck. Used
+/// by the range stage; the lookup stage batches its three instances' sumchecks
+/// and drives [`LogUpStarGkrProof`] directly instead.
+#[derive(Clone, serde::Serialize)]
+#[serde(bound(serialize = "K: serde::Serialize"))]
+pub struct LogUpStarProof<K: Field> {
+    pub gkr: LogUpStarGkrProof<K>,
+    pub inner_product_sumcheck: InnerProductSumcheckProof<K>,
+    pub Y_inner_product_eval: K,
+    pub T_eval: K,
 }
 
 struct LogUpShape {
@@ -338,7 +461,7 @@ struct LogUpShape {
     common_len: usize,
 }
 
-fn instance_dims<F, K>(i: &[F], y: &[K], t_y: &[K], gamma: &[K], rho: &[K]) -> LogUpShape
+fn instance_dims<F, K>(i: &[F], y: &[K], gamma: &[K], rho: &[K]) -> LogUpShape
 where
     F: OddPrimeTowerSubfield,
     K: OddPrimeTowerExtension<F>,
@@ -349,7 +472,6 @@ where
         witness_len,
         "LogUp*: I length must be 2^{{|gamma|+|rho|}}"
     );
-    assert_eq!(t_y.len(), y.len(), "LogUp*: T_y length must equal Y length");
     assert!(
         y.len().is_power_of_two(),
         "LogUp*: Y length must be a power of two"
@@ -382,21 +504,31 @@ where
     let n_rho = eq_rho.len();
     let mut p_bottom = vec![K::ZERO; 2 * common_len];
     let mut q_bottom = vec![K::ONE; 2 * common_len];
-    for j in 0..table_rows.min(common_len) {
+    // `check_leaf_link` defines the table half of P as −Ỹ over *all* of Y's
+    // domain, so the leaves must carry every Y entry, not just the labelled
+    // rows. Only the denominators are restricted to `[0, table_rows)`; padding
+    // rows keep `q = 1`, matching the verifier's `d̃`.
+    debug_assert!(Y.len() <= common_len);
+    for (p, &y) in p_bottom.iter_mut().zip(Y.iter()) {
+        *p = -y;
+    }
+    for (j, slot) in q_bottom
+        .iter_mut()
+        .enumerate()
+        .take(table_rows.min(common_len))
+    {
         let label = K::lift(F::from_canonical_u64(j as u64));
         let denom = c - label;
         assert!(
             !denom.is_zero(),
             "LogUp*: denominator challenge collides with table label"
         );
-        p_bottom[j] = -Y[j];
-        q_bottom[j] = denom;
+        *slot = denom;
     }
-    for hi in 0..n_rho {
-        let w_hi = eq_rho[hi];
-        for lo in 0..n_gamma {
+    for (hi, &w_hi) in eq_rho.iter().enumerate().take(n_rho) {
+        for (lo, &eq_lo) in eq_gamma.iter().enumerate().take(n_gamma) {
             let z = hi * n_gamma + lo;
-            let weight = eq_gamma[lo] * w_hi;
+            let weight = eq_lo * w_hi;
             let i_val = K::lift(I[z]);
             let denom = c - i_val;
             assert!(
@@ -434,11 +566,7 @@ where
     K: OddPrimeTowerExtension<F>,
 {
     let eq_I = tensor_expand(point);
-    let mut I_eval = K::ZERO;
-    for (z, &val) in I.iter().enumerate() {
-        I_eval += eq_I[z] * K::lift(val);
-    }
-    I_eval
+    scale_subfield_sum(eq_I.into_iter().zip(I.iter().copied()))
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -472,17 +600,7 @@ fn check_leaf_link<F, K>(
     let p_witness_eval = chi_witness * eq_r_w;
     let q_witness_eval = chi_witness * (c - I_eval) + (K::ONE - chi_witness);
 
-    let table_len = 1usize << log_table;
-    let mut d = vec![K::ONE; table_len];
-    for j in 0..table_rows {
-        let d_j = c - K::lift(F::from_canonical_u64(j as u64));
-        assert!(
-            !d_j.is_zero(),
-            "LogUp*: denominator challenge collides with table label"
-        );
-        d[j] = d_j;
-    }
-    let d_eval = inner_product(&d, &tensor_expand(Y_logup_point));
+    let d_eval = table_denominator_eval(c, table_rows, Y_logup_point);
 
     let p_table_eval = -chi_table * Y_logup_eval;
     let q_table_eval = chi_table * d_eval + (K::ONE - chi_table);
@@ -496,7 +614,66 @@ fn check_leaf_link<F, K>(
     );
 }
 
-fn prove_inner_product_rounds<K: Field>(
+/// `d̃(r)` for the GKR table half, where `d[j] = c − j` on `j < rows` and `1` on
+/// the padding rows, in `O(log_table)` instead of `O(2^log_table)`.
+///
+/// `[0, rows)` decomposes into aligned dyadic blocks, one per set bit of `rows`
+/// taken MSB first: for set bit `b` with high prefix `P` (the bits of `rows`
+/// strictly above `b`), the block is `[P, P + 2^b)`. Over such a block the bits
+/// above `b` are pinned to `P`, bit `b` is `0`, and the bits below `b` are free,
+/// so with `w_blk = Π_{i>b} eqfac(r_i, bit_i(P)) · (1 − r_b)`:
+///
+/// ```text
+/// Σ_{j∈blk} eq(r,j)     = w_blk
+/// Σ_{j∈blk} j · eq(r,j) = w_blk · (P + Σ_{i<b} 2^i r_i)
+/// ```
+///
+/// Then `χ = Σ_blk w_blk`, `S = Σ_blk w_blk (P + Σ_{i<b} 2^i r_i)`, and, since
+/// `Σ_j eq(r,j) = 1`, `d̃(r) = c·χ − S + (1 − χ)`.
+///
+/// The label-collision assertion the vector build used to make is not repeated
+/// here: `build_gkr_leaves` still rejects `c = j` prover-side, and a zero
+/// denominator would surface as a zero GKR denominator product.
+fn table_denominator_eval<K: Field>(c: K, rows: usize, r: &[K]) -> K {
+    let log_table = r.len();
+    debug_assert!(rows <= 1usize << log_table);
+
+    // low[b] = Σ_{i<b} 2^i r_i, and pow2[b] = 2^b.
+    let mut low = Vec::with_capacity(log_table + 1);
+    let mut pow2 = Vec::with_capacity(log_table + 1);
+    low.push(K::ZERO);
+    pow2.push(K::ONE);
+    for b in 0..log_table {
+        low.push(low[b] + pow2[b] * r[b]);
+        pow2.push(pow2[b] + pow2[b]);
+    }
+
+    let (chi, s) = if rows == 1usize << log_table {
+        // One block covering the whole domain.
+        (K::ONE, low[log_table])
+    } else {
+        let mut chi = K::ZERO;
+        let mut s = K::ZERO;
+        let mut prefix = K::ONE; // Π_{i>b} eqfac(r_i, bit_i(rows))
+        let mut p_val = K::ZERO; // P = Σ_{i>b} 2^i bit_i(rows)
+        for b in (0..log_table).rev() {
+            if (rows >> b) & 1 == 1 {
+                let w_blk = prefix * (K::ONE - r[b]);
+                chi += w_blk;
+                s += w_blk * (p_val + low[b]);
+                prefix *= r[b];
+                p_val += pow2[b];
+            } else {
+                prefix *= K::ONE - r[b];
+            }
+        }
+        (chi, s)
+    };
+
+    c * chi - s + (K::ONE - chi)
+}
+
+pub(crate) fn prove_inner_product_rounds<K: Field>(
     lhs: Vec<K>,
     rhs: Vec<K>,
     claim: K,
@@ -533,7 +710,7 @@ fn prove_inner_product_rounds<K: Field>(
     )
 }
 
-fn verify_inner_product_rounds<K: Field>(
+pub(crate) fn verify_inner_product_rounds<K: Field>(
     proof: &InnerProductSumcheckProof<K>,
     claim: K,
     log_n: usize,
@@ -561,15 +738,15 @@ fn verify_inner_product_rounds<K: Field>(
 }
 
 impl<K: Field> LogUpStarProof<K> {
-    /// Proves the LogUp identity via fractional GKR and `<T_y, Y> = pullback_eval`.
+    /// Proves the LogUp identity via fractional GKR and `<T, Y> = pullback_eval`.
     ///
-    /// `t_y` is the already-compressed public table (padded to `Y.len()`).
+    /// `table` carries the already-compressed public table, padded to `Y.len()`.
     #[allow(clippy::too_many_arguments)]
     pub fn prove<F>(
         I: &[F],
         rho: &[K],
         gamma: &[K],
-        t_y: &[K],
+        table: &LogUpTable<'_, K>,
         table_rows: usize,
         pullback_eval: K,
         Y: &[K],
@@ -581,73 +758,44 @@ impl<K: Field> LogUpStarProof<K> {
     {
         profile!("LogUpStarProof::prove");
 
-        let dims = instance_dims(I, Y, t_y, gamma, rho);
+        let t_y = table.values();
+        assert_eq!(t_y.len(), Y.len(), "LogUp*: table length must equal |Y|");
+        let log_table = Y.len().ilog2() as usize;
 
-        let c = transcript.squeeze_field_elm();
-        let eq_gamma = tensor_expand(gamma);
-        let eq_rho = tensor_expand(rho);
-        let (p_bottom, q_bottom) =
-            build_gkr_leaves(I, Y, &eq_gamma, &eq_rho, c, table_rows, dims.common_len);
-
-        let (fractional_gkr, fractional_claims) =
-            FractionalGkrProof::prove(transcript, p_bottom, q_bottom, dims.common_log);
-
-        let (i_point, y_logup_point) =
-            points_from_gkr(&fractional_claims, dims.log_table, dims.log_witness);
-        let I_eval = eval_index(I, &i_point);
-        let Y_logup_eval = inner_product(Y, &tensor_expand(&y_logup_point));
-
-        transcript.absorb_field_elm(I_eval);
-        transcript.absorb_field_elm(Y_logup_eval);
-
-        check_leaf_link::<F, K>(
-            gamma,
-            rho,
-            c,
-            table_rows,
-            dims.log_table,
-            dims.log_witness,
-            I_eval,
-            Y_logup_eval,
-            &fractional_claims,
-        );
+        let (gkr, gkr_points) =
+            LogUpStarGkrProof::prove(I, rho, gamma, log_table, table_rows, Y, transcript);
 
         let (inner_product_sumcheck, Y_ip_point, Y_inner_product_eval, t_claim) =
             prove_inner_product_rounds(
                 Y.to_vec(),
                 t_y.to_vec(),
                 pullback_eval,
-                dims.log_table,
+                log_table,
                 transcript,
             );
         transcript.absorb_field_vec(&[t_claim, Y_inner_product_eval]);
 
-        let terminals = LogUpStarInstanceTerminals {
-            I_eval,
-            Y_logup_eval,
-            Y_inner_product_eval,
-        };
         (
             Self {
-                fractional_gkr,
+                gkr,
                 inner_product_sumcheck,
-                terminals,
+                Y_inner_product_eval,
                 T_eval: t_claim,
             },
             LogUpPoints {
-                i: i_point,
-                y_logup: y_logup_point,
+                i: gkr_points.i,
+                y_logup: gkr_points.y_logup,
                 y_ip: Y_ip_point,
             },
         )
     }
 
-    /// Verify one LogUp* instance against a public compressed table `T_y`.
+    /// Verify one LogUp* instance against a public compressed table.
     #[allow(clippy::too_many_arguments)]
     pub fn verify<F>(
         proof: &Self,
         pullback_eval: K,
-        t_y: &[K],
+        table: &LogUpTable<'_, K>,
         table_rows: usize,
         rho: &[K],
         gamma: &[K],
@@ -660,35 +808,8 @@ impl<K: Field> LogUpStarProof<K> {
     {
         profile!("LogUpStarProof::verify");
 
-        let table_len = 1usize << log_table;
-        assert_eq!(
-            t_y.len(),
-            table_len,
-            "LogUp*: T_y length must be 2^{{log_table}}"
-        );
-        let log_witness = gamma.len() + rho.len();
-        let common_log = log_witness.max(log_table);
-
-        let c = transcript.squeeze_field_elm();
-
-        let fractional_claims =
-            FractionalGkrProof::verify(transcript, &proof.fractional_gkr, common_log);
-
-        transcript.absorb_field_elm(proof.terminals.I_eval);
-        transcript.absorb_field_elm(proof.terminals.Y_logup_eval);
-
-        let (i_point, y_logup_point) = points_from_gkr(&fractional_claims, log_table, log_witness);
-
-        check_leaf_link::<F, K>(
-            gamma,
-            rho,
-            c,
-            table_rows,
-            log_table,
-            log_witness,
-            proof.terminals.I_eval,
-            proof.terminals.Y_logup_eval,
-            &fractional_claims,
+        let gkr_points = LogUpStarGkrProof::verify::<F>(
+            &proof.gkr, table_rows, rho, gamma, log_table, transcript,
         );
 
         let (Y_ip_point, terminal_claim) = verify_inner_product_rounds(
@@ -699,7 +820,7 @@ impl<K: Field> LogUpStarProof<K> {
         );
 
         let t_claim = proof.T_eval;
-        let y_claim = proof.terminals.Y_inner_product_eval;
+        let y_claim = proof.Y_inner_product_eval;
         transcript.absorb_field_vec(&[t_claim, y_claim]);
 
         assert_eq!(
@@ -707,16 +828,16 @@ impl<K: Field> LogUpStarProof<K> {
             terminal_claim,
             "LogUp*: inner-product terminal product mismatch"
         );
-        // public T_y opening at the inner-product point
-        let expected_t = inner_product(t_y, &tensor_expand(&Y_ip_point));
+        // public table opening at the inner-product point
         assert_eq!(
-            t_claim, expected_t,
-            "LogUp*: public T_y evaluation mismatch"
+            t_claim,
+            table.eval_at(&Y_ip_point),
+            "LogUp*: public table evaluation mismatch"
         );
 
         LogUpPoints {
-            i: i_point,
-            y_logup: y_logup_point,
+            i: gkr_points.i,
+            y_logup: gkr_points.y_logup,
             y_ip: Y_ip_point,
         }
     }
@@ -892,7 +1013,7 @@ mod tests {
             &I,
             &rho,
             &gamma,
-            &t_y,
+            &LogUpTable::from_values(&t_y),
             LOOKUP_TABLE_ROWS,
             pullback_eval,
             &Y,
@@ -905,20 +1026,20 @@ mod tests {
 
         match mutate {
             LogUpMutate::None => {}
-            LogUpMutate::YLogupEval => proof.terminals.Y_logup_eval += K::ONE,
-            LogUpMutate::YInnerProductEval => proof.terminals.Y_inner_product_eval += K::ONE,
-            LogUpMutate::IEval => proof.terminals.I_eval += K::ONE,
+            LogUpMutate::YLogupEval => proof.gkr.terminals.Y_logup_eval += K::ONE,
+            LogUpMutate::YInnerProductEval => proof.Y_inner_product_eval += K::ONE,
+            LogUpMutate::IEval => proof.gkr.terminals.I_eval += K::ONE,
             LogUpMutate::PullbackEval => verifier_pullback_eval += K::ONE,
             LogUpMutate::TableEntry => t_y[0] += K::ONE,
             LogUpMutate::FractionalGkrRound => {
-                if let Some(layer) = proof.fractional_gkr.local_layers.last_mut() {
+                if let Some(layer) = proof.gkr.fractional_gkr.local_layers.last_mut() {
                     if let Some(round) = layer.round_msgs.last_mut() {
                         round[0] += K::ONE;
                     }
                 }
             }
             LogUpMutate::FractionalGkrTerminal => {
-                if let Some(layer) = proof.fractional_gkr.local_layers.last_mut() {
+                if let Some(layer) = proof.gkr.fractional_gkr.local_layers.last_mut() {
                     layer.p_left += K::ONE;
                 }
             }
@@ -930,7 +1051,7 @@ mod tests {
         let verifier_claims = LogUpStarProof::verify::<F>(
             &proof,
             verifier_pullback_eval,
-            &t_y,
+            &LogUpTable::from_values(&t_y),
             LOOKUP_TABLE_ROWS,
             &rho,
             &gamma,
@@ -943,11 +1064,11 @@ mod tests {
         assert_eq!(claims.y_ip, verifier_claims.y_ip);
 
         assert_eq!(
-            proof.terminals.Y_logup_eval,
+            proof.gkr.terminals.Y_logup_eval,
             inner_product(&Y, &tensor_expand(&claims.y_logup))
         );
         assert_eq!(
-            proof.terminals.Y_inner_product_eval,
+            proof.Y_inner_product_eval,
             inner_product(&Y, &tensor_expand(&claims.y_ip))
         );
 
@@ -956,7 +1077,59 @@ mod tests {
         for (z, &val) in I.iter().enumerate() {
             expected_I += eq_I[z] * K::lift(val);
         }
-        assert_eq!(proof.terminals.I_eval, expected_I);
+        assert_eq!(proof.gkr.terminals.I_eval, expected_I);
+    }
+
+    /// The pre-Step-4 vector build of the GKR table-half denominators.
+    ///
+    /// Labels are reduced mod the subfield modulus, which is what the field
+    /// element `Σ_b 2^b bit_b(j)` in `build_gkr_leaves` denotes. Falcon's real
+    /// instances use `rows ≤ 12289`, so no reduction happens there.
+    fn table_denominator_vector(c: K, rows: usize, log_table: usize) -> Vec<K> {
+        let mut d = vec![K::ONE; 1usize << log_table];
+        for (j, slot) in d.iter_mut().enumerate().take(rows) {
+            *slot = c - K::lift(F::from_canonical_u64(j as u64 % F::MODULUS_U64));
+        }
+        d
+    }
+
+    #[test]
+    fn test_table_denominator_eval_matches_vector() {
+        let mut rng = StdRng::seed_from_u64(23);
+        for (rows, log_table) in [
+            (12289usize, 14usize),
+            (1024, 10),
+            (1024, 14),
+            (5, 3),
+            (5, 14),
+            (1 << 14, 14),
+        ] {
+            for _ in 0..4 {
+                let c = K::random(&mut rng);
+                let r: Vec<K> = (0..log_table).map(|_| K::random(&mut rng)).collect();
+                let d = table_denominator_vector(c, rows, log_table);
+                assert_eq!(
+                    super::table_denominator_eval(c, rows, &r),
+                    inner_product(&d, &tensor_expand(&r)),
+                    "rows={rows} log_table={log_table}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn test_identity_table_eval_matches_vector() {
+        let mut rng = StdRng::seed_from_u64(31);
+        for log_table in 1..=12usize {
+            let t_id: Vec<K> = (0..1usize << log_table)
+                .map(|i| K::lift(F::from_canonical_u64(i as u64)))
+                .collect();
+            let r: Vec<K> = (0..log_table).map(|_| K::random(&mut rng)).collect();
+            assert_eq!(
+                identity_table_eval(&r),
+                inner_product(&t_id, &tensor_expand(&r))
+            );
+        }
     }
 
     #[test]
@@ -1061,30 +1234,71 @@ mod tests {
         }
     }
 
+    /// The lookup stage's shape in miniature: a batched pair GKR followed by a
+    /// single `γ_ip`-batched `⟨·, T_y⟩` sumcheck covering both instances.
+    struct PairProof {
+        gkr: BatchedLogUpStarPairGkrProof<K>,
+        ip: InnerProductSumcheckProof<K>,
+        T_eval: K,
+        y1_ip: K,
+        y2_ip: K,
+    }
+
     fn prove_pair_on(
         f: &PairFixture,
         transcript: &mut ProofTranscript<K>,
-    ) -> (BatchedLogUpStarPairProof<K>, LogUpPoints<K>) {
+    ) -> (PairProof, LogUpPoints<K>) {
         transcript.absorb_bytes(b"Y1");
         transcript.absorb_bytes(b"Y2");
-        BatchedLogUpStarPairProof::prove(
+        let (gkr, pts) = BatchedLogUpStarPairGkrProof::prove(
             &f.s1,
             &f.s2,
             &f.rho,
             &f.gamma,
-            &f.t_y,
+            f.table_log,
             f.table_rows,
-            f.v1,
-            f.v2,
             &f.Y1,
             &f.Y2,
             transcript,
+        );
+
+        let gamma_ip = transcript.squeeze_field_elm();
+        let mut y_comb = f.Y1.clone();
+        for (dst, &b) in y_comb.iter_mut().zip(f.Y2.iter()) {
+            *dst += gamma_ip * b;
+        }
+        let (ip, y_ip, y_comb_eval, T_eval) = super::prove_inner_product_rounds(
+            y_comb,
+            f.t_y.clone(),
+            f.v1 + gamma_ip * f.v2,
+            f.table_log,
+            transcript,
+        );
+        let eq_ip = tensor_expand(&y_ip);
+        let y1_ip = inner_product(&f.Y1, &eq_ip);
+        let y2_ip = inner_product(&f.Y2, &eq_ip);
+        assert_eq!(y1_ip + gamma_ip * y2_ip, y_comb_eval);
+        transcript.absorb_field_vec(&[T_eval, y1_ip, y2_ip]);
+
+        (
+            PairProof {
+                gkr,
+                ip,
+                T_eval,
+                y1_ip,
+                y2_ip,
+            },
+            LogUpPoints {
+                i: pts.i,
+                y_logup: pts.y_logup,
+                y_ip,
+            },
         )
     }
 
     fn verify_pair_on(
         f: &PairFixture,
-        proof: &BatchedLogUpStarPairProof<K>,
+        proof: &PairProof,
         v1: K,
         v2: K,
         t_y: &[K],
@@ -1092,17 +1306,39 @@ mod tests {
     ) -> LogUpPoints<K> {
         transcript.absorb_bytes(b"Y1");
         transcript.absorb_bytes(b"Y2");
-        BatchedLogUpStarPairProof::verify::<F>(
-            proof,
-            v1,
-            v2,
-            t_y,
+        let pts = BatchedLogUpStarPairGkrProof::verify::<F>(
+            &proof.gkr,
             f.table_rows,
             &f.rho,
             &f.gamma,
             f.table_log,
             transcript,
-        )
+        );
+
+        let gamma_ip = transcript.squeeze_field_elm();
+        let (y_ip, terminal) = super::verify_inner_product_rounds(
+            &proof.ip,
+            v1 + gamma_ip * v2,
+            f.table_log,
+            transcript,
+        );
+        transcript.absorb_field_vec(&[proof.T_eval, proof.y1_ip, proof.y2_ip]);
+        assert_eq!(
+            proof.T_eval * (proof.y1_ip + gamma_ip * proof.y2_ip),
+            terminal,
+            "batched pair: inner-product terminal product mismatch"
+        );
+        assert_eq!(
+            proof.T_eval,
+            inner_product(t_y, &tensor_expand(&y_ip)),
+            "batched pair: public T_y evaluation mismatch"
+        );
+
+        LogUpPoints {
+            i: pts.i,
+            y_logup: pts.y_logup,
+            y_ip,
+        }
     }
 
     #[test]
@@ -1115,22 +1351,22 @@ mod tests {
         let vpoints = verify_pair_on(&f, &proof, f.v1, f.v2, &f.t_y, &mut tv);
         assert_eq!(points, vpoints);
 
-        assert_eq!(proof.first.I_eval, super::eval_index(&f.s1, &points.i));
-        assert_eq!(proof.second.I_eval, super::eval_index(&f.s2, &points.i));
+        assert_eq!(proof.gkr.first.I_eval, super::eval_index(&f.s1, &points.i));
+        assert_eq!(proof.gkr.second.I_eval, super::eval_index(&f.s2, &points.i));
         assert_eq!(
-            proof.first.Y_logup_eval,
+            proof.gkr.first.Y_logup_eval,
             inner_product(&f.Y1, &tensor_expand(&points.y_logup))
         );
         assert_eq!(
-            proof.second.Y_logup_eval,
+            proof.gkr.second.Y_logup_eval,
             inner_product(&f.Y2, &tensor_expand(&points.y_logup))
         );
         assert_eq!(
-            proof.first.Y_inner_product_eval,
+            proof.y1_ip,
             inner_product(&f.Y1, &tensor_expand(&points.y_ip))
         );
         assert_eq!(
-            proof.second.Y_inner_product_eval,
+            proof.y2_ip,
             inner_product(&f.Y2, &tensor_expand(&points.y_ip))
         );
         assert_eq!(
@@ -1153,7 +1389,7 @@ mod tests {
             &f.s1,
             &f.rho,
             &f.gamma,
-            &f.t_y,
+            &LogUpTable::from_values(&f.t_y),
             f.table_rows,
             f.v1,
             &f.Y1,
@@ -1164,7 +1400,7 @@ mod tests {
             &f.s2,
             &f.rho,
             &f.gamma,
-            &f.t_y,
+            &LogUpTable::from_values(&f.t_y),
             f.table_rows,
             f.v2,
             &f.Y2,
@@ -1174,16 +1410,16 @@ mod tests {
         assert_ne!(i1.i, i2.i);
         assert_ne!(points.i, i1.i);
 
-        assert_eq!(p1.terminals.I_eval, super::eval_index(&f.s1, &i1.i));
-        assert_eq!(p2.terminals.I_eval, super::eval_index(&f.s2, &i2.i));
-        assert_eq!(proof.first.I_eval, super::eval_index(&f.s1, &points.i));
-        assert_eq!(proof.second.I_eval, super::eval_index(&f.s2, &points.i));
+        assert_eq!(p1.gkr.terminals.I_eval, super::eval_index(&f.s1, &i1.i));
+        assert_eq!(p2.gkr.terminals.I_eval, super::eval_index(&f.s2, &i2.i));
+        assert_eq!(proof.gkr.first.I_eval, super::eval_index(&f.s1, &points.i));
+        assert_eq!(proof.gkr.second.I_eval, super::eval_index(&f.s2, &points.i));
         assert_eq!(
-            p1.terminals.Y_logup_eval,
+            p1.gkr.terminals.Y_logup_eval,
             inner_product(&f.Y1, &tensor_expand(&i1.y_logup))
         );
         assert_eq!(
-            p2.terminals.Y_logup_eval,
+            p2.gkr.terminals.Y_logup_eval,
             inner_product(&f.Y2, &tensor_expand(&i2.y_logup))
         );
         assert_eq!(inner_product(&f.t_y, &f.Y1), f.v1);
@@ -1197,6 +1433,7 @@ mod tests {
         Y2Logup,
         Y1Ip,
         Y2Ip,
+        TEval,
         SwapIEvals,
         GkrS1,
         GkrS2,
@@ -1205,32 +1442,28 @@ mod tests {
         Pullback,
     }
 
-    fn mutate_pair(
-        proof: &mut BatchedLogUpStarPairProof<K>,
-        kind: PairProofMutate,
-        f: &PairFixture,
-    ) {
+    fn mutate_pair(proof: &mut PairProof, kind: PairProofMutate) {
         match kind {
-            PairProofMutate::S1IEval => proof.first.I_eval += K::ONE,
-            PairProofMutate::S2IEval => proof.second.I_eval += K::ONE,
-            PairProofMutate::Y1Logup => proof.first.Y_logup_eval += K::ONE,
-            PairProofMutate::Y2Logup => proof.second.Y_logup_eval += K::ONE,
-            PairProofMutate::Y1Ip => proof.first.Y_inner_product_eval += K::ONE,
-            PairProofMutate::Y2Ip => proof.second.Y_inner_product_eval += K::ONE,
+            PairProofMutate::S1IEval => proof.gkr.first.I_eval += K::ONE,
+            PairProofMutate::S2IEval => proof.gkr.second.I_eval += K::ONE,
+            PairProofMutate::Y1Logup => proof.gkr.first.Y_logup_eval += K::ONE,
+            PairProofMutate::Y2Logup => proof.gkr.second.Y_logup_eval += K::ONE,
+            PairProofMutate::Y1Ip => proof.y1_ip += K::ONE,
+            PairProofMutate::Y2Ip => proof.y2_ip += K::ONE,
+            PairProofMutate::TEval => proof.T_eval += K::ONE,
             PairProofMutate::SwapIEvals => {
-                std::mem::swap(&mut proof.first.I_eval, &mut proof.second.I_eval)
+                std::mem::swap(&mut proof.gkr.first.I_eval, &mut proof.gkr.second.I_eval)
             }
-            PairProofMutate::GkrS1 => proof.batched_gkr.local_layers[0].first.p_left += K::ONE,
-            PairProofMutate::GkrS2 => proof.batched_gkr.local_layers[0].second.q_left += K::ONE,
+            PairProofMutate::GkrS1 => proof.gkr.batched_gkr.local_layers[0].first.p_left += K::ONE,
+            PairProofMutate::GkrS2 => proof.gkr.batched_gkr.local_layers[0].second.q_left += K::ONE,
             PairProofMutate::GkrRound => {
-                proof.batched_gkr.local_layers[0].round_msgs[0][0] += K::ONE;
+                proof.gkr.batched_gkr.local_layers[0].round_msgs[0][0] += K::ONE;
             }
             PairProofMutate::IpRound => {
-                proof.inner_product_sumcheck.round_msgs[0][0] += K::ONE;
+                proof.ip.round_msgs[0][0] += K::ONE;
             }
             PairProofMutate::Pullback => {}
         }
-        let _ = f;
     }
 
     fn assert_pair_rejects(kind: PairProofMutate) {
@@ -1242,7 +1475,7 @@ mod tests {
         if matches!(kind, PairProofMutate::Pullback) {
             v1 += K::ONE;
         } else {
-            mutate_pair(&mut proof, kind, &f);
+            mutate_pair(&mut proof, kind);
         }
         let mut tv = ProofTranscript::new();
         let panicked = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
@@ -1276,6 +1509,10 @@ mod tests {
         assert_pair_rejects(PairProofMutate::Y2Ip);
     }
     #[test]
+    fn test_batched_pair_rejects_corrupt_table_eval() {
+        assert_pair_rejects(PairProofMutate::TEval);
+    }
+    #[test]
     fn test_batched_pair_rejects_swapped_source_terminals() {
         assert_pair_rejects(PairProofMutate::SwapIEvals);
     }
@@ -1300,28 +1537,17 @@ mod tests {
         assert_pair_rejects(PairProofMutate::Pullback);
     }
 
+    /// A verifier whose transcript diverged before the batching challenge must
+    /// reject: `γ` and `c` are then different field elements.
     #[test]
-    fn test_batched_pair_rejects_wrong_gamma() {
+    fn test_batched_pair_rejects_transcript_divergence() {
         let f = pair_fixture();
         let mut t = ProofTranscript::new();
         let (proof, _) = prove_pair_on(&f, &mut t);
         let mut tv = ProofTranscript::new();
-        tv.absorb_bytes(b"Y1");
-        tv.absorb_bytes(b"Y2");
-        let _gamma = tv.squeeze_field_elm();
-        tv.squeeze_field_elm();
+        tv.absorb_bytes(b"divergence");
         let panicked = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            BatchedLogUpStarPairProof::verify::<F>(
-                &proof,
-                f.v1,
-                f.v2,
-                &f.t_y,
-                f.table_rows,
-                &f.rho,
-                &f.gamma,
-                f.table_log,
-                &mut tv,
-            );
+            verify_pair_on(&f, &proof, f.v1, f.v2, &f.t_y, &mut tv);
         }));
         assert!(panicked.is_err());
     }

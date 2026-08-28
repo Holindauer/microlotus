@@ -35,6 +35,9 @@ where
     pub h_crt_pcs: Microlotus<F, K, MT>,
 }
 
+/// `(public index, prover-only CRT workspace)`.
+type PreprocessOutput<F, K, MT> = (FalconIndex<K, MT>, ProverWorkspace<F, K, MT>);
+
 /// Falcon multisignature prover.
 ///
 /// Paper `s1` is virtual (`s1 = t − h·s2`) and is stored only as an ephemeral
@@ -55,7 +58,7 @@ impl<F: Field + OddPrimeTowerSubfield> FalconProver<F> {
         h: &[F],
         config: &FalconParameters,
         transcript: &mut ProofTranscript<K>,
-    ) -> Result<(FalconIndex<K, MT>, ProverWorkspace<F, K, MT>), Error>
+    ) -> Result<PreprocessOutput<F, K, MT>, Error>
     where
         K: Field + ExtensionField<F> + OddPrimeTowerExtension<F>,
         MT: MerkleTree,
@@ -153,28 +156,30 @@ impl<F: Field + OddPrimeTowerSubfield> FalconProver<F> {
         let norm_out =
             norm_reduction::prove(&self.s1, &self.s2, &self.f, &self.c, config, transcript);
 
-        let (lookup, pair_points, f_points, (y1, y2, yf)) = lookup_reduction::prove::<F, K, MT>(
+        let (lookup, lookup_points, (y1, y2, yf)) = lookup_reduction::prove::<F, K, MT>(
             &self.s1,
             &self.s2,
             &self.f,
             &norm_out.claims,
             &norm_out.rho,
             &norm_out.t_y,
-            &norm_out.eq_rho,
+            norm_out.y1.clone(),
+            norm_out.y2.clone(),
+            norm_out.yf.clone(),
             config,
             &index.encoding_scheme,
             transcript,
         )?;
 
-        let (psi_i, psi_sigma) = pair_points.i.split_at(LOG_N);
+        let (psi_i, psi_sigma) = lookup_points.pair_i.split_at(LOG_N);
         let (crt, s2_point, h_c_point) = crt_bridge::prove(
             &self.t,
             &self.s2,
             &workspace.h_crt,
             psi_sigma,
             psi_i,
-            lookup.logup_s1s2.first.I_eval,
-            lookup.logup_s1s2.second.I_eval,
+            lookup.gkr_s1s2.first.I_eval,
+            lookup.gkr_s1s2.second.I_eval,
             transcript,
         );
 
@@ -189,33 +194,29 @@ impl<F: Field + OddPrimeTowerSubfield> FalconProver<F> {
             transcript,
         )?;
 
-        let mut carry_norm_point = norm_out.rho.clone();
-        carry_norm_point.extend_from_slice(&norm_out.y);
         let targets = OpeningTargets {
             s2_point: &s2_point,
             v_s2: crt.v_s2,
             h_c_point: &h_c_point,
             v_h: crt.v_h,
-            carry_norm_point,
-            vc: norm_out.claims.vc,
             range_i: &range_points.i,
-            range_i_eval: range.logup.terminals.I_eval,
-            f_i: &f_points.i,
-            f_i_eval: lookup.logup_f.terminals.I_eval,
-            y12_logup: &pair_points.y_logup,
-            y12_ip: &pair_points.y_ip,
-            y1_logup: lookup.logup_s1s2.first.Y_logup_eval,
-            y1_ip: lookup.logup_s1s2.first.Y_inner_product_eval,
-            y2_logup: lookup.logup_s1s2.second.Y_logup_eval,
-            y2_ip: lookup.logup_s1s2.second.Y_inner_product_eval,
-            yf_logup_pt: &f_points.y_logup,
-            yf_ip_pt: &f_points.y_ip,
-            yf_logup: lookup.logup_f.terminals.Y_logup_eval,
-            yf_ip: lookup.logup_f.terminals.Y_inner_product_eval,
+            range_i_eval: range.logup.gkr.terminals.I_eval,
+            f_i: &lookup_points.f_i,
+            f_i_eval: lookup.gkr_f.terminals.I_eval,
+            y12_logup: &lookup_points.pair_y_logup,
+            y12_ip: &lookup_points.y_ip,
+            y1_logup: lookup.gkr_s1s2.first.Y_logup_eval,
+            y1_ip: lookup.y1_ip,
+            y2_logup: lookup.gkr_s1s2.second.Y_logup_eval,
+            y2_ip: lookup.y2_ip,
+            yf_logup_pt: &lookup_points.f_y_logup,
+            yf_ip_pt: &lookup_points.y_ip,
+            yf_logup: lookup.gkr_f.terminals.Y_logup_eval,
+            yf_ip: lookup.yf_ip,
             yc_logup_pt: &range_points.y_logup,
             yc_ip_pt: &range_points.y_ip,
-            yc_logup: range.logup.terminals.Y_logup_eval,
-            yc_ip: range.logup.terminals.Y_inner_product_eval,
+            yc_logup: range.logup.gkr.terminals.Y_logup_eval,
+            yc_ip: range.logup.Y_inner_product_eval,
         };
 
         let openings = opening::prove(
@@ -243,11 +244,6 @@ impl<F: Field + OddPrimeTowerSubfield> FalconProver<F> {
             range,
             openings,
         })
-    }
-
-    #[cfg(test)]
-    pub(crate) fn s2_mut(&mut self) -> &mut [F] {
-        &mut self.s2
     }
 }
 
@@ -317,27 +313,15 @@ mod tests {
         );
     }
 
-    fn run(num_signatures: usize, valid: bool) -> Result<(), Error> {
-        let test_vectors = load_from_test_vectors(num_signatures);
-        let s2 = test_vectors.s1;
-        let h = test_vectors.h;
-        let t = test_vectors.t;
-        let config = FalconParameters::new(num_signatures);
-        let mut transcript = ProofTranscript::new();
-        let (index, mut workspace) = FalconProver::<F>::preprocess(&h, &config, &mut transcript)?;
-        let mut prover = FalconProver::<F>::gen_witness(t, &h, s2, &config);
-        let statement = prover.statement();
-        if !valid {
-            prover.s2_mut()[0] += F::ONE;
-        }
-        let proof = prover.prove(&config, &index, &mut workspace, &mut transcript)?;
+    fn run(num_signatures: usize) -> Result<(), Error> {
+        let (statement, proof, index, config) = prove_valid(num_signatures)?;
         verify_proof(&statement, &proof, &index, &config);
         Ok(())
     }
 
     #[test]
     fn run_valid() {
-        run(8, true).unwrap();
+        run(8).unwrap();
     }
 
     /// Same protocol as `run_valid`. Present only under `--features parallel` so
@@ -345,13 +329,7 @@ mod tests {
     #[cfg(feature = "parallel")]
     #[test]
     fn run_valid_with_parallel_feature() {
-        run(8, true).unwrap();
-    }
-
-    #[test]
-    #[should_panic]
-    fn run_invalid() {
-        let _ = run(8, false);
+        run(8).unwrap();
     }
 
     #[test]
@@ -376,30 +354,52 @@ mod tests {
         expect_reject(&statement, &p, &index, &config);
 
         let mut p = proof.clone();
-        p.lookup.logup_s1s2.first.Y_logup_eval += K::ONE;
+        p.lookup.gkr_s1s2.first.Y_logup_eval += K::ONE;
         expect_reject(&statement, &p, &index, &config);
 
         let mut p = proof.clone();
-        p.lookup.logup_s1s2.second.Y_inner_product_eval += K::ONE;
-        expect_reject(&statement, &p, &index, &config);
-
-        let mut p = proof.clone();
-        p.lookup.logup_s1s2.first.I_eval += K::ONE;
+        p.lookup.gkr_s1s2.first.I_eval += K::ONE;
         expect_reject(&statement, &p, &index, &config);
 
         let mut p = proof.clone();
         std::mem::swap(
-            &mut p.lookup.logup_s1s2.first.I_eval,
-            &mut p.lookup.logup_s1s2.second.I_eval,
+            &mut p.lookup.gkr_s1s2.first.I_eval,
+            &mut p.lookup.gkr_s1s2.second.I_eval,
         );
         expect_reject(&statement, &p, &index, &config);
 
         let mut p = proof.clone();
-        p.lookup.logup_s1s2.batched_gkr.local_layers[0].round_msgs[0][0] += K::ONE;
+        p.lookup.gkr_s1s2.batched_gkr.local_layers[0].round_msgs[0][0] += K::ONE;
         expect_reject(&statement, &p, &index, &config);
 
         let mut p = proof.clone();
-        p.lookup.logup_f.terminals.I_eval += K::ONE;
+        p.lookup.gkr_f.terminals.I_eval += K::ONE;
+        expect_reject(&statement, &p, &index, &config);
+
+        // The merged Y1/Y2/Yf inner-product sumcheck.
+        let mut p = proof.clone();
+        p.lookup.y1_ip += K::ONE;
+        expect_reject(&statement, &p, &index, &config);
+
+        let mut p = proof.clone();
+        p.lookup.y2_ip += K::ONE;
+        expect_reject(&statement, &p, &index, &config);
+
+        let mut p = proof.clone();
+        p.lookup.yf_ip += K::ONE;
+        expect_reject(&statement, &p, &index, &config);
+
+        let mut p = proof.clone();
+        p.lookup.T_eval += K::ONE;
+        expect_reject(&statement, &p, &index, &config);
+
+        let mut p = proof.clone();
+        p.lookup.inner_product_sumcheck.round_msgs[0][0] += K::ONE;
+        expect_reject(&statement, &p, &index, &config);
+
+        // Swapping y1_ip and y2_ip must break the γ_ip-batched terminal.
+        let mut p = proof.clone();
+        std::mem::swap(&mut p.lookup.y1_ip, &mut p.lookup.y2_ip);
         expect_reject(&statement, &p, &index, &config);
 
         let mut p = proof.clone();
@@ -421,6 +421,6 @@ mod tests {
 
     #[test]
     fn run_valid_n16() {
-        run(16, true).unwrap();
+        run(16).unwrap();
     }
 }

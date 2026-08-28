@@ -27,8 +27,6 @@ pub(crate) struct OpeningTargets<'a, K: Field> {
     pub v_s2: K,
     pub h_c_point: &'a [K],
     pub v_h: K,
-    pub carry_norm_point: Vec<K>,
-    pub vc: K,
     pub range_i: &'a [K],
     pub range_i_eval: K,
     pub f_i: &'a [K],
@@ -71,22 +69,13 @@ where
 {
     profile!("opening::prove");
 
-    let c = [
-        prove_microlotus(
-            c_pcs.clone(),
-            targets.carry_norm_point.clone(),
-            targets.vc,
-            encoding_scheme,
-            transcript,
-        )?,
-        prove_microlotus(
-            c_pcs,
-            targets.range_i.to_vec(),
-            targets.range_i_eval,
-            encoding_scheme,
-            transcript,
-        )?,
-    ];
+    let c = prove_microlotus(
+        c_pcs,
+        targets.range_i.to_vec(),
+        targets.range_i_eval,
+        encoding_scheme,
+        transcript,
+    )?;
     let f = prove_microlotus(
         f_pcs,
         targets.f_i.to_vec(),
@@ -176,6 +165,7 @@ impl<K: Field, MT: MerkleTree> PushforwardPolyEval<K, MT> {
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn prove_two_point_y_open<K: Field, MT: MerkleTree>(
     mut pcs: Basefold<K, MT>,
     y: Vec<K>,
@@ -200,6 +190,7 @@ fn prove_two_point_y_open<K: Field, MT: MerkleTree>(
 /// `η` batches each polynomial's two LogUp* points; Basefold `λ` then batches
 /// the two polynomials. Roots are not re-absorbed. This is **not** a
 /// `Y_{12} = Y_1 + γ Y_2` witness merge.
+#[allow(clippy::too_many_arguments)]
 fn prove_batched_y1_y2_open<K: Field, MT: MerkleTree>(
     y1: PushforwardPolyEval<K, MT>,
     y2: PushforwardPolyEval<K, MT>,

@@ -3,11 +3,11 @@ use crate::core::utils::PAR_THRESHOLD;
 use crate::{
     core::{
         transcript::ProofTranscript,
-        utils::{fold_mle_high_to_low, lerp, tensor_expand},
+        utils::{fold_mle_high_to_low, lerp},
     },
     field::field::Field,
     profile,
-    sumcheck::sumcheck::{check_round_msg_cubic, deg3_inv6},
+    sumcheck::sumcheck::lagrange_quadratic,
 };
 #[cfg(feature = "parallel")]
 use rayon::prelude::*;
@@ -25,7 +25,9 @@ pub struct ProjectiveChildren<K: Field> {
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
 #[serde(bound(serialize = "K: serde::Serialize"))]
 pub struct FractionalGkrLayerProof<K: Field> {
-    pub round_msgs: Vec<[K; 4]>,
+    /// Gruen-factored round messages: the quadratic `k`, evaluated at `{0,1,2}`.
+    /// The eq factor `ℓ_j` of each round is public, so it is not sent.
+    pub round_msgs: Vec<[K; 3]>,
     pub p_left: K,
     pub p_right: K,
     pub q_left: K,
@@ -153,12 +155,13 @@ impl<K: Field> FractionalGkrProof<K> {
     }
 }
 
-/// Pairwise fractional-GKR layer: combined cubic messages `M = M1 + γ M2`.
+/// Pairwise fractional-GKR layer: combined quadratic messages `M = M1 + γ M2`.
 /// Children of both trees are kept so each next-layer claim can be recovered.
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
 #[serde(bound(serialize = "K: serde::Serialize"))]
 pub struct BatchedFractionalGkrLayerProof<K: Field> {
-    pub round_msgs: Vec<[K; 4]>,
+    /// Gruen-factored round messages, RLC'd across the two instances.
+    pub round_msgs: Vec<[K; 3]>,
     pub first: ProjectiveChildren<K>,
     pub second: ProjectiveChildren<K>,
 }
@@ -378,12 +381,66 @@ fn split_siblings<K: Field>(child_layer: &[ProjectiveNode<K>]) -> (Vec<K>, Vec<K
     (p_left, p_right, q_left, q_right)
 }
 
-fn fold_pq_eq<K: Field>(
+/// Gruen eq-factoring for the layer sumchecks.
+///
+/// The layer claim is `Σ_x eq(z, x) k(x)` with `z = claim.point` (high-to-low)
+/// and `k` the quadratic projective-addition kernel. Rather than folding `eq`
+/// into the message — which makes it cubic — round `j` factors it:
+///
+/// ```text
+/// g_j(t) = prefix_j · ℓ_j(t) · k_j(t),   ℓ_j(t) = (1−z_j) + (2z_j−1)t
+/// k_j(t) = Σ_i eq_suffix_j(i) · k(r_{<j}, t, i)      (quadratic)
+/// ```
+///
+/// with `prefix_j = Π_{i<j} lerp(1−z_i, z_i, r_i)`. Only `k_j` is sent, at
+/// `{0,1,2}`; `ℓ_j` is public. Carrying the running claim *without* the eq
+/// weight (`claim_j = Σ_{x≥j} eq_suffix · k`) makes both `prefix_j` and `ℓ_j(r)`
+/// drop out of the bookkeeping: the round check is
+/// `ℓ_j(0)k_j(0) + ℓ_j(1)k_j(1) == claim_j`, the update is `claim ← k_j(r_j)`,
+/// and the terminal claim is the bare kernel `k(r)`.
+mod gruen {
+    use super::*;
+
+    /// `eq_suffix_j = tensor_expand(reversed point[j+1..])`: the eq weights over
+    /// the coordinates still unbound after round `j`. Built bottom-up so no
+    /// division by `1 − z` is needed.
+    pub(super) fn eq_suffix_tables<K: Field>(point: &[K]) -> Vec<Vec<K>> {
+        let m = point.len();
+        let mut tables = Vec::with_capacity(m.max(1));
+        tables.push(vec![K::ONE]);
+        for j in (0..m.saturating_sub(1)).rev() {
+            let prev = tables.last().expect("gruen: non-empty suffix stack");
+            let z = point[j + 1];
+            let half = prev.len();
+            let mut next = vec![K::ZERO; 2 * half];
+            for i in 0..half {
+                let hi = prev[i] * z;
+                next[i] = prev[i] - hi;
+                next[half + i] = hi;
+            }
+            tables.push(next);
+        }
+        tables.reverse();
+        tables
+    }
+
+    /// `ℓ_j(0) k(0) + ℓ_j(1) k(1) == claim`, then `claim ← k(r)`.
+    pub(super) fn check_round<K: Field>(g: &[K; 3], z: K, claim: K, r: K) -> K {
+        assert_eq!(
+            (K::ONE - z) * g[0] + z * g[1],
+            claim,
+            "fractional GKR: round message inconsistent with claim"
+        );
+        let (l0, l1, l2) = lagrange_quadratic::<K>(r);
+        g[0] * l0 + g[1] * l1 + g[2] * l2
+    }
+}
+
+fn fold_pq<K: Field>(
     p_left: &mut Vec<K>,
     p_right: &mut Vec<K>,
     q_left: &mut Vec<K>,
     q_right: &mut Vec<K>,
-    eq_table: &mut Vec<K>,
     r_j: K,
 ) {
     #[cfg(feature = "parallel")]
@@ -397,13 +454,8 @@ fn fold_pq_eq<K: Field>(
             },
             || {
                 rayon::join(
-                    || {
-                        rayon::join(
-                            || fold_mle_high_to_low(q_left, r_j),
-                            || fold_mle_high_to_low(q_right, r_j),
-                        )
-                    },
-                    || fold_mle_high_to_low(eq_table, r_j),
+                    || fold_mle_high_to_low(q_left, r_j),
+                    || fold_mle_high_to_low(q_right, r_j),
                 )
             },
         );
@@ -413,7 +465,6 @@ fn fold_pq_eq<K: Field>(
     fold_mle_high_to_low(p_right, r_j);
     fold_mle_high_to_low(q_left, r_j);
     fold_mle_high_to_low(q_right, r_j);
-    fold_mle_high_to_low(eq_table, r_j);
 }
 
 /// Sibling P/Q tables for one projective layer. Single GKR owns one of these;
@@ -441,31 +492,23 @@ impl<K: Field> LayerTables<K> {
         self.p_left.len()
     }
 
-    fn round_msg(&self, eq_table: &[K], lambda: K) -> [K; 4] {
-        round_msg_cubic_direct(
+    fn round_msg(&self, eq_suffix: &[K], lambda: K) -> [K; 3] {
+        round_msg_quadratic_direct(
             &self.p_left,
             &self.p_right,
             &self.q_left,
             &self.q_right,
-            eq_table,
+            eq_suffix,
             lambda,
         )
     }
 
     fn fold(&mut self, r_j: K) {
-        fold_mle_high_to_low(&mut self.p_left, r_j);
-        fold_mle_high_to_low(&mut self.p_right, r_j);
-        fold_mle_high_to_low(&mut self.q_left, r_j);
-        fold_mle_high_to_low(&mut self.q_right, r_j);
-    }
-
-    fn fold_with_eq(&mut self, eq_table: &mut Vec<K>, r_j: K) {
-        fold_pq_eq(
+        fold_pq(
             &mut self.p_left,
             &mut self.p_right,
             &mut self.q_left,
             &mut self.q_right,
-            eq_table,
             r_j,
         );
     }
@@ -480,18 +523,13 @@ impl<K: Field> LayerTables<K> {
     }
 }
 
-fn fold_pair<K: Field>(
-    t1: &mut LayerTables<K>,
-    t2: &mut LayerTables<K>,
-    eq_table: &mut Vec<K>,
-    r_j: K,
-) {
+fn fold_pair<K: Field>(t1: &mut LayerTables<K>, t2: &mut LayerTables<K>, r_j: K) {
     #[cfg(feature = "parallel")]
     if t1.len() >= PAR_THRESHOLD {
-        rayon::join(|| t1.fold_with_eq(eq_table, r_j), || t2.fold(r_j));
+        rayon::join(|| t1.fold(r_j), || t2.fold(r_j));
         return;
     }
-    t1.fold_with_eq(eq_table, r_j);
+    t1.fold(r_j);
     t2.fold(r_j);
 }
 
@@ -515,45 +553,43 @@ fn prove_layer_pair<K: Field>(
 
     let mut t1 = LayerTables::from_children(child1);
     let mut t2 = LayerTables::from_children(child2);
-    let mut eq_table = eq_table_for_high_to_low_folds(&claim1.point);
+    let eq_suffixes = gruen::eq_suffix_tables(&claim1.point);
 
     let lambda = transcript.squeeze_field_elm();
     let mut running_claim = (claim1.p_claim + lambda * claim1.q_claim)
         + batching_gamma * (claim2.p_claim + lambda * claim2.q_claim);
-    let inv6 = deg3_inv6::<K>();
 
     let mut round_msgs = Vec::with_capacity(num_rounds);
     let mut rho = Vec::with_capacity(num_rounds);
-    for _ in 0..num_rounds {
+    for (j, eq_suffix) in eq_suffixes.iter().enumerate().take(num_rounds) {
         #[cfg(feature = "parallel")]
         let (g1, g2) = if t1.len() >= PAR_THRESHOLD {
             rayon::join(
-                || t1.round_msg(&eq_table, lambda),
-                || t2.round_msg(&eq_table, lambda),
+                || t1.round_msg(eq_suffix, lambda),
+                || t2.round_msg(eq_suffix, lambda),
             )
         } else {
             (
-                t1.round_msg(&eq_table, lambda),
-                t2.round_msg(&eq_table, lambda),
+                t1.round_msg(eq_suffix, lambda),
+                t2.round_msg(eq_suffix, lambda),
             )
         };
         #[cfg(not(feature = "parallel"))]
         let (g1, g2) = (
-            t1.round_msg(&eq_table, lambda),
-            t2.round_msg(&eq_table, lambda),
+            t1.round_msg(eq_suffix, lambda),
+            t2.round_msg(eq_suffix, lambda),
         );
-        // RLC the two cubic round messages
+        // RLC the two quadratic round messages
         let g = [
             g1[0] + batching_gamma * g2[0],
             g1[1] + batching_gamma * g2[1],
             g1[2] + batching_gamma * g2[2],
-            g1[3] + batching_gamma * g2[3],
         ];
         transcript.absorb_field_vec(&g);
 
         let r_j = transcript.squeeze_field_elm();
-        running_claim = check_round_msg_cubic(&g, running_claim, r_j, inv6);
-        fold_pair(&mut t1, &mut t2, &mut eq_table, r_j);
+        running_claim = gruen::check_round(&g, claim1.point[j], running_claim, r_j);
+        fold_pair(&mut t1, &mut t2, r_j);
 
         round_msgs.push(g);
         rho.push(r_j);
@@ -561,8 +597,10 @@ fn prove_layer_pair<K: Field>(
 
     let first = t1.children();
     let second = t2.children();
-    let expected = gate_terminal(&first, eq_table[0], lambda)
-        + batching_gamma * gate_terminal(&second, eq_table[0], lambda);
+    // The eq weight is carried by the per-round `ℓ_j` factors, so the terminal
+    // claim is the bare kernel.
+    let expected = gate_terminal(&first, K::ONE, lambda)
+        + batching_gamma * gate_terminal(&second, K::ONE, lambda);
     debug_assert_eq!(running_claim, expected);
 
     // absorb projective children
@@ -603,19 +641,17 @@ fn verify_layer_pair<K: Field>(
     let lambda = transcript.squeeze_field_elm();
     let mut running_claim = (claim1.p_claim + lambda * claim1.q_claim)
         + batching_gamma * (claim2.p_claim + lambda * claim2.q_claim);
-    let inv6 = deg3_inv6::<K>();
 
     let mut rho = Vec::with_capacity(num_rounds);
-    for g in &layer.round_msgs {
+    for (j, g) in layer.round_msgs.iter().enumerate() {
         transcript.absorb_field_vec(g);
         let r_j = transcript.squeeze_field_elm();
-        running_claim = check_round_msg_cubic(g, running_claim, r_j, inv6);
+        running_claim = gruen::check_round(g, claim1.point[j], running_claim, r_j);
         rho.push(r_j);
     }
 
-    let eq_weight = eq_eval_high_to_low(&claim1.point, &rho);
-    let expected = gate_terminal(&layer.first, eq_weight, lambda)
-        + batching_gamma * gate_terminal(&layer.second, eq_weight, lambda);
+    let expected = gate_terminal(&layer.first, K::ONE, lambda)
+        + batching_gamma * gate_terminal(&layer.second, K::ONE, lambda);
     assert_eq!(running_claim, expected,);
 
     // absorb projective children
@@ -719,30 +755,29 @@ fn prove_layer<K: Field>(
     assert_eq!(current_claim.point.len(), num_rounds,);
 
     let mut tables = LayerTables::from_children(child_layer);
-    // `point[0]` is folded first (MSB). `tensor_expand` puts challenges[0] at
-    // the LSB, so `eq_table_for_high_to_low_folds` reverses first.
-    let mut eq_table = eq_table_for_high_to_low_folds(&current_claim.point);
+    // `point[0]` is folded first (MSB), and pairs with `eq_suffixes[0]` over the
+    // coordinates below it.
+    let eq_suffixes = gruen::eq_suffix_tables(&current_claim.point);
 
     let lambda = transcript.squeeze_field_elm();
     let mut running_claim = current_claim.p_claim + lambda * current_claim.q_claim;
-    let inv6 = deg3_inv6::<K>();
 
     let mut round_msgs = Vec::with_capacity(num_rounds);
     let mut rho = Vec::with_capacity(num_rounds);
-    for _ in 0..num_rounds {
-        let g = tables.round_msg(&eq_table, lambda);
+    for (j, eq_suffix) in eq_suffixes.iter().enumerate().take(num_rounds) {
+        let g = tables.round_msg(eq_suffix, lambda);
         transcript.absorb_field_vec(&g);
 
         let r_j = transcript.squeeze_field_elm();
-        running_claim = check_round_msg_cubic(&g, running_claim, r_j, inv6);
-        tables.fold_with_eq(&mut eq_table, r_j);
+        running_claim = gruen::check_round(&g, current_claim.point[j], running_claim, r_j);
+        tables.fold(r_j);
 
         round_msgs.push(g);
         rho.push(r_j);
     }
 
     let children = tables.children();
-    debug_assert_eq!(running_claim, gate_terminal(&children, eq_table[0], lambda));
+    debug_assert_eq!(running_claim, gate_terminal(&children, K::ONE, lambda));
 
     // absorb projective children
     transcript.absorb_field_elm(children.p_left);
@@ -775,13 +810,12 @@ fn verify_layer<K: Field>(
 
     let lambda = transcript.squeeze_field_elm();
     let mut running_claim = current_claim.p_claim + lambda * current_claim.q_claim;
-    let inv6 = deg3_inv6::<K>();
 
     let mut rho = Vec::with_capacity(num_rounds);
-    for g in &layer.round_msgs {
+    for (j, g) in layer.round_msgs.iter().enumerate() {
         transcript.absorb_field_vec(g);
         let r_j = transcript.squeeze_field_elm();
-        running_claim = check_round_msg_cubic(g, running_claim, r_j, inv6);
+        running_claim = gruen::check_round(g, current_claim.point[j], running_claim, r_j);
         rho.push(r_j);
     }
 
@@ -791,8 +825,7 @@ fn verify_layer<K: Field>(
         q_left: layer.q_left,
         q_right: layer.q_right,
     };
-    let eq_weight = eq_eval_high_to_low(&current_claim.point, &rho);
-    assert_eq!(running_claim, gate_terminal(&children, eq_weight, lambda),);
+    assert_eq!(running_claim, gate_terminal(&children, K::ONE, lambda),);
 
     // absorb projective children
     transcript.absorb_field_elm(children.p_left);
@@ -803,31 +836,12 @@ fn verify_layer<K: Field>(
     next_layer_claim(&children, rho, mu)
 }
 
-fn eq_table_for_high_to_low_folds<K: Field>(point: &[K]) -> Vec<K> {
-    let mut rev = point.to_vec();
-    rev.reverse();
-    tensor_expand(&rev)
-}
-
-fn eq_eval_high_to_low<K: Field>(point: &[K], rho: &[K]) -> K {
-    let mut acc = K::ONE;
-    for (round, &r_j) in rho.iter().enumerate() {
-        let z = point.get(round).copied().unwrap_or(K::ZERO);
-        if round < point.len() {
-            acc *= lerp(K::ONE - z, z, r_j);
-        } else {
-            acc *= K::ONE - r_j;
-        }
-    }
-    acc
-}
-
-/// Round message by evaluating the cubic univariate at `{0,1,2,3}`.
+/// Gruen round message: the quadratic `k_j`, evaluated at `{0, 1, 2}`.
 ///
 /// For each pair `(i, i+half)`:
 ///
 /// ```text
-/// g(t) += eq(t) * (
+/// k(t) += eq_suffix[i] * (
 ///     p_left(t) * q_right(t)
 ///   + p_right(t) * q_left(t)
 ///   + lambda * q_left(t) * q_right(t)
@@ -835,50 +849,60 @@ fn eq_eval_high_to_low<K: Field>(point: &[K], rho: &[K]) -> K {
 /// ```
 ///
 /// with each coordinate affinely interpolated between the low/high halves.
-fn round_msg_cubic_direct<K: Field>(
+/// `eq_suffix` covers only the *unbound* coordinates, so it is indexed directly
+/// rather than interpolated — that is what keeps the message quadratic. The
+/// round's own eq factor `ℓ_j` is public and stays out of the message.
+fn round_msg_quadratic_direct<K: Field>(
     p_left: &[K],
     p_right: &[K],
     q_left: &[K],
     q_right: &[K],
-    eq: &[K],
+    eq_suffix: &[K],
     lambda: K,
-) -> [K; 4] {
-    profile!("fractional_gkr_round_msg_cubic_direct");
+) -> [K; 3] {
+    profile!("fractional_gkr_round_msg_quadratic_direct");
 
     debug_assert_eq!(p_left.len(), p_right.len());
     debug_assert_eq!(p_left.len(), q_left.len());
     debug_assert_eq!(p_left.len(), q_right.len());
-    debug_assert_eq!(p_left.len(), eq.len());
     debug_assert!(p_left.len() >= 2 && p_left.len().is_power_of_two());
+    debug_assert_eq!(p_left.len(), 2 * eq_suffix.len());
 
     let half = p_left.len() / 2;
     let two = K::ONE + K::ONE;
-    let three = two + K::ONE;
-    let ts = [K::ZERO, K::ONE, two, three];
+    let ts = [K::ZERO, K::ONE, two];
+
+    let term = |i: usize| {
+        let mut out = [K::ZERO; 3];
+        for (t_idx, &t) in ts.iter().enumerate() {
+            let p_l = lerp(p_left[i], p_left[i + half], t);
+            let p_r = lerp(p_right[i], p_right[i + half], t);
+            let q_l = lerp(q_left[i], q_left[i + half], t);
+            let q_r = lerp(q_right[i], q_right[i + half], t);
+            out[t_idx] = p_l * q_r + p_r * q_l + lambda * q_l * q_r;
+        }
+        let e = eq_suffix[i];
+        [e * out[0], e * out[1], e * out[2]]
+    };
 
     #[cfg(feature = "parallel")]
     if half >= PAR_THRESHOLD {
         return (0..half)
             .into_par_iter()
             .fold(
-                || [K::ZERO; 4],
+                || [K::ZERO; 3],
                 |mut acc, i| {
-                    for (t_idx, &t) in ts.iter().enumerate() {
-                        let p_l = lerp(p_left[i], p_left[i + half], t);
-                        let p_r = lerp(p_right[i], p_right[i + half], t);
-                        let q_l = lerp(q_left[i], q_left[i + half], t);
-                        let q_r = lerp(q_right[i], q_right[i + half], t);
-                        let e = lerp(eq[i], eq[i + half], t);
-                        let kernel = p_l * q_r + p_r * q_l + lambda * q_l * q_r;
-                        acc[t_idx] += e * kernel;
+                    let t = term(i);
+                    for j in 0..3 {
+                        acc[j] += t[j];
                     }
                     acc
                 },
             )
             .reduce(
-                || [K::ZERO; 4],
+                || [K::ZERO; 3],
                 |mut a, b| {
-                    for j in 0..4 {
+                    for j in 0..3 {
                         a[j] += b[j];
                     }
                     a
@@ -886,16 +910,11 @@ fn round_msg_cubic_direct<K: Field>(
             );
     }
 
-    let mut acc = [K::ZERO; 4];
+    let mut acc = [K::ZERO; 3];
     for i in 0..half {
-        for (t_idx, &t) in ts.iter().enumerate() {
-            let p_l = lerp(p_left[i], p_left[i + half], t);
-            let p_r = lerp(p_right[i], p_right[i + half], t);
-            let q_l = lerp(q_left[i], q_left[i + half], t);
-            let q_r = lerp(q_right[i], q_right[i + half], t);
-            let e = lerp(eq[i], eq[i + half], t);
-            let kernel = p_l * q_r + p_r * q_l + lambda * q_l * q_r;
-            acc[t_idx] += e * kernel;
+        let t = term(i);
+        for j in 0..3 {
+            acc[j] += t[j];
         }
     }
     acc
@@ -1013,32 +1032,43 @@ mod tests {
         run_fractional_gkr(2, GkrMutate::RoundMsg);
     }
 
+    /// `eq_suffixes[j]` must be the eq table over the coordinates still unbound
+    /// after round `j`, in the LSB-first order the folded P/Q tables use.
     #[test]
-    fn test_eq_table_is_reversed_tensor_expand() {
+    fn test_eq_suffix_tables_match_tensor_expand() {
         let mut rng = StdRng::seed_from_u64(17);
-        for n in 1..=5 {
+        for n in 1..=6 {
             let point: Vec<K> = (0..n).map(|_| K::random(&mut rng)).collect();
-            let table = eq_table_for_high_to_low_folds(&point);
-            let mut rev = point.clone();
-            rev.reverse();
-            assert_eq!(table, tensor_expand(&rev));
+            let tables = gruen::eq_suffix_tables(&point);
+            assert_eq!(tables.len(), n);
+            for (j, table) in tables.iter().enumerate() {
+                let mut rev = point[j + 1..].to_vec();
+                rev.reverse();
+                assert_eq!(*table, tensor_expand(&rev), "suffix {j} of {n}");
+            }
         }
     }
 
+    /// The eq weight the old cubic form carried explicitly is exactly the
+    /// product of the per-round `ℓ_j(r_j)` factors Gruen splits off.
     #[test]
-    fn test_folded_eq_table_matches_direct_eval() {
+    fn test_eq_weight_factors_into_round_lines() {
         let mut rng = StdRng::seed_from_u64(19);
-        for n_rounds in 1..=5 {
-            let point: Vec<K> = (0..n_rounds).map(|_| K::random(&mut rng)).collect();
-            let mut eq = eq_table_for_high_to_low_folds(&point);
-            let mut rho = Vec::new();
-            for _ in 0..n_rounds {
-                let r = K::random(&mut rng);
+        for n in 1..=6 {
+            let point: Vec<K> = (0..n).map(|_| K::random(&mut rng)).collect();
+            let rho: Vec<K> = (0..n).map(|_| K::random(&mut rng)).collect();
+            let mut rev = point.clone();
+            rev.reverse();
+            let mut eq = tensor_expand(&rev);
+            for &r in &rho {
                 fold_mle_high_to_low(&mut eq, r);
-                rho.push(r);
             }
+            let factored = point
+                .iter()
+                .zip(&rho)
+                .fold(K::ONE, |acc, (&z, &r)| acc * lerp(K::ONE - z, z, r));
             assert_eq!(eq.len(), 1);
-            assert_eq!(eq[0], eq_eval_high_to_low(&point, &rho));
+            assert_eq!(eq[0], factored);
         }
     }
 

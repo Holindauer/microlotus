@@ -30,16 +30,18 @@ use crate::{
         ring_ops::ntt::NttPlan,
     },
     field::{
-        extension_field::ExtensionField, field::Field, tower::odd_prime::OddPrimeTowerSubfield,
+        field::Field,
+        tower::odd_prime::{OddPrimeTowerExtension, OddPrimeTowerSubfield},
     },
     pcs::ring_switching::lift_unpacked_mle_coeffs,
     profile,
-    sumcheck::sumcheck::check_round_msg_deg_generic,
+    sumcheck::sumcheck::{check_round_msg_cubic, check_round_msg_quadratic, deg3_inv6},
 };
 #[cfg(feature = "parallel")]
 use rayon::prelude::*;
 
 /// Returns `(proof, s2_point, h_c_point)` with `s2_point = r_j || r_σ`.
+#[allow(clippy::too_many_arguments)]
 pub fn prove<F, K>(
     t: &[F],
     s2: &[F],
@@ -52,7 +54,7 @@ pub fn prove<F, K>(
 ) -> (CrtBridgeProof<K>, Vec<K>, Vec<K>)
 where
     F: Field + OddPrimeTowerSubfield,
-    K: Field + ExtensionField<F>,
+    K: Field + OddPrimeTowerExtension<F>,
 {
     profile!("crt_bridge::prove");
 
@@ -80,18 +82,26 @@ where
     let mut k_rounds = Vec::with_capacity(nu);
     let mut sigma_rounds = Vec::with_capacity(mu);
     let mut j_rounds = Vec::with_capacity(nu);
+    let inv6 = deg3_inv6::<K>();
 
     for _ in 0..nu {
         // compute and absorb round msg
-        let g =
-            k_variables_round_msg_deg_3(w.len(), 1 << mu, &eq_psi_sigma, &w, &h_c, &s2_crt, tau);
+        let g = k_variables_round_msg_deg_3::<F, K>(
+            w.len(),
+            1 << mu,
+            &eq_psi_sigma,
+            &w,
+            &h_c,
+            &s2_crt,
+            tau,
+        );
         transcript.absorb_field_vec(&g);
 
         // squeeze challenge
         let r = transcript.squeeze_field_elm();
 
         // compute + check next round claim
-        running_claim = check_round_msg_deg_generic(&g, running_claim, r, 3);
+        running_claim = check_round_msg_cubic(&g, running_claim, r, inv6);
 
         // save challenge and round msg for later
         r_k.push(r);
@@ -121,7 +131,7 @@ where
         let r = transcript.squeeze_field_elm();
 
         // compute + check next round claim
-        running_claim = check_round_msg_deg_generic(&g, running_claim, r, 3);
+        running_claim = check_round_msg_cubic(&g, running_claim, r, inv6);
 
         // save challenge and round msg for later
         r_sigma.push(r);
@@ -151,7 +161,7 @@ where
         let g = j_variables_round_msg_deg_2(&c_i, &s2_i);
         transcript.absorb_field_vec(&g);
         let r = transcript.squeeze_field_elm();
-        running_claim = check_round_msg_deg_generic(&g, running_claim, r, 2);
+        running_claim = check_round_msg_quadratic(&g, running_claim, r);
 
         // save challenge and round msg for later
         r_j.push(r);
@@ -205,8 +215,18 @@ fn j_variables_round_msg_deg_2<F: Field>(c_i: &[F], s2_i: &[F]) -> [F; 3] {
     [g_at_0, g_at_1, g_at_2]
 }
 
+/// Degree-3 `k`-round message.
+///
+/// `w` does not depend on `σ`, so its four interpolated values per `k`-pair are
+/// hoisted out of the `σ` loop. Within the loop, `1 + τ·h(t)` is built from two
+/// multiplications (`τ·h_lo`, `τ·d_h`) plus adds, `s(t)` walks by its own delta,
+/// and `eq[σ]` is applied once per `σ` after the `k` sum. Products accumulate
+/// into the tower's delayed-reduction accumulator.
+///
+/// Mathematically identical to the straightforward form, so round messages are
+/// unchanged (see `test_k_round_msg_matches_reference`).
 #[inline(always)]
-fn k_variables_round_msg_deg_3<F: Field>(
+fn k_variables_round_msg_deg_3<SF, F>(
     k_len: usize,
     sigma_len: usize,
     eq_psi_sigma: &[F],
@@ -214,37 +234,75 @@ fn k_variables_round_msg_deg_3<F: Field>(
     h_c: &[F],
     s2_crt: &[F],
     tau: F,
-) -> [F; 4] {
+) -> [F; 4]
+where
+    SF: OddPrimeTowerSubfield,
+    F: Field + OddPrimeTowerExtension<SF>,
+{
     let k_half = k_len >> 1;
-    let two = F::ONE + F::ONE;
-    let three = two + F::ONE;
+
+    // Per k-pair, the four w-interpolations: w(0), w(1), w(2), w(3).
+    let mut w_t = Vec::with_capacity(k_half);
+    for j in 0..k_half {
+        let w_lo = w[j << 1];
+        let d_w = w[(j << 1) | 1] - w_lo;
+        let w1 = w_lo + d_w;
+        let w2 = w1 + d_w;
+        let w3 = w2 + d_w;
+        w_t.push([w_lo, w1, w2, w3]);
+    }
+
     let eval_sigma = |sigma: usize| {
-        let eq = eq_psi_sigma[sigma];
-        let (mut p0, mut p1, mut p2, mut p3) = (F::ZERO, F::ZERO, F::ZERO, F::ZERO);
-        for j in 0..k_half {
-            let k_lo = j << 1;
-            let k_hi = (j << 1) | 1;
-            let idx_lo = sigma * k_len + k_lo;
-            let idx_hi = sigma * k_len + k_hi;
-            let w_lo = w[k_lo];
-            let w_hi = w[k_hi];
-            let d_w = w_hi - w_lo;
+        let mut acc = [F::zero_acc(); 4];
+        let mut pending = 0usize;
+        let mut totals = [F::ZERO; 4];
+        let base = sigma * k_len;
+        for (j, wj) in w_t.iter().enumerate() {
+            let idx_lo = base + (j << 1);
+            let idx_hi = idx_lo + 1;
+
             let h_lo = h_c[idx_lo];
-            let h_hi = h_c[idx_hi];
-            let d_h = h_hi - h_lo;
+            let d_th = tau * (h_c[idx_hi] - h_lo);
             let th_0 = F::ONE + tau * h_lo;
-            let th_1 = F::ONE + tau * h_hi;
-            let th_2 = F::ONE + tau * (h_lo + two * d_h);
-            let th_3 = F::ONE + tau * (h_lo + three * d_h);
-            let s_lo = s2_crt[idx_lo];
-            let s_hi = s2_crt[idx_hi];
-            let d_s = s_hi - s_lo;
-            p0 += eq * w_lo * th_0 * s_lo;
-            p1 += eq * w_hi * th_1 * s_hi;
-            p2 += eq * (w_lo + two * d_w) * th_2 * (s_lo + two * d_s);
-            p3 += eq * (w_lo + three * d_w) * th_3 * (s_lo + three * d_s);
+            let th_1 = th_0 + d_th;
+            let th_2 = th_1 + d_th;
+            let th_3 = th_2 + d_th;
+
+            let s_0 = s2_crt[idx_lo];
+            let d_s = s2_crt[idx_hi] - s_0;
+            let s_1 = s_0 + d_s;
+            let s_2 = s_1 + d_s;
+            let s_3 = s_2 + d_s;
+
+            for (t, ((wt, tht), st)) in wj
+                .iter()
+                .zip([th_0, th_1, th_2, th_3])
+                .zip([s_0, s_1, s_2, s_3])
+                .enumerate()
+            {
+                F::mul_lazy_acc(&(*wt * tht), &st, &mut acc[t]);
+            }
+            pending += 1;
+            if pending == F::ACC_MUL_CAP {
+                for t in 0..4 {
+                    totals[t] += F::reduce_acc(&acc[t]);
+                    acc[t] = F::zero_acc();
+                }
+                pending = 0;
+            }
         }
-        (p0, p1, p2, p3)
+        if pending > 0 {
+            for t in 0..4 {
+                totals[t] += F::reduce_acc(&acc[t]);
+            }
+        }
+        let eq = eq_psi_sigma[sigma];
+        (
+            eq * totals[0],
+            eq * totals[1],
+            eq * totals[2],
+            eq * totals[3],
+        )
     };
     let combine = |x: (F, F, F, F), y: (F, F, F, F)| (x.0 + y.0, x.1 + y.1, x.2 + y.2, x.3 + y.3);
     #[cfg(feature = "parallel")]
@@ -380,6 +438,79 @@ mod tests {
             &proof,
             &mut verifier_t,
         );
+    }
+
+    /// The straightforward degree-3 `k`-round message, as written before the
+    /// hoisting/delta/accumulator rewrite. Kept only to pin the optimized form.
+    fn k_round_msg_reference<F: Field>(
+        k_len: usize,
+        sigma_len: usize,
+        eq_psi_sigma: &[F],
+        w: &[F],
+        h_c: &[F],
+        s2_crt: &[F],
+        tau: F,
+    ) -> [F; 4] {
+        let k_half = k_len >> 1;
+        let two = F::ONE + F::ONE;
+        let three = two + F::ONE;
+        let (mut g0, mut g1, mut g2, mut g3) = (F::ZERO, F::ZERO, F::ZERO, F::ZERO);
+        for sigma in 0..sigma_len {
+            let eq = eq_psi_sigma[sigma];
+            for j in 0..k_half {
+                let k_lo = j << 1;
+                let k_hi = (j << 1) | 1;
+                let idx_lo = sigma * k_len + k_lo;
+                let idx_hi = sigma * k_len + k_hi;
+                let w_lo = w[k_lo];
+                let w_hi = w[k_hi];
+                let d_w = w_hi - w_lo;
+                let h_lo = h_c[idx_lo];
+                let h_hi = h_c[idx_hi];
+                let d_h = h_hi - h_lo;
+                let th_0 = F::ONE + tau * h_lo;
+                let th_1 = F::ONE + tau * h_hi;
+                let th_2 = F::ONE + tau * (h_lo + two * d_h);
+                let th_3 = F::ONE + tau * (h_lo + three * d_h);
+                let s_lo = s2_crt[idx_lo];
+                let s_hi = s2_crt[idx_hi];
+                let d_s = s_hi - s_lo;
+                g0 += eq * w_lo * th_0 * s_lo;
+                g1 += eq * w_hi * th_1 * s_hi;
+                g2 += eq * (w_lo + two * d_w) * th_2 * (s_lo + two * d_s);
+                g3 += eq * (w_lo + three * d_w) * th_3 * (s_lo + three * d_s);
+            }
+        }
+        [g0, g1, g2, g3]
+    }
+
+    #[test]
+    fn test_k_round_msg_matches_reference() {
+        let mut rng = StdRng::seed_from_u64(101);
+        for (k_len, sigma_len) in [(2usize, 1usize), (8, 4), (512, 8), (64, 16)] {
+            let eq_psi_sigma: Vec<K> = (0..sigma_len).map(|_| K::random(&mut rng)).collect();
+            let w: Vec<K> = (0..k_len).map(|_| K::random(&mut rng)).collect();
+            let h_c: Vec<K> = (0..k_len * sigma_len)
+                .map(|_| K::random(&mut rng))
+                .collect();
+            let s2_crt: Vec<K> = (0..k_len * sigma_len)
+                .map(|_| K::random(&mut rng))
+                .collect();
+            let tau = K::random(&mut rng);
+            assert_eq!(
+                super::k_variables_round_msg_deg_3::<F, K>(
+                    k_len,
+                    sigma_len,
+                    &eq_psi_sigma,
+                    &w,
+                    &h_c,
+                    &s2_crt,
+                    tau
+                ),
+                k_round_msg_reference(k_len, sigma_len, &eq_psi_sigma, &w, &h_c, &s2_crt, tau),
+                "k_len={k_len} sigma_len={sigma_len}"
+            );
+        }
     }
 
     #[test]
