@@ -1,10 +1,17 @@
 //! Precomputed Falcon signature test vectors from `falcon_multisig.bin`.
 
-use std::sync::LazyLock;
-
-use crate::falcon::constants::{
-    FALCON_OMEGA_2N_U16, FALCON_OMEGA_N_U16, FALCON_Q, FALCON_RING_DEGREE, MAX_NUM_SIGNATURES,
+use crate::{
+    falcon::{
+        params::{
+            FALCON_OMEGA_2N, FALCON_OMEGA_2N_U16, FALCON_OMEGA_N, FALCON_OMEGA_N_U16, FALCON_Q,
+            FALCON_RING_DEGREE, TEST_VECTOR_ROWS,
+        },
+        ring_ops::ntt::NttPlan,
+    },
+    field::falcon::Fp12289,
 };
+
+use std::sync::LazyLock;
 
 const RAW: &[u8] = include_bytes!("falcon_multisig.bin");
 
@@ -56,7 +63,7 @@ fn parse(raw: &[u8]) -> TestVectors {
 
     assert_eq!(q, FALCON_Q);
     assert_eq!(ring_degree, FALCON_RING_DEGREE);
-    assert_eq!(num_signers, MAX_NUM_SIGNATURES);
+    assert_eq!(num_signers, TEST_VECTOR_ROWS);
     assert_eq!(omega_2n, FALCON_OMEGA_2N_U16);
     assert_eq!(omega_n, FALCON_OMEGA_N_U16);
 
@@ -75,21 +82,55 @@ fn parse(raw: &[u8]) -> TestVectors {
 
 static TEST_VECTORS: LazyLock<TestVectors> = LazyLock::new(|| parse(RAW));
 
-pub fn t() -> &'static [u16] {
-    &TEST_VECTORS.t
+/// Raw Falcon multisignature witness over `F_p` before extension-field lifting.
+pub struct FalconWitness {
+    pub t: Vec<Fp12289>,
+    pub h: Vec<Fp12289>,
+    pub s0: Vec<Fp12289>,
+    pub s1: Vec<Fp12289>,
 }
 
-pub fn h_row(sigma: usize) -> &'static [u16] {
-    let n = FALCON_RING_DEGREE;
-    &TEST_VECTORS.h[sigma * n..(sigma + 1) * n]
+fn coeffs(row: &[u16]) -> Vec<Fp12289> {
+    row.iter().copied().map(Fp12289).collect()
 }
 
-pub fn s0_row(sigma: usize) -> &'static [u16] {
+fn row(table: &[u16], sigma: usize) -> &[u16] {
     let n = FALCON_RING_DEGREE;
-    &TEST_VECTORS.s0[sigma * n..(sigma + 1) * n]
+    let src = sigma % TEST_VECTOR_ROWS;
+    &table[src * n..(src + 1) * n]
 }
 
-pub fn s1_row(sigma: usize) -> &'static [u16] {
+/// Load the first `num_signatures` entries from committed Falcon test vectors.
+pub fn load_from_test_vectors(num_signatures: usize) -> FalconWitness {
+    assert!(
+        num_signatures.is_power_of_two(),
+        "num_signatures must be a power of two, got {num_signatures}"
+    );
+
     let n = FALCON_RING_DEGREE;
-    &TEST_VECTORS.s1[sigma * n..(sigma + 1) * n]
+    let t = coeffs(&TEST_VECTORS.t);
+    let mut h = Vec::with_capacity(num_signatures * n);
+    let mut s0 = Vec::with_capacity(num_signatures * n);
+    let mut s1 = Vec::with_capacity(num_signatures * n);
+    for sigma in 0..num_signatures {
+        h.extend(coeffs(row(&TEST_VECTORS.h, sigma)));
+        s0.extend(coeffs(row(&TEST_VECTORS.s0, sigma)));
+        s1.extend(coeffs(row(&TEST_VECTORS.s1, sigma)));
+    }
+
+    let plan = NttPlan::new(n, FALCON_OMEGA_2N, FALCON_OMEGA_N);
+    for sigma in 0..num_signatures {
+        let lo = sigma * n;
+        let hi = lo + n;
+        let h_times_s1 = plan.mul_negacyclic(&h[lo..hi], &s1[lo..hi]);
+        for j in 0..n {
+            debug_assert_eq!(
+                s0[lo + j] + h_times_s1[j],
+                t[j],
+                "Falcon check s0 + s1*h = t failed at sigma={sigma}, coeff={j}"
+            );
+        }
+    }
+
+    FalconWitness { t, h, s0, s1 }
 }

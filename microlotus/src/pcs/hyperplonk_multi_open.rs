@@ -5,11 +5,11 @@ use crate::{
     },
     field::{extension_field::ExtensionField, field::Field},
     iopp::{
-        fri::oracle_skip_by_target_increment,
-        merkle_tree::MerkleTree,
+        fri::oracle_skip_by_target_increment, merkle_tree::MerkleTree,
         random_foldable_codes::RandomFoldableCode,
     },
     pcs::{
+        basefold::check_fri_sumcheck_consistency,
         batched_basefold::{
             BatchedBasefold, BatchedBasefoldProof, aggregate_eval_claim,
             lambda_powers_from_transcript, verify_batched_basefold_opening,
@@ -17,7 +17,6 @@ use crate::{
         batched_microlotus::{
             BatchedMicrolotus, BatchedMicrolotusProof, verify_batched_microlotus_opening,
         },
-        basefold::check_fri_sumcheck_consistency,
         pcs::BatchedPCSProver,
         ring_switching::{lift_unpacked_mle_coeffs, unpack_mle},
     },
@@ -136,11 +135,8 @@ where
         for i in 0..log_n_aggregate_mle {
             transcript.absorb_field_vec(&sumcheck.round_msgs[i]);
             folding_challenges.push(transcript.squeeze_field_elm());
-            claim = check_round_msg_quadratic(
-                &sumcheck.round_msgs[i],
-                claim,
-                folding_challenges[i],
-            );
+            claim =
+                check_round_msg_quadratic(&sumcheck.round_msgs[i], claim, folding_challenges[i]);
         }
 
         // reverse because we pushed challenges in rev order
@@ -640,7 +636,10 @@ mod tests {
         },
         field::extension_field::ExtensionField,
         field::{fermat::Fp257, field::Field, trinomial_tower::TrinomialTower16},
-        iopp::{fri::DEFAULT_ORACLE_SKIP, merkle_tree::{MerkleTree, MerkleTreeKeccak}},
+        iopp::{
+            fri::DEFAULT_ORACLE_SKIP,
+            merkle_tree::{MerkleTree, MerkleTreeKeccak},
+        },
         pcs::{
             batched_basefold::BatchedBasefold,
             batched_microlotus::BatchedMicrolotus,
@@ -744,8 +743,7 @@ mod tests {
 
         let mut verifier_transcript = ProofTranscript::<K>::new();
         for commitment in &unaggregated_poly_commitments {
-            verifier_transcript
-                .absorb_bytes(MT::digest_to_bytes(commitment).as_slice());
+            verifier_transcript.absorb_bytes(MT::digest_to_bytes(commitment).as_slice());
         }
 
         HyperPlonkMultiOpenBasefold::<F, K, MT, BatchedBasefold<K, MT>>::verify(
@@ -841,8 +839,7 @@ mod tests {
 
         let mut verifier_transcript = ProofTranscript::<K>::new();
         for commitment in &unaggregated_poly_commitments {
-            verifier_transcript
-                .absorb_bytes(MT::digest_to_bytes(commitment).as_slice());
+            verifier_transcript.absorb_bytes(MT::digest_to_bytes(commitment).as_slice());
         }
 
         HyperPlonkMultiOpenMicrolotus::<F, K, MT, BatchedMicrolotus<F, K, MT>>::verify(

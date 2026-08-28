@@ -1,12 +1,13 @@
-pub mod algebraic_check;
-pub mod config;
-pub mod constants;
+pub mod algebra;
 pub mod fractional_gkr;
-pub mod l2normcheck;
 pub mod logup_star;
-pub mod lookup_table;
-pub mod multisig;
+pub mod params;
+pub mod proof;
+pub mod prover;
 pub mod ring_ops;
 pub mod test_vectors;
+pub mod verifier;
 
-pub use config::*;
+pub use params::FalconParameters;
+pub use proof::{FalconIndex, FalconProof, FalconStatement};
+pub use prover::{FalconProver, ProverWorkspace};

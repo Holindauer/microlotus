@@ -1,6 +1,9 @@
 use crate::{core::utils::batch_invert, field::field::Field, profile};
 use rand::Rng;
 
+#[cfg(feature = "parallel")]
+use rayon::prelude::*;
+
 #[derive(Clone, Debug)]
 pub struct RandomFoldableCode<F: Field> {
     pub max_log_h: usize,
@@ -101,6 +104,85 @@ impl<F: Field> RandomFoldableCode<F> {
         coeffs_with_rep
     }
 
+    /// Encode several equal-length messages, sharing one pass over the foldable-code table.
+    ///
+    /// Each output codeword is identical to `encode` on the corresponding input.
+    pub fn encode_batch(&self, polynomials: &[&[F]]) -> Vec<Vec<F>> {
+        profile!("RandomFoldableCode::encode_batch");
+
+        if polynomials.len() <= 1 {
+            return polynomials.iter().map(|p| self.encode(p)).collect();
+        }
+
+        #[cfg(feature = "parallel")]
+        {
+            // Prebuilt `encode` is sequential, so independent messages can run concurrently.
+            polynomials.par_iter().map(|p| self.encode(p)).collect()
+        }
+
+        #[cfg(not(feature = "parallel"))]
+        {
+            self.encode_batch_shared(polynomials)
+        }
+    }
+
+    #[cfg(not(feature = "parallel"))]
+    fn encode_batch_shared(&self, polynomials: &[&[F]]) -> Vec<Vec<F>> {
+        let k = polynomials[0].len();
+        assert!(k.is_power_of_two(), "input length must be a power of 2");
+        assert!(k <= (1 << self.max_log_h), "input too large");
+        for coeffs in polynomials {
+            assert_eq!(
+                coeffs.len(),
+                k,
+                "batched RFC messages must have equal length"
+            );
+        }
+
+        let cl = k << self.log_rate;
+        let rate = 1 << self.log_rate;
+        let log_k = k.ilog2() as usize;
+
+        let mut codewords: Vec<Vec<F>> = polynomials
+            .iter()
+            .map(|coeffs| {
+                let mut code = vec![F::ZERO; cl];
+                for i in 0..k {
+                    let v = coeffs[i];
+                    for j in 0..rate {
+                        code[i * rate + j] = v;
+                    }
+                }
+                code
+            })
+            .collect();
+
+        let mut chunk_size = rate;
+        for stage in 0..log_k {
+            let level = &self.table_w_weights[stage + self.log_rate];
+            chunk_size <<= 1;
+            let half_chunk = chunk_size >> 1;
+            debug_assert_eq!(level.len(), half_chunk);
+
+            for chunk_offset in (0..cl).step_by(chunk_size) {
+                for j in 0..half_chunk {
+                    let (r, _) = level[j];
+                    let idx_low = chunk_offset + j;
+                    let idx_high = chunk_offset + half_chunk + j;
+                    for code in codewords.iter_mut() {
+                        let low = code[idx_low];
+                        let high = code[idx_high];
+                        let diff = (high - low) * r;
+                        code[idx_low] = low + diff;
+                        code[idx_high] = low - diff;
+                    }
+                }
+            }
+        }
+
+        codewords
+    }
+
     /// Full `(r, w)` level for `stage_idx` (`w = (-2r)^{-1}`).
     pub fn get_level(&self, stage_idx: usize) -> Vec<(F, F)> {
         self.table_w_weights[stage_idx].clone()
@@ -160,6 +242,21 @@ mod tests {
 
         // encode(x + y) = encode(x) + encode(y)
         assert_eq!(encoded_x_plus_y, encoded_x_plus_encoded_y);
+    }
+
+    #[test]
+    fn test_encode_batch_matches_encode() {
+        let mut rng = rand::rng();
+        let code = RandomFoldableCode::<F>::new(6, 2, &mut rng);
+        let k = 1 << 6;
+        let xs: Vec<Vec<F>> = (0..3)
+            .map(|_| (0..k).map(|_| F::random(&mut rng)).collect())
+            .collect();
+        let refs: Vec<&[F]> = xs.iter().map(|x| x.as_slice()).collect();
+        let batched = code.encode_batch(&refs);
+        for (x, batched_x) in xs.iter().zip(batched.iter()) {
+            assert_eq!(batched_x, &code.encode(x));
+        }
     }
 
     #[test]
