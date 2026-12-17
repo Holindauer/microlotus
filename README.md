@@ -10,7 +10,7 @@ We are excited to explore what native tiny-field proof systems can enable and we
 
 
 ## Techniques
-Techniques
+
 Microlotus brings together three core techniques:
 - Field-agnostic polynomial commitments. We build on BaseFold's Random Foldable Codes to support proofs over extension fields of arbitrary characteristic.
 - Packing over odd-characteristic fields. Binius' packing technique is very generic, and applies to extension fields of all characteristics. The problem is that Reed-Solomon codes are not efficient for SNARKs over odd characteristic. By using Random Foldable Codes with Binius, we resolve this issue.
@@ -23,10 +23,10 @@ In addition to these algorithmic techniques, we also implemented a version of sp
 ## Ongoing and future work
 Our goal with this codebase has been to build a readable, usable, and extensible foundation for research into low-overhead tiny-field SNARKs. So far, we have focused primarily on algorithmic innovations rather than low-level performance optimizations.
 
-We believe there is substantial room for optimization, particularly when specializing the system to concrete applications.
+We believe there is substantial room for improvement, particularly when specializing the system to concrete applications.
 
 Some open questions we are excited to explore:
-- Can native small-field arithmetization make proving SWIFFT or Falcon competitive with existing approaches?
+- Can native small-field arithmetization make proving SWIFFT or Falcon faster than existing approaches?
 - Can tiny-field SNARKs offer advantages for proving other cryptographic primitives?
 - Can we leverage tiny fields to efficiently prove inference for LLMs operating over qualized floating points?
 - What other applications could benefit from native tiny-field proofs?
